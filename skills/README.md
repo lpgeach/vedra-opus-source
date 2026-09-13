@@ -40,6 +40,14 @@ This directory contains development skills and documentation for Project Eloquen
 - Relationships
 - Best practices
 
+### 7. [Project Specific](project-specific.md)
+- Known issues and solutions
+- Ways of working
+- Deployment strategy
+- Technical decisions
+- Lessons learned
+- Evolution log
+
 ## Using Skills
 
 These skills provide guidance for development tasks. Reference them when:
