@@ -29,6 +29,11 @@ git remote set-url origin https://lpgeach@github.com/lpgeach/project-eloquent.gi
 **Issue**: `App.tsx` references `./assets/react.svg` and `/vite.svg` which don't exist in repo.
 **Status**: Template files not committed. Clean up when building actual UI.
 
+### 4. Backend Nodemon Configuration
+**Issue**: Backend `npm run dev` failed because nodemon was trying to run compiled JS instead of TypeScript.
+**Solution**: Created `backend/nodemon.json` to configure ts-node execution.
+**Status**: Resolved.
+
 ## Ways of Working
 
 ### Git Workflow
@@ -57,6 +62,20 @@ skills/       → Technical skill guides
 docs/         → Project documentation
 logs/         → Session logs (dated)
 ```
+
+### Development Commands
+- **Install all**: `npm install` (from root)
+- **Run all dev**: `npm run dev` (frontend + backend)
+- **Run frontend only**: `npm run dev:frontend`
+- **Run backend only**: `npm run dev:backend`
+- **Run with HTTPS**: `npm run dev:https`
+- **Generate SSL certs**: `npm run generate:certs`
+
+### HTTPS Development
+- Frontend: Vite runs with `--https` flag
+- Backend: Uses self-signed certificates in `backend/certs/`
+- Generate certs: `npm run generate:certs`
+- Cert files needed: `localhost-key.pem` and `localhost.pem`
 
 ## Deployment Strategy
 
@@ -93,8 +112,8 @@ logs/         → Session logs (dated)
 ## Next Actions
 
 ### Immediate (Next Session)
-1. Install dependencies in `frontend/` and `backend/`
-2. Verify frontend runs locally (`npm run dev`)
+1. ~~Install dependencies in `frontend/` and `backend/`~~ ✅ Done
+2. ~~Verify frontend runs locally (`npm run dev`)~~ ✅ Done
 3. Deploy frontend to Vercel
 4. Test backend health endpoint
 
@@ -125,6 +144,14 @@ logs/         → Session logs (dated)
 - Established ways of working
 - Documented known issues
 - Set deployment strategy
+
+### 2026-09-13 - Monorepo Setup
+- Added root `package.json` with workspaces
+- Configured `concurrently` for parallel dev servers
+- Added HTTPS support for both frontend and backend
+- Created SSL certificate generation scripts
+- Fixed backend nodemon configuration
+- Verified all dev commands work
 
 ---
 
