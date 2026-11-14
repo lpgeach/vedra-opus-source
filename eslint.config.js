@@ -24,7 +24,7 @@ const boundaryConfigs = layers.map(({ name, platformFree }, index) => {
       group: [
         ...forbiddenPackages,
         ...forbiddenPackages.map((pkg) => `${pkg}/*`),
-        '@eloquent/desktop',
+        'eloquent-desktop',
       ],
       message: `@eloquent/${name} may only import packages below it in the dependency order: model ← engine ← render ← player ← publish.`,
     },

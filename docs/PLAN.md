@@ -294,7 +294,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
       _Done when:_ fresh clone → `npm install && npm run typecheck && npm test` passes; no reference to Express, Postgres or Vercel remains.
 - [x] **P0.2 Electron shell.** _(needs P0.1)_ `electron-vite` app with main, preload and renderer; security settings from 3.3; typed IPC with one round-trip example (`app.getVersion`); native application menu skeleton (File, Edit, View, Insert, Help) with platform-correct shortcuts; window state persistence.
       _Done when:_ `npm run dev` opens a window with hot reload; an e2e test launches the app and reads the version through IPC; the renderer has no `require` or `process`.
-- [ ] **P0.3 Quality tooling and CI.** _(needs P0.1)_ TypeScript strict everywhere, ESLint with an import-boundary rule enforcing the dependency direction in 3.1, Prettier, Vitest, Playwright. GitHub Actions matrix on Ubuntu, macOS and Windows running typecheck, lint, unit and e2e.
+- [x] **P0.3 Quality tooling and CI.** _(needs P0.1)_ TypeScript strict everywhere, ESLint with an import-boundary rule enforcing the dependency direction in 3.1, Prettier, Vitest, Playwright. GitHub Actions matrix on Ubuntu, macOS and Windows running typecheck, lint, unit and e2e.
       _Done when:_ CI is green on all three; a deliberate `engine → react` import fails lint.
 - [ ] **P0.4 Packaging smoke test.** _(needs P0.2, P0.3)_ `electron-builder` config producing AppImage + deb, dmg (unsigned for now), and NSIS installer; CI uploads them as artifacts.
       _Done when:_ each artifact installs and launches on its OS. Signing and auto-update are P11.

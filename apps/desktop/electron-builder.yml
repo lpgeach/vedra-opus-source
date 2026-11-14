@@ -1,6 +1,7 @@
 # Unsigned builds for now; signing, notarisation and auto-update are P11.4.
 appId: app.eloquent.desktop
 productName: Eloquent
+artifactName: ${productName}-${version}-${arch}.${ext}
 directories:
   output: release
 files:

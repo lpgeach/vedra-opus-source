@@ -11,15 +11,15 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=@eloquent/desktop",
-    "build": "npm run build --workspace=@eloquent/desktop",
+    "dev": "npm run dev --workspace=eloquent-desktop",
+    "build": "npm run build --workspace=eloquent-desktop",
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
-    "package": "npm run package --workspace=@eloquent/desktop"
+    "package": "npm run package --workspace=eloquent-desktop"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

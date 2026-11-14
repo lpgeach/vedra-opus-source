@@ -22,11 +22,11 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 3. electron-builder needs an exact Electron version
 **Issue**: Packaging fails with "Electron version is a range" if `apps/desktop/package.json` has `"electron": "^x.y.z"`.
-**Solution**: Keep Electron pinned to an exact version (no caret). `npm install -D electron@latest -w @eloquent/desktop` re-adds a caret — remove it.
+**Solution**: Keep Electron pinned to an exact version (no caret). `npm install -D electron@latest -w eloquent-desktop` re-adds a caret — remove it.
 
-### 4. Scoped package name cannot be the executable name
-**Issue**: electron-builder derives the Linux executable name from the package name; `@eloquent/desktop` contains illegal characters.
-**Solution**: `executableName` is set explicitly in `electron-builder.yml`. Keep it if the config is reorganised.
+### 4. The desktop app's package name must not be scoped
+**Issue**: electron-builder derives the Linux executable name and the `.deb` file path from the package name. With `@eloquent/desktop` the AppImage build rejected the executable name and the deb build tried to write into a non-existent `release/@eloquent/` folder.
+**Solution**: The app package is named `eloquent-desktop` (the library packages stay `@eloquent/*`). `executableName` and `artifactName` are also set explicitly in `electron-builder.yml`.
 
 ### 5. Sandboxed preload must be one CommonJS file
 **Issue**: With `sandbox: true`, a preload script cannot be ESM and cannot `require` anything but `electron`.
