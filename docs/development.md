@@ -1,183 +1,96 @@
 # Development Guide
 
+Read [PLAN.md](PLAN.md) first: it explains what is being built, in what order, and the rules every change follows. This guide covers the mechanics.
+
 ## Prerequisites
 
-- Node.js 18 or higher
-- npm or yarn
-- PostgreSQL (optional, SQLite for development)
+- Node.js 22.12 or newer (CI uses 24)
 - Git
 
-## Getting Started
+No database, no services, no environment variables.
 
-### 1. Clone Repository
+## Setup
+
 ```bash
-git clone <repository-url>
-cd Project-Eloquent
-```
-
-### 2. Install Dependencies
-
-#### Frontend
-```bash
-cd frontend
+git clone https://github.com/lpgeach/project-eloquent.git
+cd project-eloquent
 npm install
-```
-
-#### Backend
-```bash
-cd backend
-npm install
-```
-
-### 3. Environment Setup
-
-Create `.env` file in backend directory:
-```env
-PORT=3001
-DATABASE_URL=postgresql://user:password@localhost:5432/project_eloquent
-JWT_SECRET=your-secret-key
-```
-
-### 4. Start Development
-
-#### Frontend (Terminal 1)
-```bash
-cd frontend
 npm run dev
 ```
 
-#### Backend (Terminal 2)
+`npm install` at the root installs every workspace. Add a dependency to a specific workspace with `npm install -D <pkg> -w @eloquent/<name>`.
+
+## Everyday commands
+
 ```bash
-cd backend
-npm run dev
+npm run dev          # app with hot reload (renderer) and restart-on-change (main)
+npm run typecheck
+npm run lint
+npm test             # unit tests
+npm run e2e          # builds, then drives the real Electron app
+npm run format
 ```
 
-## Project Structure
+Run all four checks (typecheck, lint, test, e2e) before calling a work package done. CI runs them on Linux, macOS and Windows.
 
-### Frontend (`/frontend`)
-- `src/` - React source code
-  - `components/` - Reusable UI components
-  - `pages/` - Route components
-  - `hooks/` - Custom React hooks
-  - `utils/` - Utility functions
-  - `types/` - TypeScript type definitions
-  - `services/` - API service functions
+## How the app is put together
 
-### Backend (`/backend`)
-- `src/` - Node.js source code
-  - `routes/` - API route handlers
-  - `controllers/` - Business logic
-  - `models/` - Database models
-  - `middleware/` - Custom middleware
-  - `utils/` - Utility functions
+Three processes, three build targets (configured in `apps/desktop/electron.vite.config.ts`):
 
-### Shared (`/shared`)
-- `types.ts` - TypeScript interfaces
-- `scorm-manifest.ts` - SCORM templates
-- `xapi-statements.ts` - xAPI templates
+| Part           | Runs in              | Can use                             | Notes                                              |
+| -------------- | -------------------- | ----------------------------------- | -------------------------------------------------- |
+| `src/main`     | Node (Electron main) | Node, Electron                      | Owns windows, menus, disk and OS access            |
+| `src/preload`  | Sandboxed preload    | `contextBridge`, `ipcRenderer` only | Built as one CommonJS file — a sandbox requirement |
+| `src/renderer` | Chromium, sandboxed  | Browser APIs, React                 | No `require`, no `process`, no Node                |
 
-## Development Workflow
+The renderer talks to main only through `window.eloquent`.
 
-### 1. Create Feature Branch
-```bash
-git checkout -b feature/feature-name
-```
+### Adding an IPC call
 
-### 2. Make Changes
-- Write code following TypeScript best practices
-- Add tests for new functionality
-- Update documentation as needed
+1. In `apps/desktop/src/shared/ipc.ts`: add the channel to `ipcChannels` with a Zod schema for its arguments, add its result type to `IpcResults`, and add the method to `EloquentApi`.
+2. In `src/main/ipc.ts`: add the handler. The compiler errors until you do. Arguments are validated against the schema before your handler runs.
+3. In `src/preload/index.ts`: expose the method.
+4. Cover it with an e2e test.
 
-### 3. Commit Changes
-```bash
-git add .
-git commit -m "feat: add new feature"
-```
+### Dependencies are bundled
 
-### 4. Push and Create PR
-```bash
-git push origin feature/feature-name
-```
+Everything except Electron and Node built-ins is bundled into the build output, so the packaged app ships no `node_modules`. Keep all dependencies in `devDependencies`. Avoid native Node modules; they complicate packaging on three platforms.
+
+## Packages
+
+`packages/*` are consumed as TypeScript source (each `package.json` exports `./src/index.ts`); there is no per-package build step.
+
+Dependency direction is `model ← engine ← render ← player ← publish ← apps/desktop`, and `model` and `engine` must not import React, Node or Electron. Two things enforce this:
+
+- ESLint `no-restricted-imports` rules generated in `eslint.config.js`
+- `model`, `engine` and `publish` compile without DOM types, so using `document` there is a type error
 
 ## Testing
 
-### Frontend Tests
+| Kind       | Where                                                    | Tool                        |
+| ---------- | -------------------------------------------------------- | --------------------------- |
+| Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                      |
+| End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron |
+
+E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. To run the same tests against a packaged build:
+
 ```bash
-cd frontend
-npm test
+npm run package
+ELOQUENT_E2E_EXECUTABLE=apps/desktop/release/linux-unpacked/eloquent npx playwright test
 ```
 
-### Backend Tests
+## Packaging
+
 ```bash
-cd backend
-npm test
+npm run package      # installers for the OS you are on → apps/desktop/release
 ```
 
-## Building for Production
+Linux produces an AppImage and a deb, macOS a dmg, Windows an NSIS installer. Builds are unsigned for now. macOS and Windows installers are built by CI on their own runners.
 
-### Frontend
-```bash
-cd frontend
-npm run build
-```
+## Workflow
 
-### Backend
-```bash
-cd backend
-npm run build
-```
-
-## SCORM/xAPI Development
-
-### SCORM Package Generation
-- Use templates in `shared/scorm-manifest.ts`
-- Implement SCORM API in frontend
-- Test with SCORM Cloud or similar LMS
-
-### xAPI Implementation
-- Use templates in `shared/xapi-statements.ts`
-- Implement xAPI statement builder
-- Test with Activity Profile API
-
-## Code Quality
-
-### Linting
-```bash
-# Frontend
-cd frontend
-npm run lint
-
-# Backend
-cd backend
-npm run lint
-```
-
-### Type Checking
-```bash
-# Frontend
-cd frontend
-npx tsc --noEmit
-
-# Backend
-cd backend
-npx tsc --noEmit
-```
-
-## Deployment
-
-### Frontend
-- Build static files
-- Deploy to Vercel, Netlify, or similar
-
-### Backend
-- Build TypeScript
-- Deploy to Railway, Render, or similar
-- Set environment variables
-
-## Resources
-
-- [React Documentation](https://react.dev/)
-- [TypeScript Documentation](https://www.typescriptlang.org/docs/)
-- [Node.js Documentation](https://nodejs.org/en/docs/)
-- [SCORM Specification](https://scorm.com/scorm-explained/)
-- [xAPI Specification](https://adlnet.gov/projects/xapi/)
+- One work package per branch: `wp/<id>-<slug>`.
+- Tick the package's box in `docs/PLAN.md` when its "Done when" checks pass.
+- Record anything surprising in `skills/project-specific.md`.
+- Write a session log in `logs/YYYY-MM-DD-session-N.md`.
+- A decision the plan does not cover goes in `docs/adr/NNNN-title.md`.

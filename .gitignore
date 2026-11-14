@@ -38,3 +38,10 @@ coverage/
 # Miscellaneous
 *.log
 *.tmp
+# Electron build and packaging output
+out/
+release/
+
+# Playwright
+test-results/
+playwright-report/
