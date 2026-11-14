@@ -8,6 +8,8 @@ files:
   - package.json
 linux:
   executableName: eloquent
+  # Required by the deb target. Placeholder: replace with a real contact before any public release.
+  maintainer: Eloquent contributors <maintainers@eloquent.invalid>
   category: Education
   target:
     - AppImage
