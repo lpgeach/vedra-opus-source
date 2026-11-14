@@ -38,7 +38,8 @@ test('renderer is sandboxed from Node', async () => {
 });
 
 test('restores window size after restart', async () => {
-  const wanted = [1111, 777];
+  // Small enough to fit a 1024×768 CI display; the OS clamps new windows to the screen.
+  const wanted = [1000, 650];
 
   const first = await launchApp();
   const applied = await first.app.evaluate(async ({ BrowserWindow }, [width, height]) => {

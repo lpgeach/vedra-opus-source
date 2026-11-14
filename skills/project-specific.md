@@ -36,7 +36,11 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: On tiling compositors (Luke's machine runs Hyprland), the window manager ignores `setSize`, so exact-size assertions are meaningless and racy.
 **Solution**: The e2e test detects this and skips the exact round-trip check. It runs for real in CI. Apply the same pattern to any future test that depends on window geometry.
 
-### 7. npm install-script warnings
+### 7. CI displays are small
+**Issue**: The Windows CI runner's screen is 1024×768. A window created larger than the screen is clamped, so a test that saved 1111×777 got 1024×720 back on relaunch.
+**Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600).
+
+### 8. npm install-script warnings
 **Issue**: npm 11 reports `electron-winstaller` has an install script not covered by `allowScripts`.
 **Status**: Harmless on Linux/macOS. If Windows packaging fails in CI on a missing 7z binary, approve it with `npm install-scripts approve electron-winstaller`.
 

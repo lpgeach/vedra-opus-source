@@ -265,13 +265,9 @@ A state renders as `normal` plus that state's overrides. A `change state` action
 
 ## 6. How agents work on this plan
 
-1. Read `docs/PLAN.md` (this file) and `skills/project-specific.md`.
-2. In section 8, find the first work package whose box is unchecked and whose dependencies are all checked. Phases are ordered; inside a phase, packages can run in parallel unless a dependency says otherwise.
-3. Work on a branch named `wp/<id>-<slug>` (for example `wp/p2.2-stage-selection`). One work package per branch.
-4. Write the tests named in "Done when" first where practical. All of `npm run typecheck`, `npm run lint`, `npm test` and the relevant `npm run e2e` must pass.
-5. If a package needs a decision this plan does not make, choose the simplest option consistent with section 1, record it as a short ADR in `docs/adr/NNNN-title.md`, and continue. If the decision would change the saved file format, the trigger semantics in section 5, or the package boundaries in section 3, stop and ask Luke.
-6. When done: tick the box here, add anything a later agent would trip over to `skills/project-specific.md`, and write the session log in `logs/`.
-7. Do not start a later phase's features early. Stubs and extension points are fine; half-built features are not.
+The working rules, session checklist and definition of done are in [`AGENTS.md`](../AGENTS.md) at the repo root. In short: take the first unticked work package in section 8 whose dependencies are ticked, check `docs/briefs/` for a brief with its id, work on a `wp/<id>-<slug>` branch, prove the "Done when" line with tests, and get CI green on all three operating systems before ticking the box.
+
+If a package needs a decision this plan does not make, choose the simplest option consistent with section 1, record it as a short ADR in `docs/adr/NNNN-title.md`, and continue. If the decision would change the saved file format in a way a migration cannot cover, the runtime rules in section 5, or the package boundaries in section 3, stop and ask Luke.
 
 ---
 

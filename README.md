@@ -53,6 +53,7 @@ Packages depend on each other in one direction only: `model ← engine ← rende
 
 ## Documentation
 
+- [AGENTS.md](AGENTS.md) — start here if you are an AI agent picking up work
 - [docs/PLAN.md](docs/PLAN.md) — architecture, runtime rules, and the ordered list of work packages
 - [docs/development.md](docs/development.md) — day-to-day development guide
 - [skills/project-specific.md](skills/project-specific.md) — known issues and conventions

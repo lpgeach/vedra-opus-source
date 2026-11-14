@@ -1,115 +1,21 @@
-# Git Workflow Skill
+# Git Workflow
 
-## Overview
-This skill covers Git version control best practices and workflows.
+## Branches
+- `master` is the main branch. Keep it green.
+- Each work package from `docs/PLAN.md` gets its own branch: `wp/<id>-<slug>`, for example `wp/p1.2-commands`.
+- Branch from `master`. If the previous package is not merged yet and you depend on it, branch from its `wp/` branch and say so in the session log.
 
-## Git Setup
-```bash
-# Configure Git
-git config --global user.name "Your Name"
-git config --global user.email "your.email@example.com"
+## Commits
+- One logical change per commit, with a message that says what changed and why.
+- Imperative subject line under ~70 characters, blank line, then detail if needed.
+- Never commit `node_modules/`, `out/`, `release/`, `test-results/` or `playwright-report/` (all ignored).
+- Do not rewrite history on branches that are pushed.
 
-# Initialize repository
-git init
+## CI
+- CI runs on every push to `master` and to `wp/**` branches, and on pull requests.
+- Check it: `gh run list --branch <branch>`; read a failure: `gh run view <id> --log-failed`.
+- A work package is not done until CI is green on Linux, macOS and Windows.
 
-# Add remote
-git remote add origin https://github.com/username/repo.git
-```
-
-## Branching Strategy
-
-### Git Flow
-- `main` - Production code
-- `develop` - Development integration
-- `feature/*` - New features
-- `release/*` - Release preparation
-- `hotfix/*` - Production fixes
-
-### GitHub Flow
-- `main` - Production code
-- `feature/*` - New features (short-lived branches)
-
-## Commit Convention
-
-### Conventional Commits
-```
-<type>[optional scope]: <description>
-
-[optional body]
-
-[optional footer(s)]
-```
-
-### Types
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation changes
-- `style`: Code style changes
-- `refactor`: Code refactoring
-- `test`: Adding tests
-- `chore`: Maintenance tasks
-
-## Common Commands
-
-### Basic Workflow
-```bash
-# Create feature branch
-git checkout -b feature/new-feature
-
-# Stage changes
-git add .
-
-# Commit changes
-git commit -m "feat: add new feature"
-
-# Push to remote
-git push origin feature/new-feature
-
-# Create pull request
-# (via GitHub/GitLab interface)
-```
-
-### Useful Commands
-```bash
-# View status
-git status
-
-# View history
-git log --oneline --graph
-
-# Stash changes
-git stash
-git stash pop
-
-# Reset changes
-git reset --soft HEAD~1  # Undo last commit, keep changes
-git reset --hard HEAD~1  # Undo last commit, discard changes
-```
-
-## Best Practices
-1. **Commit Often**: Small, focused commits
-2. **Write Good Commit Messages**: Follow conventional commits
-3. **Use Branches**: Keep main branch clean
-4. **Review Code**: Use pull requests
-5. **Test Before Merge**: Ensure CI passes
-6. **Keep History Clean**: Squash meaningless commits
-
-## Git Hooks
-```bash
-# Pre-commit hook
-#!/bin/sh
-npm run lint
-npm test
-
-# Commit message hook
-#!/bin/sh
-npx commitlint --edit $1
-```
-
-## Tools
-- **GitHub/GitLab**: Remote repositories
-- **VS Code Git**: Built-in Git integration
-- **GitKraken**: GUI client
-- **Husky**: Git hooks
-- **Commitlint**: Commit message validation
-- **Standard Version**: Automated versioning
+## Merging
+- Open a pull request from the `wp/` branch into `master`. Luke merges.
+- Do not push directly to `master`.

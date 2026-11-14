@@ -1,0 +1,60 @@
+# Agent Guide — Project Eloquent
+
+Eloquent is an Electron desktop eLearning authoring tool (Linux, macOS, Windows) being built to match Articulate Storyline's capabilities. You are picking up work part-way through. This file tells you how to get oriented and what the rules are.
+
+## Start of every session
+
+1. Read `skills/project-specific.md` — current state and known pitfalls. Short; read all of it.
+2. Open `docs/PLAN.md` section 8 and find the first work package with an unticked box whose dependencies are ticked. That is your task. Read sections 1, 3, 4 and 5 of the plan the first time you work here.
+3. Check `docs/briefs/` for a brief named after your work package (for example `P1.2-commands-and-undo.md`). If one exists, follow it; it resolves design questions the plan leaves open.
+4. Read the most recent file in `logs/` for what the last session did and left unfinished.
+5. Run the checks before changing anything, so you know the starting point is green:
+
+```bash
+npm install
+npm run typecheck && npm run lint && npm test
+env -u ELECTRON_RUN_AS_NODE npm run e2e
+```
+
+## Rules
+
+- **One work package per branch**, named `wp/<id>-<slug>` (e.g. `wp/p1.2-commands`), branched from `master` once the previous package is merged, or from the previous `wp/` branch if it is not.
+- **Do only your work package.** Do not start later packages or add features the package does not ask for. Extension points are fine; half-built features are not.
+- **Tests are part of the package.** Each package's "Done when" line in the plan names what must be proven. Write those tests.
+- **Never weaken a check to make it pass.** Do not delete or skip a failing test, loosen a lint rule, add `any`, or add `// @ts-ignore` to get green. Fix the cause. If a test is wrong, say why in the session log.
+- **Package boundaries are fixed:** `model ← engine ← render ← player ← publish ← apps/desktop`. `model` and `engine` must not import React, Node, Electron or DOM APIs. Lint and the TypeScript configs enforce this; do not work around them.
+- **The renderer has no Node access.** Anything touching disk or the OS goes through the IPC contract in `apps/desktop/src/shared/ipc.ts` (see `docs/development.md`, "Adding an IPC call").
+- **Changing the saved project format** (`packages/model/src/schema.ts`) requires a version bump, a migration and a legacy fixture. See `skills/model-package.md`.
+- **Check installed versions before writing config or using an API.** This repo uses recent major versions (Vite 8, ESLint 10, Zod 4, React 19, electron-vite 6) that differ from older documentation. Read the package's own types in `node_modules` when unsure.
+- **Stop and ask Luke** before: changing the trigger/runtime rules in plan section 5, changing package boundaries, adding a native Node module, bundling third-party binaries, or anything that sends data off the machine.
+- **Do not copy from Articulate.** No names, icons, artwork, templates, or help text, and no reading or writing the `.story` format. We match capabilities, with our own design.
+
+## Definition of done
+
+A work package is done when all of these are true:
+
+- [ ] Every check in its "Done when" line is covered by a test that passes.
+- [ ] `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` and `npm run e2e` pass locally.
+- [ ] CI is green on Linux, macOS and Windows for the branch (`gh run list --branch <branch>`).
+- [ ] Its box is ticked in `docs/PLAN.md`.
+- [ ] `skills/project-specific.md` is updated: the "Current State" section, plus any new pitfall you hit.
+- [ ] A session log exists at `logs/YYYY-MM-DD-session-N.md` saying what was done, what was verified and how, what was **not** verified, and what is next.
+
+If you cannot finish, leave the box unticked and write exactly where you stopped in the session log.
+
+## Reporting honestly
+
+Say what you ran and what happened. "Tests pass" means you ran them and saw them pass in this session. If something is untested, unverified on another OS, or skipped, say so plainly in the log and in your final message.
+
+## Where things are
+
+| Need                                         | Look in                            |
+| -------------------------------------------- | ---------------------------------- |
+| What to build, in what order, and why        | `docs/PLAN.md`                     |
+| Design details for the next packages         | `docs/briefs/`                     |
+| Setup, commands, how the app is put together | `docs/development.md`, `README.md` |
+| Pitfalls and current state                   | `skills/project-specific.md`       |
+| How the project model package works          | `skills/model-package.md`          |
+| Branching and commits                        | `skills/git-workflow.md`           |
+| SCORM / xAPI background (Phase 5)            | `skills/scorm-xapi.md`             |
+| History of past sessions                     | `logs/`                            |
