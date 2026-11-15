@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) and P2.3 (object renderers) done. **P2.2 (stage) is part-done** on branch `wp/p2.2-stage`, and **CI is red on macOS there with an unverified fix as the last commit — read the latest log first**: objects can be inserted, selected, moved, resized, rotated, nudged and deleted, with zoom and pan. Still to do in P2.2: grouping in the app, lock, z-order, align, snapping, rulers, grid, guides, clipboard, context menu. `logs/2026-11-15-session-8.md` and `docs/briefs/P2.2-stage.md` ("Remaining work") say exactly what is left.
-- **Unmerged work**: pull requests #1–#5 are stacked and waiting for Luke; `master` has none of it. Branch new work from the latest `wp/` branch.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. CI was green on all three systems up to the last step-3 commit (`427e659`); the cross-instance clipboard e2e only runs where there is a real display, so confirm it in CI.
+- **Unmerged work**: pull requests #1–#5 are stacked and waiting for Luke; the P2.2 branch is next in the stack. `master` has none of it. Branch new work from the latest `wp/` branch.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -105,7 +105,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 23. Edit-menu roles only act on text fields
 **Issue**: Electron's built-in `undo`, `redo`, `delete` and `selectAll` menu roles undo typing in a text field. They do nothing for the document, and their accelerators swallow Ctrl+Z before the page sees it.
-**Solution**: Those items are ordinary menu commands sent to the renderer (`menu.ts`), and `App.tsx` decides: in a text field it calls the browser's own editing command, otherwise the stage action. Cut, Copy and Paste still use roles and need the same treatment in P2.2 step 3.
+**Solution**: Those items are ordinary menu commands sent to the renderer (`menu.ts`), and `App.tsx` decides: in a text field it calls the browser's own editing command, otherwise the stage action. Cut, Copy, Paste and Duplicate are done the same way. The page cannot run the clipboard's own paste command, so a paste inside a field reads the text through IPC and calls `document.execCommand('insertText')`.
 
 ### 24. Keys the author holds must be watched on the window
 **Issue**: Space+drag to pan only worked while the stage had keyboard focus. After clicking a ribbon button, Space went to that button instead (and pressed it).
@@ -127,11 +127,23 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 29. One wheel turn is many events on macOS
 **Issue**: Ctrl+wheel zoom keeps the stage point under the pointer in place. On macOS CI the point crept by just over a pixel: one wheel turn arrives as a burst of events, and re-reading the point from whole-pixel scroll positions for each event let rounding errors add up.
-**Solution (not yet verified — see `logs/2026-11-15-session-8.md`)**: `onWheel` in `Stage.tsx` keeps the first event's stage point for as long as the pointer has not moved, the zoom is the one last asked for, and nothing else has scrolled the stage. A time limit was tried first and failed when events arrived slowly. Also: wheel events report the pointer in whole pixels, so a test must park the pointer on a whole pixel.
+**Solution (verified on Linux and in CI)**: `onWheel` in `Stage.tsx` keeps the first event's stage point for as long as the pointer has not moved, the zoom is the one last asked for, and nothing else has scrolled the stage. A time limit was tried first and failed when events arrived slowly. Also: wheel events report the pointer in whole pixels, so a test must park the pointer on a whole pixel.
 
 ### 30. `npx playwright test` does not rebuild
 **Issue**: Running one e2e test with `npx playwright test …` after changing app code tests the previous build in `apps/desktop/out`.
 **Solution**: `npm run build` first, or use `npm run e2e`, which builds.
+
+### 31. Hidden windows have no shared system clipboard
+**Issue**: Locally `e2e/launch.ts` passes `--ozone-platform=headless`, so two app instances have no shared X/Wayland clipboard: copying in one and pasting in the other cannot work. The Linux CI job runs under xvfb and macOS/Windows have a real session, so the test does run there.
+**Solution**: The cross-instance clipboard e2e skips when `windowsHidden` is true (`e2e/stage.spec.ts`). Do not "fix" it by making the test visible locally; confirm it in CI. Use `ELOQUENT_E2E_SHOW=1` only if Luke agrees to windows.
+
+### 32. Clicking an already-selected object keeps the whole selection
+**Issue**: In a multi-selection, clicking one of the selected objects does not narrow the selection — that would break dragging several objects together. An e2e test that wants to act on just one must first click empty stage.
+**Solution**: Click an empty part of the stage (or press Escape) before clicking the single object. The context-menu tests do this explicitly.
+
+### 33. Rulers shrink the stage viewport and change Fit zoom
+**Issue**: Turning rulers on takes 20 px from the top and left of the viewport, so Fit chooses a smaller zoom. Screen coordinates read before the toggle no longer match object frames afterwards.
+**Solution**: Re-read the canvas's `data-zoom` (via `onScreen`) after toggling rulers or changing the view, and use `toHaveCount` for SVG `<line>` elements, which Playwright does not treat as visible.
 
 ## Ways of Working
 
@@ -173,7 +185,8 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ## Evolution Log
 
 ### 2026-11-15 - Phase 1 and the editor shell
-- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3), the first third of the stage (P2.2).
+- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3).
+- Stage (P2.2) finished: direct manipulation, snapping, rulers/grid/guides, arrange commands, clipboard across slides and app instances, and the stage context menu.
 
 ### 2026-11-14 - Desktop pivot and Phase 0
 - Wrote `docs/PLAN.md`.
