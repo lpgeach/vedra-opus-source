@@ -527,49 +527,59 @@ test('guides come from the rulers, move, snap and are dragged back to delete', a
     await expect(page.getByTestId('ruler-left')).toBeVisible();
     const area = (await page.getByTestId('stage').boundingBox())!;
 
-    // Drag a vertical guide out of the left ruler to stage x = 400.
+    // Drag a vertical guide out of the left ruler to stage x = 400. A guide
+    // is rounded to whole stage units and the screen mapping is only exact to
+    // a fraction of a pixel, so allow one unit either way.
     const onStage = await onScreen(page, { x: 400, y: 300 });
     await page.mouse.move(area.x + 10, area.y + area.height / 2);
     await page.mouse.down();
-    await page.mouse.move((area.x + 10 + onStage.x) / 2, area.y + area.height / 2);
-    await page.mouse.move(onStage.x, onStage.y);
+    await page.mouse.move((area.x + 10 + onStage.x) / 2, area.y + area.height / 2, { steps: 4 });
+    await page.mouse.move(onStage.x, onStage.y, { steps: 4 });
     await page.mouse.up();
-    await expect(page.locator('[data-guide-x="400"]')).toHaveCount(1);
+    const vertical = page.locator('.guide-vertical');
+    await expect(vertical).toHaveCount(1);
+    const guideX = Number(await vertical.getAttribute('data-guide-x'));
+    expect(Math.abs(guideX - 400)).toBeLessThanOrEqual(1);
 
     // A horizontal guide from the top ruler, at stage y = 200.
     const across = await onScreen(page, { x: 300, y: 200 });
     await page.mouse.move(area.x + area.width / 2, area.y + 10);
     await page.mouse.down();
-    await page.mouse.move(area.x + area.width / 2, (area.y + 10 + across.y) / 2);
-    await page.mouse.move(across.x, across.y);
+    await page.mouse.move(area.x + area.width / 2, (area.y + 10 + across.y) / 2, { steps: 4 });
+    await page.mouse.move(across.x, across.y, { steps: 4 });
     await page.mouse.up();
-    await expect(page.locator('[data-guide-y="200"]')).toHaveCount(1);
+    const horizontal = page.locator('.guide-horizontal');
+    await expect(horizontal).toHaveCount(1);
+    const guideY = Number(await horizontal.getAttribute('data-guide-y'));
+    expect(Math.abs(guideY - 200)).toBeLessThanOrEqual(1);
 
     // A rectangle dragged near the vertical guide snaps its left edge onto it.
     const from = await onScreen(page, { x: 640, y: 360 });
-    const near = await onScreen(page, { x: 510, y: 300 });
+    const near = await onScreen(page, { x: guideX + 110, y: 300 });
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(near.x, near.y);
     await page.mouse.up();
-    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 400, y: 240 });
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: guideX, y: 240 });
     await undo(page);
 
     // The guide itself moves, then goes away when dragged back onto the ruler.
-    const guideAt = await onScreen(page, { x: 400, y: 500 });
-    const guideTo = await onScreen(page, { x: 600, y: 500 });
+    const guideAt = await onScreen(page, { x: guideX, y: 500 });
+    const guideTo = await onScreen(page, { x: guideX + 200, y: 500 });
     await page.mouse.move(guideAt.x, guideAt.y);
     await page.mouse.down();
-    await page.mouse.move(guideTo.x, guideTo.y);
+    await page.mouse.move(guideTo.x, guideTo.y, { steps: 4 });
     await page.mouse.up();
-    await expect(page.locator('[data-guide-x="600"]')).toHaveCount(1);
+    await expect(vertical).toHaveCount(1);
+    const movedX = Number(await vertical.getAttribute('data-guide-x'));
+    expect(Math.abs(movedX - (guideX + 200))).toBeLessThanOrEqual(1);
 
-    const moved = await onScreen(page, { x: 600, y: 500 });
+    const moved = await onScreen(page, { x: movedX, y: 500 });
     await page.mouse.move(moved.x, moved.y);
     await page.mouse.down();
-    await page.mouse.move(area.x + 10, moved.y);
+    await page.mouse.move(area.x + 10, moved.y, { steps: 4 });
     await page.mouse.up();
-    await expect(page.locator('.guide-vertical')).toHaveCount(0);
+    await expect(vertical).toHaveCount(0);
   } finally {
     await app.close();
   }

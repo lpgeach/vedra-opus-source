@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. CI was green on all three systems up to the last step-3 commit (`427e659`); the cross-instance clipboard e2e only runs where there is a real display, so confirm it in CI.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. The first post-finish CI run passed all jobs, with one flaky macOS retry in the guides test that was fixed in the test (not the app); confirm the run after that fix has no flakes. The cross-instance clipboard e2e only runs where there is a real display.
 - **Unmerged work**: pull requests #1–#5 are stacked and waiting for Luke; the P2.2 branch is next in the stack. `master` has none of it. Branch new work from the latest `wp/` branch.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -144,6 +144,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 33. Rulers shrink the stage viewport and change Fit zoom
 **Issue**: Turning rulers on takes 20 px from the top and left of the viewport, so Fit chooses a smaller zoom. Screen coordinates read before the toggle no longer match object frames afterwards.
 **Solution**: Re-read the canvas's `data-zoom` (via `onScreen`) after toggling rulers or changing the view, and use `toHaveCount` for SVG `<line>` elements, which Playwright does not treat as visible.
+
+### 34. A guide lands within a unit, not on an exact one
+**Issue**: The guides e2e failed once on macOS (then passed on Playwright's CI retry) looking for `[data-guide-x="400"]`. A guide is rounded to whole stage units and the screen-to-stage mapping is only exact to a fraction of a pixel, so the attribute can legitimately be 399 or 401; a busy runner can also coalesce a drag's moves.
+**Solution**: Read the guide's `data-guide-x` / `data-guide-y` and allow one unit either way, then use the read value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
 
 ## Ways of Working
 
