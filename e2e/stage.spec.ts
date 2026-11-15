@@ -411,20 +411,41 @@ test('zoom changes the size on screen but not the document; Ctrl+wheel zooms abo
     await page.getByRole('button', { name: 'Fit' }).click();
     expect((await canvas(page).boundingBox())!.width).toBeCloseTo(fitWidth, 0);
 
-    // Zoom in with the wheel over a stage point: that point stays under the pointer.
-    const target = { x: 700, y: 400 };
-    const before = await onScreen(page, target);
-    await page.mouse.move(before.x, before.y);
+    // Zoom in with the wheel: whatever stage point is under the pointer stays under it.
+    // Wheel events report the pointer in whole pixels, so park it on a whole
+    // pixel and work out which stage point that is, rather than the reverse.
+    const near = await onScreen(page, { x: 700, y: 400 });
+    const pointer = { x: Math.round(near.x), y: Math.round(near.y) };
+    const fitBounds = (await canvas(page).boundingBox())!;
+    const fitZoom = Number(await canvas(page).getAttribute('data-zoom'));
+    const target = {
+      x: (pointer.x - fitBounds.x) / fitZoom,
+      y: (pointer.y - fitBounds.y) / fitZoom,
+    };
+    await page.mouse.move(pointer.x, pointer.y);
     await page.keyboard.down('Control');
-    // Several events in quick succession, as a real wheel or trackpad sends
-    // them: the point must not creep as they add up.
-    for (let turn = 0; turn < 5; turn++) await page.mouse.wheel(0, -80);
+    // Many events in quick succession, as a real wheel or trackpad sends them:
+    // the point must not creep as they add up. Far enough that the stage
+    // overflows its area both ways, since a stage smaller than its area is
+    // centred and cannot follow the pointer.
+    for (let turn = 0; turn < 10; turn++) {
+      await page.mouse.wheel(0, -80);
+      // A slow machine can leave long gaps between events; the gesture is
+      // still one gesture for as long as the pointer stays put.
+      if (turn === 0 || turn === 4) await page.waitForTimeout(400);
+    }
     await page.keyboard.up('Control');
-    await expect(level).not.toHaveText(`${Math.round((fitWidth / 1280) * 100)}%`);
+    await expect(level).not.toHaveText(`${Math.round(fitZoom * 100)}%`);
+    const overflow = await page.getByTestId('stage-viewport').evaluate((element) => ({
+      x: element.scrollWidth - element.clientWidth,
+      y: element.scrollHeight - element.clientHeight,
+    }));
+    expect(overflow.x).toBeGreaterThan(0);
+    expect(overflow.y).toBeGreaterThan(0);
     const after = await onScreen(page, target);
     // Scroll positions are whole pixels, so "the same place" is to within one.
-    expect(Math.abs(after.x - before.x)).toBeLessThan(1);
-    expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+    expect(Math.abs(after.x - pointer.x)).toBeLessThan(1);
+    expect(Math.abs(after.y - pointer.y)).toBeLessThan(1);
     expect((await canvas(page).boundingBox())!.width).toBeGreaterThan(fitWidth * 1.5);
 
     // Zoomed in, the stage scrolls; Space+drag pans it.

@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) and P2.3 (object renderers) done. **P2.2 (stage) is part-done** on branch `wp/p2.2-stage`: objects can be inserted, selected, moved, resized, rotated, nudged and deleted, with zoom and pan. Still to do in P2.2: grouping in the app, lock, z-order, align, snapping, rulers, grid, guides, clipboard, context menu. `logs/2026-11-15-session-8.md` and `docs/briefs/P2.2-stage.md` ("Remaining work") say exactly what is left.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) and P2.3 (object renderers) done. **P2.2 (stage) is part-done** on branch `wp/p2.2-stage`, and **CI is red on macOS there with an unverified fix as the last commit — read the latest log first**: objects can be inserted, selected, moved, resized, rotated, nudged and deleted, with zoom and pan. Still to do in P2.2: grouping in the app, lock, z-order, align, snapping, rulers, grid, guides, clipboard, context menu. `logs/2026-11-15-session-8.md` and `docs/briefs/P2.2-stage.md` ("Remaining work") say exactly what is left.
 - **Unmerged work**: pull requests #1–#5 are stacked and waiting for Luke; `master` has none of it. Branch new work from the latest `wp/` branch.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -127,7 +127,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 29. One wheel turn is many events on macOS
 **Issue**: Ctrl+wheel zoom keeps the stage point under the pointer in place. On macOS CI the point crept by just over a pixel: one wheel turn arrives as a burst of events, and re-reading the point from whole-pixel scroll positions for each event let rounding errors add up.
-**Solution**: `onWheel` in `Stage.tsx` keeps the first event's stage point for the rest of a burst at the same pointer position. The e2e test now sends five wheel events, which reproduces the creep on Linux without the fix.
+**Solution (not yet verified — see `logs/2026-11-15-session-8.md`)**: `onWheel` in `Stage.tsx` keeps the first event's stage point for as long as the pointer has not moved, the zoom is the one last asked for, and nothing else has scrolled the stage. A time limit was tried first and failed when events arrived slowly. Also: wheel events report the pointer in whole pixels, so a test must park the pointer on a whole pixel.
 
 ### 30. `npx playwright test` does not rebuild
 **Issue**: Running one e2e test with `npx playwright test …` after changing app code tests the previous build in `apps/desktop/out`.

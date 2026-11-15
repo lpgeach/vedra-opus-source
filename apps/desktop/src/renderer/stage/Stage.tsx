@@ -2,7 +2,15 @@ import type { Frame, SceneObject } from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { assetUrl, editor, selectedObjects, useEditor, ZOOM_MAX, ZOOM_MIN } from '../project-store';
+import {
+  assetUrl,
+  editor,
+  getEditorState,
+  selectedObjects,
+  useEditor,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { stage as actions } from './actions';
 import {
@@ -82,10 +90,11 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const wheelBurst = useRef<{
     clientX: number;
     clientY: number;
-    time: number;
     zoom: number;
     stage: Point;
   } | null>(null);
+  /** Where the zoom code last put the scroll position, to tell its scrolling from the author's. */
+  const placedScroll = useRef<{ left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
     const element = viewportRef.current!;
@@ -128,6 +137,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     zoomAnchor.current = null;
     element.scrollLeft = offset.x + anchor.stage.x * zoom - anchor.screen.x;
     element.scrollTop = offset.y + anchor.stage.y * zoom - anchor.screen.y;
+    placedScroll.current = { left: element.scrollLeft, top: element.scrollTop };
   }, [zoom, offset.x, offset.y]);
 
   const context = useMemo(
@@ -196,25 +206,26 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const onWheel = useEffectEvent((event: WheelEvent) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
-    // One turn of the wheel can arrive as a burst of events (always, on
-    // macOS). Scroll positions are whole pixels, so re-reading the stage point
-    // under the pointer for each event lets a rounding error creep in and the
-    // stage drifts. Within a burst at one pointer position, keep the first
-    // event's stage point, and build on the zoom last asked for, which React
-    // may not have drawn yet.
+    // One turn of the wheel arrives as several events (always, on macOS).
+    // Scroll positions are whole pixels, and a stage smaller than its area is
+    // centred and cannot follow the pointer, so re-reading the stage point
+    // under the pointer for each event lets errors build up and the stage
+    // drifts. While the gesture continues, keep the first event's stage point
+    // and build on the zoom last asked for (React may not have drawn it yet).
+    // It continues for as long as the pointer has not moved, the zoom is still
+    // the one this asked for, and nothing else has scrolled the stage.
     const last = wheelBurst.current;
     const continuing =
       last !== null &&
       last.clientX === event.clientX &&
       last.clientY === event.clientY &&
-      event.timeStamp - last.time < 250;
+      getEditorState().zoom === last.zoom;
     const from = continuing ? last.zoom : zoom;
     const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, from * Math.exp(-event.deltaY * 0.0015)));
     const stagePoint = zoomTo(next, event, continuing ? last.stage : undefined);
     wheelBurst.current = {
       clientX: event.clientX,
       clientY: event.clientY,
-      time: event.timeStamp,
       zoom: next,
       stage: stagePoint,
     };
@@ -485,6 +496,13 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         onPointerUp={onPointerUp}
         onPointerCancel={() => endDrag(true)}
         onKeyDown={onKeyDown}
+        onScroll={(event) => {
+          // Scrolling or panning by the author moves the stage under the
+          // pointer, so a wheel zoom after it must take a fresh anchor.
+          const { scrollLeft, scrollTop } = event.currentTarget;
+          const placed = placedScroll.current;
+          if (placed?.left !== scrollLeft || placed.top !== scrollTop) wheelBurst.current = null;
+        }}
         onPointerEnter={() => {
           hovering.current = true;
         }}
