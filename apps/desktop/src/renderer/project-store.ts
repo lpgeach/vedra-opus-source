@@ -13,9 +13,9 @@ import {
   findSlide,
   serializeProject,
 } from '@eloquent/model';
-import type { History, Project, Scene, Slide } from '@eloquent/model';
+import type { History, Project, Scene, SceneObject, Slide } from '@eloquent/model';
 import { useSyncExternalStore } from 'react';
-import type { OpenResult, SessionInfo } from '../shared/ipc';
+import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
 import { ui } from './ui-store';
 
 export interface OpenProject {
@@ -26,6 +26,11 @@ export interface OpenProject {
 
 export type EditorView = 'slide' | 'overview';
 
+/** How large the stage is drawn: to fit its area, or a fixed scale (1 = 100%). */
+export type Zoom = 'fit' | number;
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 8;
+
 export interface EditorState {
   open: OpenProject | null;
   view: EditorView;
@@ -34,13 +39,27 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  /**
+   * Ids of the selected top-level objects on the current slide. Like the slide
+   * id these can go stale; read them through `selectedObjects`.
+   */
+  selection: readonly string[];
+  zoom: Zoom;
   /** A message for the author about the last thing that went wrong, if any. */
   error: string | null;
 }
 
-let state: EditorState = { open: null, view: 'slide', selectedSlideId: null, error: null };
+let state: EditorState = {
+  open: null,
+  view: 'slide',
+  selectedSlideId: null,
+  selection: [],
+  zoom: 'fit',
+  error: null,
+};
 const listeners = new Set<() => void>();
 let stopWatchingHistory: (() => void) | undefined;
+let sendAfterGesture: (() => void) | undefined;
 
 function setState(next: Partial<EditorState>): void {
   state = { ...state, ...next };
@@ -58,8 +77,7 @@ function adopt(project: Project, session: SessionInfo): void {
   const history = createHistory(project, { validate: import.meta.env.DEV });
 
   let sendQueued = false;
-  stopWatchingHistory = history.subscribe(() => {
-    setState({ open: { history, project: history.project, session: state.open!.session } });
+  const send = () => {
     // Several changes in one tick (a multi-command action) go to main as one message.
     if (sendQueued) return;
     sendQueued = true;
@@ -67,11 +85,20 @@ function adopt(project: Project, session: SessionInfo): void {
       sendQueued = false;
       void window.eloquent.project.autosave(serializeProject(history.project)).then(setSession);
     });
+  };
+  sendAfterGesture = send;
+  stopWatchingHistory = history.subscribe(() => {
+    setState({ open: { history, project: history.project, session: state.open!.session } });
+    // A drag changes the document on every pointer move. Main hears about it
+    // once, when the drag ends (see `editor.commitGesture`).
+    if (!history.inGesture) send();
   });
   setState({
     open: { history, project: history.project, session },
     view: 'slide',
     selectedSlideId: null,
+    selection: [],
+    zoom: 'fit',
     error: null,
   });
 }
@@ -98,9 +125,10 @@ export const editor = {
     if (result.status === 'saved') setSession(result.session);
   },
 
-  async importAssets(): Promise<void> {
+  /** Ask for files and add them to the project's media. Returns what was added. */
+  async importAssets(): Promise<ImportedAsset[]> {
     const open = state.open;
-    if (!open) return;
+    if (!open) return [];
     const { imported, rejected } = await window.eloquent.project.importAssets();
     if (imported.length > 0) {
       open.history.beginGesture('Import media');
@@ -110,14 +138,56 @@ export const editor = {
       ui.showLeftTab('media');
     }
     setState({ error: rejected.length > 0 ? rejected.join(' ') : null });
+    return imported;
   },
 
   setView: (view: EditorView) => setState({ view }),
 
-  selectSlide: (slideId: string) => setState({ selectedSlideId: slideId }),
+  selectSlide: (slideId: string) => {
+    if (slideId !== state.selectedSlideId) setState({ selectedSlideId: slideId, selection: [] });
+  },
 
   /** Open a slide for editing, from wherever the author is. */
-  editSlide: (slideId: string) => setState({ selectedSlideId: slideId, view: 'slide' }),
+  editSlide: (slideId: string) => {
+    editor.selectSlide(slideId);
+    setState({ view: 'slide' });
+  },
+
+  /** Replace the selection with these top-level objects of the current slide. */
+  select(objectIds: readonly string[]): void {
+    const same =
+      objectIds.length === state.selection.length &&
+      objectIds.every((id, index) => id === state.selection[index]);
+    if (!same) setState({ selection: [...objectIds] });
+  },
+
+  setZoom(zoom: Zoom): void {
+    setState({ zoom: zoom === 'fit' ? zoom : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) });
+  },
+
+  /**
+   * Group the commands that follow into one undo step: a drag, or one action
+   * that changes several objects. Always pair with `commitGesture` or
+   * `cancelGesture`.
+   */
+  beginGesture(label: string): void {
+    state.open?.history.beginGesture(label);
+  },
+
+  commitGesture(): void {
+    const history = state.open?.history;
+    if (!history?.inGesture) return;
+    history.commitGesture();
+    sendAfterGesture?.();
+  },
+
+  /** Abandon a gesture, putting the document back as it was when it began. */
+  cancelGesture(): void {
+    const history = state.open?.history;
+    if (history?.inGesture) history.cancelGesture();
+  },
+
+  showError: (message: string) => setState({ error: message }),
 
   /** Add a blank slide after the current one and make it current. */
   addSlide(): void {
@@ -129,7 +199,7 @@ export const editor = {
     if (!sceneId) return;
     const slide = createSlide();
     open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
-    setState({ selectedSlideId: slide.id });
+    setState({ selectedSlideId: slide.id, selection: [] });
   },
 
   dismissError: () => setState({ error: null }),
@@ -168,6 +238,9 @@ export function currentSlide(
   };
 }
 
+/** The state right now, for code that acts rather than renders. */
+export const getEditorState = (): EditorState => state;
+
 export function useEditor(): EditorState {
   return useSyncExternalStore(
     (listener) => {
@@ -186,4 +259,14 @@ export function assetUrl(session: SessionInfo, hash: string): string {
 /** Each slide's number in the project, counting from 1 across scenes. */
 export function slideNumbers(project: Project): Map<string, number> {
   return new Map(allSlides(project).map(({ slide }, index) => [slide.id, index + 1]));
+}
+
+/** The selected objects that still exist on the slide, in z-order (back to front). */
+export function selectedObjects(
+  slide: Slide | undefined,
+  selection: readonly string[],
+): SceneObject[] {
+  if (!slide || selection.length === 0) return [];
+  const chosen = new Set(selection);
+  return slide.baseLayer.objects.filter((object) => chosen.has(object.id));
 }

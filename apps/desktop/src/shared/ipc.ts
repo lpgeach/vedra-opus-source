@@ -120,7 +120,18 @@ export type IpcArgs<C extends IpcChannel> = z.infer<(typeof ipcChannels)[C]['arg
 /** Messages main pushes to the renderer, and their payloads. */
 export interface IpcEvents {
   /** An application-menu item was chosen that the renderer carries out. */
-  'event:menuCommand': 'new' | 'open' | 'save' | 'saveAs' | 'overview' | 'slideView' | 'newSlide';
+  'event:menuCommand':
+    | 'new'
+    | 'open'
+    | 'save'
+    | 'saveAs'
+    | 'undo'
+    | 'redo'
+    | 'delete'
+    | 'selectAll'
+    | 'overview'
+    | 'slideView'
+    | 'newSlide';
   /** The OS asked the running app to open a project file. */
   'event:openRequest': string;
 }

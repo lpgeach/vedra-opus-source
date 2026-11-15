@@ -1,0 +1,507 @@
+import type { Frame, SceneObject } from '@eloquent/model';
+import { createRenderContext } from '@eloquent/render';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { assetUrl, editor, selectedObjects, useEditor, ZOOM_MAX, ZOOM_MIN } from '../project-store';
+import type { CurrentSlide, OpenProject } from '../project-store';
+import { stage as actions } from './actions';
+import {
+  centreOf,
+  HANDLES,
+  moveFrame,
+  needsEvenScale,
+  pointInFrame,
+  rectFromPoints,
+  rectsTouch,
+  resizeFrame,
+  rotateFrame,
+  rotationDelta,
+  scaleFrame,
+  unionBounds,
+  boundsOf,
+} from './geometry';
+import type { Handle, Point, Rect } from './geometry';
+import { ObjectView } from './RenderTree';
+import { Selection } from './Selection';
+import { leavesOf, selectionFrame, transformObjects } from './transform';
+
+/** Clear space kept around the stage inside its area, in screen pixels. */
+const MARGIN = 32;
+/** How far the pointer must travel before a press becomes a drag, in screen pixels. */
+const DRAG_THRESHOLD = 3;
+/** How close to a thin object a click still counts, in screen pixels. */
+const HIT_SLOP = 4;
+const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8];
+const LINE_HANDLES: readonly Handle[] = ['w', 'e'];
+const CORNERS: readonly Handle[] = ['nw', 'ne', 'se', 'sw'];
+
+type Drag =
+  /** Pressed, not yet moved far enough to mean anything. */
+  | { kind: 'pending'; client: Point; from: Point; onObject: boolean; adding: boolean }
+  | { kind: 'move'; from: Point; objects: SceneObject[] }
+  | { kind: 'resize'; handle: Handle; box: Frame; objects: SceneObject[] }
+  | { kind: 'rotate'; from: Point; pivot: Point; startRotation: number; objects: SceneObject[] }
+  | { kind: 'marquee'; from: Point; base: readonly string[] }
+  | { kind: 'pan'; client: Point; scrollLeft: number; scrollTop: number };
+
+const isLine = (object: SceneObject) =>
+  object.type === 'shape' &&
+  (object.props.geometry.kind === 'line' || object.props.geometry.kind === 'arrow');
+
+/** The frame the selection handles go round. */
+function boxAround(selected: readonly SceneObject[]): Frame | null {
+  const [only] = selected;
+  if (!only) return null;
+  if (selected.length === 1) return selectionFrame(only);
+  const box = unionBounds(selected.flatMap(leavesOf).map((leaf) => leaf.frame));
+  return box ? { ...box, rotation: 0 } : null;
+}
+
+/**
+ * The slide being edited, drawn with the same renderers as a published
+ * course, with selection and direct manipulation on top. The maths is in
+ * geometry.ts and transform.ts; this file turns pointer and key events into
+ * calls to them. See docs/briefs/P2.2-stage.md.
+ */
+export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
+  const { selection, zoom: zoomSetting } = useEditor();
+  const { project, session } = open;
+  const size = project.stage;
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
+  const [marquee, setMarquee] = useState<Rect | null>(null);
+  const [panning, setPanning] = useState(false);
+  const drag = useRef<Drag | null>(null);
+  const spaceDown = useRef(false);
+  const hovering = useRef(false);
+  /** A stage point to keep under a screen point across a zoom change. */
+  const zoomAnchor = useRef<{ stage: Point; screen: Point } | null>(null);
+
+  useLayoutEffect(() => {
+    const element = viewportRef.current!;
+    const measure = () => setViewport({ width: element.clientWidth, height: element.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const fit = viewport
+    ? Math.min(
+        ZOOM_MAX,
+        Math.max(
+          ZOOM_MIN,
+          Math.min(
+            (viewport.width - 2 * MARGIN) / size.width,
+            (viewport.height - 2 * MARGIN) / size.height,
+          ),
+        ),
+      )
+    : 1;
+  const zoom = zoomSetting === 'fit' ? fit : zoomSetting;
+  const canvas = { width: size.width * zoom, height: size.height * zoom };
+  // The scrolled content is at least the viewport, so a small stage sits centred.
+  const content = {
+    width: Math.max(viewport?.width ?? 0, canvas.width + 2 * MARGIN),
+    height: Math.max(viewport?.height ?? 0, canvas.height + 2 * MARGIN),
+  };
+  const offset = {
+    x: (content.width - canvas.width) / 2,
+    y: (content.height - canvas.height) / 2,
+  };
+
+  // After a zoom about the pointer, scroll so the same stage point is under it.
+  useLayoutEffect(() => {
+    const anchor = zoomAnchor.current;
+    const element = viewportRef.current;
+    if (!anchor || !element) return;
+    zoomAnchor.current = null;
+    element.scrollLeft = offset.x + anchor.stage.x * zoom - anchor.screen.x;
+    element.scrollTop = offset.y + anchor.stage.y * zoom - anchor.screen.y;
+  }, [zoom, offset.x, offset.y]);
+
+  const context = useMemo(
+    () =>
+      createRenderContext(
+        { theme: project.theme, stage: project.stage, assets: project.assets },
+        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'stage-' },
+      ),
+    [project.theme, project.stage, project.assets, session],
+  );
+
+  const objects = current?.slide.baseLayer.objects ?? [];
+  const selected = selectedObjects(current?.slide, selection);
+  const box = boxAround(selected);
+  const handles = selected.length === 1 && isLine(selected[0]!) ? LINE_HANDLES : HANDLES;
+
+  const toStage = (event: { clientX: number; clientY: number }): Point => {
+    const bounds = canvasRef.current!.getBoundingClientRect();
+    return { x: (event.clientX - bounds.left) / zoom, y: (event.clientY - bounds.top) / zoom };
+  };
+
+  /** The topmost object under a stage point. */
+  const objectAt = (point: Point): SceneObject | undefined =>
+    [...objects]
+      .reverse()
+      .find(
+        (object) =>
+          !object.hiddenInEditor &&
+          leavesOf(object).some((leaf) => pointInFrame(point, leaf.frame, HIT_SLOP / zoom)),
+      );
+
+  const zoomTo = (next: number, about?: { clientX: number; clientY: number }) => {
+    const element = viewportRef.current!;
+    const bounds = element.getBoundingClientRect();
+    const at = about ?? {
+      clientX: bounds.left + bounds.width / 2,
+      clientY: bounds.top + bounds.height / 2,
+    };
+    zoomAnchor.current = {
+      stage: toStage(at),
+      screen: { x: at.clientX - bounds.left, y: at.clientY - bounds.top },
+    };
+    editor.setZoom(next);
+  };
+  const zoomStep = (direction: 1 | -1) => {
+    const next =
+      direction === 1
+        ? ZOOM_STEPS.find((step) => step > zoom + 0.001)
+        : [...ZOOM_STEPS].reverse().find((step) => step < zoom - 0.001);
+    if (next !== undefined) zoomTo(next);
+  };
+
+  // Ctrl+wheel zooms about the pointer. React's wheel listener is passive and
+  // cannot stop the page zooming too, so this one is attached directly.
+  const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    zoomTo(zoom * Math.exp(-event.deltaY * 0.0015), event);
+  });
+  useEffect(() => {
+    const element = viewportRef.current!;
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Space+drag pans. Space is watched on the whole window, because the author
+  // holds it wherever keyboard focus happens to be; it only counts while the
+  // pointer is over the stage and they are not typing in a field.
+  useEffect(() => {
+    const typing = () => {
+      const active = document.activeElement;
+      return (
+        active instanceof HTMLInputElement ||
+        active instanceof HTMLTextAreaElement ||
+        (active instanceof HTMLElement && active.isContentEditable)
+      );
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || !hovering.current || typing()) return;
+      spaceDown.current = true;
+      // Otherwise Space would scroll the stage, or press a focused button.
+      event.preventDefault();
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== ' ') return;
+      if (spaceDown.current) event.preventDefault();
+      spaceDown.current = false;
+    };
+    const release = () => {
+      spaceDown.current = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
+
+  // ------------------------------------------------------------- pointer
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const element = viewportRef.current!;
+    element.focus({ preventScroll: true });
+    if (drag.current) return;
+
+    if (event.button === 1 || (event.button === 0 && spaceDown.current)) {
+      event.preventDefault();
+      element.setPointerCapture(event.pointerId);
+      drag.current = {
+        kind: 'pan',
+        client: { x: event.clientX, y: event.clientY },
+        scrollLeft: element.scrollLeft,
+        scrollTop: element.scrollTop,
+      };
+      setPanning(true);
+      return;
+    }
+    if (event.button !== 0 || !current) return;
+    // A press on the scroll bars is not a press on the stage.
+    if (event.target === element) return;
+
+    const point = toStage(event);
+    const handle = (event.target as Element).closest('[data-handle]')?.getAttribute('data-handle');
+    element.setPointerCapture(event.pointerId);
+
+    if (handle && box) {
+      if (handle === 'rotate') {
+        editor.beginGesture('Rotate');
+        drag.current = {
+          kind: 'rotate',
+          from: point,
+          pivot: centreOf(box),
+          startRotation: box.rotation,
+          objects: selected,
+        };
+      } else {
+        editor.beginGesture('Resize');
+        drag.current = { kind: 'resize', handle: handle as Handle, box, objects: selected };
+      }
+      return;
+    }
+
+    const hit = objectAt(point);
+    if (hit) {
+      const already = selection.includes(hit.id);
+      if (event.shiftKey) {
+        editor.select(already ? selection.filter((id) => id !== hit.id) : [...selection, hit.id]);
+      } else if (!already) {
+        editor.select([hit.id]);
+      }
+    }
+    drag.current = {
+      kind: 'pending',
+      client: { x: event.clientX, y: event.clientY },
+      from: point,
+      // Shift-clicking an object out of the selection must not then drag the rest.
+      onObject: hit !== undefined && !(event.shiftKey && selection.includes(hit.id)),
+      adding: event.shiftKey,
+    };
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    let state = drag.current;
+    if (!state) return;
+    const element = viewportRef.current!;
+
+    if (state.kind === 'pan') {
+      element.scrollLeft = state.scrollLeft - (event.clientX - state.client.x);
+      element.scrollTop = state.scrollTop - (event.clientY - state.client.y);
+      return;
+    }
+
+    if (state.kind === 'pending') {
+      const travelled = Math.hypot(event.clientX - state.client.x, event.clientY - state.client.y);
+      if (travelled < DRAG_THRESHOLD) return;
+      if (state.onObject && selected.length > 0) {
+        editor.beginGesture('Move');
+        state = { kind: 'move', from: state.from, objects: selected };
+      } else if (!state.onObject) {
+        state = { kind: 'marquee', from: state.from, base: state.adding ? selection : [] };
+      } else {
+        return;
+      }
+      drag.current = state;
+    }
+
+    const point = toStage(event);
+    switch (state.kind) {
+      case 'move': {
+        // Whole stage units, so objects do not land on fractions at odd zooms.
+        let dx = Math.round(point.x - state.from.x);
+        let dy = Math.round(point.y - state.from.y);
+        // Shift keeps the move to one axis.
+        if (event.shiftKey) {
+          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
+        actions.applyFrames(transformObjects(state.objects, (frame) => moveFrame(frame, dx, dy)));
+        break;
+      }
+      case 'resize': {
+        const { handle, box: from, objects: dragged } = state;
+        const [only] = dragged;
+        const single = dragged.length === 1 && only!.type !== 'group' ? only! : null;
+        const leaves = dragged.flatMap(leavesOf);
+        // Pictures keep their proportions from a corner unless Shift releases
+        // them; everything else is free unless Shift constrains it.
+        const pictureCorner = single?.type === 'image' && CORNERS.includes(handle);
+        const keepRatio =
+          (pictureCorner ? !event.shiftKey : event.shiftKey) ||
+          // A rotated box cannot be stretched along the stage axes and stay a box.
+          (!single && leaves.some((leaf) => needsEvenScale(leaf.frame)));
+        const target =
+          from.rotation === 0 ? { x: Math.round(point.x), y: Math.round(point.y) } : point;
+        const to = resizeFrame(from, handle, target, {
+          keepRatio,
+          fromCentre: event.altKey,
+          minSize: 1,
+        });
+        actions.applyFrames(
+          transformObjects(dragged, (frame) => (single ? to : scaleFrame(frame, from, to))),
+        );
+        break;
+      }
+      case 'rotate': {
+        const { pivot, startRotation } = state;
+        // Whole degrees, or 15° steps with Shift.
+        const delta = rotationDelta(
+          pivot,
+          state.from,
+          point,
+          startRotation,
+          event.shiftKey ? 15 : 1,
+        );
+        actions.applyFrames(
+          transformObjects(state.objects, (frame) => rotateFrame(frame, pivot, delta)),
+        );
+        break;
+      }
+      case 'marquee': {
+        const area = rectFromPoints(state.from, point);
+        setMarquee(area);
+        const inside = objects
+          .filter(
+            (object) =>
+              !object.hiddenInEditor &&
+              leavesOf(object).some((leaf) => rectsTouch(area, boundsOf(leaf.frame))),
+          )
+          .map((object) => object.id);
+        editor.select([...new Set([...state.base, ...inside])]);
+        break;
+      }
+    }
+  };
+
+  const endDrag = (cancelled: boolean) => {
+    const state = drag.current;
+    if (!state) return;
+    drag.current = null;
+    setMarquee(null);
+    setPanning(false);
+    if (state.kind === 'move' || state.kind === 'resize' || state.kind === 'rotate') {
+      if (cancelled) editor.cancelGesture();
+      else editor.commitGesture();
+    }
+    // A click on empty stage, with no drag, clears the selection.
+    if (state.kind === 'pending' && !state.onObject && !state.adding && !cancelled) {
+      editor.select([]);
+    }
+  };
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (viewportRef.current!.hasPointerCapture(event.pointerId)) {
+      viewportRef.current!.releasePointerCapture(event.pointerId);
+    }
+    endDrag(false);
+  };
+
+  // ------------------------------------------------------------ keyboard
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const command = event.ctrlKey || event.metaKey;
+    const step = event.shiftKey ? 10 : 1;
+    const nudges: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const nudge = nudges[event.key];
+
+    if (event.key === 'Escape') {
+      if (drag.current) endDrag(true);
+      else editor.select([]);
+    } else if (nudge && !command && selected.length > 0) {
+      actions.nudge(...nudge);
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !command) {
+      actions.deleteSelection();
+    } else if (command && event.key === '0') {
+      editor.setZoom('fit');
+    } else if (command && (event.key === '=' || event.key === '+')) {
+      zoomStep(1);
+    } else if (command && event.key === '-') {
+      zoomStep(-1);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  };
+
+  return (
+    <section className="stage-area" data-testid="stage" aria-label="Stage">
+      <div
+        ref={viewportRef}
+        className={`stage-viewport${panning ? ' panning' : ''}`}
+        data-testid="stage-viewport"
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => endDrag(true)}
+        onKeyDown={onKeyDown}
+        onPointerEnter={() => {
+          hovering.current = true;
+        }}
+        onPointerLeave={() => {
+          hovering.current = false;
+        }}
+      >
+        {viewport && current && (
+          <div className="stage-content" style={{ width: content.width, height: content.height }}>
+            <div
+              ref={canvasRef}
+              className="stage-canvas"
+              data-testid="stage-canvas"
+              data-zoom={zoom}
+              style={{ left: offset.x, top: offset.y, width: canvas.width, height: canvas.height }}
+            >
+              <div
+                className="stage-slide"
+                style={{
+                  width: size.width,
+                  height: size.height,
+                  transform: `scale(${zoom})`,
+                  background: project.theme.colors.background,
+                }}
+              >
+                {objects.map(
+                  (object) =>
+                    !object.hiddenInEditor && (
+                      <ObjectView key={object.id} object={object} context={context} />
+                    ),
+                )}
+              </div>
+              <Selection box={box} handles={handles} marquee={marquee} zoom={zoom} />
+            </div>
+          </div>
+        )}
+        {viewport && !current && (
+          <p className="placeholder">This project has no slides. Use Insert → New Slide.</p>
+        )}
+      </div>
+
+      <div className="zoom-control" role="group" aria-label="Zoom">
+        <button className="icon-button" aria-label="Zoom out" onClick={() => zoomStep(-1)}>
+          −
+        </button>
+        <span data-testid="zoom-level">{Math.round(zoom * 100)}%</span>
+        <button className="icon-button" aria-label="Zoom in" onClick={() => zoomStep(1)}>
+          +
+        </button>
+        <button
+          className="zoom-fit"
+          aria-pressed={zoomSetting === 'fit'}
+          onClick={() => editor.setZoom('fit')}
+        >
+          Fit
+        </button>
+      </div>
+    </section>
+  );
+}

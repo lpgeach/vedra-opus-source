@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { shapePreset, shapePresetLabel, shapePresetNames } from '@eloquent/model';
+import type { ShapeGeometry } from '@eloquent/model';
+import { closedPath } from '@eloquent/render';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
 import { editor } from '../project-store';
+import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
 import type { IconName } from './icons';
@@ -113,12 +117,13 @@ function InsertTab() {
         <Command icon="slidePlus" label="New Slide" onClick={editor.addSlide} />
       </Group>
       <Group label="Media">
+        <Command icon="image" label="Picture…" onClick={() => void stage.insertPictureFromFile()} />
         <Command icon="image" label="Import Media…" onClick={() => void editor.importAssets()} />
       </Group>
       <Group label="Objects">
-        <Command icon="text" label="Text Box" />
-        <Command icon="shape" label="Shape" />
-        <Command icon="button" label="Button" />
+        <Command icon="text" label="Text Box" onClick={stage.insertTextBox} />
+        <ShapeGallery />
+        <Command icon="button" label="Button" onClick={stage.insertButton} />
       </Group>
     </>
   );
@@ -187,5 +192,110 @@ function ViewTab() {
         </div>
       </Group>
     </>
+  );
+}
+
+const BASIC_SHAPES: { label: string; geometry: ShapeGeometry }[] = [
+  { label: 'Rectangle', geometry: { kind: 'rect' } },
+  { label: 'Rounded Rectangle', geometry: { kind: 'roundRect', radius: 16 } },
+  { label: 'Ellipse', geometry: { kind: 'ellipse' } },
+  { label: 'Triangle', geometry: { kind: 'triangle' } },
+  { label: 'Line', geometry: { kind: 'line' } },
+  { label: 'Arrow', geometry: { kind: 'arrow' } },
+];
+const ALL_SHAPES = [
+  ...BASIC_SHAPES,
+  ...shapePresetNames.map((name) => ({
+    label: shapePresetLabel(name),
+    geometry: shapePreset(name) as ShapeGeometry,
+  })),
+];
+
+/** A small picture of a shape, drawn with the same outline code as the stage. */
+function ShapePreview({ geometry }: { geometry: ShapeGeometry }) {
+  const [width, height] = [26, 18];
+  const open = geometry.kind === 'line' || geometry.kind === 'arrow';
+  const preview: ShapeGeometry =
+    geometry.kind === 'roundRect' ? { kind: 'roundRect', radius: 4 } : geometry;
+  return (
+    <svg
+      className="icon"
+      width={width + 2}
+      height={height + 2}
+      viewBox={`-1 -1 ${width + 2} ${height + 2}`}
+      aria-hidden="true"
+    >
+      {open || preview.kind === 'line' || preview.kind === 'arrow' ? (
+        <path
+          d={`M0 ${height / 2}H${width}${geometry.kind === 'arrow' ? `M${width - 5} ${height / 2 - 4}L${width} ${height / 2}L${width - 5} ${height / 2 + 4}` : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+      ) : (
+        <path
+          d={closedPath(preview, width, height)}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+/** The Shape command: opens a grid of shapes; choosing one puts it on the slide. */
+function ShapeGallery() {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+
+  // Close on a click anywhere else, or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="gallery" ref={container}>
+      <button
+        className="ribbon-button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="shape" size={20} />
+        <span>Shape</span>
+      </button>
+      {open && (
+        <div className="gallery-panel" role="group" aria-label="Shapes" data-testid="shape-gallery">
+          {ALL_SHAPES.map(({ label, geometry }) => (
+            <button
+              key={label}
+              className="gallery-item"
+              aria-label={label}
+              title={label}
+              onClick={() => {
+                setOpen(false);
+                stage.insertShape(geometry, label);
+              }}
+            >
+              <ShapePreview geometry={geometry} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

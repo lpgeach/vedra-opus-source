@@ -36,15 +36,32 @@ export function buildApplicationMenu(
     {
       label: '&Edit',
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        // Not the built-in roles: those only undo typing in a text field. The
+        // renderer decides between that and the document's own history.
+        {
+          id: 'edit.undo',
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: () => onCommand('undo'),
+        },
+        {
+          id: 'edit.redo',
+          label: 'Redo',
+          accelerator: isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y',
+          click: () => onCommand('redo'),
+        },
         { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        { role: 'delete' },
+        { id: 'edit.delete', label: 'Delete', click: () => onCommand('delete') },
         { type: 'separator' },
-        { role: 'selectAll' },
+        {
+          id: 'edit.selectAll',
+          label: 'Select All',
+          accelerator: 'CmdOrCtrl+A',
+          click: () => onCommand('selectAll'),
+        },
       ],
     },
     {

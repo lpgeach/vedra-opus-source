@@ -340,7 +340,6 @@ button.link {
   display: flex;
   height: 76px;
   padding: 4px 8px;
-  overflow: hidden;
 }
 
 .ribbon-group {
@@ -625,34 +624,133 @@ button.link {
 .stage-area {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+.stage-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.stage-viewport.panning {
+  cursor: grabbing;
+}
+
+.stage-content {
+  position: relative;
+}
+
+.stage-canvas {
+  position: absolute;
+  box-shadow: var(--shadow);
+}
+
+/* Drawn at the project's stage size and scaled, so objects are in stage units. */
+.stage-slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* Authored text is selected as an object here, not as text. */
+  user-select: none;
+}
+
+.stage-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.selection-outline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.selection-handle {
+  fill: #ffffff;
+  stroke: var(--accent);
+  stroke-width: 1;
+  pointer-events: all;
+}
+
+.marquee {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.zoom-control {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-control span {
+  min-width: 40px;
+  text-align: center;
+}
+
+.zoom-fit {
+  padding: 3px 8px;
+  border-color: transparent;
+  background: none;
+}
+
+.zoom-fit[aria-pressed='true'] {
+  background: var(--active);
+}
+
+/* ---------- Galleries ---------- */
+
+.gallery {
+  position: relative;
+}
+
+.gallery-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(6, 40px);
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.gallery-item {
   display: grid;
   place-items: center;
-  container-type: size;
-  overflow: hidden;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
 }
 
-/* As large as fits the area with a 24 px margin, at the stage's proportions. */
-.slide-frame {
-  width: min(100cqw - 48px, (100cqh - 48px) * var(--stage-ratio));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  box-shadow: var(--shadow);
-  opacity: 0.999; /* own layer, so the shadow is not clipped while resizing */
-  text-align: center;
-  overflow: hidden;
-}
-
-.slide-frame p {
-  opacity: 0.55;
-}
-
-.slide-frame .slide-frame-title {
-  font-size: 18px;
-  font-weight: 600;
-  opacity: 0.85;
+.media-insert {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 12px;
 }
 
 /* ---------- Overview ---------- */

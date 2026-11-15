@@ -2,6 +2,15 @@ import { useEffect } from 'react';
 import { Editor } from './components/Editor';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
+import { stage } from './stage/actions';
+
+function isTextField(element: Element | null): boolean {
+  return (
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLElement && element.isContentEditable)
+  );
+}
 
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
@@ -10,13 +19,33 @@ export function App() {
   useEffect(() => {
     const { events, app } = window.eloquent;
     const stopMenu = events.onMenuCommand((command) => {
-      if (command === 'new') void editor.newProject();
-      else if (command === 'open') void editor.openProject();
-      else if (command === 'save') void editor.save();
-      else if (command === 'saveAs') void editor.save(true);
-      else if (command === 'overview') editor.setView('overview');
-      else if (command === 'slideView') editor.setView('slide');
-      else editor.addSlide();
+      // Edit commands mean one thing while typing in a field and another on
+      // the stage. In a field, hand them to the browser's own text editing.
+      const typing = isTextField(document.activeElement);
+      switch (command) {
+        case 'new':
+          return void editor.newProject();
+        case 'open':
+          return void editor.openProject();
+        case 'save':
+          return void editor.save();
+        case 'saveAs':
+          return void editor.save(true);
+        case 'undo':
+          return typing ? void document.execCommand('undo') : stage.undo();
+        case 'redo':
+          return typing ? void document.execCommand('redo') : stage.redo();
+        case 'delete':
+          return typing ? void document.execCommand('delete') : stage.deleteSelection();
+        case 'selectAll':
+          return typing ? void document.execCommand('selectAll') : stage.selectAll();
+        case 'overview':
+          return editor.setView('overview');
+        case 'slideView':
+          return editor.setView('slide');
+        case 'newSlide':
+          return editor.addSlide();
+      }
     });
     const stopOpen = events.onOpenRequest((path) => void editor.openPath(path));
     void app.getLaunchPath().then((path) => {
