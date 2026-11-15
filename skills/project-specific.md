@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phase 0 built and verified on Linux only (CI has not run yet). Phase 1 under way: schema (P1.1) and fixtures (P1.4) done; commands (P1.2) and the project file (P1.3) are next.
+- **Stage**: Phase 0 complete (CI green on all three systems). Phase 1 under way: schema (P1.1) and fixtures (P1.4) done; commands (P1.2) and the project file (P1.3) are next.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions

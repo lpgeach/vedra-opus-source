@@ -296,10 +296,10 @@ If a package needs a decision this plan does not make, choose the simplest optio
       _Done when:_ `npm run dev` opens a window with hot reload; an e2e test launches the app and reads the version through IPC; the renderer has no `require` or `process`.
 - [x] **P0.3 Quality tooling and CI.** _(needs P0.1)_ TypeScript strict everywhere, ESLint with an import-boundary rule enforcing the dependency direction in 3.1, Prettier, Vitest, Playwright. GitHub Actions matrix on Ubuntu, macOS and Windows running typecheck, lint, unit and e2e.
       _Done when:_ CI is green on all three; a deliberate `engine → react` import fails lint.
-- [ ] **P0.4 Packaging smoke test.** _(needs P0.2, P0.3)_ `electron-builder` config producing AppImage + deb, dmg (unsigned for now), and NSIS installer; CI uploads them as artifacts.
+- [x] **P0.4 Packaging smoke test.** _(needs P0.2, P0.3)_ `electron-builder` config producing AppImage + deb, dmg (unsigned for now), and NSIS installer; CI uploads them as artifacts.
       _Done when:_ each artifact installs and launches on its OS. Signing and auto-update are P11.
 
-> **P0.3 / P0.4 status (2026-11-14):** tooling, the CI workflow and the packaging config are written. Typecheck, lint (including the boundary rule), unit and e2e tests pass on Linux, and the Linux AppImage's unpacked build passes the e2e suite. Both boxes stay open until the workflow has run green on macOS and Windows, which needs a push.
+> **Phase 0 status (2026-11-15):** complete. CI is green on Linux, macOS and Windows for verify and package jobs; each packaged app is launched by the e2e suite in CI.
 
 ### Phase 1 — Model and project file
 
