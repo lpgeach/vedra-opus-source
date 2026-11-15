@@ -48,6 +48,20 @@ async function onScreen(page: Page, point: Point): Promise<Point> {
   return { x: bounds!.x + point.x * zoom, y: bounds!.y + point.y * zoom };
 }
 
+/**
+ * Wait for layout to settle. Two frames cover a ResizeObserver's callback and
+ * the render it causes, which is what moves the canvas when a panel or ruler
+ * appears or disappears.
+ */
+async function settleLayout(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 type Modifier = 'Shift' | 'Alt' | 'Control';
 
 /** Press at one stage point and release at another, optionally holding keys for the move. */
@@ -527,12 +541,14 @@ test('guides come from the rulers, move, snap and are dragged back to delete', a
     await expect(page.getByTestId('ruler-left')).toBeVisible();
     const area = (await page.getByTestId('stage').boundingBox())!;
 
-    // Drag a vertical guide out of the left ruler to stage x = 400. A guide
-    // is rounded to whole stage units and the screen mapping is only exact to
-    // a fraction of a pixel, so allow one unit either way.
-    const onStage = await onScreen(page, { x: 400, y: 300 });
+    // Drag a vertical guide out of the left ruler to stage x = 400. The target
+    // is measured after the press, because focusing the stage can settle the
+    // layout and move the canvas. A guide is rounded to whole stage units and
+    // the screen mapping is only exact to a fraction of a pixel, so allow one
+    // unit either way.
     await page.mouse.move(area.x + 10, area.y + area.height / 2);
     await page.mouse.down();
+    const onStage = await onScreen(page, { x: 400, y: 300 });
     await page.mouse.move((area.x + 10 + onStage.x) / 2, area.y + area.height / 2, { steps: 4 });
     await page.mouse.move(onStage.x, onStage.y, { steps: 4 });
     await page.mouse.up();
@@ -542,9 +558,9 @@ test('guides come from the rulers, move, snap and are dragged back to delete', a
     expect(Math.abs(guideX - 400)).toBeLessThanOrEqual(1);
 
     // A horizontal guide from the top ruler, at stage y = 200.
-    const across = await onScreen(page, { x: 300, y: 200 });
     await page.mouse.move(area.x + area.width / 2, area.y + 10);
     await page.mouse.down();
+    const across = await onScreen(page, { x: 300, y: 200 });
     await page.mouse.move(area.x + area.width / 2, (area.y + 10 + across.y) / 2, { steps: 4 });
     await page.mouse.move(across.x, across.y, { steps: 4 });
     await page.mouse.up();
@@ -565,9 +581,9 @@ test('guides come from the rulers, move, snap and are dragged back to delete', a
 
     // The guide itself moves, then goes away when dragged back onto the ruler.
     const guideAt = await onScreen(page, { x: guideX, y: 500 });
-    const guideTo = await onScreen(page, { x: guideX + 200, y: 500 });
     await page.mouse.move(guideAt.x, guideAt.y);
     await page.mouse.down();
+    const guideTo = await onScreen(page, { x: guideX + 200, y: 500 });
     await page.mouse.move(guideTo.x, guideTo.y, { steps: 4 });
     await page.mouse.up();
     await expect(vertical).toHaveCount(1);
