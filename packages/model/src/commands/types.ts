@@ -3,6 +3,7 @@ import type {
   AssetHash,
   AssetMeta,
   Frame,
+  GroupObject,
   Project,
   Scene,
   SceneObject,
@@ -73,6 +74,17 @@ export interface CommandMap {
   /** Changes z-order within the object's layer or group. */
   'object.reorder': { objectId: string; index: number };
   'object.rename': { objectId: string; name: string };
+  /**
+   * Gather sibling objects into a group. `group` is a new, empty group (from
+   * `createGroupObject([])`); the objects move into it in their z-order and it
+   * takes the place of the topmost of them. Its frame becomes the box around them.
+   */
+  'object.group': { objectIds: string[]; group: GroupObject };
+  /**
+   * Dissolve a group, leaving its children where it was in the z-order. Also
+   * removes triggers that refer to the group itself, which no longer exists.
+   */
+  'object.ungroup': { groupId: string };
 }
 
 export type CommandName = keyof CommandMap;

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  allLayers,
   CommandError,
   createEmptyProject,
   createHistory,
@@ -13,7 +14,15 @@ import {
   parseProject,
   triggerReferences,
 } from './index';
-import type { Change, History, Project, SceneObject, ShapeObject, Trigger } from './index';
+import type {
+  Change,
+  GroupObject,
+  History,
+  Project,
+  SceneObject,
+  ShapeObject,
+  Trigger,
+} from './index';
 
 // ------------------------------------------------------------------ helpers
 
@@ -558,6 +567,117 @@ describe('object commands', () => {
     expect(() => history.execute('object.reorder', { objectId: object.id, index: 1 })).toThrow(
       /out of range/,
     );
+    expect(history.project).toBe(before);
+  });
+});
+
+describe('grouping', () => {
+  function threeShapes() {
+    const { history, layerId, slideId } = setup();
+    const [a, b, c] = [shape('A'), shape('B'), shape('C')];
+    a.frame = { x: 10, y: 20, width: 100, height: 50, rotation: 0 };
+    b.frame = { x: 300, y: 5, width: 40, height: 40, rotation: 0 };
+    c.frame = { x: 200, y: 200, width: 60, height: 300, rotation: 0 };
+    for (const object of [a, b, c]) history.execute('object.add', { layerId, object });
+    return { history, layerId, slideId, a, b, c };
+  }
+  const emptyGroup = () => group([]) as GroupObject;
+
+  it('gathers objects into a group where the topmost was, keeping their order', () => {
+    const { history, slideId, a, b, c } = threeShapes();
+    const container = emptyGroup();
+    // Listed top-first on purpose: the result must follow z-order, not the list.
+    history.execute('object.group', { objectIds: [c.id, a.id], group: container });
+
+    const objects = objectsOf(history, slideId);
+    expect(objects.map((object) => object.id)).toEqual([b.id, container.id]);
+    const made = objects[1]!;
+    expect(made.type === 'group' && made.children.map((child) => child.id)).toEqual([a.id, c.id]);
+    expect(made.frame).toEqual({ x: 10, y: 20, width: 250, height: 480, rotation: 0 });
+  });
+
+  it('undoes and redoes as one step', () => {
+    const { history, a, b } = threeShapes();
+    const before = snapshot(history.project);
+    history.execute('object.group', { objectIds: [a.id, b.id], group: emptyGroup() });
+    const after = snapshot(history.project);
+    history.undo();
+    expect(history.project).toEqual(before);
+    history.redo();
+    expect(history.project).toEqual(after);
+  });
+
+  it('ungroups back to the same objects in the same places', () => {
+    const { history, slideId, a, b, c } = threeShapes();
+    const container = emptyGroup();
+    history.execute('object.group', { objectIds: [a.id, b.id], group: container });
+    expect(objectsOf(history, slideId).map((object) => object.id)).toEqual([container.id, c.id]);
+
+    history.execute('object.ungroup', { groupId: container.id });
+    expect(objectsOf(history, slideId).map((object) => object.id)).toEqual([a.id, b.id, c.id]);
+    expect(findObject(history.project, container.id)).toBeUndefined();
+    expect(() => parseProject(snapshot(history.project))).not.toThrow();
+  });
+
+  it('groups inside a group, and ungroups one level at a time', () => {
+    const { history, slideId, a, b, c } = threeShapes();
+    const inner = emptyGroup();
+    const outer = emptyGroup();
+    history.execute('object.group', { objectIds: [a.id, b.id], group: inner });
+    history.execute('object.group', { objectIds: [inner.id, c.id], group: outer });
+    expect(objectsOf(history, slideId).map((object) => object.id)).toEqual([outer.id]);
+
+    history.execute('object.ungroup', { groupId: outer.id });
+    expect(objectsOf(history, slideId).map((object) => object.id)).toEqual([inner.id, c.id]);
+  });
+
+  it('removes triggers that pointed at a group when it is dissolved, and undo restores them', () => {
+    const { history, first, button, target } = setupWithTriggers();
+    const container = emptyGroup();
+    history.execute('object.group', { objectIds: [button.id, target.id], group: container });
+    const slideNow = () => findSlide(history.project, first.id)!.slide;
+    const kept = slideNow().triggers.length;
+    expect(kept).toBeGreaterThan(0);
+
+    // A trigger owned by the group itself.
+    const onGroup = trigger(container.id, { type: 'jumpToSlide', target: { kind: 'next' } });
+    const withTrigger = JSON.parse(JSON.stringify(history.project)) as Project;
+    findSlide(withTrigger, first.id)!.slide.triggers.push(onGroup);
+    const second = createHistory(parseProject(withTrigger), { validate: true });
+    const before = snapshot(second.project);
+
+    second.execute('object.ungroup', { groupId: container.id });
+    const triggers = findSlide(second.project, first.id)!.slide.triggers;
+    expect(triggers.map((each) => each.id)).not.toContain(onGroup.id);
+    // Triggers on the children are untouched.
+    expect(triggers).toHaveLength(kept);
+    expect(() => parseProject(snapshot(second.project))).not.toThrow();
+
+    second.undo();
+    expect(second.project).toEqual(before);
+  });
+
+  it('rejects groups of fewer than two, repeats, strangers, non-empty groups and non-groups', () => {
+    const { history, a, b } = threeShapes();
+    const inside = shape('Inside');
+    const elsewhere = group([inside]);
+    history.execute('object.add', {
+      layerId: allLayers(history.project)[0]!.layer.id,
+      object: elsewhere,
+    });
+    const before = history.project;
+    const attempt = (objectIds: string[], container = emptyGroup()) =>
+      history.execute('object.group', { objectIds, group: container });
+
+    expect(() => attempt([a.id])).toThrow(/at least two/);
+    expect(() => attempt([a.id, a.id])).toThrow(/twice/);
+    expect(() => attempt([a.id, 'obj_nope'])).toThrow(CommandError);
+    // One on the layer, one inside another group: not siblings.
+    expect(() => attempt([a.id, inside.id])).toThrow(/same layer or group/);
+    expect(() => attempt([a.id, b.id], group([shape('Stowaway')]) as GroupObject)).toThrow(
+      /start empty/,
+    );
+    expect(() => history.execute('object.ungroup', { groupId: a.id })).toThrow(/not a group/);
     expect(history.project).toBe(before);
   });
 });
