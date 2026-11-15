@@ -2,10 +2,12 @@ import type { Frame } from '@eloquent/model';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  alignMoves,
   angleFrom,
   boundsOf,
   centreOf,
   cornersOf,
+  distributeMoves,
   handlePoint,
   HANDLES,
   moveFrame,
@@ -464,5 +466,95 @@ describe('rotating', () => {
       }
       expect(turned[i]!.rotation).toBeCloseTo(normaliseAngle(children[i]!.rotation + 77), 6);
     }
+  });
+});
+
+describe('alignMoves', () => {
+  const boxes = [
+    { x: 100, y: 50, width: 100, height: 40 },
+    { x: 400, y: 200, width: 60, height: 80 },
+    { x: 250, y: 300, width: 200, height: 20 },
+  ];
+  const container = { x: 0, y: 0, width: 800, height: 600 };
+
+  it('lines up each edge and centre without moving along the other axis', () => {
+    for (const [align, at] of [
+      ['left', (box: (typeof boxes)[number]) => box.x],
+      ['centre', (box: (typeof boxes)[number]) => box.x + box.width / 2],
+      ['right', (box: (typeof boxes)[number]) => box.x + box.width],
+    ] as const) {
+      alignMoves(boxes, align, container).forEach((move, index) => {
+        expect(move.y).toBe(0);
+        const box = boxes[index]!;
+        const wanted = align === 'left' ? container.x : align === 'centre' ? 400 : 800;
+        expect(at(box) + move.x).toBeCloseTo(wanted, 6);
+      });
+    }
+    for (const [align, wanted] of [
+      ['top', 0],
+      ['middle', 300],
+      ['bottom', 600],
+    ] as const) {
+      alignMoves(boxes, align, container).forEach((move, index) => {
+        expect(move.x).toBe(0);
+        const box = boxes[index]!;
+        const at =
+          align === 'top'
+            ? box.y
+            : align === 'middle'
+              ? box.y + box.height / 2
+              : box.y + box.height;
+        expect(at + move.y).toBeCloseTo(wanted, 6);
+      });
+    }
+  });
+
+  it('keeps the moves in the order the boxes came in', () => {
+    const shuffled = [boxes[2]!, boxes[0]!, boxes[1]!];
+    const moves = alignMoves(shuffled, 'left', container);
+    shuffled.forEach((box, index) => {
+      expect(box.x + moves[index]!.x).toBeCloseTo(container.x, 6);
+    });
+  });
+});
+
+describe('distributeMoves', () => {
+  it('evens out the gaps, leaving the outermost two where they are', () => {
+    const boxes = [
+      { x: 0, y: 0, width: 100, height: 10 },
+      { x: 300, y: 0, width: 50, height: 10 },
+      { x: 500, y: 0, width: 100, height: 10 },
+    ];
+    const moves = distributeMoves(boxes, 'horizontal');
+    expect(moves[0]).toEqual({ x: 0, y: 0 });
+    expect(moves[2]).toEqual({ x: 0, y: 0 });
+    // The span is 600 wide, the boxes take 250, so each gap is 175.
+    // The middle box starts at 275, so it moves by -25.
+    expect(moves[1]!.x).toBeCloseTo(-25, 6);
+  });
+
+  it('works vertically, and returns moves in the boxes’ own order', () => {
+    const boxes = [
+      { x: 0, y: 500, width: 10, height: 100 },
+      { x: 0, y: 0, width: 10, height: 50 },
+      { x: 0, y: 250, width: 10, height: 50 },
+    ];
+    const moves = distributeMoves(boxes, 'vertical');
+    // Laid out: 0–50, 250–300, 500–600. Span 600, used 200, gaps 200 each.
+    // The middle box belongs at 250, so it stays; the others are the ends.
+    expect(moves[1]!.y).toBeCloseTo(0, 6);
+    expect(moves[0]!.y).toBeCloseTo(0, 6);
+    expect(moves[2]!.y).toBeCloseTo(0, 6);
+  });
+
+  it('moves nothing with fewer than three boxes', () => {
+    const boxes = [
+      { x: 0, y: 0, width: 10, height: 10 },
+      { x: 100, y: 0, width: 10, height: 10 },
+    ];
+    expect(distributeMoves(boxes, 'horizontal')).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ]);
   });
 });

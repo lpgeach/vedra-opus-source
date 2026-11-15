@@ -359,6 +359,78 @@ test('z-order commands move the selection, keeping its own order', async () => {
   }
 });
 
+test('aligns to the stage or to each other, and distributes the gaps', async () => {
+  const { app, page } = await start();
+  try {
+    // Rectangle and ellipse side by side, triangle below between them.
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await insertShape(page, 'Triangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 520 });
+    await page.getByRole('tab', { name: 'Home' }).click();
+
+    const frames = async () =>
+      Promise.all([0, 1, 2].map((index) => frameOf(objects(page).nth(index))));
+    const choose = async (item: string) => {
+      await page.getByRole('button', { name: 'Align', exact: true }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+    expect(await frames()).toMatchObject([
+      { x: 300, y: 140 },
+      { x: 780, y: 140 },
+      { x: 600, y: 460 },
+    ]);
+
+    // Several objects line up inside the box around them.
+    await chooseMenuItem(app, 'edit.selectAll');
+    await choose('Align Left');
+    expect(await frames()).toMatchObject([
+      { x: 300, y: 140 },
+      { x: 300, y: 140 },
+      { x: 300, y: 460 },
+    ]);
+    await undo(page);
+    await choose('Align Top');
+    expect((await frames()).map((frame) => frame.y)).toEqual([140, 140, 140]);
+    await undo(page);
+
+    // One object lines up in the stage instead.
+    await clickStage(page, { x: 100, y: 600 });
+    await clickStage(page, { x: 400, y: 200 });
+    expect(status(page)).toContainText('1 object selected');
+    await choose('Align Right');
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 1080, y: 140 });
+    await undo(page);
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 300, y: 140 });
+
+    // Distribute leaves the outermost two alone and evens out the middle.
+    await chooseMenuItem(app, 'edit.selectAll');
+    await choose('Distribute Horizontally');
+    expect(await frames()).toMatchObject([
+      { x: 300, y: 140 },
+      { x: 780, y: 140 },
+      { x: 540, y: 460 },
+    ]);
+    await undo(page);
+    await choose('Distribute Vertically');
+    expect(await frames()).toMatchObject([
+      { x: 300, y: 140 },
+      { x: 780, y: 300 },
+      { x: 600, y: 460 },
+    ]);
+    await undo(page);
+    expect(await frames()).toMatchObject([
+      { x: 300, y: 140 },
+      { x: 780, y: 140 },
+      { x: 600, y: 460 },
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('resizing several objects scales them inside the selection box', async () => {
   const { app, page } = await start();
   try {

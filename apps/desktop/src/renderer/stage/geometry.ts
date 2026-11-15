@@ -95,15 +95,19 @@ export function boundsOf(frame: Frame): Rect {
   };
 }
 
+/** The box around several rectangles, or null for none. */
+export function unionRects(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  const left = Math.min(...rects.map((rect) => rect.x));
+  const top = Math.min(...rects.map((rect) => rect.y));
+  const right = Math.max(...rects.map((rect) => rect.x + rect.width));
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 /** The upright box around several frames, or null for none. */
 export function unionBounds(frames: readonly Frame[]): Rect | null {
-  if (frames.length === 0) return null;
-  const boxes = frames.map(boundsOf);
-  const left = Math.min(...boxes.map((box) => box.x));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  return { x: left, y: top, width: right - left, height: bottom - top };
+  return unionRects(frames.map(boundsOf));
 }
 
 /** A rectangle from two opposite corners given in any order. */
@@ -299,4 +303,63 @@ export function rotateFrame(frame: Frame, pivot: Point, degrees: number): Frame 
     height: frame.height,
     rotation: normaliseAngle(frame.rotation + degrees),
   };
+}
+
+// ---------------------------------------------------------- align and distribute
+
+export type Align = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom';
+export type DistributeAxis = 'horizontal' | 'vertical';
+
+/**
+ * How far each box moves to line up inside `container`. The boxes are upright
+ * bounds, in the order the caller wants the moves back; rotated objects are
+ * lined up by the box they are seen in, which the caller gets from `boundsOf`.
+ */
+export function alignMoves(boxes: readonly Rect[], align: Align, container: Rect): Point[] {
+  return boxes.map((box) => {
+    switch (align) {
+      case 'left':
+        return { x: container.x - box.x, y: 0 };
+      case 'centre':
+        return { x: container.x + container.width / 2 - (box.x + box.width / 2), y: 0 };
+      case 'right':
+        return { x: container.x + container.width - (box.x + box.width), y: 0 };
+      case 'top':
+        return { x: 0, y: container.y - box.y };
+      case 'middle':
+        return { x: 0, y: container.y + container.height / 2 - (box.y + box.height / 2) };
+      case 'bottom':
+        return { x: 0, y: container.y + container.height - (box.y + box.height) };
+    }
+  });
+}
+
+/**
+ * How far each box moves so the gaps between them are equal, leaving the
+ * outermost two where they are. Fewer than three boxes have nothing to even
+ * out, so nothing moves. Moves come back in the boxes' order, not in the
+ * order they are laid out.
+ */
+export function distributeMoves(boxes: readonly Rect[], axis: DistributeAxis): Point[] {
+  const moves = boxes.map(() => ({ x: 0, y: 0 }));
+  if (boxes.length < 3) return moves;
+
+  const start = (box: Rect) => (axis === 'horizontal' ? box.x : box.y);
+  const size = (box: Rect) => (axis === 'horizontal' ? box.width : box.height);
+  const laidOut = boxes
+    .map((box, index) => ({ box, index }))
+    .sort((a, b) => start(a.box) - start(b.box));
+  const first = laidOut[0]!;
+  const last = laidOut[laidOut.length - 1]!;
+  const span = start(last.box) + size(last.box) - start(first.box);
+  const used = laidOut.reduce((total, each) => total + size(each.box), 0);
+  const gap = (span - used) / (laidOut.length - 1);
+
+  let at = start(first.box) + size(first.box) + gap;
+  for (const each of laidOut.slice(1, -1)) {
+    const delta = at - start(each.box);
+    moves[each.index] = axis === 'horizontal' ? { x: delta, y: 0 } : { x: 0, y: delta };
+    at += size(each.box) + gap;
+  }
+  return moves;
 }

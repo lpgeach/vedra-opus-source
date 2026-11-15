@@ -13,8 +13,9 @@ import {
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
 import { currentSlide, editor, getEditorState, selectedObjects } from '../project-store';
-import { moveFrame } from './geometry';
-import { changedOnly, transformObjects } from './transform';
+import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
+import type { Align, DistributeAxis, Point } from './geometry';
+import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';
 import type { FrameUpdate } from './transform';
 
 /** How far a new object is shifted when the usual spot is taken, so it does not hide the last one. */
@@ -60,6 +61,19 @@ function asOneStep(label: string, run: () => void): void {
 
 /** How an object should move in the z-order: one place, or all the way. */
 type Reorder = 'forward' | 'backward' | 'front' | 'back';
+
+/** Frame updates that move each of `objects`, and everything inside them, by its move. */
+function movedObjects(objects: readonly SceneObject[], moves: readonly Point[]): FrameUpdate[] {
+  const byLeaf = new Map<string, Point>();
+  objects.forEach((object, index) => {
+    const move = moves[index]!;
+    for (const leaf of leavesOf(object)) byLeaf.set(leaf.id, move);
+  });
+  return transformObjects(objects, (frame, object) => {
+    const move = byLeaf.get(object.id)!;
+    return moveFrame(frame, move.x, move.y);
+  });
+}
 
 export const stage = {
   /** Add an object in the middle of the stage, on top, and select it. */
@@ -256,6 +270,37 @@ export const stage = {
     if (steps.length === 0) return;
     asOneStep('Reorder', () => {
       for (const step of steps) context.history.execute('object.reorder', step);
+    });
+  },
+
+  /**
+   * Line the selection up. One object lines up in the stage; several line up
+   * in the box around them. Rotated objects line up by what is seen.
+   */
+  align(align: Align): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
+    const boxes = targets.map((object) => boundsOf(selectionFrame(object)));
+    const container =
+      targets.length === 1
+        ? { x: 0, y: 0, width: context.project.stage.width, height: context.project.stage.height }
+        : unionRects(boxes)!;
+    const moves = alignMoves(boxes, align, container);
+    asOneStep('Align', () => {
+      stage.applyFrames(movedObjects(targets, moves));
+    });
+  },
+
+  /** Even out the gaps between three or more selected objects. */
+  distribute(axis: DistributeAxis): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length < 3) return;
+    const boxes = targets.map((object) => boundsOf(selectionFrame(object)));
+    const moves = distributeMoves(boxes, axis);
+    asOneStep('Distribute', () => {
+      stage.applyFrames(movedObjects(targets, moves));
     });
   },
 

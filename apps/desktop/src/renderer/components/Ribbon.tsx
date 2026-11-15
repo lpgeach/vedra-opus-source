@@ -108,6 +108,20 @@ function HomeTab() {
         <Command icon="lock" label="Lock" onClick={stage.lockSelection} />
         <Command icon="unlock" label="Unlock All" onClick={stage.unlockAll} />
         <CommandMenu
+          icon="align"
+          label="Align"
+          items={[
+            { label: 'Align Left', onClick: () => stage.align('left') },
+            { label: 'Align Centre', onClick: () => stage.align('centre') },
+            { label: 'Align Right', onClick: () => stage.align('right') },
+            { label: 'Align Top', onClick: () => stage.align('top') },
+            { label: 'Align Middle', onClick: () => stage.align('middle') },
+            { label: 'Align Bottom', onClick: () => stage.align('bottom') },
+            { label: 'Distribute Horizontally', onClick: () => stage.distribute('horizontal') },
+            { label: 'Distribute Vertically', onClick: () => stage.distribute('vertical') },
+          ]}
+        />
+        <CommandMenu
           icon="order"
           label="Order"
           items={[
