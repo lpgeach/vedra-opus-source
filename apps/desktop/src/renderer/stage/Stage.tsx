@@ -13,7 +13,9 @@ import {
   ZOOM_MIN,
 } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
+import { ui, useSettings } from '../ui-store';
 import { stage as actions } from './actions';
+import { Rulers } from './Rulers';
 import {
   centreOf,
   HANDLES,
@@ -60,6 +62,15 @@ type Drag =
   | { kind: 'move'; from: Point; objects: SceneObject[] }
   | { kind: 'resize'; handle: Handle; box: Frame; objects: SceneObject[] }
   | { kind: 'rotate'; from: Point; pivot: Point; startRotation: number; objects: SceneObject[] }
+  | {
+      kind: 'guide';
+      axis: 'x' | 'y';
+      start: Point;
+      /** The guide's position when the drag began; null for a new one. */
+      at: number | null;
+      /** The guides as they were when the drag began. */
+      base: number[];
+    }
   | { kind: 'marquee'; from: Point; base: readonly string[] }
   | { kind: 'pan'; client: Point; scrollLeft: number; scrollTop: number };
 
@@ -84,6 +95,7 @@ function boxAround(selected: readonly SceneObject[]): Frame | null {
  */
 export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
   const { selection, zoom: zoomSetting } = useEditor();
+  const { view } = useSettings();
   const { project, session } = open;
   const size = project.stage;
 
@@ -93,6 +105,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const [marquee, setMarquee] = useState<Rect | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const [panning, setPanning] = useState(false);
+  const [scroll, setScroll] = useState({ left: 0, top: 0 });
   const drag = useRef<Drag | null>(null);
   const spaceDown = useRef(false);
   const hovering = useRef(false);
@@ -157,6 +170,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     element.scrollLeft = Math.min(Math.max(0, left), Math.max(0, content.width - viewport.width));
     element.scrollTop = Math.min(Math.max(0, top), Math.max(0, content.height - viewport.height));
     placedScroll.current = { left: element.scrollLeft, top: element.scrollTop };
+    setScroll({ left: element.scrollLeft, top: element.scrollTop });
   }, [zoom, offset.x, offset.y, content.width, content.height, viewport]);
 
   const context = useMemo(
@@ -191,6 +205,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       forEachObject([object], (each) => {
         if (!movingIds.has(each.id)) add(each.frame);
       });
+    }
+    if (view.grid) {
+      for (let at = 0; at <= size.width; at += view.gridSize) x.push(at);
+      for (let at = 0; at <= size.height; at += view.gridSize) y.push(at);
+    }
+    if (view.guides) {
+      x.push(...view.guideX);
+      y.push(...view.guideY);
     }
     return { x, y };
   };
@@ -316,6 +338,22 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
 
   // ------------------------------------------------------------- pointer
 
+  /** A press on a ruler drags out a new guide of that axis. */
+  const startGuide = (axis: 'x' | 'y', event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const element = viewportRef.current!;
+    element.focus({ preventScroll: true });
+    element.setPointerCapture(event.pointerId);
+    drag.current = {
+      kind: 'guide',
+      axis,
+      start: toStage(event),
+      at: null,
+      base: axis === 'x' ? [...view.guideX] : [...view.guideY],
+    };
+  };
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const element = viewportRef.current!;
     element.focus({ preventScroll: true });
@@ -358,6 +396,20 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       return;
     }
 
+    const guide = (event.target as Element).closest('[data-guide-x], [data-guide-y]');
+    if (guide) {
+      const axis = guide.hasAttribute('data-guide-x') ? 'x' : 'y';
+      const attribute = axis === 'x' ? 'data-guide-x' : 'data-guide-y';
+      drag.current = {
+        kind: 'guide',
+        axis,
+        start: point,
+        at: Number(guide.getAttribute(attribute)),
+        base: axis === 'x' ? [...view.guideX] : [...view.guideY],
+      };
+      return;
+    }
+
     const hit = objectAt(point);
     if (hit) {
       const already = selection.includes(hit.id);
@@ -385,6 +437,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     if (state.kind === 'pan') {
       element.scrollLeft = state.scrollLeft - (event.clientX - state.client.x);
       element.scrollTop = state.scrollTop - (event.clientY - state.client.y);
+      setScroll({ left: element.scrollLeft, top: element.scrollTop });
       return;
     }
 
@@ -404,6 +457,27 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
 
     const point = toStage(event);
     switch (state.kind) {
+      case 'guide': {
+        const { axis } = state;
+        const at = axis === 'x' ? point.x : point.y;
+        // A new guide follows the pointer; an existing one moves by however
+        // far the pointer has travelled since the press.
+        const start = axis === 'x' ? state.start.x : state.start.y;
+        const value = Math.round(state.at === null ? at : state.at + (at - start));
+        const limit = axis === 'x' ? size.width : size.height;
+        const next = [...state.base];
+        const index = state.at === null ? -1 : next.indexOf(state.at);
+        if (value < 0 || value > limit) {
+          // Dragged off the stage (back onto a ruler): the guide goes away.
+          if (index >= 0) next.splice(index, 1);
+        } else if (index >= 0) {
+          next[index] = value;
+        } else {
+          next.push(value);
+        }
+        ui.previewGuideLine(axis, next);
+        break;
+      }
       case 'move': {
         // Whole stage units, so objects do not land on fractions at odd zooms.
         let dx = Math.round(point.x - state.from.x);
@@ -425,7 +499,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         // `dx` and `dy` are from that same start, so they stay in step.
         let lines: SnapLine[] = [];
         const start = boxAround(state.objects);
-        if (start && !event.ctrlKey && !event.metaKey) {
+        if (start && view.snap && !event.ctrlKey && !event.metaKey) {
           const from = boundsOf(start);
           const snap = snapBox(
             { ...from, x: from.x + dx, y: from.y + dy },
@@ -457,7 +531,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         // Snap the edges the handle drags, while the box is upright. Keeping
         // proportions has to choose an axis, so it does not snap.
         if (from.rotation === 0 && !keepRatio) {
-          if (event.ctrlKey || event.metaKey) {
+          if (!view.snap || event.ctrlKey || event.metaKey) {
             setSnapLines([]);
           } else {
             const candidates = snapCandidates(dragged);
@@ -529,6 +603,10 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     setMarquee(null);
     setSnapLines([]);
     setPanning(false);
+    if (state.kind === 'guide') {
+      if (cancelled) ui.previewGuideLine(state.axis, state.base);
+      ui.commitView();
+    }
     if (state.kind === 'move' || state.kind === 'resize' || state.kind === 'rotate') {
       if (cancelled) editor.cancelGesture();
       else editor.commitGesture();
@@ -586,7 +664,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   };
 
   return (
-    <section className="stage-area" data-testid="stage" aria-label="Stage">
+    <section
+      className={`stage-area${view.rulers ? ' with-rulers' : ''}`}
+      data-testid="stage"
+      aria-label="Stage"
+    >
+      {view.rulers && (
+        <Rulers stage={size} zoom={zoom} scroll={scroll} offset={offset} onStart={startGuide} />
+      )}
       <div
         ref={viewportRef}
         className={`stage-viewport${panning ? ' panning' : ''}`}
@@ -603,6 +688,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           // browser can nudge a placed position by a pixel as the layout
           // settles, which is not the author: allow for that much.
           const { scrollLeft, scrollTop } = event.currentTarget;
+          setScroll({ left: scrollLeft, top: scrollTop });
           const placed = placedScroll.current;
           if (
             placed === null ||
@@ -644,6 +730,32 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                     ),
                 )}
               </div>
+              {view.grid && (
+                <div
+                  className="stage-grid"
+                  style={{
+                    backgroundSize: `${view.gridSize * zoom}px ${view.gridSize * zoom}px`,
+                  }}
+                />
+              )}
+              {view.guides &&
+                view.guideX.map((at) => (
+                  <div
+                    key={`guide-x-${at}`}
+                    className="guide guide-vertical"
+                    data-guide-x={at}
+                    style={{ left: at * zoom }}
+                  />
+                ))}
+              {view.guides &&
+                view.guideY.map((at) => (
+                  <div
+                    key={`guide-y-${at}`}
+                    className="guide guide-horizontal"
+                    data-guide-y={at}
+                    style={{ top: at * zoom }}
+                  />
+                ))}
               <Selection
                 box={box}
                 handles={handles}

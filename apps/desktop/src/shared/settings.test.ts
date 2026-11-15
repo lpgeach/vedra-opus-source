@@ -18,8 +18,30 @@ describe('parseSettings', () => {
         leftTab: 'media',
         bottomTab: 'notes',
       },
+      view: {
+        rulers: true,
+        grid: true,
+        guides: false,
+        snap: false,
+        gridSize: 40,
+        guideX: [120, 780],
+        guideY: [200],
+      },
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+  });
+
+  it('keeps the view settings it can use and defaults the rest', () => {
+    const parsed = parseSettings({
+      view: { grid: true, gridSize: 0, guideX: [100, 100, 300], guideY: 'no', snap: 'yes' },
+    });
+    expect(parsed.view.grid).toBe(true);
+    expect(parsed.view.gridSize).toBe(DEFAULT_SETTINGS.view.gridSize);
+    expect(parsed.view.guideX).toEqual([100, 100, 300]);
+    expect(parsed.view.guideY).toEqual([]);
+    expect(parsed.view.snap).toBe(DEFAULT_SETTINGS.view.snap);
+    expect(parsed.view.rulers).toBe(DEFAULT_SETTINGS.view.rulers);
+    expect(parsed.view.guides).toBe(DEFAULT_SETTINGS.view.guides);
   });
 
   it('replaces only the parts it cannot use', () => {
@@ -43,6 +65,8 @@ describe('parseSettings', () => {
     const parsed = parseSettings(null);
     expect(parsed).not.toBe(DEFAULT_SETTINGS);
     expect(parsed.layout.left).not.toBe(DEFAULT_SETTINGS.layout.left);
+    expect(parsed.view).not.toBe(DEFAULT_SETTINGS.view);
+    expect(parsed.view.guideX).not.toBe(DEFAULT_SETTINGS.view.guideX);
   });
 
   it('always produces something the strict IPC schema accepts', () => {

@@ -634,6 +634,65 @@ button.link {
   outline: none;
 }
 
+/* Rulers sit outside the scrolling viewport, so it gives up a strip to them. */
+.stage-area.with-rulers .stage-viewport {
+  top: 20px;
+  left: 20px;
+}
+
+.ruler {
+  position: absolute;
+  z-index: 4;
+  overflow: hidden;
+  background: var(--chrome);
+  color: var(--fg-muted);
+}
+
+.ruler-top {
+  top: 0;
+  left: 20px;
+  right: 0;
+  height: 20px;
+  border-bottom: 1px solid var(--border);
+  cursor: row-resize;
+}
+
+.ruler-left {
+  top: 20px;
+  left: 0;
+  bottom: 0;
+  width: 20px;
+  border-right: 1px solid var(--border);
+  cursor: col-resize;
+}
+
+.ruler-corner {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  color: var(--fg-muted);
+  font-size: 9px;
+}
+
+.ruler-tick {
+  stroke: var(--fg-muted);
+  stroke-width: 1;
+}
+
+.ruler-label {
+  fill: var(--fg-muted);
+  font-size: 9px;
+}
+
 .stage-viewport.panning {
   cursor: grabbing;
 }
@@ -661,10 +720,69 @@ button.link {
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 3;
   width: 100%;
   height: 100%;
   overflow: visible;
   pointer-events: none;
+}
+
+/* Lines every grid step, over the slide and under the selection. */
+.stage-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--fg-muted) 26%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--fg-muted) 26%, transparent) 1px,
+      transparent 1px
+    );
+  pointer-events: none;
+}
+
+.guide {
+  position: absolute;
+  z-index: 2;
+}
+
+.guide-vertical {
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+
+.guide-vertical::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  border-left: 1px solid #16a3bd;
+}
+
+.guide-horizontal {
+  left: 0;
+  right: 0;
+  height: 9px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+
+.guide-horizontal::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #16a3bd;
 }
 
 .selection-outline {

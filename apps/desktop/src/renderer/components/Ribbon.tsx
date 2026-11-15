@@ -263,9 +263,35 @@ function AnimationsTab() {
 }
 
 function ViewTab() {
-  const { layout, theme } = useSettings();
+  const { layout, theme, view } = useSettings();
   return (
     <>
+      <Group label="Show">
+        <Command
+          icon="rulers"
+          label="Rulers"
+          pressed={view.rulers}
+          onClick={() => ui.setView({ rulers: !view.rulers })}
+        />
+        <Command
+          icon="grid"
+          label="Grid"
+          pressed={view.grid}
+          onClick={() => ui.setView({ grid: !view.grid })}
+        />
+        <Command
+          icon="guide"
+          label="Guides"
+          pressed={view.guides}
+          onClick={() => ui.setView({ guides: !view.guides })}
+        />
+        <Command
+          icon="snap"
+          label="Snap"
+          pressed={view.snap}
+          onClick={() => ui.setView({ snap: !view.snap })}
+        />
+      </Group>
       <Group label="Panels">
         {PANELS.map((panel) => (
           <Command

@@ -23,9 +23,28 @@ export interface PanelState {
   collapsed: boolean;
 }
 
+/**
+ * How the stage is drawn: what is on, and where the author put guides. These
+ * belong to the installation rather than to one project, so guides are the
+ * same in every project (asked and decided in P2.2).
+ */
+export interface ViewSettings {
+  rulers: boolean;
+  grid: boolean;
+  guides: boolean;
+  snap: boolean;
+  /** Distance between grid lines, in stage units. */
+  gridSize: number;
+  /** Vertical guides, by stage x. */
+  guideX: number[];
+  /** Horizontal guides, by stage y. */
+  guideY: number[];
+}
+
 export interface Settings {
   theme: ThemeChoice;
   layout: Record<PanelName, PanelState> & { leftTab: LeftTab; bottomTab: BottomTab };
+  view: ViewSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -37,9 +56,19 @@ export const DEFAULT_SETTINGS: Settings = {
     leftTab: 'slides',
     bottomTab: 'timeline',
   },
+  view: {
+    rulers: false,
+    grid: false,
+    guides: true,
+    snap: true,
+    gridSize: 20,
+    guideX: [],
+    guideY: [],
+  },
 };
 
 const panel = z.object({ size: z.number().int().min(0).max(10_000), collapsed: z.boolean() });
+const guides = z.array(z.number().finite().min(0).max(100_000));
 
 /** Exact shape, for values crossing IPC: anything else is a bug and is rejected. */
 export const settingsSchema: z.ZodType<Settings> = z.object({
@@ -51,9 +80,28 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     leftTab: z.enum(LEFT_TABS),
     bottomTab: z.enum(BOTTOM_TABS),
   }),
+  view: z.object({
+    rulers: z.boolean(),
+    grid: z.boolean(),
+    guides: z.boolean(),
+    snap: z.boolean(),
+    gridSize: z.number().int().min(1).max(1000),
+    guideX: guides,
+    guideY: guides,
+  }),
 });
 
 const defaults = DEFAULT_SETTINGS.layout;
+const viewDefaults = DEFAULT_SETTINGS.view;
+const lenientView = z.object({
+  rulers: z.boolean().catch(viewDefaults.rulers),
+  grid: z.boolean().catch(viewDefaults.grid),
+  guides: z.boolean().catch(viewDefaults.guides),
+  snap: z.boolean().catch(viewDefaults.snap),
+  gridSize: z.number().int().min(1).max(1000).catch(viewDefaults.gridSize),
+  guideX: guides.catch(viewDefaults.guideX),
+  guideY: guides.catch(viewDefaults.guideY),
+});
 const lenientSchema = z.object({
   theme: z.enum(THEMES).catch(DEFAULT_SETTINGS.theme),
   layout: z
@@ -65,6 +113,7 @@ const lenientSchema = z.object({
       bottomTab: z.enum(BOTTOM_TABS).catch(defaults.bottomTab),
     })
     .catch(defaults),
+  view: lenientView.catch(viewDefaults),
 });
 
 /**
@@ -80,8 +129,10 @@ export function parseSettings(raw: unknown): Settings {
 
 function structuredDefaults(): Settings {
   const { left, right, bottom, leftTab, bottomTab } = defaults;
+  const { guideX, guideY } = viewDefaults;
   return {
     theme: DEFAULT_SETTINGS.theme,
     layout: { left: { ...left }, right: { ...right }, bottom: { ...bottom }, leftTab, bottomTab },
+    view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
   };
 }

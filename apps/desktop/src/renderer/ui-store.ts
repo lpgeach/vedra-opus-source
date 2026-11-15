@@ -5,7 +5,14 @@
  */
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_SETTINGS } from '../shared/settings';
-import type { BottomTab, LeftTab, PanelName, Settings, ThemeChoice } from '../shared/settings';
+import type {
+  BottomTab,
+  LeftTab,
+  PanelName,
+  Settings,
+  ThemeChoice,
+  ViewSettings,
+} from '../shared/settings';
 
 let settings: Settings = DEFAULT_SETTINGS;
 const listeners = new Set<() => void>();
@@ -19,6 +26,15 @@ function set(next: Settings): void {
 
 function setLayout(changes: Partial<Settings['layout']>): void {
   set({ ...settings, layout: { ...settings.layout, ...changes } });
+}
+
+function setViewState(changes: Partial<ViewSettings>): void {
+  set({ ...settings, view: { ...settings.view, ...changes } });
+}
+
+/** Guides are kept in order and without duplicates, so drawing and lookup are simple. */
+function tidyGuides(lines: readonly number[]): number[] {
+  return [...new Set(lines)].sort((a, b) => a - b);
 }
 
 function persist(): void {
@@ -72,6 +88,23 @@ export const ui = {
     set({ ...settings, theme });
     persist();
   },
+
+  /** Turn rulers, grid, guides or snapping on or off. */
+  setView(changes: Partial<ViewSettings>): void {
+    setViewState(changes);
+    persist();
+  },
+
+  /**
+   * Show a guide where it is being dragged to. Nothing is written to disk
+   * until `commitView`, so one drag is one write, not hundreds.
+   */
+  previewGuideLine(axis: 'x' | 'y', lines: readonly number[]): void {
+    const tidy = tidyGuides(lines);
+    setViewState(axis === 'x' ? { guideX: tidy } : { guideY: tidy });
+  },
+
+  commitView: persist,
 };
 
 export function useSettings(): Settings {

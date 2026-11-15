@@ -469,6 +469,117 @@ test('a move snaps to other objects, lines show where, and Ctrl suspends it', as
   }
 });
 
+test('the View tab turns rulers, grid, guides and snapping on and off', async () => {
+  const { app, page } = await start();
+  try {
+    await page.getByRole('tab', { name: 'View' }).click();
+    const rulers = page.getByRole('button', { name: 'Rulers', exact: true });
+    const grid = page.getByRole('button', { name: 'Grid', exact: true });
+    const guides = page.getByRole('button', { name: 'Guides', exact: true });
+    const snap = page.getByRole('button', { name: 'Snap', exact: true });
+
+    await expect(rulers).toHaveAttribute('aria-pressed', 'false');
+    await expect(grid).toHaveAttribute('aria-pressed', 'false');
+    await expect(guides).toHaveAttribute('aria-pressed', 'true');
+    await expect(snap).toHaveAttribute('aria-pressed', 'true');
+
+    await rulers.click();
+    await expect(page.getByTestId('ruler-top')).toBeVisible();
+    await expect(page.getByTestId('ruler-left')).toBeVisible();
+    await expect(rulers).toHaveAttribute('aria-pressed', 'true');
+
+    await grid.click();
+    await expect(page.locator('.stage-grid')).toBeVisible();
+    await expect(grid).toHaveAttribute('aria-pressed', 'true');
+
+    await guides.click();
+    await expect(guides).toHaveAttribute('aria-pressed', 'false');
+    await snap.click();
+    await expect(snap).toHaveAttribute('aria-pressed', 'false');
+
+    await rulers.click();
+    await expect(page.getByTestId('ruler-top')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('guides come from the rulers, move, snap and are dragged back to delete', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await page.getByRole('tab', { name: 'View' }).click();
+    await page.getByRole('button', { name: 'Rulers', exact: true }).click();
+    await expect(page.getByTestId('ruler-left')).toBeVisible();
+    const area = (await page.getByTestId('stage').boundingBox())!;
+
+    // Drag a vertical guide out of the left ruler to stage x = 400.
+    const onStage = await onScreen(page, { x: 400, y: 300 });
+    await page.mouse.move(area.x + 10, area.y + area.height / 2);
+    await page.mouse.down();
+    await page.mouse.move((area.x + 10 + onStage.x) / 2, area.y + area.height / 2);
+    await page.mouse.move(onStage.x, onStage.y);
+    await page.mouse.up();
+    await expect(page.locator('[data-guide-x="400"]')).toHaveCount(1);
+
+    // A horizontal guide from the top ruler, at stage y = 200.
+    const across = await onScreen(page, { x: 300, y: 200 });
+    await page.mouse.move(area.x + area.width / 2, area.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width / 2, (area.y + 10 + across.y) / 2);
+    await page.mouse.move(across.x, across.y);
+    await page.mouse.up();
+    await expect(page.locator('[data-guide-y="200"]')).toHaveCount(1);
+
+    // A rectangle dragged near the vertical guide snaps its left edge onto it.
+    const from = await onScreen(page, { x: 640, y: 360 });
+    const near = await onScreen(page, { x: 510, y: 300 });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(near.x, near.y);
+    await page.mouse.up();
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 400, y: 240 });
+    await undo(page);
+
+    // The guide itself moves, then goes away when dragged back onto the ruler.
+    const guideAt = await onScreen(page, { x: 400, y: 500 });
+    const guideTo = await onScreen(page, { x: 600, y: 500 });
+    await page.mouse.move(guideAt.x, guideAt.y);
+    await page.mouse.down();
+    await page.mouse.move(guideTo.x, guideTo.y);
+    await page.mouse.up();
+    await expect(page.locator('[data-guide-x="600"]')).toHaveCount(1);
+
+    const moved = await onScreen(page, { x: 600, y: 500 });
+    await page.mouse.move(moved.x, moved.y);
+    await page.mouse.down();
+    await page.mouse.move(area.x + 10, moved.y);
+    await page.mouse.up();
+    await expect(page.locator('.guide-vertical')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('turning snapping off leaves a move where the pointer is', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
+    const zoom = Number(await canvas(page).getAttribute('data-zoom'));
+    const near = Math.max(1, Math.min(20, Math.floor(6 / zoom) - 1));
+
+    await page.getByRole('tab', { name: 'View' }).click();
+    await page.getByRole('button', { name: 'Snap', exact: true }).click();
+    await dragOnStage(page, { x: 400, y: 200 }, { x: 880 - near, y: 200 });
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 780 - near });
+  } finally {
+    await app.close();
+  }
+});
+
 test('resizing several objects scales them inside the selection box', async () => {
   const { app, page } = await start();
   try {
