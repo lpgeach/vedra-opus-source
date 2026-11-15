@@ -104,12 +104,27 @@ Dependency direction is `model ← engine ← render ← player ← publish ← 
 - ESLint `no-restricted-imports` rules generated in `eslint.config.js`
 - `model`, `engine` and `publish` compile without DOM types, so using `document` there is a type error
 
+### The render package
+
+`@eloquent/render` draws objects. `renderObject(object, context)` is a pure function returning a `RenderNode` — plain data describing markup — and three thin back ends make it real: `toMarkup` (an escaped HTML string), `toDom` (DOM nodes, for the player), and a React adapter the editor will add in P2.2. Keep renderers pure and free of React: the player ships this package.
+
+| File          | Does                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `node.ts`     | `RenderNode`, the `h()` builder, `toMarkup`, `toDom`.                                    |
+| `context.ts`  | `RenderContext`: theme, stage size, asset URLs, id prefix. `resolveColor`.               |
+| `geometry.ts` | Pure maths: shape outlines as SVG paths, gradient lines, crop and cover placement.       |
+| `objects.ts`  | The wrapper every object shares, and the renderer for each object type, layer and slide. |
+| `text.ts`     | Provisional plain-text drawing. P2.4 replaces it with the rich-text serializer.          |
+
+Design decisions (how lines use their frame, gradient angles, why groups have no size) are in `docs/briefs/P2.3-object-renderers.md`. To add an object type: add its renderer and a `case` in `renderObject` (the compiler flags a missing one), unit tests for its structure, and visual cases.
+
 ## Testing
 
-| Kind       | Where                                                    | Tool                        |
-| ---------- | -------------------------------------------------------- | --------------------------- |
-| Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                      |
-| End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron |
+| Kind       | Where                                                    | Tool                         |
+| ---------- | -------------------------------------------------------- | ---------------------------- |
+| Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                       |
+| End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron  |
+| Visual     | `packages/render/visual/*.spec.ts`                       | Playwright in three browsers |
 
 E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. On a Linux desktop the tests run without showing any window; set `ELOQUENT_E2E_SHOW=1` to watch them. To run the same tests against a packaged build:
 
@@ -117,6 +132,15 @@ E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaw
 npm run package
 ELOQUENT_E2E_EXECUTABLE=apps/desktop/release/linux-unpacked/eloquent npx playwright test
 ```
+
+### Visual tests
+
+`npm run test:visual` draws each case in `packages/render/visual/` in Chromium, Firefox and WebKit and compares every one with the same reference image in `packages/render/visual/__snapshots__/`. Sharing one reference across engines is the point: it shows objects look the same everywhere. A small tolerance (set in `playwright.render.config.ts`) allows for engines smoothing edges differently.
+
+- First time: `npx playwright install chromium firefox webkit`. WebKit needs system libraries that Playwright only supports on Ubuntu and Debian; where it cannot start (Arch, for one), run the other two with `npm run test:visual -- --project=chromium --project=firefox` and let CI cover WebKit.
+- After an intended change to how something is drawn: `npm run test:visual:update` regenerates references with Chromium. Look at the changed images before committing them, then run the other engines against them.
+- Cases contain no text, because fonts differ between systems. Text gets its own snapshots with bundled fonts in P2.4.
+- CI runs them in the `Visual` job, on Linux only.
 
 ## Packaging
 

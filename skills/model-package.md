@@ -7,7 +7,8 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 | File | Holds |
 |---|---|
 | `schema.ts` | The Zod schema for `project.json` and the TypeScript types inferred from it. `FORMAT_VERSION` lives here. |
-| `factory.ts` | `createEmptyProject`, `createScene`, `createSlide`, `createLayer`, defaults. |
+| `factory.ts` | `createEmptyProject`, `createScene`, `createSlide`, `createLayer`, object factories (`createShapeObject`, `createImageObject`, `createButtonObject`, `createTextObject`, `createGroupObject`), `plainRichText`, defaults. |
+| `shapes.ts` | Ready-made shapes (diamond, star, callout, …) as `polygon` geometry. Adding one never changes the saved format. |
 | `ids.ts` | `createId(prefix)` → `slide_k3x9…`. |
 | `migrations.ts` | `migrateToCurrent(raw)`: upgrades any older format to the current one. |
 | `validate.ts` | `parseProject(raw)` (migrate → schema → reference checks) and `serializeProject`. |

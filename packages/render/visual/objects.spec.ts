@@ -1,0 +1,232 @@
+import {
+  createButtonObject,
+  createEmptyProject,
+  createGroupObject,
+  createImageObject,
+  createShapeObject,
+  shapePreset,
+  shapePresetNames,
+} from '@eloquent/model';
+import type { Appearance, Fill, SceneObject, ShapeGeometry, ShapeObject } from '@eloquent/model';
+import { createRenderContext, renderObject, toMarkup } from '../src/index';
+import { expect, test } from '@playwright/test';
+
+/**
+ * One screenshot per case, each a single object (or small group) on a white
+ * 320×240 canvas. No case contains text: fonts differ between systems, and
+ * text gets its own snapshots with bundled fonts in P2.4.
+ */
+
+const IMAGE = 'a'.repeat(64);
+const MISSING = 'b'.repeat(64);
+
+/**
+ * A 200×100 test picture drawn as SVG, so it is identical everywhere and has
+ * no lossy compression: four coloured quarters with a white disc in the
+ * middle. Cropping and "cover" placement are easy to tell apart on it.
+ */
+const TEST_PICTURE =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">' +
+      '<rect width="100" height="50" fill="#e5484d"/>' +
+      '<rect x="100" width="100" height="50" fill="#2f6fed"/>' +
+      '<rect y="50" width="100" height="50" fill="#f5a524"/>' +
+      '<rect x="100" y="50" width="100" height="50" fill="#12a594"/>' +
+      '<circle cx="100" cy="50" r="30" fill="#ffffff"/>' +
+      '</svg>',
+  );
+
+const project = createEmptyProject();
+project.assets[IMAGE] = {
+  kind: 'image',
+  fileName: 'quarters.svg',
+  ext: 'svg',
+  mimeType: 'image/svg+xml',
+  byteLength: 400,
+  width: 200,
+  height: 100,
+};
+const context = createRenderContext(project, { assetUrl: () => TEST_PICTURE });
+
+const FRAME = { x: 60, y: 50, width: 200, height: 140 };
+
+function shape(
+  geometry: ShapeGeometry,
+  appearance: Partial<Appearance> = {},
+  frame: Partial<SceneObject['frame']> = {},
+): ShapeObject {
+  const object = createShapeObject(geometry, { ...FRAME, ...frame });
+  Object.assign(object.props.appearance, appearance);
+  return object;
+}
+
+const solid = (color: string): Fill => ({ kind: 'solid', color });
+const outline = (width: number, dash: 'solid' | 'dash' | 'dot' = 'solid', color = '#1c2024') => ({
+  color,
+  width,
+  dash,
+});
+const gradient = (angle: number, ...colors: string[]): Fill => ({
+  kind: 'gradient',
+  angle,
+  stops: colors.map((color, index) => ({ offset: index / (colors.length - 1), color })),
+});
+
+const cases: Record<string, () => SceneObject> = {
+  // ---- geometry
+  'shape-rect': () => shape({ kind: 'rect' }),
+  'shape-round-rect': () => shape({ kind: 'roundRect', radius: 24 }),
+  'shape-round-rect-radius-capped': () => shape({ kind: 'roundRect', radius: 500 }),
+  'shape-ellipse': () => shape({ kind: 'ellipse' }),
+  'shape-triangle': () => shape({ kind: 'triangle' }),
+  'shape-line': () =>
+    shape({ kind: 'line' }, { fill: { kind: 'none' }, stroke: outline(4) }, { y: 120, height: 0 }),
+  'shape-arrow': () =>
+    shape({ kind: 'arrow' }, { fill: { kind: 'none' }, stroke: outline(4) }, { y: 120, height: 0 }),
+  'shape-arrow-thick-rotated': () =>
+    shape(
+      { kind: 'arrow' },
+      { fill: { kind: 'none' }, stroke: outline(12, 'solid', '#8e4ec6') },
+      { y: 120, height: 0, rotation: -35 },
+    ),
+  ...Object.fromEntries(
+    shapePresetNames.map((name) => [
+      `preset-${name}`,
+      () => shape(shapePreset(name), { stroke: outline(3) }),
+    ]),
+  ),
+
+  // ---- fill
+  'fill-none-outline-only': () =>
+    shape({ kind: 'ellipse' }, { fill: { kind: 'none' }, stroke: outline(6) }),
+  'fill-translucent-colour': () => shape({ kind: 'rect' }, { fill: solid('#e5484d80') }),
+  'fill-gradient-0': () => shape({ kind: 'rect' }, { fill: gradient(0, '#2f6fed', '#f5a524') }),
+  'fill-gradient-90': () => shape({ kind: 'rect' }, { fill: gradient(90, '#2f6fed', '#f5a524') }),
+  'fill-gradient-45-three-stops': () =>
+    shape({ kind: 'ellipse' }, { fill: gradient(45, '#e5484d', '#ffffff', '#12a594') }),
+  'fill-image-covers-shape': () =>
+    shape(shapePreset('star'), { fill: { kind: 'image', asset: IMAGE } }),
+  'fill-image-missing': () =>
+    shape({ kind: 'roundRect', radius: 16 }, { fill: { kind: 'image', asset: MISSING } }),
+
+  // ---- outline
+  'outline-thick': () => shape({ kind: 'triangle' }, { stroke: outline(12, 'solid', '#12a594') }),
+  'outline-dash': () => shape({ kind: 'roundRect', radius: 20 }, { stroke: outline(5, 'dash') }),
+  'outline-dot': () => shape({ kind: 'ellipse' }, { stroke: outline(6, 'dot') }),
+  'line-dash': () =>
+    shape(
+      { kind: 'line' },
+      { fill: { kind: 'none' }, stroke: outline(6, 'dash', '#e5484d') },
+      { y: 120, height: 0, rotation: 20 },
+    ),
+
+  // ---- effects
+  'effect-shadow-follows-outline': () =>
+    shape(shapePreset('star'), {
+      shadow: { color: '#00000080', offsetX: 8, offsetY: 10, blur: 6 },
+    }),
+  'effect-shadow-hard': () =>
+    shape(
+      { kind: 'roundRect', radius: 16 },
+      { shadow: { color: '#8e4ec6', offsetX: 12, offsetY: 12, blur: 0 } },
+    ),
+  'effect-rotation': () =>
+    shape({ kind: 'rect' }, { fill: gradient(0, '#2f6fed', '#12a594') }, { rotation: 30 }),
+  'effect-opacity': () =>
+    createGroupObject([
+      shape(
+        { kind: 'rect' },
+        { fill: solid('#1c2024') },
+        { x: 40, y: 40, width: 140, height: 100 },
+      ),
+      shape(
+        { kind: 'ellipse' },
+        { fill: solid('#f5a524'), opacity: 0.5 },
+        { x: 110, y: 80, width: 170, height: 120 },
+      ),
+    ]),
+
+  // ---- images
+  'image-plain': () => createImageObject(IMAGE, { x: 60, y: 70, width: 200, height: 100 }),
+  'image-stretched-to-frame': () => createImageObject(IMAGE, FRAME),
+  'image-cropped-right-half': () => {
+    const image = createImageObject(IMAGE, { x: 110, y: 70, width: 100, height: 100 });
+    image.props.crop = { x: 0.5, y: 0, width: 0.5, height: 1 };
+    return image;
+  },
+  'image-cropped-centre': () => {
+    const image = createImageObject(IMAGE, { x: 60, y: 70, width: 200, height: 100 });
+    image.props.crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+    return image;
+  },
+  'image-rotated-translucent': () => {
+    const image = createImageObject(IMAGE, { x: 60, y: 70, width: 200, height: 100, rotation: 15 });
+    image.props.opacity = 0.6;
+    return image;
+  },
+  'image-missing': () => createImageObject(MISSING, FRAME),
+
+  // ---- buttons (without labels; see the note at the top)
+  'button-default': () => createButtonObject('', { x: 80, y: 96, width: 160, height: 48 }),
+  'button-styled': () => {
+    const button = createButtonObject('', { x: 60, y: 80, width: 200, height: 80 });
+    button.props.cornerRadius = 40;
+    button.props.appearance = {
+      fill: gradient(90, '#12a594', '#0b6b60'),
+      stroke: outline(3, 'solid', '#0b6b60'),
+      shadow: { color: '#00000059', offsetX: 0, offsetY: 6, blur: 8 },
+      opacity: 1,
+    };
+    return button;
+  },
+
+  // ---- groups
+  'group-overlapping-in-order': () =>
+    createGroupObject([
+      shape(
+        { kind: 'rect' },
+        { fill: solid('#2f6fed') },
+        { x: 40, y: 40, width: 140, height: 100 },
+      ),
+      shape(
+        { kind: 'ellipse' },
+        { fill: solid('#f5a524') },
+        { x: 110, y: 70, width: 140, height: 100 },
+      ),
+      shape(
+        { kind: 'triangle' },
+        { fill: solid('#e5484d'), stroke: outline(3) },
+        { x: 170, y: 110, width: 110, height: 100 },
+      ),
+    ]),
+};
+
+for (const [name, make] of Object.entries(cases)) {
+  test(name, async ({ page }) => {
+    const markup = toMarkup(renderObject(make(), context));
+    await page.setContent(
+      `<!doctype html><html><body style="margin:0;background:#ffffff">${markup}</body></html>`,
+    );
+    // Pictures decode asynchronously; a screenshot taken too early would be blank.
+    await page.evaluate(() =>
+      Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))),
+    );
+    await expect(page).toHaveScreenshot(`${name}.png`);
+  });
+}
+
+test('two renderings in one page with different id prefixes both paint', async ({ page }) => {
+  // The first copy is hidden. If both copies shared ids, the visible one's
+  // gradient would point at the hidden copy's definition and paint nothing.
+  const object = shape({ kind: 'rect' }, { fill: gradient(0, '#2f6fed', '#f5a524') });
+  const copy = (idPrefix: string) =>
+    toMarkup(
+      renderObject(object, createRenderContext(project, { assetUrl: () => undefined, idPrefix })),
+    );
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">` +
+      `<div style="display:none">${copy('hidden-')}</div>${copy('shown-')}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('fill-gradient-0.png');
+});

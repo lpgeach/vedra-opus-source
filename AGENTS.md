@@ -35,6 +35,7 @@ A work package is done when all of these are true:
 
 - [ ] Every check in its "Done when" line is covered by a test that passes.
 - [ ] `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` and `npm run e2e` pass locally.
+- [ ] If you touched `packages/render`: `npm run test:visual` passes (see `docs/development.md`, "Visual tests").
 - [ ] CI is green on Linux, macOS and Windows for the branch (`gh run list --branch <branch>`).
 - [ ] Its box is ticked in `docs/PLAN.md`.
 - [ ] `skills/project-specific.md` is updated: the "Current State" section, plus any new pitfall you hit.

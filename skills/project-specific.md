@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) done. The app opens projects into an editor layout — top bar, ribbon, slides/media panel, stage, bottom and right panels, Overview — whose panels mostly hold placeholder text. Nothing can be drawn on a slide yet. Next: P2.3 (object renderers), then P2.2 (stage and direct manipulation).
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) and P2.3 (object renderers) done. The app opens projects into an editor layout whose panels mostly hold placeholder text. `packages/render` can draw shapes, images, buttons and groups, but the editor stage does not use it yet, so nothing can be drawn on a slide in the app. Next: P2.2 (stage and direct manipulation), which puts the renderers on the stage.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -86,6 +86,22 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 18. Keep names away from "Storyline"
 **Rule (Luke, 2026-11-15)**: Nothing in the app may be named so that it echoes the product we are matching. The all-slides view was first called "Story View" and was renamed **Overview**. Do not use "Story…" for any feature, file, test id or menu item. `docs/PLAN.md` was updated to match (P2.6, P4.5, the feature map).
 
+### 19. WebKit visual tests cannot run on Arch
+**Issue**: Playwright's WebKit needs Ubuntu/Debian system libraries (`libicu74`, `libmanette`, …). On Luke's machine it fails to launch with "Host system is missing dependencies". Docker is installed but this user is not allowed to use it.
+**Solution**: Locally run `npm run test:visual -- --project=chromium --project=firefox`. CI's `Visual` job runs all three. Say in the log that WebKit was verified in CI only.
+
+### 20. Engines disagree about SVG pictures inside SVG
+**Issue**: `<image preserveAspectRatio="xMidYMid slice">` covering a shape works for bitmaps everywhere, but when the picture is itself an SVG, Chromium letterboxes it while Firefox covers. The cross-engine visual test caught this.
+**Solution**: When the picture's size is known, the renderer computes the placement itself (`coverPlacement`) so no engine has to interpret `preserveAspectRatio`. Prefer explicit geometry over browser fitting rules in renderers.
+
+### 21. An SVG with a zero side draws nothing
+**Issue**: `<svg height="0">` disables rendering even with `overflow: visible`, so a perfectly horizontal line (frame height 0) vanished.
+**Solution**: The renderer's `canvas()` makes each side at least 1 px. Lines are drawn along the vertical middle of their frame.
+
+### 22. The undo property test needs more than the default time limit
+**Issue**: `undo/redo invariant` in `packages/model/src/history.test.ts` runs 300 random edit sequences and takes about five seconds alone. Once more test files ran in parallel it hit Vitest's 5-second default and failed with "Test timed out", not with a counterexample.
+**Solution**: That one test has an explicit 60-second limit. Its assertions and run count are unchanged. A timeout there is about load, a counterexample is about a bug — read the message.
+
 ## Ways of Working
 
 ### Git
@@ -126,7 +142,7 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ## Evolution Log
 
 ### 2026-11-15 - Phase 1 and the editor shell
-- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1).
+- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3).
 
 ### 2026-11-14 - Desktop pivot and Phase 0
 - Wrote `docs/PLAN.md`.

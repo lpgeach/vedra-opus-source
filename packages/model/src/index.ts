@@ -6,6 +6,8 @@
  */
 export * from './schema';
 export * from './factory';
+export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
+export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
 export type { IdPrefix } from './ids';
 export { ProjectValidationError } from './errors';

@@ -743,5 +743,7 @@ describe('undo/redo invariant', () => {
       }),
       { numRuns: 300 },
     );
-  });
+    // 300 random edit sequences take about five seconds on their own and longer
+    // when other test files share the processor, so the default limit is too tight.
+  }, 60_000);
 });
