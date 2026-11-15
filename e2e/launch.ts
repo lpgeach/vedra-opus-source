@@ -6,6 +6,15 @@ import { join } from 'node:path';
 
 const appDir = join(import.meta.dirname, '../apps/desktop');
 
+/**
+ * On a Linux desktop, the app draws to an off-screen surface so test runs do
+ * not pop windows up over whatever the developer is doing. CI already has a
+ * virtual display, and ELOQUENT_E2E_SHOW=1 brings the windows back for
+ * debugging. Tests about real window geometry cannot run while hidden.
+ */
+export const windowsHidden =
+  process.platform === 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
+
 export interface LaunchedApp {
   app: ElectronApplication;
   page: Page;
@@ -28,9 +37,11 @@ export async function launchApp(options: { userDataDir?: string } = {}): Promise
   const env = { ...process.env, ELOQUENT_USER_DATA: userDataDir } as Record<string, string>;
   delete env['ELECTRON_RUN_AS_NODE'];
 
+  const flags = windowsHidden ? ['--ozone-platform=headless'] : [];
+
   const executablePath = process.env['ELOQUENT_E2E_EXECUTABLE'];
   const app = await electron.launch(
-    executablePath ? { executablePath, args: [], env } : { args: [appDir], env },
+    executablePath ? { executablePath, args: flags, env } : { args: [appDir, ...flags], env },
   );
   const page = await app.firstWindow();
   return { app, page, userDataDir };

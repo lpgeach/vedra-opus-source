@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launchApp } from './launch';
+import { launchApp, windowsHidden } from './launch';
 
 const { version } = JSON.parse(
   readFileSync(join(import.meta.dirname, '../apps/desktop/package.json'), 'utf8'),
@@ -38,6 +38,9 @@ test('renderer is sandboxed from Node', async () => {
 });
 
 test('restores window size after restart', async () => {
+  // The off-screen surface has no real screen to place windows on. This runs in
+  // CI on all three systems, and locally with ELOQUENT_E2E_SHOW=1.
+  test.skip(windowsHidden, 'windows are hidden; run with ELOQUENT_E2E_SHOW=1');
   // Small enough to fit a 1024×768 CI display; the OS clamps new windows to the screen.
   const wanted = [1000, 650];
 

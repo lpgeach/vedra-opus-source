@@ -72,7 +72,7 @@ Dependency direction is `model ← engine ← render ← player ← publish ← 
 | Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                      |
 | End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron |
 
-E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. To run the same tests against a packaged build:
+E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. On a Linux desktop the tests run without showing any window; set `ELOQUENT_E2E_SHOW=1` to watch them. To run the same tests against a packaged build:
 
 ```bash
 npm run package

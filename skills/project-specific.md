@@ -36,6 +36,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: On tiling compositors (Luke's machine runs Hyprland), the window manager ignores `setSize`, so exact-size assertions are meaningless and racy.
 **Solution**: The e2e test detects this and skips the exact round-trip check. It runs for real in CI. Apply the same pattern to any future test that depends on window geometry.
 
+### 6a. Local e2e runs are windowless on Linux
+**Why**: Luke does not want test windows appearing on his desktop.
+**How**: `e2e/launch.ts` passes `--ozone-platform=headless` on Linux outside CI. The window-size test is skipped in that mode (the off-screen surface has no real screen) and still runs in CI on all three systems. Use `ELOQUENT_E2E_SHOW=1 npm run e2e` to see the windows. If you ever need to launch the app visibly for a manual check, tell Luke first or open it on another workspace (`hyprctl dispatch exec "[workspace 9 silent] <command>"`).
+
 ### 7. CI displays are small
 **Issue**: The Windows CI runner's screen is 1024×768. A window created larger than the screen is clamped, so a test that saved 1111×777 got 1024×720 back on relaunch.
 **Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600).
