@@ -73,6 +73,28 @@ How it flows: the renderer owns the document (`createHistory` in `src/renderer/p
 
 In e2e tests, native dialogs are replaced with canned answers by `answerDialogs` in `e2e/launch.ts`.
 
+## The editor window
+
+The renderer's editor lives in `apps/desktop/src/renderer/`. Design decisions are in `docs/briefs/P2.1-application-shell.md`.
+
+| File                      | Does                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `project-store.ts`        | The open project: its edit history, file status, which view is showing and which slide is current.                           |
+| `ui-store.ts`             | How the editor is arranged: panel sizes, collapsed panels, panel tabs, theme. Loaded from main at start-up, saved on change. |
+| `layout.ts`               | Pure rules for panel sizes (minimums, keeping room for the stage). Unit tested; no DOM.                                      |
+| `components/Editor.tsx`   | Top bar, ribbon, Slide View (panels around the stage) or Story View, status bar.                                             |
+| `components/panels.tsx`   | The left, bottom and right panels and their collapsed rails.                                                                 |
+| `components/Ribbon.tsx`   | Ribbon tabs and commands. A command with no `onClick` shows disabled until its work package builds it.                       |
+| `components/Splitter.tsx` | The draggable, keyboard-operable divider beside each panel.                                                                  |
+| `components/icons.tsx`    | The icon set, drawn for this project. Add icons here; do not add an icon library.                                            |
+| `index.css`               | All styling. Colours are custom properties defined once as `light-dark(light, dark)`.                                        |
+
+Settings (`src/shared/settings.ts`) are stored by main in `<userData>/settings.json`. They are application state and never go in a project file. Reading tolerates a missing, damaged or partly invalid file by falling back to defaults part by part.
+
+The theme is applied twice from the same setting: main sets `nativeTheme.themeSource` for native menus and dialogs, and the page sets `data-theme` on `<html>`, which switches `color-scheme`. Do not rely on `prefers-color-scheme` following `nativeTheme` — it does not in headless test runs.
+
+To add a panel tab, ribbon command or menu command that the renderer carries out: menu items send `event:menuCommand` (add the name to the union in `shared/ipc.ts` and handle it in `App.tsx`); give the menu item an `id` so an e2e test can choose it.
+
 ## Packages
 
 `packages/*` are consumed as TypeScript source (each `package.json` exports `./src/index.ts`); there is no per-package build step.

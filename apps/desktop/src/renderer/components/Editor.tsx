@@ -1,0 +1,153 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { PanelName } from '../../shared/settings';
+import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
+import type { Size } from '../layout';
+import { currentSlide, editor, useEditor } from '../project-store';
+import type { EditorView, OpenProject } from '../project-store';
+import { ui, useSettings } from '../ui-store';
+import { Icon } from './icons';
+import { BottomPanel, LeftPanel, RightPanel } from './panels';
+import { Ribbon } from './Ribbon';
+import { Splitter } from './Splitter';
+import { Stage } from './Stage';
+import { StoryView } from './StoryView';
+
+const SPLITTER_LABELS: Record<PanelName, string> = {
+  left: 'Resize slides and media panel',
+  right: 'Resize triggers and layers panel',
+  bottom: 'Resize timeline, states and notes panel',
+};
+
+/** The editor for an open project: top bar, ribbon, the current view, status bar. */
+export function Editor({ open }: { open: OpenProject }) {
+  const { view, selectedSlideId } = useEditor();
+  const current = currentSlide(open.project, selectedSlideId);
+
+  return (
+    <div className="editor" data-testid="editor" data-view={view}>
+      <TopBar open={open} view={view} />
+      <Ribbon />
+      {view === 'slide' ? (
+        <SlideView open={open} current={current} />
+      ) : (
+        <StoryView open={open} current={current} />
+      )}
+      <footer className="status-bar">
+        <span data-testid="project-status">
+          {current ? `Slide ${current.number} of ${current.total}` : 'No slides'} ·{' '}
+          {open.session.dirty ? 'Unsaved changes' : 'Saved'}
+          {open.session.sourcePath ? ` · ${open.session.sourcePath}` : ''}
+        </span>
+      </footer>
+    </div>
+  );
+}
+
+function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
+  const { history, project } = open;
+  return (
+    <header className="top-bar">
+      <div className="top-bar-group">
+        <button
+          className="icon-button"
+          aria-label="Save"
+          title="Save"
+          onClick={() => void editor.save()}
+        >
+          <Icon name="save" />
+        </button>
+        <button
+          className="icon-button"
+          aria-label="Undo"
+          title="Undo"
+          disabled={!history.canUndo}
+          onClick={() => history.undo()}
+        >
+          <Icon name="undo" />
+        </button>
+        <button
+          className="icon-button"
+          aria-label="Redo"
+          title="Redo"
+          disabled={!history.canRedo}
+          onClick={() => history.redo()}
+        >
+          <Icon name="redo" />
+        </button>
+      </div>
+      <input
+        className="project-title"
+        data-testid="project-title"
+        aria-label="Project title"
+        spellCheck={false}
+        value={project.title}
+        onChange={(event) => history.execute('project.rename', { title: event.target.value })}
+      />
+      <div className="segmented" role="group" aria-label="View">
+        <button aria-pressed={view === 'story'} onClick={() => editor.setView('story')}>
+          <Icon name="story" />
+          <span>Story View</span>
+        </button>
+        <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
+          <Icon name="slide" />
+          <span>Slide View</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/** Panels around the stage, with a divider on each panel's inner edge. */
+function SlideView({ open, current }: Pick<Parameters<typeof Stage>[0], 'open' | 'current'>) {
+  const { layout } = useSettings();
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [workspace, setWorkspace] = useState<Size | null>(null);
+
+  // Measured before the first paint, so panels never flash at the wrong size.
+  useLayoutEffect(() => {
+    const element = workspaceRef.current!;
+    const measure = () =>
+      setWorkspace({ width: element.clientWidth, height: element.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const sizes = workspace ? fitLayout(layout, workspace) : null;
+
+  const splitter = (panel: PanelName) =>
+    workspace &&
+    sizes &&
+    !layout[panel].collapsed && (
+      <Splitter
+        panel={panel}
+        label={SPLITTER_LABELS[panel]}
+        size={sizes[panel]}
+        min={PANEL_MIN[panel]}
+        max={maxPanelSize(panel, layout, workspace)}
+        onResize={(wanted) =>
+          ui.resizePanel(panel, clampPanelSize(panel, wanted, layout, workspace))
+        }
+        onCommit={ui.commitLayout}
+      />
+    );
+
+  return (
+    <div className="workspace" ref={workspaceRef}>
+      {sizes && (
+        <>
+          <LeftPanel open={open} current={current} size={sizes.left} />
+          {splitter('left')}
+          <div className="centre">
+            <Stage open={open} current={current} />
+            {splitter('bottom')}
+            <BottomPanel current={current} size={sizes.bottom} />
+          </div>
+          {splitter('right')}
+          <RightPanel current={current} size={sizes.right} />
+        </>
+      )}
+    </div>
+  );
+}

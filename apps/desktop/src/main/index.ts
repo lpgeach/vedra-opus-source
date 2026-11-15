@@ -6,6 +6,7 @@ import { buildApplicationMenu } from './menu';
 import { FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
+import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
 
 // Tests point this at a throwaway directory so they never touch real settings.
@@ -139,6 +140,7 @@ if (!app.requestSingleInstanceLock()) {
     handleAssetRequests(sessions.workspacesRoot);
     registerIpcHandlers({
       sessions,
+      settings: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
       getWindow,
       get launchPath() {
         // Handed over once; a reload must not reopen it over the author's work.

@@ -17,6 +17,12 @@ const title = (page: Page) => page.getByTestId('project-title');
 const status = (page: Page) => page.getByTestId('project-status');
 const thumbnails = (page: Page) => page.getByTestId('assets').locator('img');
 
+/** Import Media lives on the ribbon's Insert tab; the files it brings in are listed in the left panel. */
+async function importMedia(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page.getByRole('button', { name: 'Import Media…' }).click();
+}
+
 /** The image element has actually decoded pixels, i.e. the asset URL was served. */
 async function expectImageLoaded(page: Page): Promise<void> {
   await expect
@@ -55,7 +61,7 @@ test('create, import an image, save, quit, reopen: the image is still there', as
   await answerDialogs(first.app, { open: [[imagePath]], save: [savedPath] });
   await first.page.getByRole('button', { name: 'New Project' }).click();
   await title(first.page).fill('Fire Safety');
-  await first.page.getByRole('button', { name: 'Import Media…' }).click();
+  await importMedia(first.page);
   await expect(thumbnails(first.page)).toHaveCount(1);
   await expectImageLoaded(first.page);
   await expect(status(first.page)).toContainText('Unsaved changes');
@@ -144,9 +150,9 @@ test('importing the same file twice stores it once', async () => {
   try {
     await answerDialogs(app, { open: [[imagePath], [renamedCopy]], message: [DONT_SAVE] });
     await page.getByRole('button', { name: 'New Project' }).click();
-    await page.getByRole('button', { name: 'Import Media…' }).click();
+    await importMedia(page);
     await expect(thumbnails(page)).toHaveCount(1);
-    await page.getByRole('button', { name: 'Import Media…' }).click();
+    await importMedia(page);
     // The second import is a no-op for the document, so there is no change to wait for.
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(thumbnails(page)).toHaveCount(0);

@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../shared/ipc';
 import type { IpcArgs, IpcChannel, IpcEvent, IpcEvents, IpcResults } from '../shared/ipc';
 import type { ProjectSessions } from './project/session';
+import type { SettingsStore } from './settings';
 
 type Handlers = {
   [C in IpcChannel]: (...args: IpcArgs<C>) => IpcResults[C] | Promise<IpcResults[C]>;
@@ -10,13 +11,14 @@ type Handlers = {
 
 export interface IpcContext {
   sessions: ProjectSessions;
+  settings: SettingsStore;
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
   launchPath: string | null;
 }
 
 export function registerIpcHandlers(context: IpcContext): void {
-  const { sessions } = context;
+  const { sessions, settings } = context;
   const handlers: Handlers = {
     'app:getInfo': () => ({
       name: app.getName(),
@@ -36,6 +38,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:listRecoverable': () => sessions.listRecoverable(),
     'project:recover': (workspaceId) => sessions.recover(workspaceId),
     'project:discardRecovery': (workspaceId) => sessions.discardRecovery(workspaceId),
+
+    'settings:load': () => settings.current,
+    'settings:save': (next) => settings.save(next),
   };
 
   for (const channel of Object.keys(ipcChannels) as IpcChannel[]) {

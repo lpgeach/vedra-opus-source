@@ -36,6 +36,10 @@ const api: EloquentApi = {
     recover: (workspaceId) => invoke('project:recover', workspaceId),
     discardRecovery: (workspaceId) => invoke('project:discardRecovery', workspaceId),
   },
+  settings: {
+    load: () => invoke('settings:load'),
+    save: (settings) => invoke('settings:save', settings),
+  },
   events: {
     onMenuCommand: (listener) => on('event:menuCommand', listener),
     onOpenRequest: (listener) => on('event:openRequest', listener),

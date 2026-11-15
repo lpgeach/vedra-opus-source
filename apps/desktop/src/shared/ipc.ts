@@ -12,6 +12,8 @@
  */
 import type { AssetMeta, Project, ProjectIssue } from '@eloquent/model';
 import { z } from 'zod';
+import { settingsSchema } from './settings';
+import type { Settings } from './settings';
 
 export interface AppInfo {
   name: string;
@@ -87,6 +89,10 @@ export const ipcChannels = {
   'project:listRecoverable': { args: none },
   'project:recover': { args: workspaceId },
   'project:discardRecovery': { args: workspaceId },
+
+  'settings:load': { args: none },
+  /** Replace the stored settings. Main also applies the theme to native UI. */
+  'settings:save': { args: z.tuple([settingsSchema]) },
 } as const;
 
 /** Result type of each channel. Kept separate so results stay plain TS types. */
@@ -104,6 +110,8 @@ export interface IpcResults {
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
   'project:discardRecovery': void;
+  'settings:load': Settings;
+  'settings:save': void;
 }
 
 export type IpcChannel = keyof typeof ipcChannels;
@@ -111,8 +119,8 @@ export type IpcArgs<C extends IpcChannel> = z.infer<(typeof ipcChannels)[C]['arg
 
 /** Messages main pushes to the renderer, and their payloads. */
 export interface IpcEvents {
-  /** A File-menu item was chosen. */
-  'event:menuCommand': 'new' | 'open' | 'save' | 'saveAs';
+  /** An application-menu item was chosen that the renderer carries out. */
+  'event:menuCommand': 'new' | 'open' | 'save' | 'saveAs' | 'storyView' | 'slideView' | 'newSlide';
   /** The OS asked the running app to open a project file. */
   'event:openRequest': string;
 }
@@ -138,6 +146,10 @@ export interface EloquentApi {
     listRecoverable(): Promise<RecoverableProject[]>;
     recover(workspaceId: string): Promise<OpenResult>;
     discardRecovery(workspaceId: string): Promise<void>;
+  };
+  settings: {
+    load(): Promise<Settings>;
+    save(settings: Settings): Promise<void>;
   };
   events: {
     onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;

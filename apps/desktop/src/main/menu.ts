@@ -5,26 +5,27 @@ import type { IpcEvents } from '../shared/ipc';
 const isMac = process.platform === 'darwin';
 
 /**
- * Application menu. Items with `enabled: false` are placeholders whose
- * commands arrive with later work packages (editing commands in P2.2, insert
- * in P2.3+, publish in P3.5). `CmdOrCtrl` gives each platform its own modifier.
+ * Application menu. Items with a `click` are carried out by the renderer.
+ * Items with `enabled: false` are placeholders whose commands arrive with
+ * later work packages (editing commands in P2.2, insert in P2.3+, publish in
+ * P3.5). `CmdOrCtrl` gives each platform its own modifier.
  */
 export function buildApplicationMenu(
-  onFileCommand: (command: IpcEvents['event:menuCommand']) => void,
+  onCommand: (command: IpcEvents['event:menuCommand']) => void,
 ): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
     {
       label: '&File',
       submenu: [
-        { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => onFileCommand('new') },
-        { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => onFileCommand('open') },
+        { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => onCommand('new') },
+        { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => onCommand('open') },
         { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onFileCommand('save') },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
         {
           label: 'Save As…',
           accelerator: 'CmdOrCtrl+Shift+S',
-          click: () => onFileCommand('saveAs'),
+          click: () => onCommand('saveAs'),
         },
         { type: 'separator' },
         { label: 'Publish…', accelerator: 'F10', enabled: false },
@@ -49,8 +50,18 @@ export function buildApplicationMenu(
     {
       label: '&View',
       submenu: [
-        { label: 'Story View', accelerator: 'CmdOrCtrl+1', enabled: false },
-        { label: 'Slide View', accelerator: 'CmdOrCtrl+2', enabled: false },
+        {
+          id: 'view.story',
+          label: 'Story View',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => onCommand('storyView'),
+        },
+        {
+          id: 'view.slide',
+          label: 'Slide View',
+          accelerator: 'CmdOrCtrl+2',
+          click: () => onCommand('slideView'),
+        },
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { type: 'separator' },
@@ -61,7 +72,12 @@ export function buildApplicationMenu(
     {
       label: '&Insert',
       submenu: [
-        { label: 'New Slide', accelerator: 'CmdOrCtrl+M', enabled: false },
+        {
+          id: 'insert.newSlide',
+          label: 'New Slide',
+          accelerator: 'CmdOrCtrl+M',
+          click: () => onCommand('newSlide'),
+        },
         { type: 'separator' },
         { label: 'Text Box', enabled: false },
         { label: 'Shape', enabled: false },

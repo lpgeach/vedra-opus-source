@@ -1,5 +1,5 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-11-14
+**Last Updated**: 2026-11-15
 **Status**: Active
 
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete. The app can create, open, save and recover `.eloquent` projects and import media, behind a placeholder screen. Next is Phase 2 (the editor), starting with P2.1 and P2.3.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) done. The app opens projects into an editor layout — top bar, ribbon, slides/media panel, stage, bottom and right panels, Story View — whose panels mostly hold placeholder text. Nothing can be drawn on a slide yet. Next: P2.3 (object renderers), then P2.2 (stage and direct manipulation).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -71,6 +71,18 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: After `process.kill()` on the main process, Electron's helper processes stay alive on Windows and keep the single-instance lock. Every new launch then exits at once with code 0 (it believes it is a second instance); Playwright reports `electron.launch: WebSocket error: read ECONNRESET`. Waiting 20 seconds did not clear it in CI.
 **Solution**: To simulate a crash in a test, kill the whole process tree on Windows (`taskkill /pid <pid> /T /F`) — see `crash()` in `e2e/project-files.spec.ts`. When the lock is refused the app now prints "Eloquent is already running" to stderr, which shows up in Playwright's launch log.
 
+### 15. `prefers-color-scheme` does not follow `nativeTheme` in headless runs
+**Issue**: Setting `nativeTheme.themeSource = 'dark'` in main did not change the page's `prefers-color-scheme` under `--ozone-platform=headless` (how e2e runs locally), so a dark-theme test failed.
+**Solution**: The page applies the theme itself: `ui-store.ts` sets `data-theme` on `<html>`, CSS switches `color-scheme`, and every colour is `light-dark(light, dark)`. Main still sets `nativeTheme` for native menus and dialogs.
+
+### 16. No counters mutated during render
+**Issue**: `let n = 0` incremented inside a `.map()` in JSX fails lint (`react-hooks/immutability`, part of the React Compiler rules in this version of the plugin).
+**Solution**: Compute the values first (see `slideNumbers` in `project-store.ts`).
+
+### 17. Playwright matches accessible names by substring
+**Issue**: `getByRole('button', { name: 'Left Panel' })` also matches a button labelled "Hide left panel" (case-insensitive substring), and the test fails as ambiguous. The same control appearing in two visible places (ribbon and panel) fails the same way.
+**Solution**: Pass `exact: true`, or use a `data-testid` for controls whose names overlap. Keep each command in one visible place.
+
 ## Ways of Working
 
 ### Git
@@ -109,6 +121,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-15 - Phase 1 and the editor shell
+- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1).
 
 ### 2026-11-14 - Desktop pivot and Phase 0
 - Wrote `docs/PLAN.md`.

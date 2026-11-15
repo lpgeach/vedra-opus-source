@@ -35,7 +35,7 @@ test('renderer is sandboxed from Node', async () => {
     expect(exposure).toEqual({
       require: 'undefined',
       process: 'undefined',
-      bridgeKeys: ['app', 'project', 'events'],
+      bridgeKeys: ['app', 'project', 'settings', 'events'],
     });
   } finally {
     await app.close();
