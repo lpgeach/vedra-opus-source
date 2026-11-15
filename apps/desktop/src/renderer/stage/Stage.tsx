@@ -78,6 +78,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const hovering = useRef(false);
   /** A stage point to keep under a screen point across a zoom change. */
   const zoomAnchor = useRef<{ stage: Point; screen: Point } | null>(null);
+  /** The wheel-zoom in progress, if any: see `onWheel`. */
+  const wheelBurst = useRef<{
+    clientX: number;
+    clientY: number;
+    time: number;
+    zoom: number;
+    stage: Point;
+  } | null>(null);
 
   useLayoutEffect(() => {
     const element = viewportRef.current!;
@@ -151,18 +159,29 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           leavesOf(object).some((leaf) => pointInFrame(point, leaf.frame, HIT_SLOP / zoom)),
       );
 
-  const zoomTo = (next: number, about?: { clientX: number; clientY: number }) => {
+  /**
+   * Zoom, keeping a point where it is on screen: `about`, or the middle of the
+   * viewport. `stagePoint` says which stage point that is when the caller
+   * already knows; otherwise it is read from the screen.
+   */
+  const zoomTo = (
+    next: number,
+    about?: { clientX: number; clientY: number },
+    stagePoint?: Point,
+  ): Point => {
     const element = viewportRef.current!;
     const bounds = element.getBoundingClientRect();
     const at = about ?? {
       clientX: bounds.left + bounds.width / 2,
       clientY: bounds.top + bounds.height / 2,
     };
+    const anchored = stagePoint ?? toStage(at);
     zoomAnchor.current = {
-      stage: toStage(at),
+      stage: anchored,
       screen: { x: at.clientX - bounds.left, y: at.clientY - bounds.top },
     };
     editor.setZoom(next);
+    return anchored;
   };
   const zoomStep = (direction: 1 | -1) => {
     const next =
@@ -177,7 +196,28 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const onWheel = useEffectEvent((event: WheelEvent) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
-    zoomTo(zoom * Math.exp(-event.deltaY * 0.0015), event);
+    // One turn of the wheel can arrive as a burst of events (always, on
+    // macOS). Scroll positions are whole pixels, so re-reading the stage point
+    // under the pointer for each event lets a rounding error creep in and the
+    // stage drifts. Within a burst at one pointer position, keep the first
+    // event's stage point, and build on the zoom last asked for, which React
+    // may not have drawn yet.
+    const last = wheelBurst.current;
+    const continuing =
+      last !== null &&
+      last.clientX === event.clientX &&
+      last.clientY === event.clientY &&
+      event.timeStamp - last.time < 250;
+    const from = continuing ? last.zoom : zoom;
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, from * Math.exp(-event.deltaY * 0.0015)));
+    const stagePoint = zoomTo(next, event, continuing ? last.stage : undefined);
+    wheelBurst.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      time: event.timeStamp,
+      zoom: next,
+      stage: stagePoint,
+    };
   });
   useEffect(() => {
     const element = viewportRef.current!;

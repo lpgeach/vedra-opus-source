@@ -416,7 +416,9 @@ test('zoom changes the size on screen but not the document; Ctrl+wheel zooms abo
     const before = await onScreen(page, target);
     await page.mouse.move(before.x, before.y);
     await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -400);
+    // Several events in quick succession, as a real wheel or trackpad sends
+    // them: the point must not creep as they add up.
+    for (let turn = 0; turn < 5; turn++) await page.mouse.wheel(0, -80);
     await page.keyboard.up('Control');
     await expect(level).not.toHaveText(`${Math.round((fitWidth / 1280) * 100)}%`);
     const after = await onScreen(page, target);
