@@ -12,6 +12,20 @@ function isTextField(element: Element | null): boolean {
   );
 }
 
+/**
+ * Cut, copy or paste inside a field. Chromium does not allow the page to run
+ * the clipboard's own paste command, so the text comes through main instead
+ * and is inserted at the caret.
+ */
+async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
+  if (command !== 'paste') {
+    document.execCommand(command);
+    return;
+  }
+  const text = await window.eloquent.clipboard.read();
+  if (text) document.execCommand('insertText', false, text);
+}
+
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
   const { open, error } = useEditor();
@@ -35,6 +49,14 @@ export function App() {
           return typing ? void document.execCommand('undo') : stage.undo();
         case 'redo':
           return typing ? void document.execCommand('redo') : stage.redo();
+        case 'cut':
+          return typing ? void editTextField('cut') : void stage.cut();
+        case 'copy':
+          return typing ? void editTextField('copy') : void stage.copy();
+        case 'paste':
+          return typing ? void editTextField('paste') : void stage.paste();
+        case 'duplicate':
+          return typing ? undefined : stage.duplicate();
         case 'delete':
           return typing ? void document.execCommand('delete') : stage.deleteSelection();
         case 'selectAll':

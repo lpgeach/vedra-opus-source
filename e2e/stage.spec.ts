@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, windowsHidden } from './launch';
 
 const DONT_SAVE = 1;
 const fixtureAssets = join(import.meta.dirname, '../fixtures/projects/two-slides/assets');
@@ -92,6 +92,20 @@ async function clickStage(page: Page, point: Point, modifiers: Modifier[] = []):
   for (const key of modifiers) await page.keyboard.down(key);
   await page.mouse.click(at.x, at.y);
   for (const key of modifiers) await page.keyboard.up(key);
+}
+
+/** Right-click the stage and wait for its menu to appear. */
+async function rightClickStage(page: Page, point: Point): Promise<void> {
+  const at = await onScreen(page, point);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(page.getByTestId('stage-context-menu')).toBeVisible();
+}
+
+/** Choose an item from the stage's own right-click menu. */
+async function chooseStageMenu(page: Page, name: string): Promise<void> {
+  const menu = page.getByTestId('stage-context-menu');
+  await menu.getByRole('menuitem', { name, exact: true }).click();
+  await expect(menu).toHaveCount(0);
 }
 
 async function insertShape(page: Page, name: string): Promise<void> {
@@ -846,6 +860,142 @@ test('objects stay on their own slide, and the selection does not follow to anot
     await page.getByTestId('slide-list').getByRole('button').first().click();
     await expect(objects(page)).toHaveCount(1);
     await expect(status(page)).not.toContainText('selected');
+  } finally {
+    await app.close();
+  }
+});
+
+test('copy and cut move objects between slides; paste offsets on the same slide', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
+    await chooseMenuItem(app, 'edit.copy');
+
+    // A different slide gets the copy where it was, not shifted.
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await chooseMenuItem(app, 'edit.paste');
+    await expect(objects(page)).toHaveCount(1);
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 300, y: 140 });
+
+    // Duplicating lands 16 units away, and is one undo step.
+    await chooseMenuItem(app, 'edit.duplicate');
+    await expect(objects(page)).toHaveCount(2);
+    expect(await frameOf(objects(page).nth(1))).toMatchObject({ x: 316, y: 156 });
+    await undo(page);
+    await expect(objects(page)).toHaveCount(1);
+
+    // Back on the slide the objects were copied from, paste shifts the copy.
+    await page.getByTestId('slide-list').getByRole('button').first().click();
+    await chooseMenuItem(app, 'edit.paste');
+    await expect(objects(page)).toHaveCount(2);
+    expect(await frameOf(objects(page).nth(1))).toMatchObject({ x: 316, y: 156 });
+
+    // Cut removes the selection but leaves the objects on the clipboard.
+    await chooseMenuItem(app, 'edit.selectAll');
+    await chooseMenuItem(app, 'edit.cut');
+    await expect(objects(page)).toHaveCount(0);
+    await undo(page);
+    await expect(objects(page)).toHaveCount(2);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Edit menu leaves a text field to the browser', async () => {
+  const { app, page } = await start();
+  try {
+    const title = page.getByTestId('project-title');
+    await title.selectText();
+    await page.evaluate(() => window.eloquent.clipboard.write('A different project'));
+    await chooseMenuItem(app, 'edit.paste');
+    await expect(title).toHaveValue('A different project');
+  } finally {
+    await app.close();
+  }
+});
+
+test('paste reaches another running copy of the app through the system clipboard', async () => {
+  // Windows drawn to the off-screen surface have no shared X/Wayland clipboard,
+  // so two hidden app instances cannot see each other's copy. CI has a display.
+  test.skip(windowsHidden, 'hidden windows have no shared system clipboard');
+  const first = await start();
+  const second = await start();
+  try {
+    await insertShape(first.page, 'Ellipse');
+    await chooseMenuItem(first.app, 'edit.copy');
+    // The menu item only starts the write; wait for it to reach the clipboard.
+    await expect
+      .poll(() => first.page.evaluate(() => window.eloquent.clipboard.read()))
+      .toContain('"eloquent":1');
+
+    await chooseMenuItem(second.app, 'edit.paste');
+    await expect(objects(second.page)).toHaveCount(1);
+    await expect(status(second.page)).toContainText('1 object selected');
+  } finally {
+    await first.app.close();
+    await second.app.close();
+  }
+});
+
+test('the stage context menu selects, reorders, groups, duplicates and locks', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
+
+    const order = async () =>
+      canvas(page)
+        .locator('.stage-slide > [data-object-id]')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('data-object-id')),
+        );
+    const [rect, ellipse] = await order();
+
+    // Right-clicking an object outside the selection selects it first.
+    await rightClickStage(page, { x: 400, y: 200 });
+    await expect(status(page)).toContainText('1 object selected');
+    await chooseStageMenu(page, 'Bring to Front');
+    expect(await order()).toEqual([ellipse, rect]);
+
+    // Duplicate from the menu, then undo it.
+    await rightClickStage(page, { x: 400, y: 200 });
+    await chooseStageMenu(page, 'Duplicate');
+    await expect(objects(page)).toHaveCount(3);
+    await undo(page);
+    await expect(objects(page)).toHaveCount(2);
+
+    // Group and ungroup the two objects.
+    await clickStage(page, { x: 100, y: 600 });
+    await clickStage(page, { x: 880, y: 200 });
+    await clickStage(page, { x: 400, y: 200 }, ['Shift']);
+    await rightClickStage(page, { x: 400, y: 200 });
+    await chooseStageMenu(page, 'Group');
+    await expect(objects(page)).toHaveCount(1);
+    await rightClickStage(page, { x: 400, y: 200 });
+    await chooseStageMenu(page, 'Ungroup');
+    await expect(objects(page)).toHaveCount(2);
+
+    // Locking clears the selection and makes the object unclickable. Ungroup
+    // selected both objects, so clear that first and pick out one.
+    await clickStage(page, { x: 100, y: 600 });
+    await clickStage(page, { x: 400, y: 200 });
+    await rightClickStage(page, { x: 400, y: 200 });
+    await chooseStageMenu(page, 'Lock');
+    await expect(status(page)).not.toContainText('selected');
+    await clickStage(page, { x: 400, y: 200 });
+    await expect(status(page)).not.toContainText('selected');
+
+    // Paste is available from the menu too.
+    await clickStage(page, { x: 880, y: 200 });
+    await expect(status(page)).toContainText('1 object selected');
+    await chooseMenuItem(app, 'edit.copy');
+    await clickStage(page, { x: 100, y: 600 });
+    await rightClickStage(page, { x: 100, y: 600 });
+    await chooseStageMenu(page, 'Paste');
+    await expect(objects(page)).toHaveCount(3);
   } finally {
     await app.close();
   }

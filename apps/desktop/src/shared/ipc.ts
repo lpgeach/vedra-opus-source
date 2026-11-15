@@ -93,6 +93,11 @@ export const ipcChannels = {
   'settings:load': { args: none },
   /** Replace the stored settings. Main also applies the theme to native UI. */
   'settings:save': { args: z.tuple([settingsSchema]) },
+
+  /** The text on the system clipboard, or an empty string when there is none. */
+  'clipboard:read': { args: none },
+  /** Replace the system clipboard's text. */
+  'clipboard:write': { args: z.tuple([z.string().max(8_000_000)]) },
 } as const;
 
 /** Result type of each channel. Kept separate so results stay plain TS types. */
@@ -112,6 +117,8 @@ export interface IpcResults {
   'project:discardRecovery': void;
   'settings:load': Settings;
   'settings:save': void;
+  'clipboard:read': string;
+  'clipboard:write': void;
 }
 
 export type IpcChannel = keyof typeof ipcChannels;
@@ -127,6 +134,10 @@ export interface IpcEvents {
     | 'saveAs'
     | 'undo'
     | 'redo'
+    | 'cut'
+    | 'copy'
+    | 'paste'
+    | 'duplicate'
     | 'delete'
     | 'selectAll'
     | 'overview'
@@ -161,6 +172,10 @@ export interface EloquentApi {
   settings: {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
+  };
+  clipboard: {
+    read(): Promise<string>;
+    write(text: string): Promise<void>;
   };
   events: {
     onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;

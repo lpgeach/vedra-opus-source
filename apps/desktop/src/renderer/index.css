@@ -900,6 +900,22 @@ button.link {
   background: var(--hover);
 }
 
+.menu-item:disabled {
+  opacity: 0.45;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* The stage's right-click menu, placed at the pointer rather than in a bar. */
+.context-menu {
+  position: fixed;
+  z-index: 50;
+}
+
 .media-insert {
   margin-left: auto;
   padding: 2px 8px;

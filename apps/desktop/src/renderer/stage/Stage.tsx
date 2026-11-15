@@ -2,7 +2,11 @@ import { forEachObject } from '@eloquent/model';
 import type { Frame, SceneObject } from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   assetUrl,
   editor,
@@ -15,6 +19,8 @@ import {
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { stage as actions } from './actions';
+import { ContextMenu } from './ContextMenu';
+import type { ContextAction } from './ContextMenu';
 import { Rulers } from './Rulers';
 import {
   centreOf,
@@ -106,6 +112,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const [panning, setPanning] = useState(false);
   const [scroll, setScroll] = useState({ left: 0, top: 0 });
+  /** Where a right-click opened the stage menu, in client pixels. */
+  const [menu, setMenu] = useState<Point | null>(null);
   const drag = useRef<Drag | null>(null);
   const spaceDown = useRef(false);
   const hovering = useRef(false);
@@ -352,6 +360,40 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       at: null,
       base: axis === 'x' ? [...view.guideX] : [...view.guideY],
     };
+  };
+
+  const onStageContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!current) return;
+    event.preventDefault();
+    // Right-clicking an object outside the selection makes it the selection,
+    // so the menu acts on what the author pointed at.
+    const hit = objectAt(toStage(event));
+    if (hit && !selection.includes(hit.id)) editor.select([hit.id]);
+    setMenu({ x: event.clientX, y: event.clientY });
+  };
+
+  /** Run one of the stage menu's commands. */
+  const onMenuAction = (choice: ContextAction) => {
+    switch (choice) {
+      case 'cut':
+        return void actions.cut();
+      case 'copy':
+        return void actions.copy();
+      case 'paste':
+        return void actions.paste();
+      case 'duplicate':
+        return actions.duplicate();
+      case 'delete':
+        return actions.deleteSelection();
+      case 'group':
+        return actions.group();
+      case 'ungroup':
+        return actions.ungroup();
+      case 'lock':
+        return actions.lockSelection();
+      default:
+        return actions.reorder(choice);
+    }
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -682,6 +724,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         onPointerUp={onPointerUp}
         onPointerCancel={() => endDrag(true)}
         onKeyDown={onKeyDown}
+        onContextMenu={onStageContextMenu}
         onScroll={(event) => {
           // Scrolling or panning by the author moves the stage under the
           // pointer, so a wheel zoom after it must take a fresh anchor. The
@@ -770,6 +813,15 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           <p className="placeholder">This project has no slides. Use Insert → New Slide.</p>
         )}
       </div>
+
+      {menu && (
+        <ContextMenu
+          at={menu}
+          selection={selected}
+          onAction={onMenuAction}
+          onClose={() => setMenu(null)}
+        />
+      )}
 
       <div className="zoom-control" role="group" aria-label="Zoom">
         <button className="icon-button" aria-label="Zoom out" onClick={() => zoomStep(-1)}>

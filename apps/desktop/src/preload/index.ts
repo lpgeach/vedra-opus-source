@@ -40,6 +40,10 @@ const api: EloquentApi = {
     load: () => invoke('settings:load'),
     save: (settings) => invoke('settings:save', settings),
   },
+  clipboard: {
+    read: () => invoke('clipboard:read'),
+    write: (text) => invoke('clipboard:write', text),
+  },
   events: {
     onMenuCommand: (listener) => on('event:menuCommand', listener),
     onOpenRequest: (listener) => on('event:openRequest', listener),

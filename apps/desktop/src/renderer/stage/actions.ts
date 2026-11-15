@@ -13,6 +13,7 @@ import {
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
 import { currentSlide, editor, getEditorState, selectedObjects } from '../project-store';
+import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
 import type { Align, DistributeAxis, Point } from './geometry';
 import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';
@@ -61,6 +62,44 @@ function asOneStep(label: string, run: () => void): void {
 
 /** How an object should move in the z-order: one place, or all the way. */
 type Reorder = 'forward' | 'backward' | 'front' | 'back';
+
+/** Where the last objects copied from this window came from, if anywhere. */
+let copiedFrom: { workspaceId: string | null; slideId: string } | null = null;
+/** The clipboard write in progress, so a paste straight after a copy waits for it. */
+let pendingWrite: Promise<void> | null = null;
+
+/** How far a paste should shift, so a copy on the same slide does not hide its original. */
+function pasteOffset(slideId: string): number {
+  const workspaceId = getEditorState().open?.session.workspaceId ?? null;
+  return copiedFrom?.workspaceId === workspaceId && copiedFrom.slideId === slideId
+    ? PASTE_OFFSET
+    : 0;
+}
+
+/** Add copied objects to the current slide and select them. */
+function pasteObjects(copied: readonly SceneObject[], label: string, offset: number): void {
+  const context = editing();
+  if (!context || copied.length === 0) return;
+  const { objects, missingPictures } = preparePaste(copied, {
+    assets: context.project.assets,
+    offset,
+  });
+  if (missingPictures === 1) {
+    editor.showError('A picture was not pasted because this project does not have its file.');
+  } else if (missingPictures > 1) {
+    editor.showError(
+      `${missingPictures} pictures were not pasted because this project does not have their files.`,
+    );
+  }
+  if (objects.length === 0) return;
+  asOneStep(label, () => {
+    // Added back to front, so their z-order is kept and they end up on top.
+    for (const object of objects) {
+      context.history.execute('object.add', { layerId: context.layer.id, object });
+    }
+  });
+  editor.select(objects.map((object) => object.id));
+}
 
 /** Frame updates that move each of `objects`, and everything inside them, by its move. */
 function movedObjects(objects: readonly SceneObject[], moves: readonly Point[]): FrameUpdate[] {
@@ -302,6 +341,44 @@ export const stage = {
     asOneStep('Distribute', () => {
       stage.applyFrames(movedObjects(targets, moves));
     });
+  },
+
+  /** Put the selected objects on the system clipboard, for this or another window. */
+  async copy(): Promise<void> {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    pendingWrite = window.eloquent.clipboard.write(serializeObjects(context.selected));
+    await pendingWrite;
+    copiedFrom = {
+      workspaceId: getEditorState().open?.session.workspaceId ?? null,
+      slideId: context.slide.id,
+    };
+  },
+
+  /** Copy, then remove the selection from the slide. */
+  async cut(): Promise<void> {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    await stage.copy();
+    stage.deleteSelection();
+  },
+
+  /** Add the objects on the system clipboard to this slide. */
+  async paste(): Promise<void> {
+    const context = editing();
+    if (!context) return;
+    // A copy's write is still in flight when Paste follows it immediately.
+    if (pendingWrite) await pendingWrite.catch(() => undefined);
+    const copied = parseObjects(await window.eloquent.clipboard.read());
+    if (!copied || copied.length === 0) return;
+    pasteObjects(copied, 'Paste', pasteOffset(context.slide.id));
+  },
+
+  /** Copy the selection in place, without touching the system clipboard. */
+  duplicate(): void {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    pasteObjects(context.selected, 'Duplicate', PASTE_OFFSET);
   },
 
   undo(): void {
