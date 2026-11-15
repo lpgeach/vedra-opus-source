@@ -111,6 +111,8 @@ function requestOpen(filePath: string): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  // The running instance receives our arguments through its `second-instance` event.
+  console.error('Eloquent is already running; handing over to that window.');
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {

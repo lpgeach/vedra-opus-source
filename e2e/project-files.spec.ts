@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,6 +26,19 @@ async function expectImageLoaded(page: Page): Promise<void> {
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBe(64);
+}
+
+/**
+ * End the app the way a crash or power cut would: no chance to clean up. On
+ * Windows the helper processes must go too, or they keep the profile locked
+ * and the next launch exits at once as a "second instance".
+ */
+function crash(pid: number): void {
+  if (process.platform === 'win32') {
+    execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    process.kill(pid, 'SIGKILL');
+  }
 }
 
 /** The working copies currently on disk for a user-data directory. */
@@ -87,11 +101,11 @@ test('after a crash mid-edit, relaunching offers the unsaved work back', async (
     })
     .toContain('Unsaved Masterpiece');
   const exited = new Promise((resolve) => first.app.process().once('exit', resolve));
-  first.app.process().kill('SIGKILL');
+  crash(first.app.process().pid!);
   await exited;
 
-  // On Windows the killed app's helper processes take a moment to die, and until
-  // they do a new instance cannot take over the profile and exits at once.
+  // The profile lock can take a moment to clear after a kill; until it does a
+  // new instance exits at once.
   let second: Awaited<ReturnType<typeof launchApp>> | undefined;
   await expect(async () => {
     second = await launchApp({ userDataDir: first.userDataDir });
