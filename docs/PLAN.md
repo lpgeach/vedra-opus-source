@@ -305,7 +305,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 - [x] **P1.1 Schema.** Zod schema for section 4.1–4.2 limited to what P2–P4 need (project, scenes, slides, layers, text/shape/image/button/group objects, states, triggers, variables, assets, theme). ID generation, `createEmptyProject()`, `formatVersion = 1`, and a migration runner (ordered functions `vN → vN+1`).
       _Done when:_ round-trip test (create → serialise → parse → deep-equal); invalid documents fail with a path-specific error; a dummy v0→v1 migration is exercised by a fixture.
-- [ ] **P1.2 Commands and undo.** _(needs P1.1)_ Command registry, patch-based undo/redo, gesture coalescing, change events. First commands: add/remove/reorder scene and slide; add/remove/update/reorder object; rename; set stage size.
+- [x] **P1.2 Commands and undo.** _(needs P1.1)_ Command registry, patch-based undo/redo, gesture coalescing, change events. First commands: add/remove/reorder scene and slide; add/remove/update/reorder object; rename; set stage size.
       _Done when:_ property-based test — any random command sequence followed by the same number of undos yields the original document.
 - [ ] **P1.3 Project container and asset store.** _(needs P1.1, P0.2)_ Main-process implementation of 3.4: new, open, save, save-as, recent files, dirty tracking with close confirmation, autosave, crash recovery, asset import by hash, the `eloquent-asset://` protocol, OS file association for `.eloquent`.
       _Done when:_ e2e — create project, import an image, save, quit, reopen, image present; kill the process mid-edit, relaunch, recovery restores the edit; importing the same file twice stores it once.

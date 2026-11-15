@@ -12,6 +12,9 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 | `migrations.ts` | `migrateToCurrent(raw)`: upgrades any older format to the current one. |
 | `validate.ts` | `parseProject(raw)` (migrate → schema → reference checks) and `serializeProject`. |
 | `traverse.ts` | `allSlides`, `slideLayers`, `forEachObject` (walks into groups). |
+| `find.ts` | Lookups by id (`findScene`, `findSlide`, `findLayer`, `findObject`), id collection, and `triggerReferences`. |
+| `commands/` | One handler per command; `types.ts` holds `CommandMap` (every command and its payload). |
+| `history.ts` | `createHistory(project)`: `execute`, `undo`, `redo`, gestures, `subscribe`. |
 | `errors.ts` | `ProjectValidationError` with `issues: { path, message }[]`. |
 
 ## Things that are true by design
@@ -24,6 +27,31 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **Group children's frames are in stage units**, not relative to the group.
 - **Assets are referenced by SHA-256 hash** and must have an entry in `project.assets`.
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
+
+## Editing a project: commands and history
+
+Nothing outside this package changes a project directly. All edits go through a `History`:
+
+```ts
+const history = createHistory(project);
+history.execute('object.update', { objectId, changes: { frame: { x: 40 } } });
+history.undo();
+```
+
+- `history.project` is deeply frozen and replaced after every change. Holding an old one is safe; mutating any of them throws.
+- A command that cannot be applied throws `CommandError` and changes nothing.
+- A drag is a gesture: `beginGesture(label)` → many `execute` calls (each visible immediately) → `commitGesture()` makes them one undo step; `cancelGesture()` puts everything back. `undo()` during a gesture cancels it and stops there.
+- `subscribe` delivers `{ project, patches, source }` for every change; autosave and the UI store hang off this.
+- Removing a slide, scene or object also removes every trigger that referred to it (`triggerReferences` in `find.ts`), so the project never holds a dangling reference. Undo restores both.
+- Insert indexes past the end are an error, not clamped.
+
+### Adding a command
+
+1. Add its name and payload to `CommandMap` in `commands/types.ts`. Payloads use ids, not array positions.
+2. Write the handler in the matching file under `commands/` (or a new file, added to `registry.ts`). It mutates the Immer draft. Use `requireScene` / `requireSlide` / `requireObject` from `commands/util.ts` so unknown ids throw `CommandError`.
+3. If it inserts content supplied by the caller, call `assertValid(schema, value, 'thing')` and `assertIdsAreNew(draft, ids)`. If it removes anything that triggers can refer to, remove those triggers too.
+4. Test it in `history.test.ts` using `createHistory(project, { validate: true })`, which re-validates the whole project after every command and fails loudly if a handler produced an invalid one. Test the rejection paths and that undo restores the exact previous project.
+5. Add a step for it to the property test at the bottom of `history.test.ts`, so it is covered by the random undo/redo check.
 
 ## Adding a new object type
 

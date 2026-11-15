@@ -1,0 +1,176 @@
+/**
+ * Lookups by id. These work on a Project or on an Immer draft of one (the
+ * shapes are the same), and return the containing array and index so callers
+ * can splice.
+ */
+import type { Layer, Project, Scene, SceneObject, Slide, Trigger } from './schema';
+import { forEachObject, slideLayers } from './traverse';
+
+export interface SceneLocation {
+  scene: Scene;
+  index: number;
+}
+
+export interface SlideLocation {
+  slide: Slide;
+  scene: Scene;
+  /** Position within `scene.slides`. */
+  index: number;
+}
+
+export interface LayerLocation {
+  layer: Layer;
+  /** The slide the layer belongs to, or null for a master or layout layer. */
+  slide: Slide | null;
+}
+
+export interface ObjectLocation {
+  object: SceneObject;
+  /** The array holding the object: a layer's `objects` or a group's `children`. */
+  siblings: SceneObject[];
+  index: number;
+  layer: Layer;
+  slide: Slide | null;
+}
+
+export function findScene(project: Project, sceneId: string): SceneLocation | undefined {
+  const index = project.scenes.findIndex((scene) => scene.id === sceneId);
+  const scene = project.scenes[index];
+  return scene ? { scene, index } : undefined;
+}
+
+export function findSlide(project: Project, slideId: string): SlideLocation | undefined {
+  for (const scene of project.scenes) {
+    const index = scene.slides.findIndex((slide) => slide.id === slideId);
+    const slide = scene.slides[index];
+    if (slide) return { slide, scene, index };
+  }
+  return undefined;
+}
+
+/** Every layer in the project: slide layers first, then master and layout layers. */
+export function allLayers(project: Project): LayerLocation[] {
+  const found: LayerLocation[] = [];
+  for (const scene of project.scenes) {
+    for (const slide of scene.slides) {
+      for (const { layer } of slideLayers(slide)) found.push({ layer, slide });
+    }
+  }
+  for (const master of project.masters) {
+    found.push({ layer: master.layer, slide: null });
+    for (const layout of master.layouts) found.push({ layer: layout.layer, slide: null });
+  }
+  return found;
+}
+
+export function findLayer(project: Project, layerId: string): LayerLocation | undefined {
+  return allLayers(project).find(({ layer }) => layer.id === layerId);
+}
+
+function findInList(
+  siblings: SceneObject[],
+  objectId: string,
+): Pick<ObjectLocation, 'object' | 'siblings' | 'index'> | undefined {
+  for (let index = 0; index < siblings.length; index++) {
+    const object = siblings[index]!;
+    if (object.id === objectId) return { object, siblings, index };
+    if (object.type === 'group') {
+      const nested = findInList(object.children, objectId);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+export function findObject(project: Project, objectId: string): ObjectLocation | undefined {
+  for (const { layer, slide } of allLayers(project)) {
+    const found = findInList(layer.objects, objectId);
+    if (found) return { ...found, layer, slide };
+  }
+  return undefined;
+}
+
+// ----------------------------------------------------------------- id sets
+
+/** Ids of an object and everything inside it (group children; not state ids, which are local). */
+export function idsInObject(object: SceneObject): string[] {
+  const ids: string[] = [];
+  forEachObject([object], (each) => ids.push(each.id));
+  return ids;
+}
+
+export function idsInLayer(layer: Layer): string[] {
+  return [
+    layer.id,
+    ...layer.timeline.cuePoints.map((cue) => cue.id),
+    ...layer.objects.flatMap(idsInObject),
+  ];
+}
+
+export function idsInSlide(slide: Slide): string[] {
+  return [
+    slide.id,
+    ...slideLayers(slide).flatMap(({ layer }) => idsInLayer(layer)),
+    ...slide.triggers.map((trigger) => trigger.id),
+  ];
+}
+
+export function idsInScene(scene: Scene): string[] {
+  return [scene.id, ...scene.slides.flatMap(idsInSlide)];
+}
+
+/** Every id in use anywhere in the project. */
+export function idsInProject(project: Project): Set<string> {
+  return new Set([
+    project.id,
+    ...project.scenes.flatMap(idsInScene),
+    ...project.variables.map((variable) => variable.id),
+    ...project.masters.flatMap((master) => [
+      master.id,
+      ...idsInLayer(master.layer),
+      ...master.layouts.flatMap((layout) => [layout.id, ...idsInLayer(layout.layer)]),
+    ]),
+  ]);
+}
+
+// ------------------------------------------------------- trigger references
+
+/** Every id a trigger depends on: its owner and everything its event, actions and conditions name. */
+export function triggerReferences(trigger: Trigger): Set<string> {
+  const ids = new Set<string>([trigger.owner.id]);
+
+  const { event } = trigger;
+  if ('object' in event) ids.add(event.object);
+  if ('layer' in event) ids.add(event.layer);
+  if ('cuePoint' in event) ids.add(event.cuePoint);
+  if ('variable' in event) ids.add(event.variable);
+
+  for (const action of [trigger.action, trigger.otherwise]) {
+    if (!action) continue;
+    if ('object' in action) ids.add(action.object);
+    if ('layer' in action) ids.add(action.layer);
+    if ('variable' in action) ids.add(action.variable);
+    if (action.type === 'setVariable' && action.operand.kind === 'variable') {
+      ids.add(action.operand.variable);
+    }
+    if (action.type === 'jumpToSlide' && action.target.kind === 'slide') {
+      ids.add(action.target.slide);
+    }
+  }
+
+  for (const condition of trigger.conditions?.items ?? []) {
+    if (condition.subject === 'variable') {
+      ids.add(condition.variable);
+      if (condition.value.kind === 'variable') ids.add(condition.value.variable);
+    } else {
+      ids.add(condition.object);
+    }
+  }
+  return ids;
+}
+
+/** True if the trigger depends on any of the given ids and so cannot outlive them. */
+export function triggerReferencesAny(trigger: Trigger, ids: ReadonlySet<string>): boolean {
+  for (const id of triggerReferences(trigger)) if (ids.has(id)) return true;
+  return false;
+}

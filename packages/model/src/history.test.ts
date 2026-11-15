@@ -1,0 +1,717 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  CommandError,
+  createEmptyProject,
+  createHistory,
+  createId,
+  createScene,
+  createSlide,
+  findObject,
+  findSlide,
+  normalState,
+  parseProject,
+  triggerReferences,
+} from './index';
+import type { Change, History, Project, SceneObject, ShapeObject, Trigger } from './index';
+
+// ------------------------------------------------------------------ helpers
+
+function shape(name = 'Rectangle'): ShapeObject {
+  return {
+    id: createId('obj'),
+    name,
+    type: 'shape',
+    frame: { x: 0, y: 0, width: 100, height: 50, rotation: 0 },
+    timing: { start: 0, duration: 'untilEnd' },
+    locked: false,
+    hiddenInEditor: false,
+    initialState: 'normal',
+    states: [normalState()],
+    a11y: { altText: '', visibleToAssistiveTech: true },
+    buttonSet: null,
+    props: {
+      geometry: { kind: 'rect' },
+      appearance: {
+        fill: { kind: 'solid', color: '#ff0000' },
+        stroke: null,
+        shadow: null,
+        opacity: 1,
+      },
+      text: null,
+    },
+  };
+}
+
+function group(children: SceneObject[]): SceneObject {
+  const { props: _props, ...common } = shape('Group');
+  return { ...common, type: 'group', children };
+}
+
+function trigger(objectId: string, action: Trigger['action']): Trigger {
+  return {
+    id: createId('trigger'),
+    owner: { kind: 'object', id: objectId },
+    event: { type: 'click', object: objectId },
+    action,
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  };
+}
+
+/** Deep, unfrozen copy, for comparing against later states. */
+const snapshot = (project: Project): Project => JSON.parse(JSON.stringify(project)) as Project;
+
+/** A history over a fresh one-slide project, with full validation after every command. */
+function setup() {
+  const history = createHistory(createEmptyProject(), { validate: true });
+  const scene = history.project.scenes[0]!;
+  const slide = scene.slides[0]!;
+  return { history, sceneId: scene.id, slideId: slide.id, layerId: slide.baseLayer.id };
+}
+
+/** A two-slide project with two objects and triggers that tie them together. */
+function setupWithTriggers() {
+  const project = createEmptyProject();
+  const scene = project.scenes[0]!;
+  const first = scene.slides[0]!;
+  const second = createSlide('Second');
+  scene.slides.push(second);
+
+  const button = shape('Button');
+  const target = shape('Target');
+  first.baseLayer.objects.push(button, target);
+  first.triggers.push(
+    trigger(button.id, { type: 'changeState', object: target.id, state: 'normal' }),
+    trigger(button.id, { type: 'jumpToSlide', target: { kind: 'slide', slide: second.id } }),
+  );
+  const backButton = shape('Back');
+  second.baseLayer.objects.push(backButton);
+  second.triggers.push(
+    trigger(backButton.id, { type: 'jumpToSlide', target: { kind: 'slide', slide: first.id } }),
+  );
+
+  const history = createHistory(parseProject(project), { validate: true });
+  return { history, first, second, button, target, backButton };
+}
+
+const objectsOf = (history: History, slideId: string) =>
+  findSlide(history.project, slideId)!.slide.baseLayer.objects;
+
+// ------------------------------------------------------------------- basics
+
+describe('execute', () => {
+  it('applies a command and exposes a new project', () => {
+    const { history } = setup();
+    const before = history.project;
+    history.execute('project.rename', { title: 'Fire Safety' });
+    expect(history.project.title).toBe('Fire Safety');
+    expect(history.project).not.toBe(before);
+  });
+
+  it('never mutates a project it has handed out', () => {
+    const { history, layerId } = setup();
+    const before = history.project;
+    const copy = snapshot(before);
+    history.execute('object.add', { layerId, object: shape() });
+    history.execute('project.setStageSize', { width: 800, height: 600 });
+    expect(before).toEqual(copy);
+    expect(Object.isFrozen(before)).toBe(true);
+    expect(() => {
+      (history.project as { title: string }).title = 'mutated';
+    }).toThrow();
+  });
+
+  it('adds no undo step and notifies nobody when nothing changes', () => {
+    const { history } = setup();
+    const changes: Change[] = [];
+    history.subscribe((change) => changes.push(change));
+    history.execute('project.rename', { title: history.project.title });
+    expect(history.canUndo).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  it('notifies subscribers with the patches, and stops after unsubscribe', () => {
+    const { history } = setup();
+    const changes: Change[] = [];
+    const unsubscribe = history.subscribe((change) => changes.push(change));
+    history.execute('project.rename', { title: 'A' });
+    unsubscribe();
+    history.execute('project.rename', { title: 'B' });
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      source: 'execute',
+      patches: [{ op: 'replace', path: ['title'], value: 'A' }],
+    });
+    expect(changes[0]!.project.title).toBe('A');
+  });
+});
+
+describe('undo and redo', () => {
+  it('walks back and forward through steps', () => {
+    const { history } = setup();
+    history.execute('project.rename', { title: 'One' });
+    history.execute('project.rename', { title: 'Two' });
+    expect(history.undoLabel).toBe('project.rename');
+
+    history.undo();
+    expect(history.project.title).toBe('One');
+    history.undo();
+    expect(history.project.title).toBe('Untitled Project');
+    expect(history.canUndo).toBe(false);
+
+    history.redo();
+    history.redo();
+    expect(history.project.title).toBe('Two');
+    expect(history.canRedo).toBe(false);
+  });
+
+  it('does nothing when there is nothing to undo or redo', () => {
+    const { history } = setup();
+    const before = history.project;
+    history.undo();
+    history.redo();
+    expect(history.project).toBe(before);
+  });
+
+  it('clears the redo stack when a new command runs', () => {
+    const { history } = setup();
+    history.execute('project.rename', { title: 'One' });
+    history.undo();
+    expect(history.canRedo).toBe(true);
+    history.execute('project.rename', { title: 'Other' });
+    expect(history.canRedo).toBe(false);
+    history.redo();
+    expect(history.project.title).toBe('Other');
+  });
+
+  it('keeps only the most recent steps up to the limit', () => {
+    const history = createHistory(createEmptyProject(), { limit: 3 });
+    for (const title of ['1', '2', '3', '4', '5']) history.execute('project.rename', { title });
+    expect(history.undoDepth).toBe(3);
+    for (let i = 0; i < 10; i++) history.undo();
+    expect(history.project.title).toBe('2');
+  });
+});
+
+describe('gestures', () => {
+  it('collapses many commands into one undo step', () => {
+    const { history, layerId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    const beforeDrag = history.project;
+
+    history.beginGesture('Move');
+    for (let x = 1; x <= 20; x++) {
+      history.execute('object.update', {
+        objectId: object.id,
+        changes: { frame: { x, y: x * 2 } },
+      });
+      // The stage sees every intermediate position.
+      expect(findObject(history.project, object.id)!.object.frame.x).toBe(x);
+    }
+    history.commitGesture();
+
+    expect(history.undoDepth).toBe(2);
+    expect(history.undoLabel).toBe('Move');
+    history.undo();
+    expect(history.project).toEqual(beforeDrag);
+    history.redo();
+    expect(findObject(history.project, object.id)!.object.frame).toMatchObject({ x: 20, y: 40 });
+  });
+
+  it('restores the pre-gesture project exactly on cancel, with no undo step', () => {
+    const { history, layerId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    const before = snapshot(history.project);
+    const sources: string[] = [];
+    history.subscribe((change) => sources.push(change.source));
+
+    history.beginGesture('Move');
+    history.execute('object.update', { objectId: object.id, changes: { frame: { x: 50 } } });
+    history.execute('object.rename', { objectId: object.id, name: 'Dragged' });
+    history.cancelGesture();
+
+    expect(history.project).toEqual(before);
+    expect(history.undoDepth).toBe(1);
+    expect(history.inGesture).toBe(false);
+    expect(sources).toEqual(['execute', 'execute', 'cancel']);
+  });
+
+  it('treats undo during a gesture as cancelling it', () => {
+    const { history } = setup();
+    history.execute('project.rename', { title: 'Kept' });
+    history.beginGesture('Retitle');
+    history.execute('project.rename', { title: 'Dragging' });
+    history.undo();
+    expect(history.project.title).toBe('Kept');
+    expect(history.inGesture).toBe(false);
+    expect(history.undoDepth).toBe(1);
+  });
+
+  it('adds no undo step for a gesture that changed nothing', () => {
+    const { history } = setup();
+    history.beginGesture('Click without moving');
+    history.commitGesture();
+    expect(history.canUndo).toBe(false);
+  });
+
+  it('rejects nested gestures and commit without begin', () => {
+    const { history } = setup();
+    expect(() => history.commitGesture()).toThrow(/No gesture/);
+    history.beginGesture('A');
+    expect(() => history.beginGesture('B')).toThrow(/already in progress/);
+  });
+});
+
+// ----------------------------------------------------------------- commands
+
+describe('project commands', () => {
+  it('sets the stage size and rejects impossible sizes', () => {
+    const { history } = setup();
+    history.execute('project.setStageSize', { width: 960, height: 540 });
+    expect(history.project.stage).toEqual({ width: 960, height: 540 });
+    expect(() => history.execute('project.setStageSize', { width: 0, height: 540 })).toThrow(
+      CommandError,
+    );
+    expect(() => history.execute('project.setStageSize', { width: 12.5, height: 540 })).toThrow(
+      CommandError,
+    );
+    expect(history.project.stage).toEqual({ width: 960, height: 540 });
+  });
+});
+
+describe('scene commands', () => {
+  it('adds at the end by default or at an index, renames and moves', () => {
+    const { history, sceneId } = setup();
+    const b = createScene('B');
+    const c = createScene('C');
+    history.execute('scene.add', { scene: b });
+    history.execute('scene.add', { scene: c, index: 0 });
+    history.execute('scene.rename', { sceneId, title: 'A' });
+    expect(history.project.scenes.map((scene) => scene.title)).toEqual(['C', 'A', 'B']);
+
+    history.execute('scene.move', { sceneId: c.id, index: 2 });
+    expect(history.project.scenes.map((scene) => scene.title)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('refuses to remove the last scene', () => {
+    const { history, sceneId } = setup();
+    expect(() => history.execute('scene.remove', { sceneId })).toThrow(/at least one scene/);
+    expect(history.project.scenes).toHaveLength(1);
+  });
+
+  it('removes triggers elsewhere that jump into a removed scene, and undo restores both', () => {
+    const project = createEmptyProject();
+    const main = project.scenes[0]!.slides[0]!;
+    const appendix = createScene('Appendix');
+    project.scenes.push(appendix);
+    const button = shape('Button');
+    main.baseLayer.objects.push(button);
+    main.triggers.push(
+      trigger(button.id, {
+        type: 'jumpToSlide',
+        target: { kind: 'slide', slide: appendix.slides[0]!.id },
+      }),
+      trigger(button.id, { type: 'jumpToSlide', target: { kind: 'next' } }),
+    );
+    const history = createHistory(parseProject(project), { validate: true });
+    const before = snapshot(history.project);
+
+    history.execute('scene.remove', { sceneId: appendix.id });
+    expect(history.project.scenes).toHaveLength(1);
+    expect(findSlide(history.project, main.id)!.slide.triggers).toHaveLength(1);
+
+    history.undo();
+    expect(history.project).toEqual(before);
+  });
+
+  it('rejects unknown scenes, bad indexes and reused ids, leaving the project untouched', () => {
+    const { history, sceneId } = setup();
+    const before = history.project;
+    const duplicate = createScene();
+    duplicate.id = sceneId;
+
+    expect(() => history.execute('scene.rename', { sceneId: 'scene_nope', title: 'x' })).toThrow(
+      CommandError,
+    );
+    expect(() => history.execute('scene.move', { sceneId, index: 5 })).toThrow(/out of range/);
+    expect(() => history.execute('scene.add', { scene: createScene(), index: 9 })).toThrow(
+      /out of range/,
+    );
+    expect(() => history.execute('scene.add', { scene: duplicate })).toThrow(/already in use/);
+    expect(history.project).toBe(before);
+    expect(history.canUndo).toBe(false);
+  });
+});
+
+describe('slide commands', () => {
+  it('adds, renames, and moves within and between scenes', () => {
+    const { history, sceneId, slideId } = setup();
+    const two = createSlide('Two');
+    const three = createSlide('Three');
+    const other = createScene('Other');
+    history.execute('slide.add', { sceneId, slide: two });
+    history.execute('slide.add', { sceneId, slide: three, index: 0 });
+    history.execute('slide.rename', { slideId, title: 'One' });
+    history.execute('scene.add', { scene: other });
+    const titles = (index: number) =>
+      history.project.scenes[index]!.slides.map((slide) => slide.title);
+    expect(titles(0)).toEqual(['Three', 'One', 'Two']);
+
+    history.execute('slide.move', { slideId: three.id, sceneId, index: 2 });
+    expect(titles(0)).toEqual(['One', 'Two', 'Three']);
+
+    history.execute('slide.move', { slideId: two.id, sceneId: other.id, index: 0 });
+    expect(titles(0)).toEqual(['One', 'Three']);
+    expect(titles(1)).toEqual(['Two', 'Untitled Slide']);
+  });
+
+  it('removes a slide along with triggers on other slides that jump to it', () => {
+    const { history, first, second } = setupWithTriggers();
+    const before = snapshot(history.project);
+
+    history.execute('slide.remove', { slideId: second.id });
+    expect(findSlide(history.project, second.id)).toBeUndefined();
+    const remaining = findSlide(history.project, first.id)!.slide.triggers;
+    expect(remaining.map((each) => each.action.type)).toEqual(['changeState']);
+
+    history.undo();
+    expect(history.project).toEqual(before);
+  });
+
+  it('rejects unknown slides and scenes and invalid slides', () => {
+    const { history, sceneId, slideId } = setup();
+    const before = history.project;
+    const broken = { ...createSlide(), title: 42 } as unknown as ReturnType<typeof createSlide>;
+
+    expect(() => history.execute('slide.remove', { slideId: 'slide_nope' })).toThrow(CommandError);
+    expect(() =>
+      history.execute('slide.add', { sceneId: 'scene_nope', slide: createSlide() }),
+    ).toThrow(CommandError);
+    expect(() => history.execute('slide.add', { sceneId, slide: broken })).toThrow(
+      /Invalid slide at title/,
+    );
+    expect(() => history.execute('slide.move', { slideId, sceneId, index: 3 })).toThrow(
+      /out of range/,
+    );
+    expect(history.project).toBe(before);
+  });
+});
+
+describe('object commands', () => {
+  it('adds on top by default or at a z-index, renames and reorders', () => {
+    const { history, layerId, slideId } = setup();
+    const a = shape('A');
+    const b = shape('B');
+    const c = shape('C');
+    history.execute('object.add', { layerId, object: a });
+    history.execute('object.add', { layerId, object: b });
+    history.execute('object.add', { layerId, object: c, index: 0 });
+    const names = () => objectsOf(history, slideId).map((object) => object.name);
+    expect(names()).toEqual(['C', 'A', 'B']);
+
+    history.execute('object.reorder', { objectId: c.id, index: 2 });
+    history.execute('object.rename', { objectId: c.id, name: 'Front' });
+    expect(names()).toEqual(['A', 'B', 'Front']);
+  });
+
+  it('merges frame, timing, a11y and props one level deep and replaces the rest', () => {
+    const { history, layerId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    history.execute('object.update', {
+      objectId: object.id,
+      changes: {
+        locked: true,
+        frame: { x: 40, rotation: 90 },
+        timing: { start: 1.5 },
+        a11y: { altText: 'A red box' },
+        props: { geometry: { kind: 'ellipse' } },
+      },
+    });
+    const updated = findObject(history.project, object.id)!.object as ShapeObject;
+    expect(updated.locked).toBe(true);
+    expect(updated.frame).toEqual({ x: 40, y: 0, width: 100, height: 50, rotation: 90 });
+    expect(updated.timing).toEqual({ start: 1.5, duration: 'untilEnd' });
+    expect(updated.a11y).toEqual({ altText: 'A red box', visibleToAssistiveTech: true });
+    expect(updated.props.geometry).toEqual({ kind: 'ellipse' });
+    expect(updated.props.appearance.opacity).toBe(1);
+  });
+
+  it('rejects updates that would make the object invalid', () => {
+    const { history, layerId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    const before = history.project;
+    const update = (changes: Parameters<History['execute']>[1]) =>
+      history.execute('object.update', changes as never);
+
+    expect(() => update({ objectId: object.id, changes: { frame: { width: -1 } } })).toThrow(
+      /frame\.width/,
+    );
+    expect(() => update({ objectId: object.id, changes: { props: { colour: 'red' } } })).toThrow(
+      CommandError,
+    );
+    expect(() => update({ objectId: 'obj_nope', changes: { locked: true } })).toThrow(CommandError);
+    expect(history.project).toBe(before);
+  });
+
+  it('reaches objects inside groups', () => {
+    const { history, layerId } = setup();
+    const inner = shape('Inner');
+    const other = shape('Other');
+    history.execute('object.add', { layerId, object: group([inner, other]) });
+
+    history.execute('object.rename', { objectId: inner.id, name: 'Renamed' });
+    history.execute('object.reorder', { objectId: inner.id, index: 1 });
+    const location = findObject(history.project, inner.id)!;
+    expect(location.object.name).toBe('Renamed');
+    expect(location.siblings.map((each) => each.name)).toEqual(['Other', 'Renamed']);
+
+    history.execute('object.remove', { objectIds: [inner.id] });
+    expect(findObject(history.project, inner.id)).toBeUndefined();
+    expect(findObject(history.project, other.id)).toBeDefined();
+  });
+
+  it('removes objects together with the triggers that refer to them, and undo restores both', () => {
+    const { history, first, button, target } = setupWithTriggers();
+    const before = snapshot(history.project);
+
+    history.execute('object.remove', { objectIds: [target.id] });
+    const slide = findSlide(history.project, first.id)!.slide;
+    expect(slide.baseLayer.objects.map((object) => object.id)).toEqual([button.id]);
+    expect(slide.triggers.map((each) => each.action.type)).toEqual(['jumpToSlide']);
+
+    history.undo();
+    expect(history.project).toEqual(before);
+  });
+
+  it('removes a group and a child of it in one command without tripping over itself', () => {
+    const { history, layerId, slideId } = setup();
+    const inner = shape('Inner');
+    const outer = group([inner]);
+    history.execute('object.add', { layerId, object: outer });
+    history.execute('object.remove', { objectIds: [outer.id, inner.id] });
+    expect(objectsOf(history, slideId)).toEqual([]);
+  });
+
+  it('rejects the whole removal if any id is unknown', () => {
+    const { history, layerId, slideId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    expect(() => history.execute('object.remove', { objectIds: [object.id, 'obj_nope'] })).toThrow(
+      CommandError,
+    );
+    expect(objectsOf(history, slideId)).toHaveLength(1);
+  });
+
+  it('rejects unknown layers, reused ids, empty names and bad z-indexes', () => {
+    const { history, layerId } = setup();
+    const object = shape();
+    history.execute('object.add', { layerId, object });
+    const before = history.project;
+    const twin = shape();
+    twin.id = object.id;
+
+    expect(() => history.execute('object.add', { layerId: 'layer_nope', object: shape() })).toThrow(
+      CommandError,
+    );
+    expect(() => history.execute('object.add', { layerId, object: twin })).toThrow(
+      /already in use/,
+    );
+    expect(() => history.execute('object.rename', { objectId: object.id, name: '' })).toThrow(
+      CommandError,
+    );
+    expect(() => history.execute('object.reorder', { objectId: object.id, index: 1 })).toThrow(
+      /out of range/,
+    );
+    expect(history.project).toBe(before);
+  });
+});
+
+describe('triggerReferences', () => {
+  it('lists every id a trigger depends on', () => {
+    const full: Trigger = {
+      id: 'trigger_1',
+      owner: { kind: 'layer', id: 'layer_1' },
+      event: { type: 'cuePoint', layer: 'layer_2', cuePoint: 'cue_1' },
+      action: {
+        type: 'setVariable',
+        variable: 'var_1',
+        operator: 'add',
+        operand: { kind: 'variable', variable: 'var_2' },
+      },
+      conditions: {
+        combine: 'and',
+        items: [
+          {
+            subject: 'variable',
+            variable: 'var_3',
+            operator: '==',
+            value: { kind: 'variable', variable: 'var_4' },
+          },
+          { subject: 'objectState', object: 'obj_1', operator: '==', state: 'hover' },
+        ],
+      },
+      otherwise: { type: 'jumpToSlide', target: { kind: 'slide', slide: 'slide_1' } },
+      enabled: true,
+    };
+    expect([...triggerReferences(full)].sort()).toEqual(
+      [
+        'cue_1',
+        'layer_1',
+        'layer_2',
+        'obj_1',
+        'slide_1',
+        'var_1',
+        'var_2',
+        'var_3',
+        'var_4',
+      ].sort(),
+    );
+  });
+});
+
+// ------------------------------------------------------------ property test
+
+/**
+ * A random editing step, described without reference to any particular
+ * project. `pick` values choose among whatever exists when the step runs, so
+ * every generated step resolves to a command that is valid at that moment.
+ */
+const stepArbitrary = fc.record({
+  kind: fc.constantFrom(
+    'rename',
+    'stage',
+    'sceneAdd',
+    'sceneRemove',
+    'sceneMove',
+    'slideAdd',
+    'slideRemove',
+    'slideMove',
+    'objectAdd',
+    'objectRemove',
+    'objectUpdate',
+    'objectReorder',
+    'groupAdd',
+  ),
+  pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
+  text: fc.string({ maxLength: 8 }),
+  number: fc.integer({ min: 1, max: 2000 }),
+});
+type Step = ReturnType<typeof stepArbitrary.generate>['value'];
+
+function runStep(history: History, step: Step): void {
+  const { project } = history;
+  const [a, b, c] = step.pick;
+  const at = <T>(list: readonly T[], pick: number): T | undefined =>
+    list[pick % (list.length || 1)];
+  const scene = at(project.scenes, a)!;
+  const slide = at(scene.slides, b);
+  const object = slide && at(slide.baseLayer.objects, c);
+
+  switch (step.kind) {
+    case 'rename':
+      return history.execute('project.rename', { title: step.text });
+    case 'stage':
+      return history.execute('project.setStageSize', { width: step.number, height: step.number });
+    case 'sceneAdd':
+      return history.execute('scene.add', {
+        scene: createScene(step.text),
+        index: b % (project.scenes.length + 1),
+      });
+    case 'sceneRemove':
+      if (project.scenes.length > 1) history.execute('scene.remove', { sceneId: scene.id });
+      return;
+    case 'sceneMove':
+      return history.execute('scene.move', { sceneId: scene.id, index: b % project.scenes.length });
+    case 'slideAdd': {
+      const added = createSlide(step.text);
+      // Link the new slide to an existing one so removals have triggers to clean up.
+      if (slide && object) {
+        const button = shape('Link');
+        added.baseLayer.objects.push(button);
+        added.triggers.push(
+          trigger(button.id, { type: 'jumpToSlide', target: { kind: 'slide', slide: slide.id } }),
+        );
+      }
+      return history.execute('slide.add', { sceneId: scene.id, slide: added });
+    }
+    case 'slideRemove':
+      if (slide) history.execute('slide.remove', { slideId: slide.id });
+      return;
+    case 'slideMove': {
+      if (!slide) return;
+      const target = at(project.scenes, c)!;
+      const max = target.id === scene.id ? target.slides.length - 1 : target.slides.length;
+      return history.execute('slide.move', {
+        slideId: slide.id,
+        sceneId: target.id,
+        index: step.number % (max + 1),
+      });
+    }
+    case 'objectAdd':
+    case 'groupAdd': {
+      if (!slide) return;
+      const added = step.kind === 'groupAdd' ? group([shape('Child'), shape('Child')]) : shape();
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: added });
+      if (object) {
+        // Tie the new object to an existing one with a trigger, in a gesture so
+        // the pair lands as one undo step — exercising coalescing under random load.
+        history.beginGesture('rename pair');
+        history.execute('object.rename', { objectId: added.id, name: `${step.text}!` });
+        history.execute('object.rename', { objectId: object.id, name: `${step.text}?` });
+        history.commitGesture();
+      }
+      return;
+    }
+    case 'objectRemove':
+      if (object) history.execute('object.remove', { objectIds: [object.id] });
+      return;
+    case 'objectUpdate':
+      if (object) {
+        history.execute('object.update', {
+          objectId: object.id,
+          changes: { frame: { x: step.number, width: step.number }, locked: step.number % 2 === 0 },
+        });
+      }
+      return;
+    case 'objectReorder':
+      if (slide && object) {
+        history.execute('object.reorder', {
+          objectId: object.id,
+          index: step.number % slide.baseLayer.objects.length,
+        });
+      }
+      return;
+  }
+}
+
+describe('undo/redo invariant', () => {
+  it('undoing every step restores the original; redoing restores the result', () => {
+    fc.assert(
+      fc.property(fc.array(stepArbitrary, { maxLength: 40 }), (steps) => {
+        const { history } = setupWithTriggers();
+        const original = snapshot(history.project);
+
+        for (const step of steps) runStep(history, step);
+        const result = snapshot(history.project);
+        const depth = history.undoDepth;
+
+        for (let i = 0; i < depth; i++) history.undo();
+        expect(history.canUndo).toBe(false);
+        expect(history.project).toEqual(original);
+
+        for (let i = 0; i < depth; i++) history.redo();
+        expect(history.canRedo).toBe(false);
+        expect(history.project).toEqual(result);
+        // The redone project is still a loadable document.
+        expect(() => parseProject(snapshot(history.project))).not.toThrow();
+      }),
+      { numRuns: 300 },
+    );
+  });
+});

@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phase 0 complete (CI green on all three systems). Phase 1 under way: schema (P1.1) and fixtures (P1.4) done; commands (P1.2) and the project file (P1.3) are next.
+- **Stage**: Phase 0 complete. Phase 1: schema (P1.1), commands and undo (P1.2) and fixtures (P1.4) done. Next is P1.3, the `.eloquent` project file — see `docs/briefs/P1.3-project-container.md`.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -43,6 +43,13 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 8. npm install-script warnings
 **Issue**: npm 11 reports `electron-winstaller` has an install script not covered by `allowScripts`.
 **Status**: Harmless on Linux/macOS. If Windows packaging fails in CI on a missing 7z binary, approve it with `npm install-scripts approve electron-winstaller`.
+
+### 9. Never add Claude/AI co-author or attribution lines
+**Rule (Luke, 2026-11-14)**: No `Co-Authored-By` trailers and no "generated with" lines in commits, pull requests, files or the app. Four commits had to be rewritten to remove them.
+
+### 10. Long shell commands can be killed
+**Issue**: A single command chaining push, PR creation, branch creation and `npm install` was killed part-way (exit 137), leaving the install undone.
+**Solution**: Keep installs and network operations in separate commands and check state (`git status`, `git branch --show-current`) after any interruption before continuing.
 
 ## Ways of Working
 
