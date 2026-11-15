@@ -313,7 +313,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 ### Phase 2 — Editor core
 
-- [ ] **P2.1 Application shell.** _(needs P0.2, P1.2)_ Layout: top toolbar/ribbon with tabs (Home, Insert, Design, Transitions, Animations, View); left scenes-and-slides panel; centre stage; bottom tabbed panel (Timeline, States, Notes); right panel (Triggers, Slide Layers). Resizable, collapsible, layout persisted. Two top-level views: Story View and Slide View. Light and dark themes. Our own visual design.
+- [x] **P2.1 Application shell.** _(needs P0.2, P1.2)_ Layout: top toolbar/ribbon with tabs (Home, Insert, Design, Transitions, Animations, View); left scenes-and-slides panel; centre stage; bottom tabbed panel (Timeline, States, Notes); right panel (Triggers, Slide Layers). Resizable, collapsible, layout persisted. Two top-level views: Story View and Slide View. Light and dark themes. Our own visual design.
       _Done when:_ panels render placeholder content, resize, and restore after restart.
 - [ ] **P2.2 Stage and direct manipulation.** _(needs P2.1, P2.3 renderers)_ Scaled stage with zoom (fit, percent, Ctrl+wheel) and pan; click, shift-click and marquee selection; move, resize from 8 handles (shift = keep ratio, alt = from centre), rotate; arrow-key nudge; smart guides and snapping to objects, stage edges and centre; rulers, grid, draggable guides; align, distribute, z-order; group/ungroup; lock; cut/copy/paste/duplicate, including across slides and app instances via the system clipboard; context menu. All geometry maths in a pure, unit-tested module.
       _Done when:_ e2e covers draw → move → resize → rotate → undo each; geometry tests cover rotated-resize and group transforms.
