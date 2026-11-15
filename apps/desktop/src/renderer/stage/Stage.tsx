@@ -39,6 +39,12 @@ const MARGIN = 32;
 const DRAG_THRESHOLD = 3;
 /** How close to a thin object a click still counts, in screen pixels. */
 const HIT_SLOP = 4;
+/**
+ * How far the scroll position may be from the one this file placed and still
+ * count as its own, in pixels. Sub-pixel layout can leave the browser clamping
+ * or rounding a placed position by a pixel shortly afterwards.
+ */
+const SCROLL_SLOP = 2;
 const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8];
 const LINE_HANDLES: readonly Handle[] = ['w', 'e'];
 const CORNERS: readonly Handle[] = ['nw', 'ne', 'se', 'sw'];
@@ -133,12 +139,19 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   useLayoutEffect(() => {
     const anchor = zoomAnchor.current;
     const element = viewportRef.current;
-    if (!anchor || !element) return;
+    if (!anchor || !element || !viewport) return;
     zoomAnchor.current = null;
-    element.scrollLeft = offset.x + anchor.stage.x * zoom - anchor.screen.x;
-    element.scrollTop = offset.y + anchor.stage.y * zoom - anchor.screen.y;
+    // Clamp to the range this layout can actually scroll. A stage smaller than
+    // its area is centred and cannot follow the pointer, and the browser's own
+    // scroll range can round a fraction of a pixel past the content and correct
+    // it after paint; clamping to the same numbers used for the layout keeps
+    // the position this records true.
+    const left = offset.x + anchor.stage.x * zoom - anchor.screen.x;
+    const top = offset.y + anchor.stage.y * zoom - anchor.screen.y;
+    element.scrollLeft = Math.min(Math.max(0, left), Math.max(0, content.width - viewport.width));
+    element.scrollTop = Math.min(Math.max(0, top), Math.max(0, content.height - viewport.height));
     placedScroll.current = { left: element.scrollLeft, top: element.scrollTop };
-  }, [zoom, offset.x, offset.y]);
+  }, [zoom, offset.x, offset.y, content.width, content.height, viewport]);
 
   const context = useMemo(
     () =>
@@ -498,10 +511,18 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         onKeyDown={onKeyDown}
         onScroll={(event) => {
           // Scrolling or panning by the author moves the stage under the
-          // pointer, so a wheel zoom after it must take a fresh anchor.
+          // pointer, so a wheel zoom after it must take a fresh anchor. The
+          // browser can nudge a placed position by a pixel as the layout
+          // settles, which is not the author: allow for that much.
           const { scrollLeft, scrollTop } = event.currentTarget;
           const placed = placedScroll.current;
-          if (placed?.left !== scrollLeft || placed.top !== scrollTop) wheelBurst.current = null;
+          if (
+            placed === null ||
+            Math.abs(placed.left - scrollLeft) > SCROLL_SLOP ||
+            Math.abs(placed.top - scrollTop) > SCROLL_SLOP
+          ) {
+            wheelBurst.current = null;
+          }
         }}
         onPointerEnter={() => {
           hovering.current = true;
