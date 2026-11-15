@@ -363,3 +363,88 @@ export function distributeMoves(boxes: readonly Rect[], axis: DistributeAxis): P
   }
   return moves;
 }
+
+// ---------------------------------------------------------- snapping
+
+/** A line to line up with, or one a moving box landed on. */
+export interface SnapLine {
+  axis: 'x' | 'y';
+  /** Where the line sits, in stage units. */
+  at: number;
+}
+
+/** Lines a moving box may snap to, by axis. */
+export interface SnapCandidates {
+  x: readonly number[];
+  y: readonly number[];
+}
+
+/** How far a box moves to snap, and the lines it landed on. */
+export interface Snap {
+  dx: number;
+  dy: number;
+  lines: SnapLine[];
+}
+
+/** Two coordinates closer than this are the same line. */
+const ALIGNED = 1e-6;
+
+/** The smallest shift that brings one of `edges` onto one of `lines`. */
+function nearestShift(
+  edges: readonly number[],
+  lines: readonly number[],
+  threshold: number,
+): { shift: number; at: number[] } {
+  let shift = 0;
+  let found = false;
+  for (const edge of edges) {
+    for (const line of lines) {
+      const delta = line - edge;
+      if (Math.abs(delta) <= threshold && (!found || Math.abs(delta) < Math.abs(shift))) {
+        shift = delta;
+        found = true;
+      }
+    }
+  }
+  if (!found) return { shift: 0, at: [] };
+  return {
+    shift,
+    at: lines.filter((line) => edges.some((edge) => Math.abs(edge + shift - line) < ALIGNED)),
+  };
+}
+
+/** Move one coordinate onto the nearest line, if one is close enough. */
+export function snapValue(
+  value: number,
+  lines: readonly number[],
+  threshold: number,
+): { value: number; lines: number[] } {
+  const { shift, at } = nearestShift([value], lines, threshold);
+  return { value: value + shift, lines: at };
+}
+
+/**
+ * Shift a box so its left, centre or right edge lands on a vertical line,
+ * and its top, middle or bottom edge on a horizontal one. `threshold` is in
+ * stage units. Nothing moves if no line is close enough.
+ */
+export function snapBox(box: Rect, candidates: SnapCandidates, threshold: number): Snap {
+  const x = nearestShift(
+    [box.x, box.x + box.width / 2, box.x + box.width],
+    candidates.x,
+    threshold,
+  );
+  const y = nearestShift(
+    [box.y, box.y + box.height / 2, box.y + box.height],
+    candidates.y,
+    threshold,
+  );
+  return {
+    dx: x.shift,
+    dy: y.shift,
+    lines: [
+      ...x.at.map((at): SnapLine => ({ axis: 'x', at })),
+      ...y.at.map((at): SnapLine => ({ axis: 'y', at })),
+    ],
+  };
+}

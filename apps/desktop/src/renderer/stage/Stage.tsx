@@ -1,3 +1,4 @@
+import { forEachObject } from '@eloquent/model';
 import type { Frame, SceneObject } from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -25,10 +26,12 @@ import {
   rotateFrame,
   rotationDelta,
   scaleFrame,
+  snapBox,
+  snapValue,
   unionBounds,
   boundsOf,
 } from './geometry';
-import type { Handle, Point, Rect } from './geometry';
+import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
 import { ObjectView } from './RenderTree';
 import { Selection } from './Selection';
 import { leavesOf, selectionFrame, transformObjects } from './transform';
@@ -39,6 +42,8 @@ const MARGIN = 32;
 const DRAG_THRESHOLD = 3;
 /** How close to a thin object a click still counts, in screen pixels. */
 const HIT_SLOP = 4;
+/** How close a moving edge must come to a line before it snaps, in screen pixels. */
+const SNAP_PX = 6;
 /**
  * How far the scroll position may be from the one this file placed and still
  * count as its own, in pixels. Sub-pixel layout can leave the browser clamping
@@ -86,6 +91,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const canvasRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
   const [marquee, setMarquee] = useState<Rect | null>(null);
+  const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const [panning, setPanning] = useState(false);
   const drag = useRef<Drag | null>(null);
   const spaceDown = useRef(false);
@@ -166,6 +172,28 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const selected = selectedObjects(current?.slide, selection);
   const box = boxAround(selected);
   const handles = selected.length === 1 && isLine(selected[0]!) ? LINE_HANDLES : HANDLES;
+
+  /**
+   * Lines the moving objects can snap to: the stage's edges and centre, and
+   * the edges and centre of every other object, including the parts of a group.
+   */
+  const snapCandidates = (moving: readonly SceneObject[]): SnapCandidates => {
+    const movingIds = new Set(moving.flatMap(leavesOf).map((leaf) => leaf.id));
+    const x = [0, size.width / 2, size.width];
+    const y = [0, size.height / 2, size.height];
+    const add = (frame: Frame) => {
+      const bounds = boundsOf(frame);
+      x.push(bounds.x, bounds.x + bounds.width / 2, bounds.x + bounds.width);
+      y.push(bounds.y, bounds.y + bounds.height / 2, bounds.y + bounds.height);
+    };
+    for (const object of objects) {
+      if (object.hiddenInEditor) continue;
+      forEachObject([object], (each) => {
+        if (!movingIds.has(each.id)) add(each.frame);
+      });
+    }
+    return { x, y };
+  };
 
   const toStage = (event: { clientX: number; clientY: number }): Point => {
     const bounds = canvasRef.current!.getBoundingClientRect();
@@ -381,10 +409,34 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         let dx = Math.round(point.x - state.from.x);
         let dy = Math.round(point.y - state.from.y);
         // Shift keeps the move to one axis.
+        let freeX = true;
+        let freeY = true;
         if (event.shiftKey) {
-          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-          else dx = 0;
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            dy = 0;
+            freeY = false;
+          } else {
+            dx = 0;
+            freeX = false;
+          }
         }
+        // Ctrl (Cmd) suspends snapping; the selection box is what lines up.
+        // `state.objects` holds the frames from when the drag began, while
+        // `dx` and `dy` are from that same start, so they stay in step.
+        let lines: SnapLine[] = [];
+        const start = boxAround(state.objects);
+        if (start && !event.ctrlKey && !event.metaKey) {
+          const from = boundsOf(start);
+          const snap = snapBox(
+            { ...from, x: from.x + dx, y: from.y + dy },
+            snapCandidates(state.objects),
+            SNAP_PX / zoom,
+          );
+          dx += freeX ? snap.dx : 0;
+          dy += freeY ? snap.dy : 0;
+          lines = snap.lines.filter((line) => (line.axis === 'x' ? freeX : freeY));
+        }
+        setSnapLines(lines);
         actions.applyFrames(transformObjects(state.objects, (frame) => moveFrame(frame, dx, dy)));
         break;
       }
@@ -400,8 +452,32 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           (pictureCorner ? !event.shiftKey : event.shiftKey) ||
           // A rotated box cannot be stretched along the stage axes and stay a box.
           (!single && leaves.some((leaf) => needsEvenScale(leaf.frame)));
-        const target =
+        let target =
           from.rotation === 0 ? { x: Math.round(point.x), y: Math.round(point.y) } : point;
+        // Snap the edges the handle drags, while the box is upright. Keeping
+        // proportions has to choose an axis, so it does not snap.
+        if (from.rotation === 0 && !keepRatio) {
+          if (event.ctrlKey || event.metaKey) {
+            setSnapLines([]);
+          } else {
+            const candidates = snapCandidates(dragged);
+            const threshold = SNAP_PX / zoom;
+            const lines: SnapLine[] = [];
+            if (handle.includes('e') || handle.includes('w')) {
+              const snapped = snapValue(target.x, candidates.x, threshold);
+              target = { ...target, x: snapped.value };
+              lines.push(...snapped.lines.map((at): SnapLine => ({ axis: 'x', at })));
+            }
+            if (handle.includes('n') || handle.includes('s')) {
+              const snapped = snapValue(target.y, candidates.y, threshold);
+              target = { ...target, y: snapped.value };
+              lines.push(...snapped.lines.map((at): SnapLine => ({ axis: 'y', at })));
+            }
+            setSnapLines(lines);
+          }
+        } else {
+          setSnapLines([]);
+        }
         const to = resizeFrame(from, handle, target, {
           keepRatio,
           fromCentre: event.altKey,
@@ -413,6 +489,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         break;
       }
       case 'rotate': {
+        setSnapLines([]);
         const { pivot, startRotation } = state;
         // Whole degrees, or 15° steps with Shift.
         const delta = rotationDelta(
@@ -428,6 +505,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         break;
       }
       case 'marquee': {
+        setSnapLines([]);
         const area = rectFromPoints(state.from, point);
         setMarquee(area);
         const inside = objects
@@ -449,6 +527,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     if (!state) return;
     drag.current = null;
     setMarquee(null);
+    setSnapLines([]);
     setPanning(false);
     if (state.kind === 'move' || state.kind === 'resize' || state.kind === 'rotate') {
       if (cancelled) editor.cancelGesture();
@@ -565,7 +644,13 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                     ),
                 )}
               </div>
-              <Selection box={box} handles={handles} marquee={marquee} zoom={zoom} />
+              <Selection
+                box={box}
+                handles={handles}
+                marquee={marquee}
+                snapLines={snapLines}
+                zoom={zoom}
+              />
             </div>
           </div>
         )}

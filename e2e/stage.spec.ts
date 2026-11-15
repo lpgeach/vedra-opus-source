@@ -131,12 +131,12 @@ test('draw, move, resize, rotate, then undo each', async () => {
     await expect(page.getByTestId('selection')).toBeVisible();
 
     // Move.
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 740, y: 410 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 740, y: 410 }, { modifiers: ['Control'] });
     const moved = { ...RECT, x: 640, y: 350 };
     expect(await frameOf(shape)).toEqual(moved);
 
     // Resize from the bottom-right handle: the top-left corner stays put.
-    await dragHandle(page, 'se', { x: 900, y: 510 });
+    await dragHandle(page, 'se', { x: 900, y: 510 }, ['Control']);
     const resized = { ...moved, width: 260, height: 160 };
     expect(await frameOf(shape)).toEqual(resized);
 
@@ -172,7 +172,7 @@ test('select by click, shift-click and marquee; clear with a click on empty stag
     // The second lands just off the first rather than exactly on top of it.
     expect(await frameOf(objects(page).nth(1))).toMatchObject({ x: 556, y: 316 });
     // Pull them apart: rectangle left, ellipse right.
-    await dragOnStage(page, { x: 700, y: 400 }, { x: 1000, y: 400 });
+    await dragOnStage(page, { x: 700, y: 400 }, { x: 1000, y: 400 }, { modifiers: ['Control'] });
     await clickStage(page, { x: 100, y: 100 });
     await expect(status(page)).not.toContainText('selected');
     await expect(page.getByTestId('selection')).toHaveCount(0);
@@ -210,7 +210,7 @@ test('several objects move together as one undo step', async () => {
     await insertShape(page, 'Rectangle');
     await insertShape(page, 'Triangle');
     await chooseMenuItem(app, 'edit.selectAll');
-    await dragOnStage(page, { x: 600, y: 360 }, { x: 500, y: 460 });
+    await dragOnStage(page, { x: 600, y: 360 }, { x: 500, y: 460 }, { modifiers: ['Control'] });
 
     expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 440, y: 400 });
     expect(await frameOf(objects(page).nth(1))).toMatchObject({ x: 456, y: 416 });
@@ -227,11 +227,11 @@ test('group, move, resize and rotate as one, then ungroup', async () => {
   try {
     // Put three shapes where each can be clicked on its own.
     await insertShape(page, 'Rectangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Ellipse');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Triangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 }, { modifiers: ['Control'] });
 
     await clickStage(page, { x: 400, y: 200 });
     await clickStage(page, { x: 880, y: 200 }, ['Shift']);
@@ -246,7 +246,7 @@ test('group, move, resize and rotate as one, then ungroup', async () => {
     // Moving the group moves both children and is one undo step.
     const group = objects(page).first();
     const children = group.locator('[data-object-id]');
-    await dragOnStage(page, { x: 400, y: 200 }, { x: 450, y: 250 });
+    await dragOnStage(page, { x: 400, y: 200 }, { x: 450, y: 250 }, { modifiers: ['Control'] });
     expect(await frameOf(children.nth(0))).toMatchObject({ x: 350, y: 190 });
     expect(await frameOf(children.nth(1))).toMatchObject({ x: 830, y: 190 });
     await undo(page);
@@ -254,7 +254,7 @@ test('group, move, resize and rotate as one, then ungroup', async () => {
 
     // The group's box is 300–980 × 140–260; pull its east handle half as wide
     // again: both children grow and move with it.
-    await dragHandle(page, 'e', { x: 1320, y: 200 });
+    await dragHandle(page, 'e', { x: 1320, y: 200 }, ['Control']);
     expect(await frameOf(children.nth(0))).toEqual({
       x: 300,
       y: 140,
@@ -289,7 +289,7 @@ test('a locked object cannot be clicked, selected, moved or deleted until Unlock
   const { app, page } = await start();
   try {
     await insertShape(page, 'Rectangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
     await page.getByRole('tab', { name: 'Home' }).click();
     await page.getByRole('button', { name: 'Lock', exact: true }).click();
     await expect(status(page)).not.toContainText('selected');
@@ -319,11 +319,11 @@ test('z-order commands move the selection, keeping its own order', async () => {
   const { app, page } = await start();
   try {
     await insertShape(page, 'Rectangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Ellipse');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Triangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 }, { modifiers: ['Control'] });
     await page.getByRole('tab', { name: 'Home' }).click();
 
     // Back to front, bottom to top.
@@ -364,11 +364,11 @@ test('aligns to the stage or to each other, and distributes the gaps', async () 
   try {
     // Rectangle and ellipse side by side, triangle below between them.
     await insertShape(page, 'Rectangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Ellipse');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
     await insertShape(page, 'Triangle');
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 520 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 520 }, { modifiers: ['Control'] });
     await page.getByRole('tab', { name: 'Home' }).click();
 
     const frames = async () =>
@@ -431,15 +431,53 @@ test('aligns to the stage or to each other, and distributes the gaps', async () 
   }
 });
 
+test('a move snaps to other objects, lines show where, and Ctrl suspends it', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 }, { modifiers: ['Control'] });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 }, { modifiers: ['Control'] });
+    // The rectangle is at 300–500; the ellipse at 780–980.
+    // Aim close enough to snap at the fit zoom, but not exactly on the line,
+    // so suspending the snap with Ctrl is visibly different.
+    const zoom = Number(await canvas(page).getAttribute('data-zoom'));
+    const near = Math.max(1, Math.min(20, Math.floor(6 / zoom) - 1));
+    const aim = 780 - near;
+    // The pointer grabbed the rectangle 100 units in from its left edge.
+    const pointer = 880 - near;
+
+    await dragOnStage(page, { x: 400, y: 200 }, { x: pointer, y: 200 }, { release: false });
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 780, y: 140 });
+    await expect(canvas(page).locator('.snap-line')).not.toHaveCount(0);
+    await page.mouse.up();
+    await expect(canvas(page).locator('.snap-line')).toHaveCount(0);
+    await undo(page);
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 300, y: 140 });
+
+    // With Ctrl held the same drag leaves it where the pointer is.
+    await dragOnStage(page, { x: 400, y: 200 }, { x: pointer, y: 200 }, { modifiers: ['Control'] });
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: aim, y: 140 });
+    await undo(page);
+
+    // Dragging the east handle to the ellipse's edge snaps at 780, so the
+    // rectangle becomes 480 wide rather than 478.
+    await dragHandle(page, 'e', { x: aim, y: 200 });
+    expect(await frameOf(objects(page).nth(0))).toMatchObject({ x: 300, width: 480 });
+  } finally {
+    await app.close();
+  }
+});
+
 test('resizing several objects scales them inside the selection box', async () => {
   const { app, page } = await start();
   try {
     await insertShape(page, 'Rectangle');
     await insertShape(page, 'Ellipse');
-    await dragOnStage(page, { x: 700, y: 400 }, { x: 900, y: 400 });
+    await dragOnStage(page, { x: 700, y: 400 }, { x: 900, y: 400 }, { modifiers: ['Control'] });
     // Rectangle 540–740, ellipse 756–956 across; the box around both is 540–956 × 300–436.
     await chooseMenuItem(app, 'edit.selectAll');
-    await dragHandle(page, 'e', { x: 1372, y: 368 });
+    await dragHandle(page, 'e', { x: 1372, y: 368 }, ['Control']);
 
     // Twice as wide: both double in width and keep their heights.
     expect(await frameOf(objects(page).nth(0))).toEqual({ ...RECT, width: 400 });
@@ -462,16 +500,16 @@ test('Shift keeps proportions, Alt resizes about the centre, and size never goes
     const shape = objects(page).first();
 
     // Asked for 400 wide and barely taller: Shift follows the width.
-    await dragHandle(page, 'se', { x: 940, y: 430 }, ['Shift']);
+    await dragHandle(page, 'se', { x: 940, y: 430 }, ['Shift', 'Control']);
     expect(await frameOf(shape)).toEqual({ ...RECT, width: 400, height: 240 });
     await undo(page);
 
-    await dragHandle(page, 'e', { x: 790, y: 360 }, ['Alt']);
+    await dragHandle(page, 'e', { x: 790, y: 360 }, ['Alt', 'Control']);
     expect(await frameOf(shape)).toEqual({ ...RECT, x: 490, width: 300 });
     await undo(page);
 
     // Dragged far past the opposite corner, it stops at one unit and does not flip.
-    await dragHandle(page, 'se', { x: 100, y: 100 });
+    await dragHandle(page, 'se', { x: 100, y: 100 }, ['Control']);
     expect(await frameOf(shape)).toEqual({ ...RECT, width: 1, height: 1 });
   } finally {
     await app.close();
@@ -489,7 +527,7 @@ test('a rotated object resizes along its own axes with the opposite side fixed',
 
     // The east handle is at the bottom of what is now a tall box: (640, 460).
     // Pull it 50 down. Width grows by 50; the west end stays at (640, 260).
-    await dragHandle(page, 'e', { x: 640, y: 510 });
+    await dragHandle(page, 'e', { x: 640, y: 510 }, ['Control']);
     const frame = await frameOf(shape);
     expect(frame.width).toBeCloseTo(250, 3);
     expect(frame.height).toBeCloseTo(120, 3);
@@ -614,7 +652,7 @@ test('zoom changes the size on screen but not the document; Ctrl+wheel zooms abo
     // Dragging still moves by stage units at the new zoom.
     await page.getByRole('button', { name: 'Zoom out' }).click();
     await page.getByRole('button', { name: 'Zoom out' }).click();
-    await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 400 });
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 400 }, { modifiers: ['Control'] });
     expect(await frameOf(objects(page).first())).toEqual({ ...RECT, x: 600, y: 340 });
 
     await page.getByRole('button', { name: 'Fit' }).click();

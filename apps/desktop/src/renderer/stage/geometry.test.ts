@@ -11,6 +11,8 @@ import {
   handlePoint,
   HANDLES,
   moveFrame,
+  snapBox,
+  snapValue,
   needsEvenScale,
   normaliseAngle,
   pointInFrame,
@@ -556,5 +558,61 @@ describe('distributeMoves', () => {
       { x: 0, y: 0 },
       { x: 0, y: 0 },
     ]);
+  });
+});
+
+describe('snapBox', () => {
+  const box = { x: 100, y: 100, width: 100, height: 50 };
+  const threshold = 6;
+
+  it('snaps whichever edge or centre is closest to a line', () => {
+    expect(snapBox(box, { x: [103], y: [] }, threshold)).toEqual({
+      dx: 3,
+      dy: 0,
+      lines: [{ axis: 'x', at: 103 }],
+    });
+    // The centre is at 150.
+    expect(snapBox(box, { x: [153], y: [] }, threshold)).toEqual({
+      dx: 3,
+      dy: 0,
+      lines: [{ axis: 'x', at: 153 }],
+    });
+    // The right edge is at 200.
+    expect(snapBox(box, { x: [197], y: [] }, threshold)).toEqual({
+      dx: -3,
+      dy: 0,
+      lines: [{ axis: 'x', at: 197 }],
+    });
+  });
+
+  it('takes the closer of two nearby lines', () => {
+    expect(snapBox(box, { x: [104, 103], y: [] }, threshold).dx).toBe(3);
+    expect(snapBox(box, { x: [98, 96], y: [] }, threshold).dx).toBe(-2);
+  });
+
+  it('leaves the box alone when no line is within the threshold', () => {
+    expect(snapBox(box, { x: [110], y: [160] }, threshold)).toEqual({ dx: 0, dy: 0, lines: [] });
+    expect(snapBox(box, { x: [], y: [] }, threshold)).toEqual({ dx: 0, dy: 0, lines: [] });
+  });
+
+  it('snaps each axis on its own and reports every line it lands on', () => {
+    expect(snapBox(box, { x: [100, 200], y: [147] }, threshold)).toEqual({
+      dx: 0,
+      dy: -3,
+      lines: [
+        { axis: 'x', at: 100 },
+        { axis: 'x', at: 200 },
+        { axis: 'y', at: 147 },
+      ],
+    });
+  });
+});
+
+describe('snapValue', () => {
+  it('moves a coordinate onto a close line, or leaves it be', () => {
+    expect(snapValue(103, [100], 6)).toEqual({ value: 100, lines: [100] });
+    expect(snapValue(103, [110], 6)).toEqual({ value: 103, lines: [] });
+    // Exactly on a line still counts as snapped, so the guide shows.
+    expect(snapValue(100, [100], 6)).toEqual({ value: 100, lines: [100] });
   });
 });

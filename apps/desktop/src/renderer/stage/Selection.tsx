@@ -1,6 +1,6 @@
 import type { Frame } from '@eloquent/model';
 import { cornersOf, handlePoint, HANDLES, rotatePoint } from './geometry';
-import type { Handle, Point, Rect } from './geometry';
+import type { Handle, Point, Rect, SnapLine } from './geometry';
 
 /** Side of a resize handle, in screen pixels. */
 const HANDLE_SIZE = 9;
@@ -25,6 +25,8 @@ interface SelectionProps {
   handles: readonly Handle[];
   /** The rectangle being dragged out to select with, in stage units. */
   marquee: Rect | null;
+  /** Lines the object being dragged has snapped to, in stage units. */
+  snapLines: readonly SnapLine[];
   zoom: number;
 }
 
@@ -33,7 +35,7 @@ interface SelectionProps {
  * in screen pixels, so they are the same size at every zoom. Handles carry
  * `data-handle`; the stage's pointer handler looks for it.
  */
-export function Selection({ box, handles, marquee, zoom }: SelectionProps) {
+export function Selection({ box, handles, marquee, snapLines, zoom }: SelectionProps) {
   const toScreen = (point: Point): Point => ({ x: point.x * zoom, y: point.y * zoom });
 
   let outline = null;
@@ -79,6 +81,27 @@ export function Selection({ box, handles, marquee, zoom }: SelectionProps) {
 
   return (
     <svg className="stage-overlay" aria-hidden="true">
+      {snapLines.map((line, index) =>
+        line.axis === 'x' ? (
+          <line
+            key={`x-${index}`}
+            className="snap-line"
+            x1={line.at * zoom}
+            y1="0"
+            x2={line.at * zoom}
+            y2="100%"
+          />
+        ) : (
+          <line
+            key={`y-${index}`}
+            className="snap-line"
+            x1="0"
+            y1={line.at * zoom}
+            x2="100%"
+            y2={line.at * zoom}
+          />
+        ),
+      )}
       {outline}
       {marquee && (
         <rect

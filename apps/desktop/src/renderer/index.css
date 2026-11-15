@@ -686,6 +686,14 @@ button.link {
   stroke-width: 1;
 }
 
+.snap-line {
+  stroke: #e0508c;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .zoom-control {
   position: absolute;
   right: 16px;
