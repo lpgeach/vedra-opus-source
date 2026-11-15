@@ -179,6 +179,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       .find(
         (object) =>
           !object.hiddenInEditor &&
+          !object.locked &&
           leavesOf(object).some((leaf) => pointInFrame(point, leaf.frame, HIT_SLOP / zoom)),
       );
 
@@ -433,6 +434,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           .filter(
             (object) =>
               !object.hiddenInEditor &&
+              !object.locked &&
               leavesOf(object).some((leaf) => rectsTouch(area, boundsOf(leaf.frame))),
           )
           .map((object) => object.id);
@@ -491,6 +493,13 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       zoomStep(1);
     } else if (command && event.key === '-') {
       zoomStep(-1);
+    } else if (command && event.code === 'KeyG') {
+      if (event.shiftKey) actions.ungroup();
+      else actions.group();
+    } else if (command && event.code === 'BracketRight') {
+      actions.reorder(event.shiftKey ? 'front' : 'forward');
+    } else if (command && event.code === 'BracketLeft') {
+      actions.reorder(event.shiftKey ? 'back' : 'backward');
     } else {
       return;
     }

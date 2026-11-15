@@ -222,6 +222,143 @@ test('several objects move together as one undo step', async () => {
   }
 });
 
+test('group, move, resize and rotate as one, then ungroup', async () => {
+  const { app, page } = await start();
+  try {
+    // Put three shapes where each can be clicked on its own.
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await insertShape(page, 'Triangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 });
+
+    await clickStage(page, { x: 400, y: 200 });
+    await clickStage(page, { x: 880, y: 200 }, ['Shift']);
+    await expect(status(page)).toContainText('2 objects selected');
+    await page.getByRole('tab', { name: 'Home' }).click();
+    await page.getByRole('button', { name: 'Group', exact: true }).click();
+
+    // The two became one top-level object, selected.
+    await expect(objects(page)).toHaveCount(2);
+    await expect(status(page)).toContainText('1 object selected');
+
+    // Moving the group moves both children and is one undo step.
+    const group = objects(page).first();
+    const children = group.locator('[data-object-id]');
+    await dragOnStage(page, { x: 400, y: 200 }, { x: 450, y: 250 });
+    expect(await frameOf(children.nth(0))).toMatchObject({ x: 350, y: 190 });
+    expect(await frameOf(children.nth(1))).toMatchObject({ x: 830, y: 190 });
+    await undo(page);
+    expect(await frameOf(children.nth(0))).toMatchObject({ x: 300, y: 140 });
+
+    // The group's box is 300–980 × 140–260; pull its east handle half as wide
+    // again: both children grow and move with it.
+    await dragHandle(page, 'e', { x: 1320, y: 200 });
+    expect(await frameOf(children.nth(0))).toEqual({
+      x: 300,
+      y: 140,
+      width: 300,
+      height: 120,
+      rotation: 0,
+    });
+    expect(await frameOf(children.nth(1))).toEqual({
+      x: 1020,
+      y: 140,
+      width: 300,
+      height: 120,
+      rotation: 0,
+    });
+    await undo(page);
+
+    // Turning the group turns each child about the group's centre.
+    await dragHandle(page, 'rotate', { x: 940, y: 200 });
+    expect((await frameOf(children.nth(0))).rotation).toBe(90);
+    expect((await frameOf(children.nth(1))).rotation).toBe(90);
+    await undo(page);
+
+    await page.getByRole('button', { name: 'Ungroup', exact: true }).click();
+    await expect(objects(page)).toHaveCount(3);
+    await expect(status(page)).toContainText('2 objects selected');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a locked object cannot be clicked, selected, moved or deleted until Unlock All', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await page.getByRole('tab', { name: 'Home' }).click();
+    await page.getByRole('button', { name: 'Lock', exact: true }).click();
+    await expect(status(page)).not.toContainText('selected');
+    await expect(objects(page)).toHaveCount(1);
+
+    // Neither a click nor a marquee picks it up.
+    await clickStage(page, { x: 400, y: 200 });
+    await expect(status(page)).not.toContainText('selected');
+    await dragOnStage(page, { x: 250, y: 100 }, { x: 550, y: 300 });
+    await expect(status(page)).not.toContainText('selected');
+
+    // Select All skips it, so there is nothing for Delete to remove.
+    await chooseMenuItem(app, 'edit.selectAll');
+    await expect(status(page)).not.toContainText('selected');
+    await page.keyboard.press('Delete');
+    await expect(objects(page)).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Unlock All', exact: true }).click();
+    await clickStage(page, { x: 400, y: 200 });
+    await expect(status(page)).toContainText('1 object selected');
+  } finally {
+    await app.close();
+  }
+});
+
+test('z-order commands move the selection, keeping its own order', async () => {
+  const { app, page } = await start();
+  try {
+    await insertShape(page, 'Rectangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 400, y: 200 });
+    await insertShape(page, 'Ellipse');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 880, y: 200 });
+    await insertShape(page, 'Triangle');
+    await dragOnStage(page, { x: 640, y: 360 }, { x: 640, y: 520 });
+    await page.getByRole('tab', { name: 'Home' }).click();
+
+    // Back to front, bottom to top.
+    const order = async () =>
+      canvas(page)
+        .locator('.stage-slide > [data-object-id]')
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute('data-object-id')),
+        );
+    const [rect, ellipse, triangle] = await order();
+
+    await clickStage(page, { x: 400, y: 200 });
+    const choose = async (item: string) => {
+      await page.getByRole('button', { name: 'Order', exact: true }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+
+    await choose('Bring to Front');
+    expect(await order()).toEqual([ellipse, triangle, rect]);
+    await choose('Send to Back');
+    expect(await order()).toEqual([rect, ellipse, triangle]);
+    await choose('Bring Forward');
+    expect(await order()).toEqual([ellipse, rect, triangle]);
+    await choose('Send Backward');
+    expect(await order()).toEqual([rect, ellipse, triangle]);
+
+    // Two at once keep their order: rectangle stayed below ellipse.
+    await clickStage(page, { x: 880, y: 200 }, ['Shift']);
+    await choose('Bring to Front');
+    expect(await order()).toEqual([triangle, rect, ellipse]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('resizing several objects scales them inside the selection box', async () => {
   const { app, page } = await start();
   try {

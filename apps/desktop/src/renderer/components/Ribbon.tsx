@@ -2,7 +2,7 @@ import { shapePreset, shapePresetLabel, shapePresetNames } from '@eloquent/model
 import type { ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
 import { editor } from '../project-store';
@@ -103,11 +103,98 @@ function HomeTab() {
         <Command icon="copy" label="Copy" />
       </Group>
       <Group label="Arrange">
-        <Command icon="align" label="Align" />
-        <Command icon="order" label="Order" />
+        <Command icon="group" label="Group" onClick={stage.group} />
+        <Command icon="ungroup" label="Ungroup" onClick={stage.ungroup} />
+        <Command icon="lock" label="Lock" onClick={stage.lockSelection} />
+        <Command icon="unlock" label="Unlock All" onClick={stage.unlockAll} />
+        <CommandMenu
+          icon="order"
+          label="Order"
+          items={[
+            { label: 'Bring to Front', onClick: () => stage.reorder('front') },
+            { label: 'Bring Forward', onClick: () => stage.reorder('forward') },
+            { label: 'Send Backward', onClick: () => stage.reorder('backward') },
+            { label: 'Send to Back', onClick: () => stage.reorder('back') },
+          ]}
+        />
       </Group>
     </>
   );
+}
+
+interface MenuItem {
+  label: string;
+  onClick: () => void;
+}
+
+/** A ribbon command that opens a list of related commands. */
+function CommandMenu({
+  icon,
+  label,
+  items,
+}: {
+  icon: IconName;
+  label: string;
+  items: readonly MenuItem[];
+}) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  useDismiss(container, open, () => setOpen(false));
+
+  return (
+    <div className="gallery" ref={container}>
+      <button
+        className="ribbon-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={icon} size={20} />
+        <span>{label}</span>
+      </button>
+      {open && (
+        <div
+          className="menu-panel"
+          role="menu"
+          aria-label={label}
+          data-testid={`menu-${label.toLowerCase()}`}
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setOpen(false);
+                item.onClick();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Close a popover on a click elsewhere or Escape. */
+function useDismiss(container: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [container, open, close]);
 }
 
 function InsertTab() {
@@ -249,23 +336,7 @@ function ShapePreview({ geometry }: { geometry: ShapeGeometry }) {
 function ShapeGallery() {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-
-  // Close on a click anywhere else, or Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  useDismiss(container, open, () => setOpen(false));
 
   return (
     <div className="gallery" ref={container}>

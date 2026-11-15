@@ -747,6 +747,33 @@ button.link {
   background: none;
 }
 
+.menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.menu-item {
+  padding: 6px 10px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menu-item:hover {
+  background: var(--hover);
+}
+
 .media-insert {
   margin-left: auto;
   padding: 2px 8px;

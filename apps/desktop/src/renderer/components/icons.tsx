@@ -67,6 +67,28 @@ const paths = {
     </>
   ),
   align: <path d="M2.75 2.25v11.5M5.25 4.25h8v2.5h-8zM5.25 9.25h5v2.5h-5z" />,
+  group: (
+    <>
+      <path d="M2.75 2.75h7.5v7.5h-7.5zM5.75 5.75h7.5v7.5h-7.5z" />
+    </>
+  ),
+  ungroup: (
+    <>
+      <path d="M2.25 2.25h6v6h-6zM7.75 7.75h6v6h-6z" strokeDasharray="2 1.5" />
+    </>
+  ),
+  lock: (
+    <>
+      <path d="M3.75 7.25h8.5v6h-8.5z" />
+      <path d="M5.5 7.25V5a2.5 2.5 0 0 1 5 0v2.25" />
+    </>
+  ),
+  unlock: (
+    <>
+      <path d="M3.75 7.25h8.5v6h-8.5z" />
+      <path d="M5.5 7.25V5a2.5 2.5 0 0 1 4.8-1" />
+    </>
+  ),
   order: (
     <>
       <path d="M2.75 2.75h7v7h-7z" />

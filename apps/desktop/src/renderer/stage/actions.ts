@@ -5,12 +5,13 @@
  */
 import {
   createButtonObject,
+  createGroupObject,
   createImageObject,
   createShapeObject,
   createTextObject,
   forEachObject,
 } from '@eloquent/model';
-import type { AssetHash, Frame, SceneObject, ShapeGeometry } from '@eloquent/model';
+import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
 import { currentSlide, editor, getEditorState, selectedObjects } from '../project-store';
 import { moveFrame } from './geometry';
 import { changedOnly, transformObjects } from './transform';
@@ -56,6 +57,9 @@ function asOneStep(label: string, run: () => void): void {
   }
   editor.commitGesture();
 }
+
+/** How an object should move in the z-order: one place, or all the way. */
+type Reorder = 'forward' | 'backward' | 'front' | 'back';
 
 export const stage = {
   /** Add an object in the middle of the stage, on top, and select it. */
@@ -142,16 +146,117 @@ export const stage = {
 
   deleteSelection(): void {
     const context = editing();
-    if (!context || context.selected.length === 0) return;
+    // A locked object cannot be removed from the stage.
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
     context.history.execute('object.remove', {
-      objectIds: context.selected.map((object) => object.id),
+      objectIds: targets.map((object) => object.id),
     });
     editor.select([]);
   },
 
   selectAll(): void {
     const context = editing();
-    if (context) editor.select(context.layer.objects.map((object) => object.id));
+    if (context) {
+      editor.select(
+        context.layer.objects.filter((object) => !object.locked).map((object) => object.id),
+      );
+    }
+  },
+
+  /** Gather the selected top-level objects into a group and select it. */
+  group(): void {
+    const context = editing();
+    const members = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || members.length < 2) return;
+    const group: GroupObject = createGroupObject([]);
+    context.history.execute('object.group', {
+      objectIds: members.map((object) => object.id),
+      group,
+    });
+    editor.select([group.id]);
+  },
+
+  /** Dissolve every selected group and select what came out of them. */
+  ungroup(): void {
+    const context = editing();
+    const groups = context?.selected.filter((object) => object.type === 'group') ?? [];
+    if (!context || groups.length === 0) return;
+    const freed = groups.flatMap((group) => group.children.map((child) => child.id));
+    asOneStep('Ungroup', () => {
+      for (const group of groups) context.history.execute('object.ungroup', { groupId: group.id });
+    });
+    editor.select(freed);
+  },
+
+  /** Keep the selection where it is, but make it unselectable by click from now on. */
+  lockSelection(): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
+    asOneStep('Lock', () => {
+      for (const object of targets) {
+        context.history.execute('object.update', {
+          objectId: object.id,
+          changes: { locked: true },
+        });
+      }
+    });
+    editor.select([]);
+  },
+
+  /** Unlock everything on the slide, since a locked object cannot be clicked to unlock it. */
+  unlockAll(): void {
+    const context = editing();
+    if (!context) return;
+    const locked: string[] = [];
+    forEachObject(context.layer.objects, (object) => {
+      if (object.locked) locked.push(object.id);
+    });
+    if (locked.length === 0) return;
+    asOneStep('Unlock All', () => {
+      for (const objectId of locked) {
+        context.history.execute('object.update', { objectId, changes: { locked: false } });
+      }
+    });
+  },
+
+  /** Move the selection in the z-order, keeping the selected objects' relative order. */
+  reorder(mode: Reorder): void {
+    const context = editing();
+    if (!context) return;
+    const selectedIds = new Set(
+      context.selected.filter((object) => !object.locked).map((object) => object.id),
+    );
+    if (selectedIds.size === 0) return;
+
+    // Plan the moves on a copy of the order, so each command's target index
+    // matches the state the one before it will have left.
+    const order = context.layer.objects.map((object) => object.id);
+    const chosen = order.filter((id) => selectedIds.has(id));
+    // Moving up, the topmost goes first so the selection keeps its order;
+    // moving down, the bottommost does.
+    const moving = mode === 'forward' || mode === 'back' ? [...chosen].reverse() : chosen;
+    const steps: { objectId: string; index: number }[] = [];
+    for (const objectId of moving) {
+      const from = order.indexOf(objectId);
+      const to =
+        mode === 'front'
+          ? order.length - 1
+          : mode === 'back'
+            ? 0
+            : mode === 'forward'
+              ? Math.min(from + 1, order.length - 1)
+              : Math.max(from - 1, 0);
+      if (to === from) continue;
+      order.splice(from, 1);
+      order.splice(to, 0, objectId);
+      steps.push({ objectId, index: to });
+    }
+    if (steps.length === 0) return;
+    asOneStep('Reorder', () => {
+      for (const step of steps) context.history.execute('object.reorder', step);
+    });
   },
 
   undo(): void {
