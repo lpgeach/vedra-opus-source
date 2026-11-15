@@ -90,7 +90,14 @@ test('after a crash mid-edit, relaunching offers the unsaved work back', async (
   first.app.process().kill('SIGKILL');
   await exited;
 
-  const second = await launchApp({ userDataDir: first.userDataDir });
+  // On Windows the killed app's helper processes take a moment to die, and until
+  // they do a new instance cannot take over the profile and exits at once.
+  let second: Awaited<ReturnType<typeof launchApp>> | undefined;
+  await expect(async () => {
+    second = await launchApp({ userDataDir: first.userDataDir });
+  }).toPass({ intervals: [500, 1000, 2000], timeout: 20_000 });
+  if (!second) throw new Error('relaunch failed');
+
   try {
     const recovery = second.page.getByTestId('recovery');
     await expect(recovery).toContainText('Unsaved Masterpiece');

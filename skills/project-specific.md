@@ -67,6 +67,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: On macOS closing the last window does not quit the app, so a test waiting for the app to exit after closing its window waits forever.
 **Solution**: Wait for the effect you care about (a file on disk, window count), then call `app.close()`.
 
+### 14. Relaunching straight after killing the app fails on Windows
+**Issue**: After `process.kill()` on the main process, Electron's helper processes linger briefly on Windows. A new instance started in that window cannot take the profile and exits immediately; Playwright reports `electron.launch: WebSocket error: read ECONNRESET`.
+**Solution**: Retry the relaunch (`expect(async () => …).toPass(…)`), as the crash-recovery test does.
+
 ## Ways of Working
 
 ### Git
