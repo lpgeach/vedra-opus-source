@@ -1,12 +1,37 @@
 import { app, BrowserWindow, Menu, shell } from 'electron';
-import { join } from 'node:path';
-import { registerIpcHandlers } from './ipc';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { buildApplicationMenu } from './menu';
+import { FILE_EXTENSION } from './project/paths';
+import { handleAssetRequests, registerAssetScheme } from './project/protocol';
+import { ProjectSessions } from './project/session';
 import { loadWindowState, trackWindowState } from './window-state';
 
 // Tests point this at a throwaway directory so they never touch real settings.
 const userDataOverride = process.env['ELOQUENT_USER_DATA'];
 if (userDataOverride) app.setPath('userData', userDataOverride);
+
+registerAssetScheme();
+
+let mainWindow: BrowserWindow | undefined;
+const getWindow = () => mainWindow;
+const sessions = new ProjectSessions(
+  getWindow,
+  join(app.getPath('userData'), 'workspaces'),
+  join(app.getPath('userData'), 'recent.json'),
+);
+
+/** The first existing `.eloquent` file named on a command line, if any. */
+function projectFileIn(argv: readonly string[]): string | null {
+  const candidate = argv
+    .slice(1)
+    .find((arg) => arg.toLowerCase().endsWith(`.${FILE_EXTENSION}`) && existsSync(arg));
+  return candidate ? resolve(candidate) : null;
+}
+
+let launchPath = projectFileIn(process.argv);
+let quitting = false;
 
 function createMainWindow(): BrowserWindow {
   const { maximized, ...bounds } = loadWindowState();
@@ -24,10 +49,13 @@ function createMainWindow(): BrowserWindow {
       webSecurity: true,
     },
   });
+  mainWindow = window;
 
   if (maximized) window.maximize();
   trackWindowState(window);
   window.once('ready-to-show', () => window.show());
+  // The page's <title> must not replace the title that shows the open project.
+  window.on('page-title-updated', (event) => event.preventDefault());
 
   // The editor never navigates away from itself and never opens child windows;
   // external links go to the system browser.
@@ -36,6 +64,30 @@ function createMainWindow(): BrowserWindow {
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+
+  // Closing with unsaved changes asks first. The answer arrives asynchronously,
+  // so hold the window open and close it again once the author has decided.
+  let closeConfirmed = false;
+  window.on('close', (event) => {
+    if (closeConfirmed) return;
+    if (!sessions.isDirty) {
+      sessions.discardCurrent();
+      return;
+    }
+    event.preventDefault();
+    void sessions.confirmLeavingCurrent().then((proceed) => {
+      if (!proceed) {
+        quitting = false;
+        return;
+      }
+      closeConfirmed = true;
+      if (quitting) app.quit();
+      else window.close();
+    });
+  });
+  window.on('closed', () => {
+    if (mainWindow === window) mainWindow = undefined;
+  });
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
   if (!app.isPackaged && devServerUrl) {
@@ -46,19 +98,56 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
+/** Ask the running editor to open a project file handed to us by the OS. */
+function requestOpen(filePath: string): void {
+  if (!mainWindow) {
+    launchPath = filePath;
+    if (app.isReady()) createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  sendToRenderer(mainWindow, 'event:openRequest', filePath);
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
+  app.on('second-instance', (_event, argv) => {
+    const filePath = projectFileIn(argv);
+    if (filePath) requestOpen(filePath);
+    else if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
 
-  void app.whenReady().then(() => {
-    registerIpcHandlers();
-    Menu.setApplicationMenu(buildApplicationMenu());
+  // macOS delivers double-clicked files this way, possibly before the app is ready.
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    requestOpen(filePath);
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
+  });
+
+  void app.whenReady().then(async () => {
+    await sessions.findLeftovers();
+    handleAssetRequests(sessions.workspacesRoot);
+    registerIpcHandlers({
+      sessions,
+      getWindow,
+      get launchPath() {
+        // Handed over once; a reload must not reopen it over the author's work.
+        const path = launchPath;
+        launchPath = null;
+        return path;
+      },
+    });
+    Menu.setApplicationMenu(
+      buildApplicationMenu((command) => sendToRenderer(mainWindow, 'event:menuCommand', command)),
+    );
     createMainWindow();
 
     app.on('activate', () => {

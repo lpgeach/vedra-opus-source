@@ -1,5 +1,14 @@
 import type { Draft } from 'immer';
-import type { Frame, Project, Scene, SceneObject, Slide, Timing } from '../schema';
+import type {
+  AssetHash,
+  AssetMeta,
+  Frame,
+  Project,
+  Scene,
+  SceneObject,
+  Slide,
+  Timing,
+} from '../schema';
 
 /**
  * Thrown when a command cannot be applied: an id that does not exist, an index
@@ -40,6 +49,9 @@ export interface CommandMap {
   'project.rename': { title: string };
   /** Sets the stage size only; objects keep their frames. */
   'project.setStageSize': { width: number; height: number };
+
+  /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
+  'asset.add': { hash: AssetHash; meta: AssetMeta };
 
   'scene.add': { scene: Scene; index?: number };
   /** Also removes triggers elsewhere that jump to the scene's slides. The last scene cannot be removed. */

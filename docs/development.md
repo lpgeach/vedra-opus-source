@@ -56,6 +56,23 @@ The renderer talks to main only through `window.eloquent`.
 
 Everything except Electron and Node built-ins is bundled into the build output, so the packaged app ships no `node_modules`. Keep all dependencies in `devDependencies`. Avoid native Node modules; they complicate packaging on three platforms.
 
+## Project files
+
+A project is one `.eloquent` file: a zip of `project.json`, `meta.json` and `assets/<sha256>.<ext>`. The code is in `apps/desktop/src/main/project/`.
+
+| File           | Does                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `container.ts` | Reads and writes the zip. Saves are built beside the target and renamed over it. Only known entry names are ever extracted.  |
+| `workspace.ts` | The unpacked working copy under `<userData>/workspaces/<id>/` while a project is open; finds crash leftovers at launch.      |
+| `assets.ts`    | Imports media by content hash; the allow-list of file types.                                                                 |
+| `protocol.ts`  | Serves `eloquent-asset://<workspaceId>/<hash>` to the renderer.                                                              |
+| `recent.ts`    | Recent-files list.                                                                                                           |
+| `session.ts`   | The one open project: open, autosave, save, unsaved-changes prompt, recovery. The only file here that uses Electron dialogs. |
+
+How it flows: the renderer owns the document (`createHistory` in `src/renderer/project-store.ts`) and sends the serialised project to main after every change. Main keeps the latest copy, marks the project dirty, and writes the working copy shortly after. Save packs the working copy into the `.eloquent` file. A working copy still on disk at the next launch with unsaved changes is offered for recovery.
+
+In e2e tests, native dialogs are replaced with canned answers by `answerDialogs` in `e2e/launch.ts`.
+
 ## Packages
 
 `packages/*` are consumed as TypeScript source (each `package.json` exports `./src/index.ts`); there is no per-package build step.

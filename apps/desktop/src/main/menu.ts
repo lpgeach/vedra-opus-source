@@ -1,25 +1,31 @@
 import { Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
+import type { IpcEvents } from '../shared/ipc';
 
 const isMac = process.platform === 'darwin';
 
 /**
- * Application menu skeleton. Items with `enabled: false` are placeholders whose
- * commands arrive with later work packages (file handling in P1.3, editing
- * commands in P1.2/P2.2, insert in P2.3+). `CmdOrCtrl` gives each platform its
- * own modifier.
+ * Application menu. Items with `enabled: false` are placeholders whose
+ * commands arrive with later work packages (editing commands in P2.2, insert
+ * in P2.3+, publish in P3.5). `CmdOrCtrl` gives each platform its own modifier.
  */
-export function buildApplicationMenu(): Menu {
+export function buildApplicationMenu(
+  onFileCommand: (command: IpcEvents['event:menuCommand']) => void,
+): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
     {
       label: '&File',
       submenu: [
-        { label: 'New Project', accelerator: 'CmdOrCtrl+N', enabled: false },
-        { label: 'Open…', accelerator: 'CmdOrCtrl+O', enabled: false },
+        { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => onFileCommand('new') },
+        { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => onFileCommand('open') },
         { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', enabled: false },
-        { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', enabled: false },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onFileCommand('save') },
+        {
+          label: 'Save As…',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: () => onFileCommand('saveAs'),
+        },
         { type: 'separator' },
         { label: 'Publish…', accelerator: 'F10', enabled: false },
         { type: 'separator' },

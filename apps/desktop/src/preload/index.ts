@@ -1,13 +1,44 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { EloquentApi, IpcArgs, IpcChannel, IpcResults } from '../shared/ipc';
+import type {
+  EloquentApi,
+  IpcArgs,
+  IpcChannel,
+  IpcEvent,
+  IpcEvents,
+  IpcResults,
+} from '../shared/ipc';
 
 function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<IpcResults[C]> {
   return ipcRenderer.invoke(channel, ...args) as Promise<IpcResults[C]>;
 }
 
+function on<E extends IpcEvent>(event: E, listener: (payload: IpcEvents[E]) => void): () => void {
+  const handler = (_: unknown, payload: IpcEvents[E]) => listener(payload);
+  ipcRenderer.on(event, handler);
+  return () => ipcRenderer.removeListener(event, handler);
+}
+
 const api: EloquentApi = {
   app: {
     getInfo: () => invoke('app:getInfo'),
+    getLaunchPath: () => invoke('app:getLaunchPath'),
+  },
+  project: {
+    create: () => invoke('project:new'),
+    open: () => invoke('project:open'),
+    openPath: (path) => invoke('project:openPath', path),
+    autosave: (projectJson) => invoke('project:autosave', projectJson),
+    save: (projectJson) => invoke('project:save', projectJson),
+    saveAs: (projectJson) => invoke('project:saveAs', projectJson),
+    importAssets: () => invoke('project:importAssets'),
+    listRecent: () => invoke('project:listRecent'),
+    listRecoverable: () => invoke('project:listRecoverable'),
+    recover: (workspaceId) => invoke('project:recover', workspaceId),
+    discardRecovery: (workspaceId) => invoke('project:discardRecovery', workspaceId),
+  },
+  events: {
+    onMenuCommand: (listener) => on('event:menuCommand', listener),
+    onOpenRequest: (listener) => on('event:openRequest', listener),
   },
 };
 

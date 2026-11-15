@@ -283,6 +283,36 @@ describe('project commands', () => {
   });
 });
 
+describe('asset commands', () => {
+  const meta = {
+    kind: 'image' as const,
+    fileName: 'photo.png',
+    ext: 'png',
+    mimeType: 'image/png',
+    byteLength: 10,
+  };
+
+  it('registers an asset once and ignores the same hash again', () => {
+    const { history } = setup();
+    const hash = 'a'.repeat(64);
+    history.execute('asset.add', { hash, meta });
+    history.execute('asset.add', { hash, meta: { ...meta, fileName: 'copy.png' } });
+    expect(history.project.assets).toEqual({ [hash]: meta });
+    expect(history.undoDepth).toBe(1);
+    history.undo();
+    expect(history.project.assets).toEqual({});
+  });
+
+  it('rejects malformed hashes and metadata', () => {
+    const { history } = setup();
+    expect(() => history.execute('asset.add', { hash: 'nope', meta })).toThrow(CommandError);
+    expect(() =>
+      history.execute('asset.add', { hash: 'a'.repeat(64), meta: { ...meta, ext: '.PNG' } }),
+    ).toThrow(CommandError);
+    expect(history.project.assets).toEqual({});
+  });
+});
+
 describe('scene commands', () => {
   it('adds at the end by default or at an index, renames and moves', () => {
     const { history, sceneId } = setup();

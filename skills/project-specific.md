@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phase 0 complete. Phase 1: schema (P1.1), commands and undo (P1.2) and fixtures (P1.4) done. Next is P1.3, the `.eloquent` project file — see `docs/briefs/P1.3-project-container.md`.
+- **Stage**: Phases 0 and 1 complete. The app can create, open, save and recover `.eloquent` projects and import media, behind a placeholder screen. Next is Phase 2 (the editor), starting with P2.1 and P2.3.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -54,6 +54,18 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 10. Long shell commands can be killed
 **Issue**: A single command chaining push, PR creation, branch creation and `npm install` was killed part-way (exit 137), leaving the install undone.
 **Solution**: Keep installs and network operations in separate commands and check state (`git status`, `git branch --show-current`) after any interruption before continuing.
+
+### 11. TypeScript interfaces cannot have a method called `new`
+**Issue**: `new(): Promise<…>` in an interface is a constructor signature, not a method, so `window.eloquent.project.new` could not be typed.
+**Solution**: The bridge method is `project.create()` (the IPC channel is still `project:new`).
+
+### 12. Tests that close a dirty project must answer the prompt
+**Issue**: Closing the app with unsaved changes shows a Save / Don't Save / Cancel box. In an e2e test with no answer queued, `answerDialogs` makes that throw rather than hang, but a test that never called `answerDialogs` would hang on a real dialog.
+**Solution**: Any e2e test that ends with unsaved changes calls `answerDialogs(app, { message: [1] })` (Don't Save) before closing.
+
+### 13. macOS keeps running with no windows
+**Issue**: On macOS closing the last window does not quit the app, so a test waiting for the app to exit after closing its window waits forever.
+**Solution**: Wait for the effect you care about (a file on disk, window count), then call `app.close()`.
 
 ## Ways of Working
 

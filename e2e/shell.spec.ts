@@ -31,7 +31,12 @@ test('renderer is sandboxed from Node', async () => {
       process: typeof (globalThis as Record<string, unknown>)['process'],
       bridgeKeys: Object.keys(window.eloquent),
     }));
-    expect(exposure).toEqual({ require: 'undefined', process: 'undefined', bridgeKeys: ['app'] });
+    // The bridge is the renderer's entire reach into the OS; growing it should be deliberate.
+    expect(exposure).toEqual({
+      require: 'undefined',
+      process: 'undefined',
+      bridgeKeys: ['app', 'project', 'events'],
+    });
   } finally {
     await app.close();
   }

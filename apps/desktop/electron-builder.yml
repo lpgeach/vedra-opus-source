@@ -7,6 +7,12 @@ directories:
 files:
   - out/**
   - package.json
+fileAssociations:
+  - ext: eloquent
+    name: Eloquent Project
+    description: Eloquent Project
+    mimeType: application/x-eloquent-project
+    role: Editor
 linux:
   executableName: eloquent
   # Required by the deb target. Placeholder: replace with a real contact before any public release.
