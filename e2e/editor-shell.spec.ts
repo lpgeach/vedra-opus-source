@@ -253,30 +253,30 @@ test('a damaged settings file is ignored and the app starts with the defaults', 
   }
 });
 
-test('Story View and Slide View switch from the top bar, the menu and a slide card', async () => {
+test('Overview and Slide View switch from the top bar, the menu and a slide card', async () => {
   const { app, page } = await launchApp();
   try {
     await newProject(page);
-    const story = page.getByTestId('story-view');
-    const storyButton = page.getByRole('button', { name: 'Story View' });
+    const overview = page.getByTestId('overview');
+    const overviewButton = page.getByRole('button', { name: 'Overview' });
     const slideButton = page.getByRole('button', { name: 'Slide View' });
     await expect(slideButton).toHaveAttribute('aria-pressed', 'true');
 
-    await storyButton.click();
-    await expect(story).toBeVisible();
-    await expect(story).toContainText('Untitled Scene');
+    await overviewButton.click();
+    await expect(overview).toBeVisible();
+    await expect(overview).toContainText('Untitled Scene');
     await expect(page.getByTestId('stage')).toHaveCount(0);
     await expect(page.getByTestId('ribbon')).toBeVisible();
 
-    await story.getByRole('button', { name: 'Untitled Slide' }).dblclick();
+    await overview.getByRole('button', { name: 'Untitled Slide' }).dblclick();
     await expect(page.getByTestId('stage')).toBeVisible();
-    await expect(story).toHaveCount(0);
+    await expect(overview).toHaveCount(0);
 
-    await chooseMenuItem(app, 'view.story');
-    await expect(story).toBeVisible();
-    await story.getByRole('button', { name: 'Untitled Slide' }).press('Enter');
+    await chooseMenuItem(app, 'view.overview');
+    await expect(overview).toBeVisible();
+    await overview.getByRole('button', { name: 'Untitled Slide' }).press('Enter');
     await expect(page.getByTestId('stage')).toBeVisible();
-    await chooseMenuItem(app, 'view.story');
+    await chooseMenuItem(app, 'view.overview');
     await chooseMenuItem(app, 'view.slide');
     await expect(page.getByTestId('stage')).toBeVisible();
   } finally {
@@ -310,8 +310,8 @@ test('New Slide adds a slide after the current one and makes it current; undo ta
     await expect(status).toContainText('Slide 1 of 2');
     await expect(page.getByTestId('stage-slide-title')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Story View' }).click();
-    await expect(page.getByTestId('story-view').getByRole('button')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Overview' }).click();
+    await expect(page.getByTestId('overview').getByRole('button')).toHaveCount(2);
   } finally {
     await app.close();
   }

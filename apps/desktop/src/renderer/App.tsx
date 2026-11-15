@@ -14,7 +14,7 @@ export function App() {
       else if (command === 'open') void editor.openProject();
       else if (command === 'save') void editor.save();
       else if (command === 'saveAs') void editor.save(true);
-      else if (command === 'storyView') editor.setView('story');
+      else if (command === 'overview') editor.setView('overview');
       else if (command === 'slideView') editor.setView('slide');
       else editor.addSlide();
     });

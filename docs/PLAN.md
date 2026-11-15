@@ -313,7 +313,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 ### Phase 2 — Editor core
 
-- [x] **P2.1 Application shell.** _(needs P0.2, P1.2)_ Layout: top toolbar/ribbon with tabs (Home, Insert, Design, Transitions, Animations, View); left scenes-and-slides panel; centre stage; bottom tabbed panel (Timeline, States, Notes); right panel (Triggers, Slide Layers). Resizable, collapsible, layout persisted. Two top-level views: Story View and Slide View. Light and dark themes. Our own visual design.
+- [x] **P2.1 Application shell.** _(needs P0.2, P1.2)_ Layout: top toolbar/ribbon with tabs (Home, Insert, Design, Transitions, Animations, View); left scenes-and-slides panel; centre stage; bottom tabbed panel (Timeline, States, Notes); right panel (Triggers, Slide Layers). Resizable, collapsible, layout persisted. Two top-level views: Overview and Slide View. Light and dark themes. Our own visual design.
       _Done when:_ panels render placeholder content, resize, and restore after restart.
 - [ ] **P2.2 Stage and direct manipulation.** _(needs P2.1, P2.3 renderers)_ Scaled stage with zoom (fit, percent, Ctrl+wheel) and pan; click, shift-click and marquee selection; move, resize from 8 handles (shift = keep ratio, alt = from centre), rotate; arrow-key nudge; smart guides and snapping to objects, stage edges and centre; rulers, grid, draggable guides; align, distribute, z-order; group/ungroup; lock; cut/copy/paste/duplicate, including across slides and app instances via the system clipboard; context menu. All geometry maths in a pure, unit-tested module.
       _Done when:_ e2e covers draw → move → resize → rotate → undo each; geometry tests cover rotated-resize and group transforms.
@@ -322,7 +322,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 - [ ] **P2.4 Text.** _(needs P2.2)_ TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons: font, size, bold/italic/underline, colour, alignment, lists, line and paragraph spacing, links, autofit modes (shrink text, grow shape, fixed). Static serializer in `render` producing identical output without the editor. Bundled open-licence fonts; system fonts allowed with a publish-time warning.
       _Done when:_ snapshot test — editor rendering and static rendering of the same document are pixel-equal within tolerance.
 - [ ] **P2.5 Format and theme.** _(needs P2.3)_ Format panel for the selected object(s); theme colours and theme fonts with objects referencing theme slots; format painter; stage size change with scale/crop options.
-- [ ] **P2.6 Story View.** _(needs P2.1)_ Scenes as containers of slide thumbnails; add, rename, reorder, duplicate, delete scenes and slides; drag slides between scenes; set starting scene; thumbnails generated off-screen and cached. Link arrows between slides appear once triggers exist (P4).
+- [ ] **P2.6 Overview.** _(needs P2.1)_ Scenes as containers of slide thumbnails; add, rename, reorder, duplicate, delete scenes and slides; drag slides between scenes; set starting scene; thumbnails generated off-screen and cached. Link arrows between slides appear once triggers exist (P4).
 - [ ] **P2.7 Slide masters and layouts.** _(needs P2.2)_ Master view; masters own layouts; slides pick a layout; master objects render beneath slide objects and are not selectable in Slide View; placeholders (title, content).
       _Done when:_ editing a master updates every slide using it; fixture `masters` round-trips.
 
@@ -347,7 +347,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
       _Done when:_ engine tests cover ordering, condition timing, else branches, cascade queueing and the loop cap; e2e builds a click-to-reveal interaction and plays it in preview.
 - [ ] **P4.4 Slide layers.** _(needs P4.3)_ Layers panel: add, duplicate, rename, reorder, delete, per-layer visibility in the editor; each layer has its own timeline; layer properties per section 5.
       _Done when:_ fixture `states-and-triggers` (tabs interaction built from layers) plays identically in preview and web publish.
-- [ ] **P4.5 Slide properties and Story View links.** _(needs P4.3)_ Advance, revisit behaviour, per-slide player controls; Story View draws arrows from jump triggers and flags unreachable slides.
+- [ ] **P4.5 Slide properties and Overview links.** _(needs P4.3)_ Advance, revisit behaviour, per-slide player controls; Overview draws arrows from jump triggers and flags unreachable slides.
 - [ ] **P4.6 JavaScript trigger.** _(needs P4.3)_ "Execute JavaScript" action with a documented, stable player API: `getVar`, `setVar`, `object(name)` with state and visibility access. Runs only in the player, never in the editor process.
 
 ### Phase 5 — LMS publishing and tracking → **M3**
@@ -467,7 +467,7 @@ Where each Storyline-equivalent capability lands.
 
 | Capability                                                                   | Phase                       |
 | ---------------------------------------------------------------------------- | --------------------------- |
-| Story View, scenes, Slide View                                               | P2                          |
+| Overview, scenes, Slide View                                                 | P2                          |
 | Text, shapes, images, buttons, groups                                        | P2                          |
 | Slide masters, layouts, themes                                               | P2                          |
 | Timeline, cue points                                                         | P3, P6                      |

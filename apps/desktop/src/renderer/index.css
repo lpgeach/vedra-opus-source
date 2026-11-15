@@ -655,16 +655,16 @@ button.link {
   opacity: 0.85;
 }
 
-/* ---------- Story View ---------- */
+/* ---------- Overview ---------- */
 
-.story-view {
+.overview {
   flex: 1;
   min-height: 0;
   padding: 16px 24px 32px;
   overflow: auto;
 }
 
-.story-scene {
+.overview-scene {
   margin-bottom: 16px;
   padding: 12px 16px 16px;
   border: 1px solid var(--border);
@@ -672,13 +672,13 @@ button.link {
   background: var(--chrome);
 }
 
-.story-scene-title {
+.overview-scene-title {
   margin-bottom: 12px;
   font-size: 14px;
   font-weight: 600;
 }
 
-.story-scene-title .muted {
+.overview-scene-title .muted {
   margin-right: 8px;
   font-size: 11px;
   font-weight: 600;
@@ -686,13 +686,13 @@ button.link {
   text-transform: uppercase;
 }
 
-.story-slides {
+.overview-slides {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 12px;
 }
 
-.story-card {
+.overview-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -704,18 +704,18 @@ button.link {
   text-align: left;
 }
 
-.story-card[aria-current='true'] {
+.overview-card[aria-current='true'] {
   border-color: var(--accent);
   background: var(--active);
 }
 
-.story-card-preview {
+.overview-card-preview {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 2px;
 }
 
-.story-card-caption {
+.overview-card-caption {
   display: flex;
   gap: 8px;
   align-items: baseline;

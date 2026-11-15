@@ -82,7 +82,7 @@ The renderer's editor lives in `apps/desktop/src/renderer/`. Design decisions ar
 | `project-store.ts`        | The open project: its edit history, file status, which view is showing and which slide is current.                           |
 | `ui-store.ts`             | How the editor is arranged: panel sizes, collapsed panels, panel tabs, theme. Loaded from main at start-up, saved on change. |
 | `layout.ts`               | Pure rules for panel sizes (minimums, keeping room for the stage). Unit tested; no DOM.                                      |
-| `components/Editor.tsx`   | Top bar, ribbon, Slide View (panels around the stage) or Story View, status bar.                                             |
+| `components/Editor.tsx`   | Top bar, ribbon, Slide View (panels around the stage) or Overview, status bar.                                               |
 | `components/panels.tsx`   | The left, bottom and right panels and their collapsed rails.                                                                 |
 | `components/Ribbon.tsx`   | Ribbon tabs and commands. A command with no `onClick` shows disabled until its work package builds it.                       |
 | `components/Splitter.tsx` | The draggable, keyboard-operable divider beside each panel.                                                                  |

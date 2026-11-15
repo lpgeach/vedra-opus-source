@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) done. The app opens projects into an editor layout — top bar, ribbon, slides/media panel, stage, bottom and right panels, Story View — whose panels mostly hold placeholder text. Nothing can be drawn on a slide yet. Next: P2.3 (object renderers), then P2.2 (stage and direct manipulation).
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) done. The app opens projects into an editor layout — top bar, ribbon, slides/media panel, stage, bottom and right panels, Overview — whose panels mostly hold placeholder text. Nothing can be drawn on a slide yet. Next: P2.3 (object renderers), then P2.2 (stage and direct manipulation).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -82,6 +82,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 17. Playwright matches accessible names by substring
 **Issue**: `getByRole('button', { name: 'Left Panel' })` also matches a button labelled "Hide left panel" (case-insensitive substring), and the test fails as ambiguous. The same control appearing in two visible places (ribbon and panel) fails the same way.
 **Solution**: Pass `exact: true`, or use a `data-testid` for controls whose names overlap. Keep each command in one visible place.
+
+### 18. Keep names away from "Storyline"
+**Rule (Luke, 2026-11-15)**: Nothing in the app may be named so that it echoes the product we are matching. The all-slides view was first called "Story View" and was renamed **Overview**. Do not use "Story…" for any feature, file, test id or menu item. `docs/PLAN.md` was updated to match (P2.6, P4.5, the feature map).
 
 ## Ways of Working
 

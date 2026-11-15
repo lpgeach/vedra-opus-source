@@ -51,10 +51,10 @@ export function buildApplicationMenu(
       label: '&View',
       submenu: [
         {
-          id: 'view.story',
-          label: 'Story View',
+          id: 'view.overview',
+          label: 'Overview',
           accelerator: 'CmdOrCtrl+1',
-          click: () => onCommand('storyView'),
+          click: () => onCommand('overview'),
         },
         {
           id: 'view.slide',

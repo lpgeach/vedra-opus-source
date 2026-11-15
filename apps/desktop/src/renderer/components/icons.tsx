@@ -21,7 +21,7 @@ const paths = {
     </>
   ),
   slide: <path d="M2.75 3.75h10.5v8.5H2.75z" />,
-  story: (
+  overview: (
     <>
       <path d="M2.25 2.75h4.5v3.5h-4.5zM9.25 2.75h4.5v3.5h-4.5zM5.75 9.75h4.5v3.5h-4.5z" />
       <path d="M4.5 6.25v1.5h7v-1.5M8 7.75v2" />

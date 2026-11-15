@@ -10,7 +10,7 @@ import { BottomPanel, LeftPanel, RightPanel } from './panels';
 import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
 import { Stage } from './Stage';
-import { StoryView } from './StoryView';
+import { Overview } from './Overview';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -30,7 +30,7 @@ export function Editor({ open }: { open: OpenProject }) {
       {view === 'slide' ? (
         <SlideView open={open} current={current} />
       ) : (
-        <StoryView open={open} current={current} />
+        <Overview open={open} current={current} />
       )}
       <footer className="status-bar">
         <span data-testid="project-status">
@@ -84,9 +84,9 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
         onChange={(event) => history.execute('project.rename', { title: event.target.value })}
       />
       <div className="segmented" role="group" aria-label="View">
-        <button aria-pressed={view === 'story'} onClick={() => editor.setView('story')}>
-          <Icon name="story" />
-          <span>Story View</span>
+        <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
+          <Icon name="overview" />
+          <span>Overview</span>
         </button>
         <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
           <Icon name="slide" />

@@ -24,7 +24,7 @@ export interface OpenProject {
   session: SessionInfo;
 }
 
-export type EditorView = 'slide' | 'story';
+export type EditorView = 'slide' | 'overview';
 
 export interface EditorState {
   open: OpenProject | null;
