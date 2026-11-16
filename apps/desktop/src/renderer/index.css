@@ -1507,17 +1507,28 @@ button.link {
   font-family: Georgia, 'Times New Roman', serif;
 }
 
-.color-button {
+.ribbon-button.small.icon-only.color-button {
   position: relative;
-  grid-template-rows: 1fr 4px;
-  padding: 2px 0 3px;
-  line-height: 1;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  /* Exactly as tall as its neighbours: the letter and the bar share that height. */
+  height: 26px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 13px;
   cursor: pointer;
 }
 
 .color-button .color-bar {
-  width: 16px;
-  height: 4px;
+  flex: none;
+  width: 14px;
+  height: 3px;
   border-radius: 1px;
 }
 

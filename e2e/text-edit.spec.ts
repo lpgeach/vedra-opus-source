@@ -206,6 +206,15 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await button('Shrink text to fit').click();
     await expect(button('Shrink text to fit')).toHaveAttribute('aria-pressed', 'true');
 
+    // The colour button is the same size as the icon buttons beside it.
+    const sizes = await page.evaluate(() =>
+      ['[aria-label="Underline"]', '.color-button'].map((selector) => {
+        const box = document.querySelector(selector)!.getBoundingClientRect();
+        return [Math.round(box.width), Math.round(box.height), Math.round(box.top)];
+      }),
+    );
+    expect(sizes[1]).toEqual(sizes[0]);
+
     if (process.env['ELOQUENT_SHOT']) {
       await page.getByTestId('ribbon').screenshot({ path: process.env['ELOQUENT_SHOT'] });
     }
