@@ -21,6 +21,8 @@
     "e2e": "npm run build && playwright test",
     "test:visual": "playwright test --config playwright.render.config.ts",
     "test:visual:update": "playwright test --config playwright.render.config.ts --project=chromium --update-snapshots",
+    "build:player": "npm run build --workspace=@eloquent/player",
+    "test:player": "npm run build:player && playwright test --config playwright.player.config.ts",
     "package": "npm run package --workspace=eloquent-desktop"
   },
   "devDependencies": {

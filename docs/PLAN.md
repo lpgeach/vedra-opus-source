@@ -330,7 +330,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 - [x] **P3.1 Engine core.** _(needs P1.1)_ `packages/engine`: session, slide entry/exit, layer timelines, injectable clock, object lifecycle per section 5, navigation (next, previous, jump), event bus, `SessionState` serialise/restore. No triggers yet beyond built-in prev/next.
       _Done when:_ unit tests with a fake clock assert object enter/leave times, pause/resume/seek, and navigation history.
-- [ ] **P3.2 Player view.** _(needs P3.1, P2.3)_ `packages/player`: mounts the engine, renders the current slide with `render`, scales the stage to fit the viewport, runs the rAF loop, forwards pointer and keyboard input. Minimal frame: title, previous/next. Built as a single self-contained JS + CSS bundle with no network dependencies.
+- [x] **P3.2 Player view.** _(needs P3.1, P2.3)_ `packages/player`: mounts the engine, renders the current slide with `render`, scales the stage to fit the viewport, runs the rAF loop, forwards pointer and keyboard input. Minimal frame: title, previous/next. Built as a single self-contained JS + CSS bundle with no network dependencies.
       _Done when:_ the `two-slides` fixture plays in a plain HTML page in all three browser engines.
 - [ ] **P3.3 Timeline panel.** _(needs P2.1, P3.1)_ One row per object with a draggable bar for start and duration; row order = z-order and is reorderable; show/hide and lock toggles; rename; playhead with scrub; play/pause; zoom; "show until end"; align to playhead; cue points (add, move, delete).
       _Done when:_ scrubbing the playhead shows the stage exactly as the engine would at that time (test compares against engine output).

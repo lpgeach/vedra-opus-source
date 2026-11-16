@@ -1,0 +1,75 @@
+.elo-player {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #1c2024;
+  color: #f0f0f3;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  outline: none;
+}
+
+.elo-player-bar {
+  flex: none;
+  padding: 8px 16px;
+  background: #11181c;
+  font-weight: 600;
+}
+
+.elo-player-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.elo-player-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+.elo-player-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.elo-player-footer {
+  flex: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  background: #11181c;
+}
+
+.elo-player-footer button {
+  padding: 4px 14px;
+  border: 1px solid #5c6670;
+  border-radius: 4px;
+  background: #2b3138;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.elo-player-footer button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.elo-player-footer button:focus-visible {
+  outline: 2px solid #8ab4ff;
+  outline-offset: 2px;
+}
