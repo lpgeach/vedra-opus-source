@@ -36,12 +36,23 @@ let quitting = false;
 
 function createMainWindow(): BrowserWindow {
   const { maximized, ...bounds } = loadWindowState();
+  const startMaximized =
+    maximized ||
+    process.env['ELOQUENT_START_MAXIMIZED'] === '1' ||
+    process.argv.includes('--maximize') ||
+    process.argv.includes('--maximized');
+  const startFullscreen =
+    process.env['ELOQUENT_START_FULLSCREEN'] === '1' ||
+    process.argv.includes('--fullscreen') ||
+    process.argv.includes('--full-screen');
+
   const window = new BrowserWindow({
     ...bounds,
     minWidth: 960,
     minHeight: 600,
     show: false,
     title: 'Eloquent',
+    fullscreen: startFullscreen,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -52,7 +63,7 @@ function createMainWindow(): BrowserWindow {
   });
   mainWindow = window;
 
-  if (maximized) window.maximize();
+  if (!startFullscreen && startMaximized) window.maximize();
   trackWindowState(window);
   window.once('ready-to-show', () => window.show());
   // The page's <title> must not replace the title that shows the open project.
