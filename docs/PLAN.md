@@ -328,7 +328,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 ### Phase 3 — Engine, player, preview, web publish → **M1**
 
-- [ ] **P3.1 Engine core.** _(needs P1.1)_ `packages/engine`: session, slide entry/exit, layer timelines, injectable clock, object lifecycle per section 5, navigation (next, previous, jump), event bus, `SessionState` serialise/restore. No triggers yet beyond built-in prev/next.
+- [x] **P3.1 Engine core.** _(needs P1.1)_ `packages/engine`: session, slide entry/exit, layer timelines, injectable clock, object lifecycle per section 5, navigation (next, previous, jump), event bus, `SessionState` serialise/restore. No triggers yet beyond built-in prev/next.
       _Done when:_ unit tests with a fake clock assert object enter/leave times, pause/resume/seek, and navigation history.
 - [ ] **P3.2 Player view.** _(needs P3.1, P2.3)_ `packages/player`: mounts the engine, renders the current slide with `render`, scales the stage to fit the viewport, runs the rAF loop, forwards pointer and keyboard input. Minimal frame: title, previous/next. Built as a single self-contained JS + CSS bundle with no network dependencies.
       _Done when:_ the `two-slides` fixture plays in a plain HTML page in all three browser engines.
