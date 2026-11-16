@@ -199,6 +199,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: In development React StrictMode mounts, unmounts and remounts each component. `TextEditor`'s unmount cleanup committed the edit and set `committed`, so in `npm run dev` the editor closed the moment it opened and text could not be changed. The built app (and `npm run e2e`) does not double-mount, so every test passed.
 **Solution**: Cleanups with side effects (committing, saving, sending) must tolerate a fake unmount: defer to a microtask and skip if the component remounted (see `mounted` in `TextEditor.tsx`). To test dev behaviour headlessly: serve the renderer with `vite` (root `apps/desktop/src/renderer`, the react plugin, a fixed port) and run Playwright with `ELECTRON_RENDERER_URL=http://127.0.0.1:<port>` so the built main process loads it. Without a fix that run showed 0 editors; with it, typing works.
 
+### 50. Commit text edits by object id, not from the store
+**Issue**: Clicking outside a text box cleared `editingTextId` first, and the editor then committed on unmount; the commit read the id from the store, found null and dropped the typed text. `commitTextEdit(id, doc)` now takes the id from the object being edited. Tests: the "clicking outside" and "switching view" cases in `e2e/text-edit.spec.ts`, run in both the built and dev (StrictMode) renderers.
+
 ## Ways of Working
 
 ### Git

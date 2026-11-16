@@ -285,10 +285,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     return null;
   };
 
-  const commitTextEdit = (doc: RichText, framePatch?: Partial<Frame>) => {
+  /**
+   * Save an edit to `id`. The id is passed in rather than read from the store:
+   * a click outside the box clears `editingTextId` first and the editor commits
+   * as it goes away, so by then the store no longer says what was being edited.
+   */
+  const commitTextEdit = (id: string, doc: RichText, framePatch?: Partial<Frame>) => {
     const openState = getEditorState().open;
-    const id = getEditorState().editingTextId;
-    if (!openState || !id) {
+    if (!openState) {
       editor.stopEditingText();
       return;
     }
@@ -904,7 +908,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                         align={tp.align}
                         autofit={tp.autofit}
                         context={context}
-                        onCommit={commitTextEdit}
+                        onCommit={(doc, patch) => commitTextEdit(editingObject.id, doc, patch)}
                         onCancel={() => editor.stopEditingText()}
                       />
                     );
