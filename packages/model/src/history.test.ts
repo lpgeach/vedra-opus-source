@@ -8,6 +8,7 @@ import {
   createId,
   createScene,
   createSlide,
+  createTextObject,
   findObject,
   findSlide,
   normalState,
@@ -289,6 +290,54 @@ describe('project commands', () => {
       CommandError,
     );
     expect(history.project.stage).toEqual({ width: 960, height: 540 });
+  });
+
+  it('keeps or scales object frames when resizing the stage', () => {
+    const project = createEmptyProject();
+    const [scene] = project.scenes;
+    const [slide] = scene!.slides;
+    const text = createTextObject('', { x: 100, y: 50, width: 200, height: 80, rotation: 0 });
+    slide!.baseLayer.objects.push(text);
+    const history = createHistory(project);
+    history.execute('project.setStageSize', { width: 1920, height: 1080, mode: 'keep' });
+    expect(history.project.stage).toEqual({ width: 1920, height: 1080 });
+    expect(history.project.scenes[0]!.slides[0]!.baseLayer.objects[0]!.frame).toEqual({
+      x: 100,
+      y: 50,
+      width: 200,
+      height: 80,
+      rotation: 0,
+    });
+    history.undo();
+    history.execute('project.setStageSize', { width: 640, height: 360, mode: 'scale' });
+    expect(history.project.stage).toEqual({ width: 640, height: 360 });
+    expect(history.project.scenes[0]!.slides[0]!.baseLayer.objects[0]!.frame).toEqual({
+      x: 50,
+      y: 25,
+      width: 100,
+      height: 40,
+      rotation: 0,
+    });
+    history.undo();
+    expect(history.project.stage).toEqual({ width: 1280, height: 720 });
+    expect(history.project.scenes[0]!.slides[0]!.baseLayer.objects[0]!.frame.x).toBe(100);
+  });
+
+  it('updates theme colours and fonts', () => {
+    const { history } = setup();
+    const before = history.project.theme.colors.accent1;
+    history.execute('project.updateTheme', {
+      colors: { accent1: '#112233' },
+      fonts: { heading: 'Georgia' },
+    });
+    expect(history.project.theme.colors.accent1).toBe('#112233');
+    expect(history.project.theme.fonts.heading).toBe('Georgia');
+    expect(history.project.theme.fonts.body).toBe('Inter');
+    history.undo();
+    expect(history.project.theme.colors.accent1).toBe(before);
+    expect(() =>
+      history.execute('project.updateTheme', { colors: { accent1: 'nope' as never } }),
+    ).toThrow(CommandError);
   });
 });
 

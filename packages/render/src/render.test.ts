@@ -2,6 +2,7 @@ import {
   createButtonObject,
   createEmptyProject,
   createGroupObject,
+  createHistory,
   createImageObject,
   createShapeObject,
   createTextObject,
@@ -462,5 +463,65 @@ describe('toMarkup', () => {
       b: '0',
       c: '2',
     });
+  });
+});
+
+describe('theme edits reach the rendered output', () => {
+  const themedText = (): SceneObject => {
+    const text = createTextObject('', { x: 0, y: 0, width: 200, height: 40 });
+    return {
+      ...text,
+      props: {
+        ...text.props,
+        text: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: 'Hello',
+                  marks: [
+                    {
+                      type: 'textStyle',
+                      attrs: { fontFamily: 'heading', color: { theme: 'accent1' } },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    } as SceneObject;
+  };
+
+  it('re-resolves theme colours and fonts after the theme command, and undo restores them', () => {
+    const history = createHistory(project());
+    const render = (object: SceneObject) =>
+      toMarkup(renderObject(object, createRenderContext(history.project, { assetUrl: () => '' })));
+    const themedShape = shape({ fill: { kind: 'solid', color: { theme: 'accent2' } } });
+    const literalShape = shape({ fill: { kind: 'solid', color: '#abcdef' } });
+    const text = themedText();
+
+    const before = render(text);
+    expect(before).toContain(history.project.theme.fonts.heading);
+    expect(render(themedShape)).toContain('#12a594');
+
+    history.execute('project.updateTheme', {
+      colors: { accent2: '#010203', accent1: '#0a0b0c' },
+      fonts: { heading: 'Georgia' },
+    });
+    const after = render(text);
+    expect(after).toContain('Georgia');
+    expect(after).toContain('#0a0b0c');
+    expect(render(themedShape)).toContain('#010203');
+    expect(render(themedShape)).not.toContain('#12a594');
+    // A literal colour is untouched by the theme.
+    expect(render(literalShape)).toContain('#abcdef');
+
+    history.undo();
+    expect(render(text)).toBe(before);
   });
 });

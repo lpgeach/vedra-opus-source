@@ -1,17 +1,52 @@
-import { assetHashSchema, assetMetaSchema } from '../schema';
+import type { Draft } from 'immer';
+import { assetHashSchema, assetMetaSchema, themeSchema } from '../schema';
+import type { Project, SceneObject } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertValid } from './util';
 
+function scaleFrame(frame: SceneObject['frame'], sx: number, sy: number): SceneObject['frame'] {
+  return {
+    x: frame.x * sx,
+    y: frame.y * sy,
+    width: frame.width * sx,
+    height: frame.height * sy,
+    rotation: frame.rotation,
+  };
+}
+
+function scaleObjectFrames(object: SceneObject, sx: number, sy: number): void {
+  object.frame = scaleFrame(object.frame, sx, sy);
+  if (object.type === 'group') {
+    for (const child of object.children) scaleObjectFrames(child, sx, sy);
+  }
+}
+
+function scaleAllContent(draft: Draft<Project>, sx: number, sy: number): void {
+  const visitLayer = (layer: { objects: SceneObject[] }) => {
+    for (const object of layer.objects) scaleObjectFrames(object, sx, sy);
+  };
+  for (const scene of draft.scenes) {
+    for (const slide of scene.slides) {
+      visitLayer(slide.baseLayer);
+      for (const layer of slide.layers) visitLayer(layer);
+    }
+  }
+  for (const master of draft.masters) {
+    visitLayer(master.layer);
+    for (const layout of master.layouts) visitLayer(layout.layer);
+  }
+}
+
 export const projectCommands: Pick<
   CommandHandlers,
-  'project.rename' | 'project.setStageSize' | 'asset.add'
+  'project.rename' | 'project.setStageSize' | 'project.updateTheme' | 'asset.add'
 > = {
   'project.rename': (draft, { title }) => {
     draft.title = title;
   },
 
-  'project.setStageSize': (draft, { width, height }) => {
+  'project.setStageSize': (draft, { width, height, mode = 'keep' }) => {
     for (const value of [width, height]) {
       if (!Number.isInteger(value) || value < 1) {
         throw new CommandError(
@@ -19,8 +54,35 @@ export const projectCommands: Pick<
         );
       }
     }
+    if (mode !== 'keep' && mode !== 'scale') {
+      throw new CommandError(`Unknown stage resize mode "${String(mode)}"`);
+    }
+    if (mode === 'scale' && (draft.stage.width === 0 || draft.stage.height === 0)) {
+      throw new CommandError('Cannot scale content from a zero-sized stage');
+    }
+    if (mode === 'scale') {
+      const sx = width / draft.stage.width;
+      const sy = height / draft.stage.height;
+      if (sx !== 1 || sy !== 1) scaleAllContent(draft, sx, sy);
+    }
     draft.stage.width = width;
     draft.stage.height = height;
+  },
+
+  'project.updateTheme': (draft, { colors, fonts }) => {
+    if (colors) {
+      for (const [slot, value] of Object.entries(colors)) {
+        if (!(slot in draft.theme.colors)) {
+          throw new CommandError(`Unknown theme colour slot "${slot}"`);
+        }
+        (draft.theme.colors as Record<string, string>)[slot] = value as string;
+      }
+    }
+    if (fonts) {
+      if (fonts.heading !== undefined) draft.theme.fonts.heading = fonts.heading;
+      if (fonts.body !== undefined) draft.theme.fonts.body = fonts.body;
+    }
+    assertValid(themeSchema, draft.theme, 'theme');
   },
 
   'asset.add': (draft, { hash, meta }) => {

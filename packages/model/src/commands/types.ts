@@ -48,8 +48,22 @@ export interface ObjectChanges {
  */
 export interface CommandMap {
   'project.rename': { title: string };
-  /** Sets the stage size only; objects keep their frames. */
-  'project.setStageSize': { width: number; height: number };
+  /**
+   * Sets the stage size. `mode` controls existing content: `keep` leaves object
+   * frames unchanged (content may be cropped or leave margins), `scale` scales
+   * and repositions every object frame to the new stage proportions. Omitted
+   * means `keep`, preserving the original behaviour.
+   */
+  'project.setStageSize': {
+    width: number;
+    height: number;
+    mode?: 'keep' | 'scale';
+  };
+  /** Updates project theme colours and/or fonts. Values are merged into the theme. */
+  'project.updateTheme': {
+    colors?: Partial<Project['theme']['colors']>;
+    fonts?: Partial<Project['theme']['fonts']>;
+  };
 
   /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
   'asset.add': { hash: AssetHash; meta: AssetMeta };

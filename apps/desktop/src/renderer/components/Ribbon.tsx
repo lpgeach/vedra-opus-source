@@ -5,6 +5,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
+import {
+  cancelFormatPainter,
+  canPickFormat,
+  pickFormat,
+  useFormatPainter,
+} from '../format-painter';
 import { editor, getEditorState, useEditor } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
@@ -73,11 +79,12 @@ interface CommandProps {
   label: string;
   /** Leave out for a command that is not built yet: it shows disabled. */
   onClick?: () => void;
+  onDoubleClick?: () => void;
   /** For on/off commands. */
   pressed?: boolean;
 }
 
-function Command({ icon, label, onClick, pressed }: CommandProps) {
+function Command({ icon, label, onClick, onDoubleClick, pressed }: CommandProps) {
   return (
     <button
       className="ribbon-button"
@@ -85,6 +92,7 @@ function Command({ icon, label, onClick, pressed }: CommandProps) {
       title={onClick ? undefined : `${label.replace('…', '')} is not available yet`}
       aria-pressed={pressed}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
     >
       <Icon name={icon} size={20} />
       <span>{label}</span>
@@ -338,6 +346,30 @@ function TextFormatGroup() {
 }
 
 function HomeTab() {
+  const painter = useFormatPainter();
+  const { selection } = useEditor();
+  // Focus is on the ribbon button after arming, so Escape is watched on the window.
+  useEffect(() => {
+    if (!painter.armed) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancelFormatPainter();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [painter.armed]);
+  const selectedOne = () => {
+    const { open: o, selection: sel } = getEditorState();
+    if (!o || sel.length !== 1) return undefined;
+    return o.history.project.scenes
+      .flatMap((sc) => sc.slides)
+      .flatMap((sl) => sl.baseLayer.objects)
+      .find((x) => x.id === sel[0]);
+  };
+  const canPick = canPickFormat(selection.length === 1 ? selectedOne() : undefined);
+  const pick = (lock: boolean) => {
+    const found = selectedOne();
+    if (found) pickFormat(found, lock);
+  };
   return (
     <>
       <TextFormatGroup />
@@ -348,6 +380,19 @@ function HomeTab() {
         <Command icon="clipboard" label="Paste" />
         <Command icon="cut" label="Cut" />
         <Command icon="copy" label="Copy" />
+        <Command
+          icon="copy"
+          label={painter.armed ? 'Cancel Painter' : 'Format Painter'}
+          onClick={
+            canPick
+              ? () => (painter.armed ? cancelFormatPainter() : pick(false))
+              : painter.armed
+                ? cancelFormatPainter
+                : undefined
+          }
+          onDoubleClick={canPick ? () => pick(true) : undefined}
+          pressed={painter.armed}
+        />
       </Group>
       <Group label="Arrange">
         <Command icon="group" label="Group" onClick={stage.group} />
@@ -478,16 +523,176 @@ function InsertTab() {
 }
 
 function DesignTab() {
+  const { open } = useEditor();
+  const [showTheme, setShowTheme] = useState(false);
+  const [showStage, setShowStage] = useState(false);
   return (
     <>
       <Group label="Theme">
-        <Command icon="palette" label="Colours" />
-        <Command icon="fonts" label="Fonts" />
+        <Command
+          icon="palette"
+          label="Colours"
+          onClick={open ? () => setShowTheme(true) : undefined}
+        />
+        <Command icon="fonts" label="Fonts" onClick={open ? () => setShowTheme(true) : undefined} />
       </Group>
       <Group label="Stage">
-        <Command icon="stageSize" label="Stage Size" />
+        <Command
+          icon="stageSize"
+          label="Stage Size"
+          onClick={open ? () => setShowStage(true) : undefined}
+        />
       </Group>
+      {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
+      {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
     </>
+  );
+}
+
+function ThemeDialog({
+  open,
+  onClose,
+}: {
+  open: NonNullable<ReturnType<typeof getEditorState>['open']>;
+  onClose: () => void;
+}) {
+  const theme = open.history.project.theme;
+  const [colors, setColors] = useState({ ...theme.colors });
+  const [heading, setHeading] = useState(theme.fonts.heading);
+  const [body, setBody] = useState(theme.fonts.body);
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div className="dialog" role="dialog" aria-label="Theme" data-testid="theme-dialog">
+        <h2>Theme</h2>
+        <h3>Colours</h3>
+        <div className="field-grid">
+          {(Object.keys(colors) as Array<keyof typeof colors>).map((slot) => (
+            <label key={slot} className="field">
+              <span>{slot}</span>
+              <input
+                type="color"
+                aria-label={`Theme colour ${slot}`}
+                value={colors[slot].slice(0, 7)}
+                onChange={(e) => setColors({ ...colors, [slot]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <h3>Fonts</h3>
+        <label className="field">
+          <span>Heading font</span>
+          <input
+            aria-label="Theme heading font"
+            value={heading}
+            onChange={(e) => setHeading(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Body font</span>
+          <input
+            aria-label="Theme body font"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </label>
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              open.history.execute('project.updateTheme', {
+                colors,
+                fonts: { heading: heading || 'Inter', body: body || 'Inter' },
+              });
+              onClose();
+            }}
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StageSizeDialog({
+  open,
+  onClose,
+}: {
+  open: NonNullable<ReturnType<typeof getEditorState>['open']>;
+  onClose: () => void;
+}) {
+  const stage = open.history.project.stage;
+  const [width, setWidth] = useState(stage.width);
+  const [height, setHeight] = useState(stage.height);
+  const [mode, setMode] = useState<'keep' | 'scale'>('scale');
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div className="dialog" role="dialog" aria-label="Stage size" data-testid="stage-size-dialog">
+        <h2>Stage size</h2>
+        <label className="field">
+          <span>Width</span>
+          <input
+            type="number"
+            min={1}
+            aria-label="Stage width"
+            value={width}
+            onChange={(e) => setWidth(Number(e.target.value) || 1)}
+          />
+        </label>
+        <label className="field">
+          <span>Height</span>
+          <input
+            type="number"
+            min={1}
+            aria-label="Stage height"
+            value={height}
+            onChange={(e) => setHeight(Number(e.target.value) || 1)}
+          />
+        </label>
+        <fieldset>
+          <legend>Existing content</legend>
+          <label>
+            <input
+              type="radio"
+              name="stage-mode"
+              checked={mode === 'scale'}
+              onChange={() => setMode('scale')}
+            />
+            Scale content to new stage
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="stage-mode"
+              checked={mode === 'keep'}
+              onChange={() => setMode('keep')}
+            />
+            Keep content size (crop/margins)
+          </label>
+        </fieldset>
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              open.history.execute('project.setStageSize', {
+                width: Math.max(1, Math.round(width)),
+                height: Math.max(1, Math.round(height)),
+                mode,
+              });
+              onClose();
+            }}
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

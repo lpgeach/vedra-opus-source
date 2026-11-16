@@ -147,7 +147,7 @@ function SlideView({ open, current }: Pick<Parameters<typeof Stage>[0], 'open' |
             <BottomPanel current={current} size={sizes.bottom} />
           </div>
           {splitter('right')}
-          <RightPanel current={current} size={sizes.right} />
+          <RightPanel open={open} current={current} size={sizes.right} />
         </>
       )}
     </div>
