@@ -1143,7 +1143,8 @@ button.link {
   font: inherit;
   font-size: 12px;
 }
-.ribbon-input[type='number'] {
+.ribbon-input[type='number'],
+.ribbon-input.ribbon-number {
   width: 56px;
 }
 .ribbon-input[type='color'] {
@@ -1151,7 +1152,10 @@ button.link {
   padding: 0 2px;
 }
 .ribbon-input[type='text'] {
-  width: 120px;
+  width: 150px;
+}
+.ribbon-input.ribbon-number[type='text'] {
+  width: 56px;
 }
 .ribbon-button.small {
   height: 24px;

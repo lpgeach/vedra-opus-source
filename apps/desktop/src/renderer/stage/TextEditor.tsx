@@ -1,15 +1,9 @@
 import type { Frame, RichText, SceneObject } from '@eloquent/model';
 import { TEXT_CLASS, applyTextAutofit, measureGrowHeight } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
-import Color from '@tiptap/extension-color';
-import FontFamily from '@tiptap/extension-font-family';
-import Link from '@tiptap/extension-link';
-import TextAlign from '@tiptap/extension-text-align';
-import Underline from '@tiptap/extension-underline';
 import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ParagraphExtended, TextStyleExtended } from './textExtensions';
+import { richTextExtensions } from './textExtensions';
 import { getActiveTextEditor, setActiveTextEditor } from './text-editor-state';
 
 interface TextEditorProps {
@@ -58,23 +52,7 @@ export function TextEditor({
   const growHeightRef = useRef<number | null>(null);
 
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        paragraph: false,
-        heading: false,
-        code: false,
-        codeBlock: false,
-        blockquote: false,
-        horizontalRule: false,
-      }),
-      ParagraphExtended,
-      Underline,
-      TextStyleExtended,
-      Color,
-      FontFamily,
-      Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
-      TextAlign.configure({ types: ['paragraph'] }),
-    ],
+    extensions: richTextExtensions(),
     content: doc,
     editorProps: {
       attributes: {

@@ -212,6 +212,13 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: The e2e window's bottom panel is about 450 x 186 px. A wrapping toolbar took the rows' room, and bar handles lay outside the visible area, so presses landed on other elements (a drag "worked" on the wrong part, with no error).
 **Solution**: Keep panel toolbars to one line (`flex-wrap: nowrap; overflow-x: auto`). In tests call `scrollIntoViewIfNeeded()` before pressing, and when a pointer test gives a wrong value rather than an error, print `document.elementFromPoint` for the point pressed.
 
+### 54. Ribbon text tools: the Text Format tab
+**How**: Text tools live in a contextual ribbon tab, `text` ("Text Format"), shown only while an object with text is selected or edited (`currentTextObject` in `Ribbon.tsx`). `editor.startEditingText` switches to it; when no text object is selected the ribbon falls back to `ribbonReturnTab`. The ribbon tab is in the editor store (`ribbonTab`), not component state. While editing, tools act on the selection; with a box only selected they act on all its text through a hidden TipTap editor (`stage/whole-text.ts`) and save with `object.update`. Both editors take their extensions from `richTextExtensions()`.
+
+### 55. `type="number"` inputs do not work while text is selected in the editor
+**Issue**: With a range selected in the TipTap editor, clicking an `<input type="number">` focuses it but Chromium leaves the selection in the editor; keys produce no `beforeinput`/`input` at all, with nothing calling `preventDefault`. A `type="text"` input takes the caret normally. This is why font size "did not work".
+**Solution**: Ribbon fields are `RibbonField`: `type="text"` with `inputMode="decimal"`, filtered to digits, committing each usable value as typed without calling `chain().focus()` (which would steal focus after one keystroke); Enter or Escape returns to the text. The Format panel's and Timeline's number inputs still use `type="number"` and will have the same problem if used mid-edit. Also: `window.prompt` does nothing in Electron, so the link field is inline. The ribbon re-renders on every editor transaction via `getTextEditorVersion`.
+
 ## Ways of Working
 
 ### Git
@@ -250,6 +257,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Text Format tab
+- Contextual ribbon tab for text, opening automatically on edit; font size typing fixed; whole-box formatting; inline link field; A−/A+ size steps.
 
 ### 2026-11-16 - Timeline panel (P3.3)
 - Timeline with object rows and bars, playhead scrub and play backed by the engine, cue points, length and zoom; `layer.setDuration` and `cuePoint.*` commands. Phase 3 complete.
