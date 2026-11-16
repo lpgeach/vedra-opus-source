@@ -5,6 +5,7 @@ import type {
   CuePoint,
   Frame,
   GroupObject,
+  ObjectState,
   Project,
   Scene,
   SceneObject,
@@ -34,6 +35,8 @@ export interface ObjectChanges {
   locked?: boolean;
   hiddenInEditor?: boolean;
   buttonSet?: string | null;
+  /** Must be one of the object's states. */
+  initialState?: string;
   frame?: Partial<Frame>;
   timing?: Partial<Timing>;
   a11y?: Partial<SceneObject['a11y']>;
@@ -108,7 +111,22 @@ export interface CommandMap {
   'object.add': { layerId: string; object: SceneObject; index?: number };
   /** Also removes triggers on the slide that refer to the removed objects. */
   'object.remove': { objectIds: string[] };
-  'object.update': { objectId: string; changes: ObjectChanges };
+  /**
+   * With `stateId` (other than `normal`), the parts of the change a state can
+   * hold are written to that state's overrides instead of the object: frame,
+   * `props.appearance`, `props.text` and `props.asset`. Everything else in the
+   * change applies to the object as usual.
+   */
+  'object.update': { objectId: string; changes: ObjectChanges; stateId?: string };
+  'state.add': { objectId: string; state: ObjectState; index?: number };
+  /** `normal` cannot be removed. Also removes triggers on the slide that used the state. */
+  'state.remove': { objectId: string; stateId: string };
+  /** Rename a state or replace its overrides (`{}` resets it to look like normal). */
+  'state.update': {
+    objectId: string;
+    stateId: string;
+    changes: { name?: string; overrides?: ObjectState['overrides'] };
+  };
   /** Changes z-order within the object's layer or group. */
   'object.reorder': { objectId: string; index: number };
   'object.rename': { objectId: string; name: string };

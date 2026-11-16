@@ -14,13 +14,19 @@ export type EngineEvent =
   | { type: 'objectStateChange'; slideId: string; objectId: string; state: string }
   | { type: 'variableChange'; variableId: string; name: string; value: VariableValue };
 
+export type PointerKind = 'enter' | 'leave' | 'down' | 'up' | 'click';
+
 export type EngineListener = (event: EngineEvent) => void;
 
 export interface ObjectView {
   id: string;
   /** The playhead is inside the object's time on the timeline. */
   onStage: boolean;
-  /** The object's current state id. */
+  /**
+   * The state the object is drawn in: disabled or hidden if set; otherwise down
+   * while pressed, hover while under the pointer, then selected or visited
+   * (whichever was applied last), then the state it was last changed to.
+   */
   state: string;
   /** On stage, not in the `hidden` state, and its layer is not hiding it. A renderer draws exactly these. */
   visible: boolean;
@@ -61,6 +67,8 @@ export interface SavedSlide {
   o?: Record<string, string>;
   /** Overlay layers that were shown. */
   l?: string[];
+  /** Selected / visited marks per object, in the order applied: `s`, `v`, `sv`, `vs` or empty. */
+  f?: Record<string, string>;
   /** Playheads (seconds) that are not zero. */
   t?: Record<string, number>;
 }
@@ -93,6 +101,13 @@ export interface Engine {
   setPaused(layerId: string, paused: boolean): void;
   showLayer(layerId: string): void;
   hideLayer(layerId: string): void;
+  /**
+   * What the learner's pointer did to an object. Drives the built-in states:
+   * hover while over, down while pressed, selected and visited on click.
+   * Returns false when the object takes no input (disabled, hidden, off stage,
+   * or under a layer that blocks the base), in which case nothing changed.
+   */
+  pointer(kind: PointerKind, objectId: string): boolean;
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;

@@ -340,7 +340,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 
 ### Phase 4 — Interactivity → **M2**
 
-- [ ] **P4.1 States.** _(needs P3.1, P2.5)_ Engine state machine per section 5. States panel: add (built-in or custom), duplicate, delete, reset; "edit states" mode where stage edits write into the selected state's overrides; initial state picker; button sets.
+- [x] **P4.1 States.** _(needs P3.1, P2.5)_ Engine state machine per section 5. States panel: add (built-in or custom), duplicate, delete, reset; "edit states" mode where stage edits write into the selected state's overrides; initial state picker; button sets.
       _Done when:_ engine tests cover every built-in state's automatic behaviour, including button sets and visited+selected.
 - [ ] **P4.2 Variables.** _(needs P3.1)_ Variables manager (create, rename with reference update, delete with usage check, default value, usage count); `%Name%` references in text with an insert picker; built-in variables.
 - [ ] **P4.3 Triggers.** _(needs P4.1, P4.2)_ Engine trigger evaluation exactly per section 5. Trigger panel grouped by owner (slide, each object, player buttons), with ordering controls, enable/disable, copy/paste. Trigger wizard: action → target → event → conditions, written as an editable sentence. First events and actions: click, hover in/out, key press, timeline start/end/reaches, state changes, variable changes; change state, show/hide layer, jump to slide, set variable, pause/resume timeline, open URL. The remaining events and actions in 4.2 land with the feature that needs them.

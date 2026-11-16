@@ -1568,3 +1568,65 @@ button.link {
 .format-rows .format-row {
   flex-wrap: nowrap;
 }
+
+/* ---------- States panel ---------- */
+
+.states-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.states-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.state-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.state-chip[aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--active);
+}
+
+.states-banner {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--active);
+}
+
+.states-banner button,
+.states-tools button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.states-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.states-tools button:disabled {
+  opacity: 0.45;
+}
+
+.states-tools label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.states-tools input {
+  width: 110px;
+}

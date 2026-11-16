@@ -1,5 +1,5 @@
 import { findLayer, findObject, idsInObject, triggerReferencesAny } from '../find';
-import { sceneObjectSchema } from '../schema';
+import { objectStateSchema, sceneObjectSchema } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireObject } from './util';
@@ -9,6 +9,9 @@ type ObjectCommands = Pick<
   | 'object.add'
   | 'object.remove'
   | 'object.update'
+  | 'state.add'
+  | 'state.remove'
+  | 'state.update'
   | 'object.reorder'
   | 'object.rename'
   | 'object.group'
@@ -42,9 +45,53 @@ export const objectCommands: ObjectCommands = {
     }
   },
 
-  'object.update': (draft, { objectId, changes }) => {
+  'object.update': (draft, { objectId, changes, stateId }) => {
     const { object } = requireObject(draft, objectId);
-    const { frame, timing, a11y, props, ...rest } = changes;
+    let { frame, props } = changes;
+    const { timing, a11y } = changes;
+    const rest: Record<string, unknown> = { ...changes };
+    for (const key of ['frame', 'timing', 'a11y', 'props']) delete rest[key];
+
+    if (stateId !== undefined && stateId !== 'normal') {
+      const state = object.states.find((each) => each.id === stateId);
+      if (!state) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
+      const { overrides } = state;
+      if (frame) {
+        overrides.frame = { ...overrides.frame, ...frame };
+        frame = undefined;
+      }
+      if (props) {
+        const remaining = { ...props };
+        if ('appearance' in remaining && object.type !== 'group' && 'appearance' in object.props) {
+          // Keep only what differs from normal, so later changes to normal still show through.
+          const normal = object.props.appearance as unknown as Record<string, unknown>;
+          const wanted = remaining['appearance'] as Record<string, unknown>;
+          const differing: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(wanted)) {
+            if (JSON.stringify(value) !== JSON.stringify(normal[key])) differing[key] = value;
+          }
+          if (Object.keys(differing).length > 0) overrides.appearance = differing as never;
+          else delete overrides.appearance;
+          delete remaining['appearance'];
+        }
+        if ('text' in remaining && remaining['text'] !== null) {
+          overrides.text = remaining['text'] as never;
+          delete remaining['text'];
+        }
+        if ('asset' in remaining) {
+          overrides.asset = remaining['asset'] as never;
+          delete remaining['asset'];
+        }
+        props = Object.keys(remaining).length > 0 ? remaining : undefined;
+      }
+    }
+
+    if (typeof rest['initialState'] === 'string') {
+      const wanted = rest['initialState'];
+      if (!object.states.some((state) => state.id === wanted)) {
+        throw new CommandError(`Object "${objectId}" has no state "${wanted}"`);
+      }
+    }
     Object.assign(object, rest);
     if (frame) Object.assign(object.frame, frame);
     if (timing) Object.assign(object.timing, timing);
@@ -52,6 +99,52 @@ export const objectCommands: ObjectCommands = {
     if (props) {
       if (object.type === 'group') throw new CommandError('A group has no props to update');
       Object.assign(object.props, props);
+    }
+    assertValid(sceneObjectSchema, object, `changes to object "${objectId}"`);
+  },
+
+  'state.add': (draft, { objectId, state, index }) => {
+    const { object } = requireObject(draft, objectId);
+    assertValid(objectStateSchema, state, 'state');
+    if (object.states.some((each) => each.id === state.id)) {
+      throw new CommandError(`Object "${objectId}" already has a state "${state.id}"`);
+    }
+    object.states.splice(insertionIndex(index, object.states.length), 0, state);
+    assertValid(sceneObjectSchema, object, `changes to object "${objectId}"`);
+  },
+
+  'state.remove': (draft, { objectId, stateId }) => {
+    const { object, slide } = requireObject(draft, objectId);
+    if (stateId === 'normal') throw new CommandError('The normal state cannot be removed');
+    const index = object.states.findIndex((each) => each.id === stateId);
+    if (index < 0) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
+    object.states.splice(index, 1);
+    if (object.initialState === stateId) object.initialState = 'normal';
+    if (slide) {
+      // Triggers that set or test this state of this object no longer mean anything.
+      const uses = (value: unknown): boolean => {
+        if (!value || typeof value !== 'object') return false;
+        const record = value as Record<string, unknown>;
+        if (record['object'] === objectId && record['state'] === stateId) return true;
+        return Object.values(record).some(uses);
+      };
+      slide.triggers = slide.triggers.filter((trigger) => !uses(trigger));
+    }
+  },
+
+  'state.update': (draft, { objectId, stateId, changes }) => {
+    const { object } = requireObject(draft, objectId);
+    const state = object.states.find((each) => each.id === stateId);
+    if (!state) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
+    if (changes.name !== undefined) {
+      if (changes.name.length === 0) throw new CommandError('A state name cannot be empty');
+      state.name = changes.name;
+    }
+    if (changes.overrides !== undefined) {
+      if (stateId === 'normal' && Object.keys(changes.overrides).length > 0) {
+        throw new CommandError('The normal state has no overrides: it is the object itself');
+      }
+      state.overrides = changes.overrides;
     }
     assertValid(sceneObjectSchema, object, `changes to object "${objectId}"`);
   },

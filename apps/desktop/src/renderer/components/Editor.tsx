@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
 import type { Size } from '../layout';
-import { editedSlide, editor, selectedObjects, useEditor } from '../project-store';
+import { activeStateEdit, editedSlide, editor, selectedObjects, useEditor } from '../project-store';
 import type { EditorView, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
@@ -24,6 +24,7 @@ export function Editor({ open }: { open: OpenProject }) {
   const { view, selectedSlideId, masterTargetId, selection, publishOpen } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
+  const stateEdit = activeStateEdit();
 
   return (
     <div className="editor" data-testid="editor" data-view={view}>
@@ -42,7 +43,8 @@ export function Editor({ open }: { open: OpenProject }) {
             : current
               ? `Slide ${current.number} of ${current.total}`
               : 'No slides'}{' '}
-          · {selected > 0 && `${selected} ${selected === 1 ? 'object' : 'objects'} selected · `}
+          · {stateEdit && `Editing state: ${stateEdit.stateId} · `}
+          {selected > 0 && `${selected} ${selected === 1 ? 'object' : 'objects'} selected · `}
           {open.session.dirty ? 'Unsaved changes' : 'Saved'}
           {open.session.sourcePath ? ` · ${open.session.sourcePath}` : ''}
         </span>

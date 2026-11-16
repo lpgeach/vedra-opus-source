@@ -11,6 +11,7 @@ import {
   createHistory,
   createSlide,
   findSlide,
+  resolveObjectState,
   serializeProject,
 } from '@eloquent/model';
 import type { History, Layer, Project, Scene, SceneObject, Slide } from '@eloquent/model';
@@ -43,6 +44,12 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  /**
+   * Edit-states mode: the object and the state of it being edited. The stage
+   * shows the object in that state and changes to it are written to the state.
+   * Read it through `activeStateEdit`, which also checks the object is still selected.
+   */
+  stateEdit: { objectId: string; stateId: string } | null;
   ribbonTab: RibbonTab;
   /** The tab to go back to when the contextual Text Format tab goes away. */
   ribbonReturnTab: Exclude<RibbonTab, 'text'>;
@@ -75,6 +82,7 @@ let state: EditorState = {
   view: 'slide',
   selectedSlideId: null,
   masterTargetId: null,
+  stateEdit: null,
   ribbonTab: 'home',
   ribbonReturnTab: 'home',
   playhead: 0,
@@ -102,7 +110,31 @@ function setSession(session: SessionInfo): void {
 
 function adopt(project: Project, session: SessionInfo): void {
   stopWatchingHistory?.();
-  const history = createHistory(project, { validate: import.meta.env.DEV });
+  const real = createHistory(project, { validate: import.meta.env.DEV });
+  // Everything in the editor changes objects with `object.update`. In
+  // edit-states mode those changes belong to the state being edited, so the
+  // command is given that state here, in one place, rather than at every caller.
+  const history = new Proxy(real, {
+    get(target, property) {
+      if (property === 'execute') {
+        return (name: string, payload: Record<string, unknown>) => {
+          const editing = activeStateEdit();
+          const routed =
+            name === 'object.update' &&
+            editing &&
+            payload['objectId'] === editing.objectId &&
+            payload['stateId'] === undefined
+              ? { ...payload, stateId: editing.stateId }
+              : payload;
+          return (target.execute as (n: string, p: unknown) => void)(name, routed);
+        };
+      }
+      const value = Reflect.get(target, property, target) as unknown;
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
 
   let sendQueued = false;
   const send = () => {
@@ -224,6 +256,7 @@ export const editor = {
     if (slideId !== state.selectedSlideId) {
       setState({
         selectedSlideId: slideId,
+        stateEdit: null,
         selection: [],
         editingTextId: null,
         playhead: 0,
@@ -246,8 +279,22 @@ export const editor = {
     if (!same) {
       const editingTextId =
         state.editingTextId && objectIds.includes(state.editingTextId) ? state.editingTextId : null;
-      setState({ selection: [...objectIds], editingTextId });
+      // Edit-states mode belongs to one selected object and ends when the selection moves on.
+      const stateEdit =
+        state.stateEdit && objectIds.length === 1 && objectIds[0] === state.stateEdit.objectId
+          ? state.stateEdit
+          : null;
+      setState({ selection: [...objectIds], editingTextId, stateEdit });
     }
+  },
+
+  /** Show and edit one state of an object on the stage; `normal` (or null) leaves the mode. */
+  editState(objectId: string, stateId: string | null): void {
+    setState({
+      stateEdit: stateId && stateId !== 'normal' ? { objectId, stateId } : null,
+      selection: [objectId],
+      editingTextId: null,
+    });
   },
 
   /** Editing text brings the text tools forward. */
@@ -353,7 +400,47 @@ export function findMasterTarget(
  * "slide" whose base layer is the master's or layout's own layer. Commands find
  * objects by id in any layer, so the stage edits it exactly like a slide.
  */
+/** The state being edited, if edit-states mode is on and its object is still the selection. */
+export function activeStateEdit(): { objectId: string; stateId: string } | null {
+  const { stateEdit, selection } = state;
+  return stateEdit && selection.length === 1 && selection[0] === stateEdit.objectId
+    ? stateEdit
+    : null;
+}
+
+const stateViews = new WeakMap<Slide, { key: string; slide: Slide }>();
+
+/** `slide` with one object shown as it looks in the state being edited. */
+function inEditedState(slide: Slide, objectId: string, stateId: string): Slide {
+  const key = `${objectId}/${stateId}`;
+  const known = stateViews.get(slide);
+  if (known?.key === key) return known.slide;
+  const objects = slide.baseLayer.objects.map((object) =>
+    object.id === objectId ? resolveObjectState(object, stateId) : object,
+  );
+  const shown = { ...slide, baseLayer: { ...slide.baseLayer, objects } };
+  stateViews.set(slide, { key, slide: shown });
+  return shown;
+}
+
+/**
+ * What the stage and panels work on. In edit-states mode the object being
+ * edited appears as it looks in that state, so every tool reads the state's
+ * values; their changes are routed to the state by the history (see `adopt`).
+ */
 export function editedSlide(
+  project: Project,
+  view: EditorView,
+  selectedSlideId: string | null,
+  masterTargetId: string | null,
+): CurrentSlide | undefined {
+  const current = editedSlideAsStored(project, view, selectedSlideId, masterTargetId);
+  const editing = activeStateEdit();
+  if (!current || !editing || current.isMaster) return current;
+  return { ...current, slide: inEditedState(current.slide, editing.objectId, editing.stateId) };
+}
+
+function editedSlideAsStored(
   project: Project,
   view: EditorView,
   selectedSlideId: string | null,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allLayers,
   CommandError,
+  createButtonObject,
   createEmptyProject,
   createHistory,
   createId,
@@ -13,6 +14,7 @@ import {
   createSlideMaster,
   createTextObject,
   placeholdersMissingFrom,
+  resolveObjectState,
   findObject,
   findSlide,
   normalState,
@@ -489,6 +491,127 @@ describe('timeline commands', () => {
     expect(next.project.scenes[0]!.slides[0]!.triggers).toEqual([]);
     next.undo();
     expect(next.project.scenes[0]!.slides[0]!.triggers).toHaveLength(1);
+  });
+});
+
+describe('state commands', () => {
+  function withButton() {
+    const { history } = setup();
+    const slide = history.project.scenes[0]!.slides[0]!;
+    const button = createButtonObject('Go');
+    history.execute('object.add', { layerId: slide.baseLayer.id, object: button });
+    history.execute('state.add', {
+      objectId: button.id,
+      state: { id: 'hover', name: 'Hover', overrides: {} },
+    });
+    const get = () => findObject(history.project, button.id)!.object;
+    return { history, button, get, slideId: slide.id };
+  }
+
+  it('adds, renames, resets and removes states; normal stays', () => {
+    const { history, button, get } = withButton();
+    expect(get().states.map((s) => s.id)).toEqual(['normal', 'hover']);
+    expect(() =>
+      history.execute('state.add', {
+        objectId: button.id,
+        state: { id: 'hover', name: 'Again', overrides: {} },
+      }),
+    ).toThrow(CommandError);
+    history.execute('state.update', {
+      objectId: button.id,
+      stateId: 'hover',
+      changes: { name: 'Over', overrides: { frame: { x: 5 } } },
+    });
+    expect(get().states[1]).toEqual({ id: 'hover', name: 'Over', overrides: { frame: { x: 5 } } });
+    history.execute('state.update', {
+      objectId: button.id,
+      stateId: 'hover',
+      changes: { overrides: {} },
+    });
+    expect(get().states[1]!.overrides).toEqual({});
+    expect(() =>
+      history.execute('state.update', {
+        objectId: button.id,
+        stateId: 'normal',
+        changes: { overrides: { frame: { x: 1 } } },
+      }),
+    ).toThrow(CommandError);
+    expect(() =>
+      history.execute('state.remove', { objectId: button.id, stateId: 'normal' }),
+    ).toThrow(CommandError);
+    history.execute('object.update', { objectId: button.id, changes: { initialState: 'hover' } });
+    expect(get().initialState).toBe('hover');
+    expect(() =>
+      history.execute('object.update', { objectId: button.id, changes: { initialState: 'nope' } }),
+    ).toThrow(CommandError);
+    history.execute('state.remove', { objectId: button.id, stateId: 'hover' });
+    expect(get().states.map((s) => s.id)).toEqual(['normal']);
+    expect(get().initialState).toBe('normal');
+    history.undo();
+    expect(get().initialState).toBe('hover');
+  });
+
+  it('writes an update made in a state into that state, leaving normal alone', () => {
+    const { history, button, get } = withButton();
+    const normalFrame = { ...get().frame };
+    const normalAppearance = (get() as typeof button).props.appearance;
+    history.execute('object.update', {
+      objectId: button.id,
+      stateId: 'hover',
+      changes: {
+        frame: { x: 99 },
+        locked: true,
+        props: {
+          appearance: { ...normalAppearance, opacity: 0.5 },
+          cornerRadius: 20,
+          text: { type: 'doc', content: [] },
+        },
+      },
+    });
+    const after = get() as typeof button;
+    expect(after.frame).toEqual(normalFrame);
+    expect(after.props.appearance).toEqual(normalAppearance);
+    // Only what differs from normal is kept, so normal's other values still show through.
+    expect(after.states[1]!.overrides).toEqual({
+      frame: { x: 99 },
+      appearance: { opacity: 0.5 },
+      text: { type: 'doc', content: [] },
+    });
+    // Things a state cannot hold apply to the object itself.
+    expect(after.locked).toBe(true);
+    expect(after.props.cornerRadius).toBe(20);
+
+    const shown = resolveObjectState(after, 'hover') as typeof button;
+    expect(shown.frame.x).toBe(99);
+    expect(shown.props.appearance.opacity).toBe(0.5);
+    expect(shown.props.appearance.fill).toEqual(normalAppearance.fill);
+    expect(resolveObjectState(after, 'hover')).toBe(shown);
+    expect(resolveObjectState(after, 'normal')).toBe(after);
+    expect(resolveObjectState(after, 'missing')).toBe(after);
+
+    history.undo();
+    expect(get().states[1]!.overrides).toEqual({});
+    expect(() =>
+      history.execute('object.update', { objectId: button.id, stateId: 'nope', changes: {} }),
+    ).toThrow(CommandError);
+  });
+
+  it('removes triggers that used a removed state', () => {
+    const { history, button, get, slideId } = withButton();
+    const project = JSON.parse(JSON.stringify(history.project)) as Project;
+    project.scenes[0]!.slides[0]!.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'slide', id: slideId },
+      event: { type: 'keyPress', key: 'a' },
+      action: { type: 'changeState', object: button.id, state: 'hover' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    const next = createHistory(project, { validate: true });
+    next.execute('state.remove', { objectId: button.id, stateId: 'hover' });
+    expect(next.project.scenes[0]!.slides[0]!.triggers).toEqual([]);
+    expect(get().states).toHaveLength(2);
   });
 });
 

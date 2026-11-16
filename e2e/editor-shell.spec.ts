@@ -80,7 +80,10 @@ test('every part of the layout is present with its placeholder content', async (
       'No objects on this slide yet.',
     );
     await tab(page, 'States').click();
-    await expect(panel(page, 'bottom')).toContainText('states of the selected object');
+    // The States panel is real now (P4.1): with nothing selected it asks for a selection.
+    await expect(panel(page, 'bottom')).toContainText(
+      'Select one object to see and edit its states',
+    );
     await tab(page, 'Notes').click();
     await expect(panel(page, 'bottom')).toContainText('Notes for “Untitled Slide”');
 

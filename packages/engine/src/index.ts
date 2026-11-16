@@ -14,6 +14,7 @@ export type {
   EngineView,
   LayerView,
   ObjectView,
+  PointerKind,
   SavedSlide,
   SessionState,
 } from './types';
