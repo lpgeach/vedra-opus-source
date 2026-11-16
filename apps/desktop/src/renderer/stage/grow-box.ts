@@ -1,13 +1,17 @@
 import type { ObjectChanges, Project, SceneObject } from '@eloquent/model';
 import { createRenderContext, measureGrowHeight, renderObject, toDom } from '@eloquent/render';
 
+/** Room for one line of text at the default size, so an empty box does not collapse. */
+const ONE_LINE = 24;
+
 /**
- * A text box set to "grow box to fit" must be tall enough for its text however
- * the text came to change: typed on the stage, or restyled from the ribbon or a
- * panel while the box is only selected. Given a change about to be made to
- * `object`, this returns the height the box then needs, or null when the
- * change does not call for one (not such a box, nothing relevant changed, or
- * it already fits). Like the on-stage editor, it only ever grows the box.
+ * A text box set to "grow box to fit" is exactly as tall as its text needs,
+ * however the text came to change: typed on the stage, or restyled from the
+ * ribbon or a panel while the box is only selected. It grows when the text
+ * needs more room and shrinks when it needs less. Given a change about to be
+ * made to `object`, this returns the height the box should then have, or null
+ * when the change does not call for one (not such a box, nothing relevant
+ * changed, or it is already that height).
  */
 export function heightToGrowTo(
   project: Project,
@@ -21,8 +25,8 @@ export function heightToGrowTo(
   const touchesText =
     changes.props !== undefined &&
     ('text' in changes.props || 'padding' in changes.props || 'autofit' in changes.props);
-  const narrower = frame.width !== object.frame.width;
-  if (!touchesText && !narrower) return null;
+  const resized = frame.width !== object.frame.width;
+  if (!touchesText && !resized) return null;
 
   // Draw the box as it will be, out of sight, and measure its text.
   const host = document.createElement('div');
@@ -30,11 +34,19 @@ export function heightToGrowTo(
   document.body.append(host);
   try {
     const context = createRenderContext(project, { assetUrl: () => undefined, idPrefix: 'grow-' });
-    const drawn = toDom(renderObject({ ...object, frame, props }, context), document);
+    // Drawn one unit tall, so the text's own height is what gets measured, not the box's.
+    const drawn = toDom(
+      renderObject({ ...object, frame: { ...frame, height: 1 }, props }, context),
+      document,
+    );
     host.append(drawn);
     const block = drawn.querySelector<HTMLElement>('.elo-text');
-    const needed = block ? measureGrowHeight(block, props.padding, frame.height) : null;
-    return needed !== null && needed > frame.height ? needed : null;
+    const needed = block
+      ? measureGrowHeight(block, props.padding, ONE_LINE + props.padding * 2)
+      : null;
+    // The stored height before this change is what matters: an explicit height in
+    // the change (the on-stage editor sends one) is replaced by the measured one.
+    return needed !== null && needed !== object.frame.height ? needed : null;
   } finally {
     host.remove();
   }

@@ -136,8 +136,8 @@ function adopt(project: Project, session: SessionInfo): void {
             payload['stateId'] === undefined
               ? { ...payload, stateId: editing.stateId }
               : payload;
-          // A "grow box to fit" text box grows with its text whoever changed it,
-          // in the same step as the change (see grow-box.ts).
+          // A "grow box to fit" text box follows its text, growing or shrinking,
+          // whoever changed it and in the same step as the change (see grow-box.ts).
           if (name === 'object.update' && routed['stateId'] === undefined) {
             const changes = (routed['changes'] ?? {}) as ObjectChanges;
             const found = findObject(target.project, String(routed['objectId']));
