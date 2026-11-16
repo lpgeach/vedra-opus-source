@@ -39,6 +39,14 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  /** The timeline playhead, in seconds. */
+  playhead: number;
+  /**
+   * True while the timeline is playing or being scrubbed: the stage then shows
+   * only what the engine would show at the playhead. Otherwise it shows every
+   * object, so anything can be edited.
+   */
+  timelinePreview: boolean;
   /** Whether the Publish dialog is showing. */
   publishOpen: boolean;
   /** In Master View, the id of the master or layout being edited. */
@@ -60,6 +68,8 @@ let state: EditorState = {
   view: 'slide',
   selectedSlideId: null,
   masterTargetId: null,
+  playhead: 0,
+  timelinePreview: false,
   publishOpen: false,
   selection: [],
   editingTextId: null,
@@ -164,6 +174,9 @@ export const editor = {
 
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
 
+  setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
+  setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),
+
   /** Play the current slide, its scene or the whole project in the preview window. */
   async preview(kind: 'slide' | 'scene' | 'project'): Promise<void> {
     const open = state.open;
@@ -200,7 +213,13 @@ export const editor = {
 
   selectSlide: (slideId: string) => {
     if (slideId !== state.selectedSlideId) {
-      setState({ selectedSlideId: slideId, selection: [], editingTextId: null });
+      setState({
+        selectedSlideId: slideId,
+        selection: [],
+        editingTextId: null,
+        playhead: 0,
+        timelinePreview: false,
+      });
     }
   },
 

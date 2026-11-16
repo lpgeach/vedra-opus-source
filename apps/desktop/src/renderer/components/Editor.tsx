@@ -167,7 +167,7 @@ function SlideView({
           <div className="centre">
             <Stage open={open} current={current} />
             {splitter('bottom')}
-            <BottomPanel current={current} size={sizes.bottom} />
+            <BottomPanel open={open} current={current} size={sizes.bottom} />
           </div>
           {splitter('right')}
           <RightPanel open={open} current={current} size={sizes.right} />

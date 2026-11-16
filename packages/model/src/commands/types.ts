@@ -2,6 +2,7 @@ import type { Draft } from 'immer';
 import type {
   AssetHash,
   AssetMeta,
+  CuePoint,
   Frame,
   GroupObject,
   Project,
@@ -96,6 +97,13 @@ export interface CommandMap {
    * add to the slide's base layer, built by the caller with fresh ids.
    */
   'slide.setLayout': { slideId: string; layoutId: string | null; objects?: SceneObject[] };
+
+  /** Seconds. Cue points beyond the new end move back to it. */
+  'layer.setDuration': { layerId: string; duration: number };
+  'cuePoint.add': { layerId: string; cuePoint: CuePoint };
+  'cuePoint.update': { cuePointId: string; changes: { name?: string; time?: number } };
+  /** Also removes triggers on the slide that listen for the cue point. */
+  'cuePoint.remove': { cuePointId: string };
 
   'object.add': { layerId: string; object: SceneObject; index?: number };
   /** Also removes triggers on the slide that refer to the removed objects. */

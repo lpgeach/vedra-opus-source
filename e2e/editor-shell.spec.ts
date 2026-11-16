@@ -75,7 +75,10 @@ test('every part of the layout is present with its placeholder content', async (
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await expect(page.getByTestId('zoom-level')).toHaveText(/^\d+%$/);
 
-    await expect(panel(page, 'bottom')).toContainText('The timeline for “Untitled Slide”');
+    // The timeline is real now (P3.3): an empty slide has no rows yet.
+    await expect(panel(page, 'bottom').getByTestId('timeline')).toContainText(
+      'No objects on this slide yet.',
+    );
     await tab(page, 'States').click();
     await expect(panel(page, 'bottom')).toContainText('states of the selected object');
     await tab(page, 'Notes').click();
