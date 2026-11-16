@@ -223,7 +223,7 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
   }
 });
 
-test('a grow-to-fit box grows when its text is restyled without editing it', async () => {
+test('a grow-to-fit box follows its text, growing and shrinking, without being edited', async () => {
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { message: [1] });
@@ -234,40 +234,101 @@ test('a grow-to-fit box grows when its text is restyled without editing it', asy
     const height = () => box.evaluate((e: HTMLElement) => parseFloat(e.style.height));
     const textHeight = () =>
       box.evaluate((e: HTMLElement) => e.querySelector('.elo-rich-text')!.scrollHeight);
+    /** Exactly the text's height plus the padding of 8 above and below. */
+    const fits = async () => {
+      const [h, t] = [await height(), await textHeight()];
+      return h >= t + 16 && h <= t + 17;
+    };
+    const setSize = async (value: string) => {
+      const size = page.getByLabel('Font size');
+      await size.click();
+      await size.fill('');
+      await size.pressSequentially(value);
+      // Leave the field, which ends the step.
+      await size.press('Enter');
+    };
     await tabNamed(page, 'Text Format').click();
     const start = await height();
 
     // Fixed size: a big font overflows and the box stays as it was.
-    const size = page.getByLabel('Font size');
-    await size.click();
-    await size.pressSequentially('96');
+    await setSize('96');
     expect(await height()).toBe(start);
     await page.getByRole('button', { name: 'Undo' }).click();
 
-    // Grow box to fit, chosen while the text already fits: nothing to do yet.
+    // Choosing "grow box to fit" fits the box to the text straight away.
     await page.getByRole('button', { name: 'Grow box to fit', exact: true }).click();
-    expect(await height()).toBe(start);
+    await expect.poll(fits).toBe(true);
+    const fitted = await height();
+    expect(fitted).toBeLessThanOrEqual(start);
 
-    // The box is only selected, not being edited. A bigger font must grow it.
-    await size.click();
-    await size.fill('');
-    await size.pressSequentially('96');
+    // The box is only selected, not being edited. A bigger font grows it…
+    await setSize('96');
     await expect(page.getByTestId('text-editor')).toHaveCount(0);
-    await expect.poll(height).toBeGreaterThan(start);
-    const grown = await height();
-    // Tall enough for the text it now holds (padding 8 above and below).
-    expect(grown).toBeGreaterThanOrEqual((await textHeight()) + 16);
+    await expect.poll(height).toBeGreaterThan(fitted);
+    expect(await fits()).toBe(true);
+    const big = await height();
 
-    // The font and the height changed together: one undo puts both back.
+    // …and a smaller font shrinks it again.
+    await setSize('24');
+    await expect.poll(height).toBeLessThan(big);
+    expect(await fits()).toBe(true);
+
+    // The font and the height change together: one undo puts both back.
     await page.getByRole('button', { name: 'Undo' }).click();
-    expect(await height()).toBe(start);
-    await expect(box.locator('span[style*="font-size"]')).toHaveCount(0);
+    expect(await height()).toBe(big);
+    await expect(
+      box.locator('span[style*="font-size: 96px"], span[style*="font-size:96px"]'),
+    ).toHaveCount(1);
 
-    // Narrowing a grow-to-fit box wraps its text, so it grows too.
-    await page.getByRole('button', { name: 'Redo' }).click();
+    // Narrowing the box wraps its text, so it gets taller; widening lets it shrink back.
     await page.getByRole('tab', { name: 'Format', exact: true }).click();
-    await page.getByTestId('format-panel').getByLabel('W', { exact: true }).fill('60');
-    await expect.poll(height).toBeGreaterThan(grown);
+    const width = page.getByTestId('format-panel').getByLabel('W', { exact: true });
+    await width.fill('60');
+    await expect.poll(height).toBeGreaterThan(big);
+    await width.fill('600');
+    await expect.poll(height).toBe(big);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a grow-to-fit box fits what was typed when editing ends, including when text was removed', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    const height = () => box.evaluate((e: HTMLElement) => parseFloat(e.style.height));
+    await tabNamed(page, 'Text Format').click();
+    await page.getByRole('button', { name: 'Grow box to fit', exact: true }).click();
+    const oneLine = await height();
+    // At the test window's zoom a one-line box is a few pixels tall and its resize
+    // handles cover its middle, so double-click a quarter of the way along instead.
+    const edit = async () => {
+      const bounds = (await box.boundingBox())!;
+      await box.dblclick({ position: { x: bounds.width / 4, y: bounds.height / 2 } });
+      await expect(page.getByTestId('text-editor')).toBeVisible();
+    };
+
+    await edit();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('One');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Two');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Three');
+    await page.keyboard.press('Escape');
+    await expect.poll(height).toBeGreaterThan(oneLine);
+    const threeLines = await height();
+
+    await edit();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('One');
+    await page.keyboard.press('Escape');
+    await expect.poll(height).toBeLessThan(threeLines);
+    expect(await height()).toBe(oneLine);
   } finally {
     await app.close();
   }
