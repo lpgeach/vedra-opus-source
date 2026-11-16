@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.6 merged as PR #9. **Unmerged work**: `wp/p2.7-masters` holds P2.7 (format version 2, masters, layouts, placeholders, Master View). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) and P3.1 (engine core) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). **Unmerged work**: `wp/p3.1-engine-core` holds P3.1 (`packages/engine`). Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -180,6 +180,12 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 43. Master View edits a stand-in slide
 **How**: `editedSlide()` in `project-store.ts` returns, in Master View, a stand-in slide whose `baseLayer` is the master's or layout's own layer (`isMaster`, `underlay`). The Stage and `stage/actions.ts` use it, so all object commands work unchanged because `findObject` searches master layers. Use `editedSlide`, not `currentSlide`, anywhere that acts on "the layer being edited". The Layout picker lives in the Home tab, so an e2e test must open that tab before `selectOption` or it waits forever (a Playwright action with no timeout shows only "Test timeout").
 
+### 44. No CI until December 2026 (Luke, 2026-11-16)
+**Rule**: GitHub Actions minutes are used up, and the workflow runs on every push to `master` and `wp/**` and every pull request. Until December 2026, end every commit message with `[skip ci]` (GitHub then skips both push and pull-request runs) and merge PRs with a subject that also contains `[skip ci]`: `gh pr merge N --merge --subject "Merge pull request #N from lpgeach/wp/... [skip ci]"`. Never start a run by hand. Say "CI not run" in logs and PR bodies. Check the `[skip ci]` is honoured with `gh run list --limit 3` after a push.
+
+### 45. The engine's clock reference
+**How**: `engine.tick(nowMs)` only moves time on by the difference from the previous tick; the first tick of a new (or restored) engine just sets the reference. Tests that compare a restored engine with the original must tick it once at the original's time first. Engine tests use plain numbers as the clock, never `Date`.
+
 ## Ways of Working
 
 ### Git
@@ -218,6 +224,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Engine core (P3.1)
+- `packages/engine`: `createEngine` with tick clock, layer timelines, object lifecycle, navigation, revisit rules, overlay layers, object states, variables, event bus and `SessionState` save/restore. No triggers yet.
 
 ### 2026-11-16 - Masters and layouts (P2.7)
 - Format version 2, master/layout commands, Master View, Layout picker, placeholders, master and layout layers drawn beneath slides in `@eloquent/render`.

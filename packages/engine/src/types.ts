@@ -1,0 +1,109 @@
+import type { VariableValue } from '@eloquent/model';
+
+/** Everything the engine announces. Triggers (P4.3) will listen to these. */
+export type EngineEvent =
+  | { type: 'slideEnter'; slideId: string; resumed: boolean }
+  | { type: 'slideExit'; slideId: string }
+  | { type: 'timelineStart'; slideId: string; layerId: string }
+  | { type: 'timelineEnd'; slideId: string; layerId: string }
+  | { type: 'cuePoint'; slideId: string; layerId: string; cuePointId: string }
+  | { type: 'objectEnter'; slideId: string; layerId: string; objectId: string }
+  | { type: 'objectLeave'; slideId: string; layerId: string; objectId: string }
+  | { type: 'layerShow'; slideId: string; layerId: string }
+  | { type: 'layerHide'; slideId: string; layerId: string }
+  | { type: 'objectStateChange'; slideId: string; objectId: string; state: string }
+  | { type: 'variableChange'; variableId: string; name: string; value: VariableValue };
+
+export type EngineListener = (event: EngineEvent) => void;
+
+export interface ObjectView {
+  id: string;
+  /** The playhead is inside the object's time on the timeline. */
+  onStage: boolean;
+  /** The object's current state id. */
+  state: string;
+  /** On stage, not in the `hidden` state, and its layer is not hiding it. A renderer draws exactly these. */
+  visible: boolean;
+}
+
+export interface LayerView {
+  id: string;
+  isBase: boolean;
+  /** Overlay layers are shown by `showLayer`; the base layer is always shown. */
+  shown: boolean;
+  /** Seconds. */
+  playhead: number;
+  duration: number;
+  /** Paused by the caller, or (base layer) by an overlay that pauses it. */
+  paused: boolean;
+  ended: boolean;
+  /** Overlay property: clicks on the base layer must be ignored while this layer is shown. */
+  blocksBase: boolean;
+  objects: ObjectView[];
+}
+
+export interface EngineView {
+  slideId: string | null;
+  /** Position in course order, from 0; -1 with no slide. */
+  slideIndex: number;
+  slideCount: number;
+  canNext: boolean;
+  canPrevious: boolean;
+  /** Base layer first, then shown overlays bottom to top. */
+  layers: LayerView[];
+  /** Current variable values by name. */
+  variables: Record<string, VariableValue>;
+}
+
+/** What a slide needs remembered so that it can be resumed. */
+export interface SavedSlide {
+  /** Object states that are not the object's initial state. */
+  o?: Record<string, string>;
+  /** Overlay layers that were shown. */
+  l?: string[];
+  /** Playheads (seconds) that are not zero. */
+  t?: Record<string, number>;
+}
+
+/**
+ * The whole session in a form that can be stored (JSON). Keys are short and
+ * defaults are left out because SCORM 1.2 suspend data is tiny.
+ */
+export interface SessionState {
+  v: 1;
+  /** Current slide id. */
+  s?: string;
+  /** Variables whose value differs from their default, by variable id. */
+  x?: Record<string, VariableValue>;
+  /** Visited slide ids. */
+  vis?: string[];
+  /** Saved slides, for resuming. */
+  sv?: Record<string, SavedSlide>;
+}
+
+export interface Engine {
+  /** Move time on to `nowMs` (any steady clock, milliseconds). */
+  tick(nowMs: number): void;
+  next(): boolean;
+  previous(): boolean;
+  /** Throws for an unknown slide id. */
+  jumpToSlide(slideId: string): void;
+  /** Move a layer's playhead (clamped to its timeline), firing what it crosses. */
+  seek(layerId: string, seconds: number): void;
+  setPaused(layerId: string, paused: boolean): void;
+  showLayer(layerId: string): void;
+  hideLayer(layerId: string): void;
+  /** A state the object does not have is ignored. Returns whether the state changed. */
+  setObjectState(objectId: string, stateId: string): boolean;
+  getVariable(name: string): VariableValue | undefined;
+  /** Throws for an unknown name or a value of the wrong type. */
+  setVariable(name: string, value: VariableValue): void;
+  getView(): EngineView;
+  on(listener: EngineListener): () => void;
+  getState(): SessionState;
+}
+
+export interface EngineOptions {
+  /** A saved session to continue; the current slide is resumed. */
+  restore?: SessionState;
+}
