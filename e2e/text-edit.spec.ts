@@ -222,3 +222,53 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await app.close();
   }
 });
+
+test('a grow-to-fit box grows when its text is restyled without editing it', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    const height = () => box.evaluate((e: HTMLElement) => parseFloat(e.style.height));
+    const textHeight = () =>
+      box.evaluate((e: HTMLElement) => e.querySelector('.elo-rich-text')!.scrollHeight);
+    await tabNamed(page, 'Text Format').click();
+    const start = await height();
+
+    // Fixed size: a big font overflows and the box stays as it was.
+    const size = page.getByLabel('Font size');
+    await size.click();
+    await size.pressSequentially('96');
+    expect(await height()).toBe(start);
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    // Grow box to fit, chosen while the text already fits: nothing to do yet.
+    await page.getByRole('button', { name: 'Grow box to fit', exact: true }).click();
+    expect(await height()).toBe(start);
+
+    // The box is only selected, not being edited. A bigger font must grow it.
+    await size.click();
+    await size.fill('');
+    await size.pressSequentially('96');
+    await expect(page.getByTestId('text-editor')).toHaveCount(0);
+    await expect.poll(height).toBeGreaterThan(start);
+    const grown = await height();
+    // Tall enough for the text it now holds (padding 8 above and below).
+    expect(grown).toBeGreaterThanOrEqual((await textHeight()) + 16);
+
+    // The font and the height changed together: one undo puts both back.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    expect(await height()).toBe(start);
+    await expect(box.locator('span[style*="font-size"]')).toHaveCount(0);
+
+    // Narrowing a grow-to-fit box wraps its text, so it grows too.
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByTestId('format-panel').getByLabel('W', { exact: true }).fill('60');
+    await expect.poll(height).toBeGreaterThan(grown);
+  } finally {
+    await app.close();
+  }
+});
