@@ -1,3 +1,4 @@
+import { layerCommands } from './layer';
 import { masterCommands } from './master';
 import { objectCommands } from './object';
 import { projectCommands } from './project';
@@ -9,5 +10,6 @@ export const commandHandlers: CommandHandlers = {
   ...projectCommands,
   ...sceneCommands,
   ...masterCommands,
+  ...layerCommands,
   ...objectCommands,
 };

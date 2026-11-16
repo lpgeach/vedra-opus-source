@@ -48,6 +48,7 @@ import {
 } from './geometry';
 import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
 import { ObjectView, toReact } from './RenderTree';
+import { visibleAt } from '../timeline-preview';
 import { Selection } from './Selection';
 import { leavesOf, selectionFrame, transformObjects } from './transform';
 
@@ -107,7 +108,16 @@ function boxAround(selected: readonly SceneObject[]): Frame | null {
  * calls to them. See docs/briefs/P2.2-stage.md.
  */
 export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
-  const { selection, zoom: zoomSetting, editingTextId } = useEditor();
+  const { selection, zoom: zoomSetting, editingTextId, playhead, timelinePreview } = useEditor();
+  // While the timeline plays or is scrubbed, draw only what the engine shows at that time.
+  const slideForPreview = current?.isMaster ? undefined : current?.slide;
+  const shownAtPlayhead = useMemo(
+    () =>
+      timelinePreview && slideForPreview
+        ? visibleAt(open.project, slideForPreview.id, playhead)
+        : null,
+    [timelinePreview, slideForPreview, open.project, playhead],
+  );
   const { view } = useSettings();
   const { project, session } = open;
   const size = project.stage;
@@ -887,7 +897,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 )}
                 {objects.map(
                   (object) =>
-                    !object.hiddenInEditor && (
+                    !object.hiddenInEditor &&
+                    (!shownAtPlayhead || shownAtPlayhead.has(object.id)) && (
                       <ObjectView
                         key={object.id}
                         object={object}

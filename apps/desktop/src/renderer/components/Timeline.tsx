@@ -1,0 +1,429 @@
+import { createId } from '@eloquent/model';
+import type { SceneObject, Timing } from '@eloquent/model';
+import { useEffect, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { editor, useEditor } from '../project-store';
+import type { CurrentSlide, OpenProject } from '../project-store';
+
+const ZOOM_STEPS = [20, 40, 80, 160, 320];
+const MIN_DURATION = 0.1;
+/** Times set by dragging land on tenths of a second. */
+const tenth = (seconds: number) => Math.round(seconds * 10) / 10;
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/** Track pointer movement until release, reporting how far it has moved in pixels. */
+function trackDrag(
+  event: ReactPointerEvent,
+  onMove: (dx: number) => void,
+  onEnd: (moved: boolean) => void,
+): void {
+  event.preventDefault();
+  event.stopPropagation();
+  const startX = event.clientX;
+  let moved = false;
+  const move = (e: PointerEvent) => {
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) >= 2) moved = true;
+    if (moved) onMove(dx);
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    onEnd(moved);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
+/**
+ * The slide's timeline: a row per object (top row = front), each with a bar for
+ * when it is on stage; a ruler with the playhead and cue points. Dragging the
+ * playhead or pressing Play shows the stage as the engine would at that time.
+ */
+export function Timeline({ open, current }: { open: OpenProject; current: CurrentSlide }) {
+  const { selection, playhead: rawPlayhead, timelinePreview } = useEditor();
+  const { history } = open;
+  const layer = current.slide.baseLayer;
+  const duration = layer.timeline.duration;
+  const playhead = Math.min(rawPlayhead, duration);
+  const [pps, setPps] = useState(80);
+  const [playing, setPlaying] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [selectedCue, setSelectedCue] = useState<string | null>(null);
+  const rows = [...layer.objects].reverse();
+  const selected = layer.objects.filter((object) => selection.includes(object.id));
+  const width = duration * pps;
+
+  // Play: move the playhead with the clock until the end of the timeline.
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    let last = performance.now();
+    let at = playhead >= duration ? 0 : playhead;
+    editor.setTimelinePreview(true);
+    const step = (now: number) => {
+      at = Math.min(duration, at + (now - last) / 1000);
+      last = now;
+      editor.setPlayhead(at);
+      if (at >= duration) setPlaying(false);
+      else frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      editor.setTimelinePreview(false);
+    };
+    // Starting point is read once, when Play is pressed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, duration]);
+
+  const update = (
+    objectId: string,
+    changes: Parameters<typeof history.execute<'object.update'>>[1]['changes'],
+  ) => history.execute('object.update', { objectId, changes });
+
+  const endOf = (timing: Timing) =>
+    timing.duration === 'untilEnd' ? duration : timing.start + timing.duration;
+
+  const dragBar = (
+    event: ReactPointerEvent,
+    object: SceneObject,
+    part: 'body' | 'start' | 'end',
+  ) => {
+    if (event.button !== 0) return;
+    const original = object.timing;
+    const originalEnd = endOf(original);
+    let began = false;
+    trackDrag(
+      event,
+      (dx) => {
+        if (!began) {
+          editor.beginGesture('Change timing');
+          began = true;
+        }
+        const delta = dx / pps;
+        let timing: Timing;
+        if (part === 'body') {
+          const length = originalEnd - original.start;
+          const start = tenth(
+            clamp(original.start + delta, 0, Math.max(0, duration - MIN_DURATION)),
+          );
+          timing =
+            original.duration === 'untilEnd'
+              ? { start, duration: 'untilEnd' }
+              : { start, duration: tenth(length) };
+        } else if (part === 'start') {
+          const start = tenth(clamp(original.start + delta, 0, originalEnd - MIN_DURATION));
+          timing =
+            original.duration === 'untilEnd'
+              ? { start, duration: 'untilEnd' }
+              : { start, duration: tenth(originalEnd - start) };
+        } else {
+          const end = tenth(Math.max(original.start + MIN_DURATION, originalEnd + delta));
+          // Dragged to the end of the timeline or past it: stay until the end.
+          timing =
+            end >= duration
+              ? { start: original.start, duration: 'untilEnd' }
+              : { start: original.start, duration: tenth(end - original.start) };
+        }
+        update(object.id, { timing });
+      },
+      (moved) => {
+        if (began) editor.commitGesture();
+        if (!moved) editor.select([object.id]);
+      },
+    );
+  };
+
+  const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const left = event.currentTarget.getBoundingClientRect().left;
+    const timeAt = (clientX: number) => clamp((clientX - left) / pps, 0, duration);
+    setPlaying(false);
+    editor.setPlayhead(timeAt(event.clientX));
+    editor.setTimelinePreview(true);
+    const startX = event.clientX;
+    trackDrag(
+      event,
+      (dx) => editor.setPlayhead(timeAt(startX + dx)),
+      () => editor.setTimelinePreview(false),
+    );
+  };
+
+  const dragCue = (event: ReactPointerEvent, cueId: string, time: number) => {
+    if (event.button !== 0) return;
+    setSelectedCue(cueId);
+    let began = false;
+    trackDrag(
+      event,
+      (dx) => {
+        if (!began) {
+          editor.beginGesture('Move cue point');
+          began = true;
+        }
+        history.execute('cuePoint.update', {
+          cuePointId: cueId,
+          changes: { time: tenth(clamp(time + dx / pps, 0, duration)) },
+        });
+      },
+      () => {
+        if (began) editor.commitGesture();
+      },
+    );
+  };
+
+  const forSelected = (label: string, timing: (object: SceneObject) => Timing) => {
+    if (selected.length === 0) return;
+    editor.beginGesture(label);
+    for (const object of selected) update(object.id, { timing: timing(object) });
+    editor.commitGesture();
+  };
+
+  const zoomIndex = ZOOM_STEPS.indexOf(pps);
+  const finishRename = (object: SceneObject, value: string | null) => {
+    setRenaming(null);
+    const name = value?.trim();
+    if (name && name !== object.name)
+      history.execute('object.rename', { objectId: object.id, name });
+  };
+
+  return (
+    <div className="timeline" data-testid="timeline">
+      <div className="timeline-toolbar" role="toolbar" aria-label="Timeline">
+        <button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
+        <span className="timeline-time" data-testid="timeline-time">
+          {playhead.toFixed(1)} s
+        </span>
+        <label>
+          Length
+          <input
+            type="number"
+            min={0.1}
+            step={0.5}
+            aria-label="Timeline length in seconds"
+            value={duration}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (Number.isFinite(value) && value > 0) {
+                history.execute('layer.setDuration', { layerId: layer.id, duration: value });
+              }
+            }}
+          />
+        </label>
+        <button
+          disabled={zoomIndex <= 0}
+          onClick={() => setPps(ZOOM_STEPS[zoomIndex - 1]!)}
+          aria-label="Zoom timeline out"
+        >
+          −
+        </button>
+        <button
+          disabled={zoomIndex >= ZOOM_STEPS.length - 1}
+          onClick={() => setPps(ZOOM_STEPS[zoomIndex + 1]!)}
+          aria-label="Zoom timeline in"
+        >
+          +
+        </button>
+        <button
+          aria-label="Show until end"
+          title="Show until end"
+          disabled={selected.length === 0}
+          onClick={() =>
+            forSelected('Show until end', (object) => ({
+              start: object.timing.start,
+              duration: 'untilEnd',
+            }))
+          }
+        >
+          Until end
+        </button>
+        <button
+          aria-label="Align to playhead"
+          title="Align to playhead"
+          disabled={selected.length === 0}
+          onClick={() =>
+            forSelected('Align to playhead', (object) => ({
+              start: tenth(playhead),
+              duration: object.timing.duration,
+            }))
+          }
+        >
+          To playhead
+        </button>
+        <button
+          aria-label="Add cue point"
+          title="Add cue point"
+          onClick={() => {
+            const cue = {
+              id: createId('cue'),
+              name: `Cue ${layer.timeline.cuePoints.length + 1}`,
+              time: tenth(playhead),
+            };
+            history.execute('cuePoint.add', { layerId: layer.id, cuePoint: cue });
+            setSelectedCue(cue.id);
+          }}
+        >
+          + Cue
+        </button>
+        <button
+          aria-label="Delete cue point"
+          title="Delete cue point"
+          disabled={!layer.timeline.cuePoints.some((cue) => cue.id === selectedCue)}
+          onClick={() => {
+            if (selectedCue) history.execute('cuePoint.remove', { cuePointId: selectedCue });
+            setSelectedCue(null);
+          }}
+        >
+          − Cue
+        </button>
+      </div>
+      <div className="timeline-scroll">
+        <div className="timeline-grid">
+          <div className="timeline-corner" />
+          <div
+            className="timeline-ruler"
+            data-testid="timeline-ruler"
+            data-pps={pps}
+            style={{ width }}
+            onPointerDown={scrub}
+          >
+            {Array.from({ length: Math.floor(duration) + 1 }, (_, second) => (
+              <span key={second} className="timeline-tick" style={{ left: second * pps }}>
+                {second}s
+              </span>
+            ))}
+            {layer.timeline.cuePoints.map((cue) => (
+              <button
+                key={cue.id}
+                className="timeline-cue"
+                data-testid="timeline-cue"
+                data-time={cue.time}
+                aria-label={`${cue.name} at ${cue.time} seconds`}
+                aria-pressed={cue.id === selectedCue}
+                title={cue.name}
+                style={{ left: cue.time * pps }}
+                onPointerDown={(event) => dragCue(event, cue.id, cue.time)}
+              />
+            ))}
+            <div
+              className="timeline-playhead"
+              data-testid="timeline-playhead"
+              data-time={playhead}
+              data-previewing={timelinePreview ? 'true' : undefined}
+              style={{ left: playhead * pps }}
+            />
+          </div>
+          {rows.length === 0 && <p className="placeholder">No objects on this slide yet.</p>}
+          {rows.map((object, rowIndex) => {
+            const index = layer.objects.length - 1 - rowIndex;
+            const end = endOf(object.timing);
+            return (
+              <div
+                key={object.id}
+                className="timeline-row"
+                data-testid="timeline-row"
+                data-object-id={object.id}
+                aria-current={selection.includes(object.id) ? 'true' : undefined}
+              >
+                <div className="timeline-label" onClick={() => editor.select([object.id])}>
+                  <button
+                    aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
+                    aria-pressed={object.hiddenInEditor}
+                    title={object.hiddenInEditor ? 'Show in editor' : 'Hide in editor'}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      update(object.id, { hiddenInEditor: !object.hiddenInEditor });
+                    }}
+                  >
+                    {object.hiddenInEditor ? '○' : '●'}
+                  </button>
+                  <button
+                    aria-label={`${object.locked ? 'Unlock' : 'Lock'} ${object.name}`}
+                    aria-pressed={object.locked}
+                    title={object.locked ? 'Unlock' : 'Lock'}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      update(object.id, { locked: !object.locked });
+                    }}
+                  >
+                    {object.locked ? '🔒' : '🔓'}
+                  </button>
+                  {renaming === object.id ? (
+                    <input
+                      className="overview-rename"
+                      aria-label="Object name"
+                      defaultValue={object.name}
+                      autoFocus
+                      onFocus={(event) => event.currentTarget.select()}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => {
+                        event.stopPropagation();
+                        if (event.key === 'Enter') finishRename(object, event.currentTarget.value);
+                        else if (event.key === 'Escape') finishRename(object, null);
+                      }}
+                      onBlur={(event) => finishRename(object, event.currentTarget.value)}
+                    />
+                  ) : (
+                    <span
+                      className="timeline-name"
+                      title="Double-click to rename"
+                      onDoubleClick={() => setRenaming(object.id)}
+                    >
+                      {object.name}
+                    </span>
+                  )}
+                  <button
+                    aria-label={`Bring ${object.name} forward`}
+                    title="Bring forward"
+                    disabled={index >= layer.objects.length - 1}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      history.execute('object.reorder', { objectId: object.id, index: index + 1 });
+                    }}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    aria-label={`Send ${object.name} backward`}
+                    title="Send backward"
+                    disabled={index <= 0}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      history.execute('object.reorder', { objectId: object.id, index: index - 1 });
+                    }}
+                  >
+                    ▼
+                  </button>
+                </div>
+                <div className="timeline-track" style={{ width }}>
+                  <div
+                    className="timeline-bar"
+                    data-testid="timeline-bar"
+                    data-start={object.timing.start}
+                    data-duration={object.timing.duration}
+                    style={{
+                      left: object.timing.start * pps,
+                      width: Math.max(4, (end - object.timing.start) * pps),
+                    }}
+                    onPointerDown={(event) => dragBar(event, object, 'body')}
+                  >
+                    <span
+                      className="timeline-handle timeline-handle-start"
+                      data-testid="timeline-bar-start"
+                      onPointerDown={(event) => dragBar(event, object, 'start')}
+                    />
+                    <span
+                      className="timeline-handle timeline-handle-end"
+                      data-testid="timeline-bar-end"
+                      onPointerDown={(event) => dragBar(event, object, 'end')}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

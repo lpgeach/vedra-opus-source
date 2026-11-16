@@ -27,6 +27,7 @@ import { Icon } from './icons';
 import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
 import { Tabs } from './Tabs';
+import { Timeline } from './Timeline';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -363,7 +364,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function BottomPanel({ current, size }: Omit<WithProject, 'open'>) {
+export function BottomPanel({ open, current, size }: WithProject) {
   const { bottomTab } = useSettings().layout;
   const label = 'Timeline, states and notes panel';
   const title = current ? `“${current.slide.title}”` : 'the slide';
@@ -379,12 +380,12 @@ export function BottomPanel({ current, size }: Omit<WithProject, 'open'>) {
         <CollapseButton name="bottom" label={label} />
       </header>
       <div className="panel-body" role="tabpanel" aria-label={TAB_LABELS[bottomTab]}>
-        {bottomTab === 'timeline' && (
-          <Placeholder>
-            The timeline for {title} will appear here: one row per object, showing when it appears
-            and for how long.
-          </Placeholder>
-        )}
+        {bottomTab === 'timeline' &&
+          (current ? (
+            <Timeline open={open} current={current} />
+          ) : (
+            <Placeholder>Add a slide to see its timeline.</Placeholder>
+          ))}
         {bottomTab === 'states' && (
           <Placeholder>
             The states of the selected object will appear here, such as Normal, Hover and Selected.

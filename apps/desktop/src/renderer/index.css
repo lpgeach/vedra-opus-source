@@ -1309,3 +1309,180 @@ button.link {
   border-radius: 4px;
   font-size: 12px;
 }
+
+/* ---------- Timeline ---------- */
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.timeline-toolbar {
+  flex: none;
+  display: flex;
+  /* One line whatever the panel's width; it scrolls sideways rather than taking the rows' room. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.timeline-toolbar button {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.timeline-toolbar button:disabled {
+  opacity: 0.45;
+}
+
+.timeline-toolbar input {
+  width: 56px;
+  margin-left: 4px;
+}
+
+.timeline-time {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.timeline-grid {
+  display: grid;
+  grid-template-columns: 170px max-content;
+  align-items: center;
+  row-gap: 2px;
+  padding: 0 8px 8px;
+}
+
+.timeline-row {
+  display: contents;
+}
+
+.timeline-corner,
+.timeline-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 22px;
+  background: var(--surface);
+}
+
+.timeline-ruler {
+  border-bottom: 1px solid var(--border);
+  cursor: ew-resize;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 2px;
+  padding-left: 3px;
+  border-left: 1px solid var(--border);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 2000px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.timeline-cue {
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #f5a524;
+  cursor: ew-resize;
+  z-index: 3;
+}
+
+.timeline-cue[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+.timeline-label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  padding-right: 8px;
+  font-size: 12px;
+}
+
+.timeline-row[aria-current='true'] .timeline-label {
+  background: var(--active);
+}
+
+.timeline-label button {
+  flex: none;
+  padding: 0 3px;
+  font-size: 11px;
+}
+
+.timeline-label button:disabled {
+  opacity: 0.35;
+}
+
+.timeline-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-track {
+  position: relative;
+  height: 24px;
+  background: color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+.timeline-bar {
+  position: absolute;
+  top: 3px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.85;
+  cursor: grab;
+}
+
+.timeline-handle {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.timeline-handle-start {
+  left: 0;
+}
+
+.timeline-handle-end {
+  right: 0;
+}

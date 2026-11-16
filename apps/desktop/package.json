@@ -17,6 +17,7 @@
     "package:dir": "npm run build && electron-builder --config electron-builder.yml --dir"
   },
   "devDependencies": {
+    "@eloquent/engine": "^0.1.0",
     "@eloquent/model": "^0.1.0",
     "@eloquent/publish": "^0.1.0",
     "@eloquent/render": "^0.1.0",

@@ -420,6 +420,78 @@ describe('master and layout commands', () => {
   });
 });
 
+describe('timeline commands', () => {
+  function withCue() {
+    const { history } = setup();
+    const slide = history.project.scenes[0]!.slides[0]!;
+    const layerId = slide.baseLayer.id;
+    const cue = { id: createId('cue'), name: 'Beat', time: 2 };
+    history.execute('cuePoint.add', { layerId, cuePoint: cue });
+    return { history, layerId, cue, slideId: slide.id };
+  }
+  const base = (history: History) => history.project.scenes[0]!.slides[0]!.baseLayer;
+
+  it('adds, moves, renames and removes cue points, each undoable', () => {
+    const { history, cue, layerId } = withCue();
+    expect(base(history).timeline.cuePoints).toEqual([cue]);
+    history.execute('cuePoint.update', {
+      cuePointId: cue.id,
+      changes: { time: 3.5, name: 'Drop' },
+    });
+    expect(base(history).timeline.cuePoints[0]).toEqual({ id: cue.id, name: 'Drop', time: 3.5 });
+    history.undo();
+    expect(base(history).timeline.cuePoints[0]!.time).toBe(2);
+    history.execute('cuePoint.remove', { cuePointId: cue.id });
+    expect(base(history).timeline.cuePoints).toEqual([]);
+    history.undo();
+    expect(base(history).timeline.cuePoints).toHaveLength(1);
+    const outside = { id: createId('cue'), name: 'Late', time: 999 };
+    expect(() => history.execute('cuePoint.add', { layerId, cuePoint: outside })).toThrow(
+      CommandError,
+    );
+    expect(() =>
+      history.execute('cuePoint.update', { cuePointId: cue.id, changes: { time: -1 } }),
+    ).toThrow(CommandError);
+    expect(() => history.execute('cuePoint.remove', { cuePointId: 'cue_nope' })).toThrow(
+      CommandError,
+    );
+  });
+
+  it('changes the timeline length and pulls cue points back inside it', () => {
+    const { history, layerId } = withCue();
+    history.execute('layer.setDuration', { layerId, duration: 1.5 });
+    expect(base(history).timeline).toMatchObject({ duration: 1.5 });
+    expect(base(history).timeline.cuePoints[0]!.time).toBe(1.5);
+    history.undo();
+    expect(base(history).timeline.cuePoints[0]!.time).toBe(2);
+    expect(() => history.execute('layer.setDuration', { layerId, duration: 0 })).toThrow(
+      CommandError,
+    );
+    expect(() => history.execute('layer.setDuration', { layerId: 'nope', duration: 3 })).toThrow(
+      CommandError,
+    );
+  });
+
+  it('removes triggers that listened for a removed cue point', () => {
+    const { history, cue, layerId, slideId } = withCue();
+    const project = JSON.parse(JSON.stringify(history.project)) as Project;
+    project.scenes[0]!.slides[0]!.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'slide', id: slideId },
+      event: { type: 'cuePoint', layer: layerId, cuePoint: cue.id },
+      action: { type: 'jumpToSlide', target: { kind: 'next' } },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    const next = createHistory(project, { validate: true });
+    next.execute('cuePoint.remove', { cuePointId: cue.id });
+    expect(next.project.scenes[0]!.slides[0]!.triggers).toEqual([]);
+    next.undo();
+    expect(next.project.scenes[0]!.slides[0]!.triggers).toHaveLength(1);
+  });
+});
+
 describe('asset commands', () => {
   const meta = {
     kind: 'image' as const,
@@ -878,6 +950,9 @@ const stepArbitrary = fc.record({
     'masterAdd',
     'masterRemove',
     'layoutSet',
+    'cueAdd',
+    'cueRemove',
+    'duration',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -949,6 +1024,31 @@ function runStep(history: History, step: Step): void {
       }
       return;
     }
+    case 'cueAdd':
+      if (slide) {
+        history.execute('cuePoint.add', {
+          layerId: slide.baseLayer.id,
+          cuePoint: {
+            id: createId('cue'),
+            name: step.text || 'Cue',
+            time: ((step.number % 100) / 100) * slide.baseLayer.timeline.duration,
+          },
+        });
+      }
+      return;
+    case 'cueRemove': {
+      const cue = slide && at(slide.baseLayer.timeline.cuePoints, c);
+      if (cue) history.execute('cuePoint.remove', { cuePointId: cue.id });
+      return;
+    }
+    case 'duration':
+      if (slide) {
+        history.execute('layer.setDuration', {
+          layerId: slide.baseLayer.id,
+          duration: (step.number % 30) + 1,
+        });
+      }
+      return;
     case 'masterAdd':
       return history.execute('master.add', { master: createSlideMaster(step.text || 'M') });
     case 'masterRemove': {
