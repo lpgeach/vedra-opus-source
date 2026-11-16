@@ -7,6 +7,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@eloquent/engine": "^0.1.0",
+    "@eloquent/model": "^0.1.0",
+    "@eloquent/render": "^0.1.0"
   }
 }

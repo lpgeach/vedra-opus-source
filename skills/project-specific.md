@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) and P3.1 (engine core) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). **Unmerged work**: `wp/p3.1-engine-core` holds P3.1 (`packages/engine`). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). P3.1 merged as PR #11. **Unmerged work**: `wp/p3.2-player` holds P3.2 (`packages/player`). Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -186,6 +186,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 45. The engine's clock reference
 **How**: `engine.tick(nowMs)` only moves time on by the difference from the previous tick; the first tick of a new (or restored) engine just sets the reference. Tests that compare a restored engine with the original must tick it once at the original's time first. Engine tests use plain numbers as the clock, never `Date`.
 
+### 46. Player bundle and its browser tests
+**How**: `npm run test:player` builds `packages/player/dist` (git-ignored) and plays the `two-slides` fixture from a plain page in three engines (WebKit cannot launch locally, pitfall #19). Tests use `autoStart: false` and `clock: () => 0` so time moves only with `player.tick(ms)`; mounting with the real clock makes small manual times look like the clock running backwards. Vite library mode leaves `process.env.NODE_ENV` in the bundle, so `vite.config.ts` defines it; without that the script throws at load and `window.EloquentPlayer` is undefined. A Playwright `page.evaluate` that fails with "undefined" there means the bundle threw: print `pageerror`.
+
 ## Ways of Working
 
 ### Git
@@ -224,6 +227,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Player (P3.2)
+- `packages/player`: `mountPlayer`, frame loop, stage scaling, input forwarding, Previous/Next frame, single-file IIFE bundle plus CSS, three-engine browser tests.
 
 ### 2026-11-16 - Engine core (P3.1)
 - `packages/engine`: `createEngine` with tick clock, layer timelines, object lifecycle, navigation, revisit rules, overlay layers, object states, variables, event bus and `SessionState` save/restore. No triggers yet.

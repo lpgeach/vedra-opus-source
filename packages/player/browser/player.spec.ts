@@ -1,0 +1,146 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = join(import.meta.dirname, '../../..');
+const dist = join(root, 'packages/player/dist');
+const fixture = join(root, 'fixtures/projects/two-slides');
+const project = JSON.parse(readFileSync(join(fixture, 'project.json'), 'utf8')) as {
+  scenes: { slides: { id: string }[] }[];
+};
+
+/**
+ * A plain HTML page beside the fixture's assets, loading only the two files
+ * the build produced, from disk: no server, no network.
+ */
+function makePage(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-'));
+  cpSync(join(fixture, 'assets'), join(dir, 'assets'), { recursive: true });
+  cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
+  cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
+  writeFileSync(
+    join(dir, 'index.html'),
+    `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="player.css">
+<style>html,body{margin:0;height:100%}#app{width:100%;height:100%}</style></head>
+<body><div id="app"></div><script src="player.js"></script></body></html>`,
+  );
+  return pathToFileURL(join(dir, 'index.html')).href;
+}
+
+async function mount(page: Page, autoStart: boolean): Promise<string[]> {
+  const failed: string[] = [];
+  page.on('requestfailed', (request) => failed.push(request.url()));
+  page.on('pageerror', (error) => failed.push(error.message));
+  await page.goto(makePage());
+  await page.evaluate(
+    ({ data, auto }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w['inputs'] = [];
+      w['player'] = (
+        w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      ).mountPlayer(document.getElementById('app'), data, {
+        autoStart: auto,
+        // With a manual clock, time starts at zero and only `tick` moves it.
+        ...(auto ? {} : { clock: () => 0 }),
+        onInput: (input: unknown) => (w['inputs'] as unknown[]).push(input),
+      });
+    },
+    { data: project, auto: autoStart },
+  );
+  return failed;
+}
+
+const tick = (page: Page, ms: number) =>
+  page.evaluate(
+    (now) => (window as unknown as { player: { tick(n: number): void } }).player.tick(now),
+    ms,
+  );
+
+/** Object types currently drawn (not display:none) on the stage. */
+const visibleTypes = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="player-stage"] [data-object-id]')]
+      .filter((e) => e.style.display !== 'none' && !e.parentElement?.closest('[data-object-id]'))
+      .map((e) => e.dataset['objectType']),
+  );
+
+test('plays the two-slides fixture: objects appear on their timing and navigation works', async ({
+  page,
+}) => {
+  const failed = await mount(page, false);
+  await expect(page.locator('.elo-player-title')).toHaveText('Two Slides');
+  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+
+  await tick(page, 0);
+  expect(await visibleTypes(page)).toEqual(['text', 'button']);
+  await tick(page, 600); // the panel starts at 0.5 s
+  expect(await visibleTypes(page)).toEqual(['text', 'shape', 'button']);
+  await tick(page, 1200); // the picture runs from 1 s to 4 s
+  expect(await visibleTypes(page)).toEqual(['text', 'shape', 'image', 'button']);
+  await tick(page, 4500);
+  expect(await visibleTypes(page)).toEqual(['text', 'shape', 'button']);
+
+  await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(await visibleTypes(page)).toEqual(['text', 'group']);
+
+  // The keyboard goes back, and the first slide starts over.
+  await page.locator('.elo-player').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await tick(page, 4600);
+  expect(await visibleTypes(page)).toEqual(['text', 'button']);
+  expect(failed).toEqual([]);
+});
+
+test('draws the picture and scales the stage to fit its room', async ({ page }) => {
+  const failed = await mount(page, false);
+  await tick(page, 0);
+  await tick(page, 1500);
+  const stage = page.getByTestId('player-stage');
+  const viewport = page.locator('.elo-player-viewport');
+  const [s, v] = await Promise.all([stage.boundingBox(), viewport.boundingBox()]);
+  expect(s!.width / s!.height).toBeCloseTo(1280 / 720, 1);
+  expect(s!.x).toBeGreaterThanOrEqual(v!.x - 1);
+  expect(s!.x + s!.width).toBeLessThanOrEqual(v!.x + v!.width + 1);
+  expect(s!.y + s!.height).toBeLessThanOrEqual(v!.y + v!.height + 1);
+  // One dimension fills the viewport.
+  expect(Math.min(v!.width - s!.width, v!.height - s!.height)).toBeLessThan(2);
+
+  await page.setViewportSize({ width: 480, height: 400 });
+  await expect.poll(async () => (await stage.boundingBox())!.width).toBeLessThanOrEqual(480);
+  const image = page.locator('[data-object-type="image"] image, [data-object-type="image"] img');
+  await expect(image.first()).toHaveCount(1);
+  expect(failed).toEqual([]);
+});
+
+test('forwards pointer and keyboard input', async ({ page }) => {
+  await mount(page, false);
+  await tick(page, 0);
+  await page.locator('[data-object-type="button"]').click();
+  await page.locator('.elo-player').focus();
+  await page.keyboard.press('x');
+  const inputs = await page.evaluate(
+    () => (window as unknown as { inputs: { type: string }[] }).inputs,
+  );
+  expect(inputs.map((i) => i.type)).toContain('click');
+  expect(inputs.map((i) => i.type)).toContain('mouseEnter');
+  expect(inputs).toContainEqual({ type: 'keyPress', key: 'x' });
+  expect(inputs.find((i) => i.type === 'click')).toMatchObject({
+    slideId: project.scenes[0]!.slides[0]!.id,
+  });
+});
+
+test('runs on its own clock with the frame loop', async ({ page }) => {
+  const failed = await mount(page, true);
+  // The panel appears at 0.5 s of real time.
+  await expect
+    .poll(async () => (await visibleTypes(page)).includes('shape'), { timeout: 5000 })
+    .toBe(true);
+  expect(failed).toEqual([]);
+});
