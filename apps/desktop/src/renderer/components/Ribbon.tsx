@@ -1,13 +1,14 @@
 import { shapePreset, shapePresetLabel, shapePresetNames } from '@eloquent/model';
 import type { ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
-import { editor } from '../project-store';
+import { editor, getEditorState, useEditor } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
+import { getActiveTextEditor, subscribeActiveTextEditor } from '../stage/text-editor-state';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { Tabs } from './Tabs';
@@ -91,9 +92,255 @@ function Command({ icon, label, onClick, pressed }: CommandProps) {
   );
 }
 
+function useActiveTextEditor() {
+  return useSyncExternalStore(subscribeActiveTextEditor, getActiveTextEditor, () => null);
+}
+
+function currentTextObject() {
+  const { open, editingTextId, selection } = getEditorState();
+  if (!open) return null;
+  const id = editingTextId ?? (selection.length === 1 ? selection[0] : null);
+  if (!id) return null;
+  const slide = open.history.project.scenes
+    .flatMap((s) => s.slides)
+    .find((sl) => sl.baseLayer.objects.some((o) => o.id === id));
+  if (!slide) return null;
+  const obj = slide.baseLayer.objects.find((o) => o.id === id);
+  if (!obj) return null;
+  if (obj.type === 'text' || obj.type === 'shape' || obj.type === 'button') return obj;
+  return null;
+}
+
+function TextFormatGroup() {
+  const active = useActiveTextEditor();
+  void useEditor();
+  const obj = currentTextObject();
+  if (!active && !obj) return null;
+  const canFormat = !!active;
+  const ed = active;
+  const chain = () => ed?.chain().focus();
+  const textStyle = ed?.getAttributes('textStyle') ?? {};
+  const para = ed?.getAttributes('paragraph') ?? {};
+  const fontFamily = (textStyle['fontFamily'] as string) || '';
+  const fontSize = String(textStyle['fontSize'] ?? '').replace(/px$/, '') || '';
+  const color = (textStyle['color'] as string) || '#000000';
+  const align = (para['textAlign'] as string) || 'left';
+  const lineHeight = String(para['lineHeight'] ?? textStyle['lineHeight'] ?? '') || '';
+  const spaceBefore = para['spaceBefore'] ?? '';
+  const spaceAfter = para['spaceAfter'] ?? '';
+  const isTextBox = obj?.type === 'text';
+  const autofit = obj?.type === 'text' ? obj.props.autofit : null;
+  const applyAutofit = (value: 'none' | 'shrinkText' | 'growShape') => {
+    if (!obj || obj.type !== 'text') return;
+    const open = getEditorState().open;
+    if (!open) return;
+    open.history.execute('object.update', {
+      objectId: obj.id,
+      changes: { props: { autofit: value } },
+    });
+  };
+  const setLink = () => {
+    if (!ed) return;
+    const prev = (ed.getAttributes('link')['href'] as string) || 'https://';
+    const url = window.prompt('Link URL (empty to remove):', prev);
+    if (url === null) return;
+    if (url.trim() === '') chain()?.unsetLink().run();
+    else chain()?.setLink({ href: url.trim() }).run();
+  };
+  return (
+    <Group label="Text">
+      <div className="format-row" style={{ maxWidth: 620 }}>
+        <select
+          className="ribbon-select"
+          aria-label="Font"
+          disabled={!canFormat}
+          value={fontFamily}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) chain()?.unsetFontFamily().run();
+            else chain()?.setFontFamily(v).run();
+          }}
+        >
+          <option value="">Font</option>
+          <option value="Inter">Inter</option>
+          <option value="body">Theme Body</option>
+          <option value="heading">Theme Heading</option>
+          <option value="Arial">Arial</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Times New Roman">Times New Roman</option>
+        </select>
+        <input
+          className="ribbon-input"
+          type="number"
+          min={8}
+          max={200}
+          aria-label="Font size"
+          placeholder="Size"
+          disabled={!canFormat}
+          value={fontSize}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) chain()?.setMark('textStyle', { fontSize: null }).removeEmptyTextStyle().run();
+            else
+              chain()
+                ?.setMark('textStyle', { fontSize: v + 'px' })
+                .run();
+          }}
+        />
+        <button
+          className="ribbon-button small"
+          aria-label="Bold"
+          aria-pressed={ed?.isActive('bold') || false}
+          disabled={!canFormat}
+          onClick={() => chain()?.toggleBold().run()}
+        >
+          <b>B</b>
+        </button>
+        <button
+          className="ribbon-button small"
+          aria-label="Italic"
+          aria-pressed={ed?.isActive('italic') || false}
+          disabled={!canFormat}
+          onClick={() => chain()?.toggleItalic().run()}
+        >
+          <i>I</i>
+        </button>
+        <button
+          className="ribbon-button small"
+          aria-label="Underline"
+          aria-pressed={ed?.isActive('underline') || false}
+          disabled={!canFormat}
+          onClick={() => chain()?.toggleUnderline().run()}
+        >
+          <u>U</u>
+        </button>
+        <input
+          className="ribbon-input"
+          type="color"
+          aria-label="Text colour"
+          disabled={!canFormat}
+          value={/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : '#000000'}
+          onChange={(e) => chain()?.setColor(e.target.value).run()}
+        />
+        <select
+          className="ribbon-select"
+          aria-label="Align"
+          disabled={!canFormat}
+          value={align}
+          onChange={(e) => chain()?.setTextAlign(e.target.value).run()}
+        >
+          <option value="left">Left</option>
+          <option value="center">Center</option>
+          <option value="right">Right</option>
+          <option value="justify">Justify</option>
+        </select>
+        <button
+          className="ribbon-button small"
+          aria-label="Bulleted list"
+          aria-pressed={ed?.isActive('bulletList') || false}
+          disabled={!canFormat}
+          onClick={() => chain()?.toggleBulletList().run()}
+        >
+          •
+        </button>
+        <button
+          className="ribbon-button small"
+          aria-label="Numbered list"
+          aria-pressed={ed?.isActive('orderedList') || false}
+          disabled={!canFormat}
+          onClick={() => chain()?.toggleOrderedList().run()}
+        >
+          1.
+        </button>
+        <button
+          className="ribbon-button small"
+          aria-label="Link"
+          aria-pressed={ed?.isActive('link') || false}
+          disabled={!canFormat}
+          onClick={setLink}
+        >
+          Link
+        </button>
+        <label className="ribbon-field">
+          LH{' '}
+          <input
+            className="ribbon-input"
+            type="number"
+            step="0.1"
+            min={0.5}
+            max={4}
+            aria-label="Line height"
+            disabled={!canFormat}
+            value={lineHeight}
+            onChange={(e) =>
+              chain()
+                ?.updateAttributes('paragraph', { lineHeight: e.target.value || null })
+                .run()
+            }
+          />
+        </label>
+        <label className="ribbon-field">
+          Before{' '}
+          <input
+            className="ribbon-input"
+            type="number"
+            min={0}
+            max={200}
+            aria-label="Space before"
+            disabled={!canFormat}
+            value={String(spaceBefore)}
+            onChange={(e) =>
+              chain()
+                ?.updateAttributes('paragraph', {
+                  spaceBefore: e.target.value === '' ? null : Number(e.target.value),
+                })
+                .run()
+            }
+          />
+        </label>
+        <label className="ribbon-field">
+          After{' '}
+          <input
+            className="ribbon-input"
+            type="number"
+            min={0}
+            max={200}
+            aria-label="Space after"
+            disabled={!canFormat}
+            value={String(spaceAfter)}
+            onChange={(e) =>
+              chain()
+                ?.updateAttributes('paragraph', {
+                  spaceAfter: e.target.value === '' ? null : Number(e.target.value),
+                })
+                .run()
+            }
+          />
+        </label>
+        {isTextBox && (
+          <label className="ribbon-field">
+            Autofit
+            <select
+              className="ribbon-select"
+              aria-label="Autofit"
+              value={autofit || 'none'}
+              onChange={(e) => applyAutofit(e.target.value as 'none' | 'shrinkText' | 'growShape')}
+            >
+              <option value="none">Fixed</option>
+              <option value="shrinkText">Shrink text</option>
+              <option value="growShape">Grow shape</option>
+            </select>
+          </label>
+        )}
+      </div>
+    </Group>
+  );
+}
+
 function HomeTab() {
   return (
     <>
+      <TextFormatGroup />
       <Group label="Slides">
         <Command icon="slidePlus" label="New Slide" onClick={editor.addSlide} />
       </Group>

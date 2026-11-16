@@ -1,6 +1,6 @@
 import { forEachObject } from '@eloquent/model';
-import type { Frame, SceneObject } from '@eloquent/model';
-import { createRenderContext } from '@eloquent/render';
+import type { Frame, RichText, SceneObject } from '@eloquent/model';
+import { applyTextAutofit, createRenderContext } from '@eloquent/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
@@ -22,6 +22,7 @@ import { stage as actions } from './actions';
 import { ContextMenu } from './ContextMenu';
 import type { ContextAction } from './ContextMenu';
 import { Rulers } from './Rulers';
+import { TextEditor } from './TextEditor';
 import {
   centreOf,
   HANDLES,
@@ -100,10 +101,18 @@ function boxAround(selected: readonly SceneObject[]): Frame | null {
  * calls to them. See docs/briefs/P2.2-stage.md.
  */
 export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
-  const { selection, zoom: zoomSetting } = useEditor();
+  const { selection, zoom: zoomSetting, editingTextId } = useEditor();
   const { view } = useSettings();
   const { project, session } = open;
   const size = project.stage;
+
+  const editingObject = useMemo(() => {
+    if (!editingTextId || !current) return null;
+    const found = current.slide.baseLayer.objects.find((o) => o.id === editingTextId);
+    if (!found) return null;
+    if (found.type === 'text' || found.type === 'shape' || found.type === 'button') return found;
+    return null;
+  }, [editingTextId, current]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -190,10 +199,17 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     [project.theme, project.stage, project.assets, session],
   );
 
-  const objects = current?.slide.baseLayer.objects ?? [];
+  const objects = useMemo(
+    () => current?.slide.baseLayer.objects ?? [],
+    [current?.slide.baseLayer.objects],
+  );
   const selected = selectedObjects(current?.slide, selection);
   const box = boxAround(selected);
   const handles = selected.length === 1 && isLine(selected[0]!) ? LINE_HANDLES : HANDLES;
+
+  useLayoutEffect(() => {
+    if (canvasRef.current) applyTextAutofit(canvasRef.current);
+  }, [project, editingTextId, zoom, objects]);
 
   /**
    * Lines the moving objects can snap to: the stage's edges and centre, and
@@ -223,6 +239,61 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       y.push(...view.guideY);
     }
     return { x, y };
+  };
+
+  const textProps = (
+    object: SceneObject,
+  ): {
+    doc: RichText;
+    padding: number;
+    align: 'center' | 'start';
+    autofit: 'none' | 'shrinkText' | 'growShape';
+  } | null => {
+    if (object.type === 'text')
+      return {
+        doc: object.props.text,
+        padding: object.props.padding,
+        align: 'start',
+        autofit: object.props.autofit,
+      };
+    if (object.type === 'button')
+      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+    if (object.type === 'shape' && object.props.text)
+      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+    return null;
+  };
+
+  const commitTextEdit = (doc: RichText, framePatch?: Partial<Frame>) => {
+    const openState = getEditorState().open;
+    const id = getEditorState().editingTextId;
+    if (!openState || !id) {
+      editor.stopEditingText();
+      return;
+    }
+    const changes: { props: { text: RichText }; frame?: Partial<Frame> } = { props: { text: doc } };
+    if (framePatch && Object.keys(framePatch).length > 0) changes.frame = framePatch;
+    openState.history.execute('object.update', { objectId: id, changes });
+    editor.stopEditingText();
+  };
+
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!current || editingTextId) return;
+    const point = toStage(event);
+    const hit = objectAt(point);
+    if (!hit) return;
+    const tp = textProps(hit);
+    if (!tp) return;
+    // Shapes can have no text yet; initialize if needed.
+    if (hit.type === 'shape' && !hit.props.text) {
+      const openState = getEditorState().open;
+      if (openState) {
+        openState.history.execute('object.update', {
+          objectId: hit.id,
+          changes: { props: { text: { type: 'doc', content: [{ type: 'paragraph' }] } } },
+        });
+      }
+    }
+    editor.startEditingText(hit.id);
   };
 
   const toStage = (event: { clientX: number; clientY: number }): Point => {
@@ -400,6 +471,11 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     const element = viewportRef.current!;
     element.focus({ preventScroll: true });
     if (drag.current) return;
+    if (editingTextId) {
+      // Clicking outside the editor commits it; the editor's overlay stops propagation.
+      editor.stopEditingText();
+      return;
+    }
 
     if (event.button === 1 || (event.button === 0 && spaceDown.current)) {
       event.preventDefault();
@@ -669,6 +745,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   // ------------------------------------------------------------ keyboard
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (editingTextId) return;
     const command = event.ctrlKey || event.metaKey;
     const step = event.shiftKey ? 10 : 1;
     const nudges: Record<string, [number, number]> = {
@@ -725,6 +802,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         onPointerCancel={() => endDrag(true)}
         onKeyDown={onKeyDown}
         onContextMenu={onStageContextMenu}
+        onDoubleClick={onDoubleClick}
         onScroll={(event) => {
           // Scrolling or panning by the author moves the stage under the
           // pointer, so a wheel zoom after it must take a fresh anchor. The
@@ -769,9 +847,31 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 {objects.map(
                   (object) =>
                     !object.hiddenInEditor && (
-                      <ObjectView key={object.id} object={object} context={context} />
+                      <ObjectView
+                        key={object.id}
+                        object={object}
+                        context={context}
+                        editingText={editingTextId === object.id}
+                      />
                     ),
                 )}
+                {editingObject &&
+                  (() => {
+                    const tp = textProps(editingObject);
+                    if (!tp) return null;
+                    return (
+                      <TextEditor
+                        object={editingObject}
+                        doc={tp.doc}
+                        padding={tp.padding}
+                        align={tp.align}
+                        autofit={tp.autofit}
+                        context={context}
+                        onCommit={commitTextEdit}
+                        onCancel={() => editor.stopEditingText()}
+                      />
+                    );
+                  })()}
               </div>
               {view.grid && (
                 <div

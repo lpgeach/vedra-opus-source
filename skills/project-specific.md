@@ -1,5 +1,5 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-16
 **Status**: Active
 
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. PR #6 (`43833316958`) is green on Linux, macOS and Windows with no flakes, including packaged smoke tests and the cross-instance clipboard e2e. A few macOS/Ubuntu e2e flakes appeared and were fixed in tests only (no app logic changed).
-- **Unmerged work**: pull requests #1–#6 are stacked and waiting for Luke (P2.2 is #6, based on `wp/p2.3-renderers`); `master` has none of it. Branch new work from the latest `wp/` branch.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Unmerged work**: `wp/p2.4-text` is ready for a pull request against `master`. Earlier PR state in this file may be outdated; check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -149,6 +149,13 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: The guides e2e flaked on macOS (passed on Playwright's CI retry), including in the packaged smoke test where the guide landed 11 stage units off. A guide is rounded to whole stage units and screen-to-stage mapping is only exact to a fraction of a pixel, so the value can be 399 or 401. More importantly, showing rulers or focusing the stage can move the canvas (ResizeObserver/layout), so a stage point measured before the press can be stale.
 **Solution**: Wait for layout to settle (two animation frames) after showing rulers and after each press that can move the canvas, then read stage points from the settled canvas. Read the guide's `data-guide-x` / `data-guide-y`, allow one unit either way, and use that value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
 
+### 35. Render visual parity tests can depend on network when loading editor libs in-page
+**Issue**: `packages/render/visual/text-parity.spec.ts` proves static-vs-editor text parity by rendering static markup and mounting a TipTap editor in the Playwright page via `esm.sh` module imports, then comparing screenshots. This requires network access at test time and is slower than pure local rendering.
+**Solution**: Keep the test deterministic in content/CSS/fonts and ensure environments running it can reach the module CDN. If CI/offline constraints appear, replace with an equivalent local TipTap rendering harness (e.g. bundled editor markup generation) that preserves the same “editor rendering vs static rendering” comparison.
+
+### 36. Text autofit and grow-shape are partly runtime/layout concerns
+**How**: `shrinkText` is represented in render output (`data-autofit`, scale/attrs support) but final fit depends on measured layout with real fonts; `@eloquent/render` provides `applyTextAutofit` to apply DOM post-processing after render. `growShape` text boxes commit a frame height change via `object.update` when the edit is committed (not every keystroke) so undo/history stays sensible. The in-place editor mirrors these behaviours while editing.
+
 ## Ways of Working
 
 ### Git
@@ -187,6 +194,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Text editing (P2.4)
+- In-place TipTap text editing on stage for text boxes, shapes and buttons, with formatting controls and autofit modes.
+- Static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity test comparing editor and static rendering of the same document.
 
 ### 2026-11-15 - Phase 1 and the editor shell
 - Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3).
