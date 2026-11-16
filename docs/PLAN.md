@@ -323,7 +323,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
       _Done when:_ snapshot test — editor rendering and static rendering of the same document are pixel-equal within tolerance. Visual parity covered by `packages/render/visual/text-parity.spec.ts` (Chromium/Firefox verified locally 2026-11-16; WebKit/CI unverified — no Actions minutes this month).
 - [x] **P2.5 Format and theme.** _(needs P2.3)_ Format panel for the selected object(s); theme colours and theme fonts with objects referencing theme slots; format painter; stage size change with scale/crop options.
 - [x] **P2.6 Overview.** _(needs P2.1)_ Scenes as containers of slide thumbnails; add, rename, reorder, duplicate, delete scenes and slides; drag slides between scenes; set starting scene; thumbnails generated off-screen and cached. Link arrows between slides appear once triggers exist (P4).
-- [ ] **P2.7 Slide masters and layouts.** _(needs P2.2)_ Master view; masters own layouts; slides pick a layout; master objects render beneath slide objects and are not selectable in Slide View; placeholders (title, content).
+- [x] **P2.7 Slide masters and layouts.** _(needs P2.2)_ Master view; masters own layouts; slides pick a layout; master objects render beneath slide objects and are not selectable in Slide View; placeholders (title, content).
       _Done when:_ editing a master updates every slide using it; fixture `masters` round-trips.
 
 ### Phase 3 — Engine, player, preview, web publish → **M1**

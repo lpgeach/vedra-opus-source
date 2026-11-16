@@ -1244,3 +1244,52 @@ button.link {
 .ribbon-input {
   font: inherit;
 }
+
+/* ---------- Master View ---------- */
+
+.stage-underlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.master-list ol {
+  margin: 0 0 8px;
+  padding: 0 0 0 12px;
+  list-style: none;
+}
+
+.master-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+}
+
+.master-item[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--active);
+}
+
+.master-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 12px;
+}
+
+.master-actions button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.master-actions button:disabled {
+  opacity: 0.45;
+}

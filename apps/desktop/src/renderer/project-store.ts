@@ -13,7 +13,7 @@ import {
   findSlide,
   serializeProject,
 } from '@eloquent/model';
-import type { History, Project, Scene, SceneObject, Slide } from '@eloquent/model';
+import type { History, Layer, Project, Scene, SceneObject, Slide } from '@eloquent/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
 import { ui } from './ui-store';
@@ -24,7 +24,7 @@ export interface OpenProject {
   session: SessionInfo;
 }
 
-export type EditorView = 'slide' | 'overview';
+export type EditorView = 'slide' | 'overview' | 'master';
 
 /** How large the stage is drawn: to fit its area, or a fixed scale (1 = 100%). */
 export type Zoom = 'fit' | number;
@@ -39,6 +39,8 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  /** In Master View, the id of the master or layout being edited. */
+  masterTargetId: string | null;
   /**
    * Ids of the selected top-level objects on the current slide. Like the slide
    * id these can go stale; read them through `selectedObjects`.
@@ -55,6 +57,7 @@ let state: EditorState = {
   open: null,
   view: 'slide',
   selectedSlideId: null,
+  masterTargetId: null,
   selection: [],
   editingTextId: null,
   zoom: 'fit',
@@ -145,12 +148,26 @@ export const editor = {
     return imported;
   },
 
-  setView: (view: EditorView) =>
-    setState(
-      view === state.view
-        ? {}
-        : { view, editingTextId: view === 'slide' ? state.editingTextId : null },
-    ),
+  setView: (view: EditorView) => {
+    if (view === state.view) return;
+    // The selection belongs to the layer being shown, so it does not carry across views.
+    const changesLayer = view === 'master' || state.view === 'master';
+    setState({
+      view,
+      editingTextId: null,
+      ...(changesLayer ? { selection: [] } : {}),
+    });
+  },
+
+  /** Edit a master or one of its layouts; with no id, the one last edited or the first. */
+  openMaster: (targetId?: string) => {
+    const open = state.open;
+    if (!open) return;
+    const wanted = targetId ?? state.masterTargetId;
+    const first = open.project.masters[0]?.id ?? null;
+    const valid = wanted && findMasterTarget(open.project, wanted) ? wanted : first;
+    setState({ view: 'master', masterTargetId: valid, selection: [], editingTextId: null });
+  },
 
   selectSlide: (slideId: string) => {
     if (slideId !== state.selectedSlideId) {
@@ -230,6 +247,13 @@ export const editor = {
 
 export interface CurrentSlide {
   slide: Slide;
+  /**
+   * In Master View: layers drawn beneath the edited one (a layout sits on its
+   * master). Absent for real slides, which draw what their layout gives them.
+   */
+  underlay?: Layer[];
+  /** True when `slide` stands in for a master or layout being edited. */
+  isMaster?: boolean;
   scene: Scene;
   /** Position within its scene. */
   index: number;
@@ -237,6 +261,51 @@ export interface CurrentSlide {
   number: number;
   /** Slides in the whole project. */
   total: number;
+}
+
+export function findMasterTarget(
+  project: Project,
+  id: string,
+): { name: string; layer: Layer; underlay: Layer[] } | undefined {
+  for (const master of project.masters) {
+    if (master.id === id) return { name: master.name, layer: master.layer, underlay: [] };
+    const layout = master.layouts.find((each) => each.id === id);
+    if (layout) {
+      return {
+        name: `${master.name} › ${layout.name}`,
+        layer: layout.layer,
+        underlay: [master.layer],
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What the stage is editing: the current slide, or in Master View a stand-in
+ * "slide" whose base layer is the master's or layout's own layer. Commands find
+ * objects by id in any layer, so the stage edits it exactly like a slide.
+ */
+export function editedSlide(
+  project: Project,
+  view: EditorView,
+  selectedSlideId: string | null,
+  masterTargetId: string | null,
+): CurrentSlide | undefined {
+  if (view !== 'master') return currentSlide(project, selectedSlideId);
+  const target = masterTargetId ? findMasterTarget(project, masterTargetId) : undefined;
+  if (!target) return undefined;
+  const stand = { ...createSlide(target.name), id: masterTargetId!, baseLayer: target.layer };
+  const scene = project.scenes[0]!;
+  return {
+    slide: stand,
+    scene,
+    index: 0,
+    number: 1,
+    total: 1,
+    underlay: target.underlay,
+    isMaster: true,
+  };
 }
 
 /**

@@ -57,10 +57,10 @@ export function Overview({
   const context = useMemo(
     () =>
       createRenderContext(
-        { theme, stage, assets },
+        { theme, stage, assets, masters: open.project.masters },
         { assetUrl: (hash) => assetUrl(open.session, hash), idPrefix: 'thumb-' },
       ),
-    [theme, stage, assets, open.session],
+    [theme, stage, assets, open.project.masters, open.session],
   );
 
   const finishRename = (kind: 'slide' | 'scene', id: string, title: string | null) => {

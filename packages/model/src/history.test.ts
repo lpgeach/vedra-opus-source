@@ -8,7 +8,11 @@ import {
   createId,
   createScene,
   createSlide,
+  createShapeObject,
+  createSlideLayout,
+  createSlideMaster,
   createTextObject,
+  placeholdersMissingFrom,
   findObject,
   findSlide,
   normalState,
@@ -338,6 +342,81 @@ describe('project commands', () => {
     expect(() =>
       history.execute('project.updateTheme', { colors: { accent1: 'nope' as never } }),
     ).toThrow(CommandError);
+  });
+});
+
+describe('master and layout commands', () => {
+  function withMaster() {
+    const { history } = setup();
+    const master = createSlideMaster('Corporate');
+    history.execute('master.add', { master });
+    const slide = history.project.scenes[0]!.slides[0]!;
+    return { history, master, slide };
+  }
+
+  it('adds, renames and removes masters and layouts, each undoable', () => {
+    const { history, master } = withMaster();
+    expect(history.project.masters).toHaveLength(1);
+    history.execute('master.rename', { masterId: master.id, name: 'Brand' });
+    expect(history.project.masters[0]!.name).toBe('Brand');
+    const extra = createSlideLayout('Two Titles', ['title']);
+    history.execute('layout.add', { masterId: master.id, layout: extra });
+    expect(history.project.masters[0]!.layouts).toHaveLength(4);
+    history.execute('layout.rename', { layoutId: extra.id, name: 'Section' });
+    history.execute('layout.remove', { layoutId: extra.id });
+    expect(history.project.masters[0]!.layouts).toHaveLength(3);
+    history.undo();
+    expect(history.project.masters[0]!.layouts[3]!.name).toBe('Section');
+    expect(() => history.execute('master.rename', { masterId: 'nope', name: 'x' })).toThrow(
+      CommandError,
+    );
+    expect(() =>
+      history.execute('layout.add', { masterId: master.id, layout: master.layouts[0]! }),
+    ).toThrow(CommandError);
+  });
+
+  it('gives a slide a layout and the placeholders it lacks, once', () => {
+    const { history, master, slide } = withMaster();
+    const layout = master.layouts[0]!;
+    history.execute('slide.setLayout', {
+      slideId: slide.id,
+      layoutId: layout.id,
+      objects: placeholdersMissingFrom(layout, slide),
+    });
+    const after = history.project.scenes[0]!.slides[0]!;
+    expect(after.layoutId).toBe(layout.id);
+    expect(after.baseLayer.objects.map((o) => o.type === 'text' && o.props.placeholder)).toEqual([
+      'title',
+      'content',
+    ]);
+    // Re-applying adds nothing: the slide already has both.
+    expect(placeholdersMissingFrom(layout, after)).toEqual([]);
+    history.undo();
+    expect(history.project.scenes[0]!.slides[0]!.layoutId).toBeNull();
+    expect(() =>
+      history.execute('slide.setLayout', { slideId: slide.id, layoutId: 'layout_missing' }),
+    ).toThrow(CommandError);
+  });
+
+  it('blanks the slides of a removed layout or master', () => {
+    const { history, master, slide } = withMaster();
+    history.execute('slide.setLayout', { slideId: slide.id, layoutId: master.layouts[1]!.id });
+    history.execute('layout.remove', { layoutId: master.layouts[1]!.id });
+    expect(history.project.scenes[0]!.slides[0]!.layoutId).toBeNull();
+    history.undo();
+    expect(history.project.scenes[0]!.slides[0]!.layoutId).toBe(master.layouts[1]!.id);
+    history.execute('master.remove', { masterId: master.id });
+    expect(history.project.scenes[0]!.slides[0]!.layoutId).toBeNull();
+  });
+
+  it('edits objects in a master layer like any other', () => {
+    const { history, master } = withMaster();
+    const logo = createShapeObject({ kind: 'rect' });
+    history.execute('object.add', { layerId: master.layer.id, object: logo });
+    history.execute('object.update', { objectId: logo.id, changes: { frame: { x: 5 } } });
+    expect(history.project.masters[0]!.layer.objects[0]!.frame.x).toBe(5);
+    history.execute('object.remove', { objectIds: [logo.id] });
+    expect(history.project.masters[0]!.layer.objects).toHaveLength(0);
   });
 });
 
@@ -796,6 +875,9 @@ const stepArbitrary = fc.record({
     'objectUpdate',
     'objectReorder',
     'groupAdd',
+    'masterAdd',
+    'masterRemove',
+    'layoutSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -865,6 +947,24 @@ function runStep(history: History, step: Step): void {
         history.execute('object.rename', { objectId: object.id, name: `${step.text}?` });
         history.commitGesture();
       }
+      return;
+    }
+    case 'masterAdd':
+      return history.execute('master.add', { master: createSlideMaster(step.text || 'M') });
+    case 'masterRemove': {
+      const master = at(project.masters, a);
+      if (master) history.execute('master.remove', { masterId: master.id });
+      return;
+    }
+    case 'layoutSet': {
+      if (!slide) return;
+      const layouts = project.masters.flatMap((m) => m.layouts);
+      const layout = at(layouts, c);
+      history.execute('slide.setLayout', {
+        slideId: slide.id,
+        layoutId: layout?.id ?? null,
+        objects: layout ? placeholdersMissingFrom(layout, slide) : [],
+      });
       return;
     }
     case 'objectRemove':

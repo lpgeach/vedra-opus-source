@@ -5,6 +5,8 @@ import {
   createHistory,
   createImageObject,
   createShapeObject,
+  createSlide,
+  createSlideMaster,
   createTextObject,
   shapePreset,
 } from '@eloquent/model';
@@ -523,5 +525,60 @@ describe('theme edits reach the rendered output', () => {
 
     history.undo();
     expect(render(text)).toBe(before);
+  });
+});
+
+describe('masters and layouts', () => {
+  function setup() {
+    const base = project();
+    const history = createHistory(base);
+    const master = createSlideMaster('Brand');
+    const logo = createShapeObject({ kind: 'rect' }, { x: 1, y: 2, width: 30, height: 40 }, 'Logo');
+    master.layer.objects.push(logo);
+    history.execute('master.add', { master });
+    const [first] = history.project.scenes[0]!.slides;
+    const second = createSlide('Two');
+    history.execute('slide.add', { sceneId: history.project.scenes[0]!.id, slide: second });
+    const layout = master.layouts[0]!;
+    for (const id of [first!.id, second.id]) {
+      history.execute('slide.setLayout', { slideId: id, layoutId: layout.id });
+    }
+    const markup = (slideId: string) => {
+      const slide = history.project.scenes[0]!.slides.find((s) => s.id === slideId)!;
+      return toMarkup(
+        renderSlide(slide, createRenderContext(history.project, { assetUrl: () => '' })),
+      );
+    };
+    return { history, master, logo, ids: [first!.id, second.id] as const, markup };
+  }
+
+  it('draws the master and layout beneath each slide using them, without placeholder prompts', () => {
+    const { logo, ids, markup } = setup();
+    for (const id of ids) {
+      const html = markup(id);
+      expect(html).toContain(`data-object-id="${logo.id}"`);
+      expect(html).not.toContain('Click to edit the title');
+    }
+  });
+
+  it('draws the master first, so slide objects sit on top of it', () => {
+    const { history, logo, ids, markup } = setup();
+    const own = createShapeObject({ kind: 'rect' });
+    history.execute('object.add', {
+      layerId: history.project.scenes[0]!.slides[0]!.baseLayer.id,
+      object: own,
+    });
+    const html = markup(ids[0]);
+    expect(html.indexOf(logo.id)).toBeLessThan(html.indexOf(own.id));
+  });
+
+  it('editing the master changes every slide that uses it; a blank slide has none', () => {
+    const { history, master, logo, ids, markup } = setup();
+    history.execute('object.update', { objectId: logo.id, changes: { frame: { x: 77 } } });
+    for (const id of ids) expect(markup(id)).toContain('left:77px');
+    history.execute('slide.setLayout', { slideId: ids[1], layoutId: null });
+    expect(markup(ids[1])).not.toContain(logo.id);
+    expect(markup(ids[0])).toContain(logo.id);
+    expect(master.id).toBeTruthy();
   });
 });

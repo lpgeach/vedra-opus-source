@@ -14,7 +14,46 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     const { slideWidth, slideHeight, ...rest } = doc;
     return { ...rest, stage: { width: slideWidth, height: slideHeight } };
   },
+  // v2 added `placeholder` to text boxes; every existing one is an ordinary text box.
+  1: (doc) => {
+    const fixObjects = (objects: unknown): void => {
+      if (!Array.isArray(objects)) return;
+      for (const object of objects) {
+        if (!isRecord(object)) continue;
+        if (object['type'] === 'text' && isRecord(object['props'])) {
+          object['props']['placeholder'] ??= null;
+        }
+        fixObjects(object['children']);
+      }
+    };
+    const fixLayer = (layer: unknown): void => {
+      if (isRecord(layer)) fixObjects(layer['objects']);
+    };
+    const copy = structuredCloneJson(doc);
+    const scenes = Array.isArray(copy['scenes']) ? copy['scenes'] : [];
+    for (const scene of scenes) {
+      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+      for (const slide of scene['slides']) {
+        if (!isRecord(slide)) continue;
+        fixLayer(slide['baseLayer']);
+        if (Array.isArray(slide['layers'])) slide['layers'].forEach(fixLayer);
+      }
+    }
+    const masters = Array.isArray(copy['masters']) ? copy['masters'] : [];
+    for (const master of masters) {
+      if (!isRecord(master)) continue;
+      fixLayer(master['layer']);
+      if (Array.isArray(master['layouts'])) {
+        for (const layout of master['layouts']) if (isRecord(layout)) fixLayer(layout['layer']);
+      }
+    }
+    return copy;
+  },
 };
+
+function structuredCloneJson(doc: RawDocument): RawDocument {
+  return JSON.parse(JSON.stringify(doc)) as RawDocument;
+}
 
 function isRecord(value: unknown): value is RawDocument {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

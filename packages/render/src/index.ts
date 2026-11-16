@@ -18,6 +18,6 @@ export {
 } from './geometry';
 export { h, styleText, toDom, toMarkup } from './node';
 export type { RenderChild, RenderNode } from './node';
-export { renderLayer, renderObject, renderSlide } from './objects';
+export { renderInheritedLayers, renderLayer, renderObject, renderSlide } from './objects';
 export { TEXT_CLASS, renderRichText } from './text';
 export { applyTextAutofit, measureGrowHeight } from './autofit';

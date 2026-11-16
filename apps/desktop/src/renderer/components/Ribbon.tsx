@@ -1,4 +1,9 @@
-import { shapePreset, shapePresetLabel, shapePresetNames } from '@eloquent/model';
+import {
+  placeholdersMissingFrom,
+  shapePreset,
+  shapePresetLabel,
+  shapePresetNames,
+} from '@eloquent/model';
 import type { ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -11,7 +16,7 @@ import {
   pickFormat,
   useFormatPainter,
 } from '../format-painter';
-import { editor, getEditorState, useEditor } from '../project-store';
+import { currentSlide, editor, getEditorState, useEditor } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
 import { getActiveTextEditor, subscribeActiveTextEditor } from '../stage/text-editor-state';
@@ -345,6 +350,43 @@ function TextFormatGroup() {
   );
 }
 
+/** Picks the layout the current slide uses, adding the placeholders it lacks. */
+function LayoutGroup() {
+  const { open, view, selectedSlideId } = useEditor();
+  if (!open || view !== 'slide') return null;
+  const current = currentSlide(open.project, selectedSlideId);
+  if (!current) return null;
+  const layouts = open.project.masters.flatMap((master) =>
+    master.layouts.map((layout) => ({ layout, label: `${master.name} › ${layout.name}` })),
+  );
+  return (
+    <Group label="Layout">
+      <select
+        className="ribbon-select"
+        aria-label="Slide layout"
+        disabled={layouts.length === 0}
+        title={layouts.length === 0 ? 'Add a master in Master View first' : undefined}
+        value={current.slide.layoutId ?? ''}
+        onChange={(event) => {
+          const chosen = layouts.find((each) => each.layout.id === event.target.value);
+          open.history.execute('slide.setLayout', {
+            slideId: current.slide.id,
+            layoutId: chosen?.layout.id ?? null,
+            objects: chosen ? placeholdersMissingFrom(chosen.layout, current.slide) : [],
+          });
+        }}
+      >
+        <option value="">No layout</option>
+        {layouts.map(({ layout, label }) => (
+          <option key={layout.id} value={layout.id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </Group>
+  );
+}
+
 function HomeTab() {
   const painter = useFormatPainter();
   const { selection } = useEditor();
@@ -394,6 +436,7 @@ function HomeTab() {
           pressed={painter.armed}
         />
       </Group>
+      <LayoutGroup />
       <Group label="Arrange">
         <Command icon="group" label="Group" onClick={stage.group} />
         <Command icon="ungroup" label="Ungroup" onClick={stage.ungroup} />

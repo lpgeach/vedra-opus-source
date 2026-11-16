@@ -1,6 +1,11 @@
 import { forEachObject } from '@eloquent/model';
 import type { Frame, RichText, SceneObject } from '@eloquent/model';
-import { applyTextAutofit, createRenderContext } from '@eloquent/render';
+import {
+  applyTextAutofit,
+  createRenderContext,
+  renderInheritedLayers,
+  renderLayer,
+} from '@eloquent/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
@@ -42,7 +47,7 @@ import {
   boundsOf,
 } from './geometry';
 import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
-import { ObjectView } from './RenderTree';
+import { ObjectView, toReact } from './RenderTree';
 import { Selection } from './Selection';
 import { leavesOf, selectionFrame, transformObjects } from './transform';
 
@@ -194,11 +199,27 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const context = useMemo(
     () =>
       createRenderContext(
-        { theme: project.theme, stage: project.stage, assets: project.assets },
+        {
+          theme: project.theme,
+          stage: project.stage,
+          assets: project.assets,
+          masters: project.masters,
+        },
         { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'stage-' },
       ),
-    [project.theme, project.stage, project.assets, session],
+    [project.theme, project.stage, project.assets, project.masters, session],
   );
+
+  // What the slide inherits (or, in Master View, what the layout sits on):
+  // drawn beneath the objects and never selectable.
+  const underlayFirst = current?.underlay?.[0];
+  const underlay = useMemo(() => {
+    if (!current) return [];
+    if (current.underlay) return current.underlay.map((layer) => renderLayer(layer, context));
+    return renderInheritedLayers(current.slide, context);
+    // `current` is rebuilt on every render; these are what actually change what is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [context, current?.slide.layoutId, current?.isMaster, underlayFirst]);
 
   const objects = useMemo(
     () => current?.slide.baseLayer.objects ?? [],
@@ -855,6 +876,11 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                   background: project.theme.colors.background,
                 }}
               >
+                {underlay.length > 0 && (
+                  <div className="stage-underlay" data-testid="stage-underlay" aria-hidden="true">
+                    {underlay.map((node, index) => toReact(node, index))}
+                  </div>
+                )}
                 {objects.map(
                   (object) =>
                     !object.hiddenInEditor && (

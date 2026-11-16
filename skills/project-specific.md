@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). **Unmerged work**: `wp/p2.6-overview` holds P2.6: Overview with thumbnails, slide/scene add, rename, duplicate, delete, drag between scenes, starting scene (first scene). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.6 merged as PR #9. **Unmerged work**: `wp/p2.7-masters` holds P2.7 (format version 2, masters, layouts, placeholders, Master View). Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -174,6 +174,12 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: A card holds its own action buttons (Rename, Duplicate, Delete) and a draggable list item, and buttons cannot nest. Cards are `div role="button"`.
 **Solution**: Select cards in tests with `.overview-card`, not by counting `getByRole('button')`. `window.prompt` does not work in Electron, so renames are inline inputs.
 
+### 42. Format version is 2 (text placeholders)
+**How**: `FORMAT_VERSION` is 2: text boxes carry `props.placeholder` (`'title' | 'content' | null`). Migration 1→2 fills null; `fixtures/legacy/v1-two-slides` is the frozen v1 shape. Hand-written text objects in tests need `placeholder: null` (use `createTextObject`).
+
+### 43. Master View edits a stand-in slide
+**How**: `editedSlide()` in `project-store.ts` returns, in Master View, a stand-in slide whose `baseLayer` is the master's or layout's own layer (`isMaster`, `underlay`). The Stage and `stage/actions.ts` use it, so all object commands work unchanged because `findObject` searches master layers. Use `editedSlide`, not `currentSlide`, anywhere that acts on "the layer being edited". The Layout picker lives in the Home tab, so an e2e test must open that tab before `selectOption` or it waits forever (a Playwright action with no timeout shows only "Test timeout").
+
 ## Ways of Working
 
 ### Git
@@ -212,6 +218,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Masters and layouts (P2.7)
+- Format version 2, master/layout commands, Master View, Layout picker, placeholders, master and layout layers drawn beneath slides in `@eloquent/render`.
 
 ### 2026-11-16 - Overview (P2.6)
 - Rendered slide thumbnails (Overview and slide list), slide and scene management, drag between scenes, starting scene. `cloneSlide`/`cloneScene` in the model.

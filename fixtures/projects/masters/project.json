@@ -1,0 +1,469 @@
+{
+  "formatVersion": 2,
+  "id": "project_masters",
+  "title": "Masters",
+  "stage": {
+    "width": 1280,
+    "height": 720
+  },
+  "theme": {
+    "colors": {
+      "background": "#ffffff",
+      "text": "#1c2024",
+      "accent1": "#2f6fed",
+      "accent2": "#12a594",
+      "accent3": "#f5a524",
+      "accent4": "#e5484d",
+      "accent5": "#8e4ec6",
+      "accent6": "#60656c"
+    },
+    "fonts": {
+      "heading": "Inter",
+      "body": "Inter"
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_d31e4uj3pe1vhrk8",
+      "title": "Untitled Scene",
+      "slides": [
+        {
+          "id": "slide_p47qgnr2lppoji2t",
+          "title": "Untitled Slide",
+          "layoutId": "layout_gugf41m01tlxnp4w",
+          "baseLayer": {
+            "id": "layer_v5to5bp6de95yqz8",
+            "name": "Base Layer",
+            "objects": [
+              {
+                "id": "obj_rhkpemfybauob8q6",
+                "name": "Title Placeholder",
+                "frame": {
+                  "x": 80,
+                  "y": 48,
+                  "width": 1120,
+                  "height": 96,
+                  "rotation": 0
+                },
+                "timing": {
+                  "start": 0,
+                  "duration": "untilEnd"
+                },
+                "locked": false,
+                "hiddenInEditor": false,
+                "initialState": "normal",
+                "states": [
+                  {
+                    "id": "normal",
+                    "name": "Normal",
+                    "overrides": {}
+                  }
+                ],
+                "a11y": {
+                  "altText": "",
+                  "visibleToAssistiveTech": true
+                },
+                "buttonSet": null,
+                "type": "text",
+                "props": {
+                  "text": {
+                    "type": "doc",
+                    "content": []
+                  },
+                  "autofit": "none",
+                  "padding": 8,
+                  "placeholder": "title"
+                }
+              },
+              {
+                "id": "obj_svgg8pe1mzymcg1t",
+                "name": "Content Placeholder",
+                "frame": {
+                  "x": 80,
+                  "y": 176,
+                  "width": 1120,
+                  "height": 472,
+                  "rotation": 0
+                },
+                "timing": {
+                  "start": 0,
+                  "duration": "untilEnd"
+                },
+                "locked": false,
+                "hiddenInEditor": false,
+                "initialState": "normal",
+                "states": [
+                  {
+                    "id": "normal",
+                    "name": "Normal",
+                    "overrides": {}
+                  }
+                ],
+                "a11y": {
+                  "altText": "",
+                  "visibleToAssistiveTech": true
+                },
+                "buttonSet": null,
+                "type": "text",
+                "props": {
+                  "text": {
+                    "type": "doc",
+                    "content": []
+                  },
+                  "autofit": "none",
+                  "padding": 8,
+                  "placeholder": "content"
+                }
+              }
+            ],
+            "timeline": {
+              "duration": 5,
+              "cuePoints": []
+            },
+            "properties": {
+              "hideOtherLayers": true,
+              "hideBaseObjects": false,
+              "pauseBaseTimeline": false,
+              "blockBaseClicks": false,
+              "allowSeek": true,
+              "onRevisit": "auto"
+            }
+          },
+          "layers": [],
+          "notes": {
+            "type": "doc",
+            "content": []
+          },
+          "properties": {
+            "advance": "user",
+            "onRevisit": "auto"
+          },
+          "triggers": []
+        },
+        {
+          "id": "slide_0k63zoobtn5ldnib",
+          "title": "Blank One",
+          "layoutId": null,
+          "baseLayer": {
+            "id": "layer_97r865iarvoleonq",
+            "name": "Base Layer",
+            "objects": [],
+            "timeline": {
+              "duration": 5,
+              "cuePoints": []
+            },
+            "properties": {
+              "hideOtherLayers": true,
+              "hideBaseObjects": false,
+              "pauseBaseTimeline": false,
+              "blockBaseClicks": false,
+              "allowSeek": true,
+              "onRevisit": "auto"
+            }
+          },
+          "layers": [],
+          "notes": {
+            "type": "doc",
+            "content": []
+          },
+          "properties": {
+            "advance": "user",
+            "onRevisit": "auto"
+          },
+          "triggers": []
+        }
+      ]
+    }
+  ],
+  "masters": [
+    {
+      "id": "master_7hd2w9efp9zl7tbj",
+      "name": "Corporate",
+      "layer": {
+        "id": "layer_6n7ceksc3ru9nnep",
+        "name": "Corporate Layer",
+        "objects": [
+          {
+            "id": "obj_nw8animvuux9zahr",
+            "name": "Footer Bar",
+            "frame": {
+              "x": 0,
+              "y": 680,
+              "width": 1280,
+              "height": 40,
+              "rotation": 0
+            },
+            "timing": {
+              "start": 0,
+              "duration": "untilEnd"
+            },
+            "locked": false,
+            "hiddenInEditor": false,
+            "initialState": "normal",
+            "states": [
+              {
+                "id": "normal",
+                "name": "Normal",
+                "overrides": {}
+              }
+            ],
+            "a11y": {
+              "altText": "",
+              "visibleToAssistiveTech": true
+            },
+            "buttonSet": null,
+            "type": "shape",
+            "props": {
+              "geometry": {
+                "kind": "rect"
+              },
+              "appearance": {
+                "fill": {
+                  "kind": "solid",
+                  "color": {
+                    "theme": "accent1"
+                  }
+                },
+                "stroke": null,
+                "shadow": null,
+                "opacity": 1
+              },
+              "text": null
+            }
+          }
+        ],
+        "timeline": {
+          "duration": 5,
+          "cuePoints": []
+        },
+        "properties": {
+          "hideOtherLayers": true,
+          "hideBaseObjects": false,
+          "pauseBaseTimeline": false,
+          "blockBaseClicks": false,
+          "allowSeek": true,
+          "onRevisit": "auto"
+        }
+      },
+      "layouts": [
+        {
+          "id": "layout_gugf41m01tlxnp4w",
+          "name": "Title and Content",
+          "layer": {
+            "id": "layer_2c4wxiv1q4160qrv",
+            "name": "Title and Content",
+            "objects": [
+              {
+                "id": "obj_i64nezcn57vy0ngu",
+                "name": "Title Placeholder",
+                "frame": {
+                  "x": 80,
+                  "y": 48,
+                  "width": 1120,
+                  "height": 96,
+                  "rotation": 0
+                },
+                "timing": {
+                  "start": 0,
+                  "duration": "untilEnd"
+                },
+                "locked": false,
+                "hiddenInEditor": false,
+                "initialState": "normal",
+                "states": [
+                  {
+                    "id": "normal",
+                    "name": "Normal",
+                    "overrides": {}
+                  }
+                ],
+                "a11y": {
+                  "altText": "",
+                  "visibleToAssistiveTech": true
+                },
+                "buttonSet": null,
+                "type": "text",
+                "props": {
+                  "text": {
+                    "type": "doc",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Click to edit the title"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "autofit": "none",
+                  "padding": 8,
+                  "placeholder": "title"
+                }
+              },
+              {
+                "id": "obj_zh06bhsw8q9anql4",
+                "name": "Content Placeholder",
+                "frame": {
+                  "x": 80,
+                  "y": 176,
+                  "width": 1120,
+                  "height": 472,
+                  "rotation": 0
+                },
+                "timing": {
+                  "start": 0,
+                  "duration": "untilEnd"
+                },
+                "locked": false,
+                "hiddenInEditor": false,
+                "initialState": "normal",
+                "states": [
+                  {
+                    "id": "normal",
+                    "name": "Normal",
+                    "overrides": {}
+                  }
+                ],
+                "a11y": {
+                  "altText": "",
+                  "visibleToAssistiveTech": true
+                },
+                "buttonSet": null,
+                "type": "text",
+                "props": {
+                  "text": {
+                    "type": "doc",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Click to add text"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "autofit": "none",
+                  "padding": 8,
+                  "placeholder": "content"
+                }
+              }
+            ],
+            "timeline": {
+              "duration": 5,
+              "cuePoints": []
+            },
+            "properties": {
+              "hideOtherLayers": true,
+              "hideBaseObjects": false,
+              "pauseBaseTimeline": false,
+              "blockBaseClicks": false,
+              "allowSeek": true,
+              "onRevisit": "auto"
+            }
+          }
+        },
+        {
+          "id": "layout_7mjxq7j7oot2g2ik",
+          "name": "Title Only",
+          "layer": {
+            "id": "layer_f9icnpifg0ir1v2n",
+            "name": "Title Only",
+            "objects": [
+              {
+                "id": "obj_baxreyzlpislozhc",
+                "name": "Title Placeholder",
+                "frame": {
+                  "x": 80,
+                  "y": 48,
+                  "width": 1120,
+                  "height": 96,
+                  "rotation": 0
+                },
+                "timing": {
+                  "start": 0,
+                  "duration": "untilEnd"
+                },
+                "locked": false,
+                "hiddenInEditor": false,
+                "initialState": "normal",
+                "states": [
+                  {
+                    "id": "normal",
+                    "name": "Normal",
+                    "overrides": {}
+                  }
+                ],
+                "a11y": {
+                  "altText": "",
+                  "visibleToAssistiveTech": true
+                },
+                "buttonSet": null,
+                "type": "text",
+                "props": {
+                  "text": {
+                    "type": "doc",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Click to edit the title"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "autofit": "none",
+                  "padding": 8,
+                  "placeholder": "title"
+                }
+              }
+            ],
+            "timeline": {
+              "duration": 5,
+              "cuePoints": []
+            },
+            "properties": {
+              "hideOtherLayers": true,
+              "hideBaseObjects": false,
+              "pauseBaseTimeline": false,
+              "blockBaseClicks": false,
+              "allowSeek": true,
+              "onRevisit": "auto"
+            }
+          }
+        },
+        {
+          "id": "layout_wd1x9ihcxknmkjtx",
+          "name": "Blank",
+          "layer": {
+            "id": "layer_nt7z04jtst3o27dh",
+            "name": "Blank",
+            "objects": [],
+            "timeline": {
+              "duration": 5,
+              "cuePoints": []
+            },
+            "properties": {
+              "hideOtherLayers": true,
+              "hideBaseObjects": false,
+              "pauseBaseTimeline": false,
+              "blockBaseClicks": false,
+              "allowSeek": true,
+              "onRevisit": "auto"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variables": [],
+  "assets": {}
+}

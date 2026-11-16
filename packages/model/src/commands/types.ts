@@ -8,6 +8,8 @@ import type {
   Scene,
   SceneObject,
   Slide,
+  SlideLayout,
+  SlideMaster,
   Timing,
 } from '../schema';
 
@@ -80,6 +82,20 @@ export interface CommandMap {
   'slide.rename': { slideId: string; title: string };
   /** Moves within a scene or to another scene. */
   'slide.move': { slideId: string; sceneId: string; index: number };
+
+  'master.add': { master: SlideMaster; index?: number };
+  /** Slides that used any of its layouts become blank. */
+  'master.remove': { masterId: string };
+  'master.rename': { masterId: string; name: string };
+  'layout.add': { masterId: string; layout: SlideLayout; index?: number };
+  /** Slides using the layout become blank. */
+  'layout.remove': { layoutId: string };
+  'layout.rename': { layoutId: string; name: string };
+  /**
+   * Gives a slide a layout (or none). `objects` are new placeholder copies to
+   * add to the slide's base layer, built by the caller with fresh ids.
+   */
+  'slide.setLayout': { slideId: string; layoutId: string | null; objects?: SceneObject[] };
 
   'object.add': { layerId: string; object: SceneObject; index?: number };
   /** Also removes triggers on the slide that refer to the removed objects. */

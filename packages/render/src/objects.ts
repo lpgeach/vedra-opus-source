@@ -334,10 +334,32 @@ export function renderLayer(layer: Layer, context: RenderContext): RenderNode {
 }
 
 /**
+ * What a slide inherits, back to front: its master's layer, then its layout's
+ * layer. A layout's placeholders only prompt in Master View; the slide has its
+ * own copies, so they are left out here. Empty when the slide has no layout.
+ */
+export function renderInheritedLayers(slide: Slide, context: RenderContext): RenderNode[] {
+  if (slide.layoutId === null) return [];
+  for (const master of context.masters) {
+    const layout = master.layouts.find((each) => each.id === slide.layoutId);
+    if (!layout) continue;
+    const content = {
+      ...layout.layer,
+      objects: layout.layer.objects.filter(
+        (object) => !(object.type === 'text' && object.props.placeholder !== null),
+      ),
+    };
+    return [renderLayer(master.layer, context), renderLayer(content, context)];
+  }
+  return [];
+}
+
+/**
  * A slide as it first appears: the stage at its natural size, the theme
- * background and the base layer. Overlay layers are shown by triggers at run
- * time and master layers arrive with P2.7, so neither is drawn here. Scale it
- * with a CSS transform on a parent; everything inside is in stage units.
+ * background, the master and layout layers beneath, then the base layer.
+ * Overlay layers are shown by triggers at run time, so they are not drawn
+ * here. Scale it with a CSS transform on a parent; everything inside is in
+ * stage units.
  */
 export function renderSlide(slide: Slide, context: RenderContext): RenderNode {
   return h(
@@ -352,6 +374,6 @@ export function renderSlide(slide: Slide, context: RenderContext): RenderNode {
         background: context.theme.colors.background,
       },
     },
-    [renderLayer(slide.baseLayer, context)],
+    [...renderInheritedLayers(slide, context), renderLayer(slide.baseLayer, context)],
   );
 }
