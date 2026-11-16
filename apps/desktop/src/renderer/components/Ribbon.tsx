@@ -18,7 +18,7 @@ import {
 } from '../format-painter';
 import { currentSlide, editedSlide, editor, getEditorState, useEditor } from '../project-store';
 import type { RibbonTab } from '../project-store';
-import { forgetWholeText, wholeTextEditor } from '../stage/whole-text';
+import { forgetWholeText, wholeRange, wholeTextEditor } from '../stage/whole-text';
 import type { Editor as TextEditorInstance } from '@tiptap/core';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
@@ -163,7 +163,7 @@ function useTextTarget() {
     const open = getEditorState().open;
     if (!obj || !doc || !open) return;
     const whole = wholeTextEditor(doc);
-    run(whole.chain().selectAll()).run();
+    run(whole.chain().setTextSelection(wholeRange(whole))).run();
     open.history.execute('object.update', {
       objectId: obj.id,
       changes: { props: { text: whole.getJSON() } },
@@ -258,6 +258,74 @@ function RibbonField({
 
 const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 96];
 const DEFAULT_FONT_SIZE = 18;
+const LINE_HEIGHTS = ['1', '1.15', '1.3', '1.5', '2'];
+/** What "add space before/after paragraph" adds, in stage units. */
+const PARAGRAPH_SPACE = 12;
+
+/** A small ribbon button that is just a picture; its name is the tooltip and the accessible name. */
+function IconButton({
+  label,
+  icon,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  icon?: IconName;
+  pressed?: boolean;
+  onClick: () => void;
+  /** Used instead of `icon` for letter-shaped buttons such as B, I and U. */
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      className="ribbon-button small icon-only"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
+      {icon ? <Icon name={icon} /> : children}
+    </button>
+  );
+}
+
+/** An icon button that opens a small panel beneath it (a menu, or a field). */
+function IconPopover({
+  label,
+  icon,
+  pressed,
+  children,
+}: {
+  label: string;
+  icon: IconName;
+  pressed?: boolean;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  useDismiss(container, open, () => setOpen(false));
+  return (
+    <div className="gallery" ref={container}>
+      <button
+        className="ribbon-button small icon-only"
+        aria-label={label}
+        title={label}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-pressed={pressed}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={icon} />
+      </button>
+      {open && (
+        <div className="menu-panel" role="menu" aria-label={label}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** The contextual Text Format tab: shown while an object with text is selected or edited. */
 function TextTab() {
@@ -267,11 +335,12 @@ function TextTab() {
   const para = ed.getAttributes('paragraph');
   const fontFamily = (textStyle['fontFamily'] as string) || '';
   const fontSize = String(textStyle['fontSize'] ?? '').replace(/px$/, '');
-  const color = (textStyle['color'] as string) || '#000000';
+  const rawColor = (textStyle['color'] as string) || '';
+  const color = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '#000000';
   const align = (para['textAlign'] as string) || 'left';
   const lineHeight = String(para['lineHeight'] ?? '');
-  const spaceBefore = String(para['spaceBefore'] ?? '');
-  const spaceAfter = String(para['spaceAfter'] ?? '');
+  const spaceBefore = Number(para['spaceBefore'] ?? 0);
+  const spaceAfter = Number(para['spaceAfter'] ?? 0);
   const href = (ed.getAttributes('link')['href'] as string) || '';
 
   const setSize = (size: number | null, focus: boolean) =>
@@ -284,191 +353,222 @@ function TextTab() {
     );
   const stepSize = (by: number) =>
     setSize(Math.min(400, Math.max(6, (Number(fontSize) || DEFAULT_FONT_SIZE) + by)), true);
-  const toggle = (label: string, name: string, run: (chain: Chain) => Chain, face: ReactNode) => (
+  const paragraph = (attrs: Record<string, unknown>) =>
+    apply((chain) => chain.updateAttributes('paragraph', attrs));
+  const menuItem = (label: string, checked: boolean, run: () => void, close: () => void) => (
     <button
-      className="ribbon-button small"
-      aria-label={label}
-      title={label}
-      aria-pressed={ed.isActive(name)}
-      onClick={() => apply(run)}
+      key={label}
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      className="menu-item"
+      onClick={() => {
+        close();
+        run();
+      }}
     >
-      {face}
+      <span className="menu-check">{checked ? '✓' : ''}</span>
+      {label}
     </button>
   );
 
   return (
     <>
       <Group label={editing ? 'Font (selected text)' : 'Font (whole box)'}>
-        <div className="format-row">
-          <select
-            className="ribbon-select"
-            aria-label="Font"
-            value={fontFamily}
-            onChange={(e) => {
-              const v = e.target.value;
-              apply((chain) => (v ? chain.setFontFamily(v) : chain.unsetFontFamily()));
-            }}
-          >
-            <option value="">Default font</option>
-            <option value="body">Theme Body</option>
-            <option value="heading">Theme Heading</option>
-            <option value="Inter">Inter</option>
-            <option value="Arial">Arial</option>
-            <option value="Georgia">Georgia</option>
-            <option value="Times New Roman">Times New Roman</option>
-          </select>
-          <RibbonField
-            label="Font size"
-            value={fontSize}
-            placeholder={String(DEFAULT_FONT_SIZE)}
-            min={6}
-            max={400}
-            list="ribbon-font-sizes"
-            onCommit={(v) => setSize(v === null ? null : Number(v), false)}
-            onDone={refocus}
-          />
-          <datalist id="ribbon-font-sizes">
-            {FONT_SIZES.map((size) => (
-              <option key={size} value={size} />
-            ))}
-          </datalist>
-          <button
-            className="ribbon-button small"
-            aria-label="Smaller text"
-            title="Smaller text"
-            onClick={() => stepSize(-2)}
-          >
-            A−
-          </button>
-          <button
-            className="ribbon-button small"
-            aria-label="Larger text"
-            title="Larger text"
-            onClick={() => stepSize(2)}
-          >
-            A+
-          </button>
-        </div>
-        <div className="format-row">
-          {toggle('Bold', 'bold', (c) => c.toggleBold(), <b>B</b>)}
-          {toggle('Italic', 'italic', (c) => c.toggleItalic(), <i>I</i>)}
-          {toggle('Underline', 'underline', (c) => c.toggleUnderline(), <u>U</u>)}
-          <input
-            className="ribbon-input"
-            type="color"
-            aria-label="Text colour"
-            value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'}
-            onChange={(e) => apply((chain) => chain.setColor(e.target.value), false)}
-          />
+        <div className="format-rows">
+          <div className="format-row">
+            <select
+              className="ribbon-select"
+              aria-label="Font"
+              title="Font"
+              value={fontFamily}
+              onChange={(e) => {
+                const v = e.target.value;
+                apply((chain) => (v ? chain.setFontFamily(v) : chain.unsetFontFamily()));
+              }}
+            >
+              <option value="">Default font</option>
+              <option value="body">Theme Body</option>
+              <option value="heading">Theme Heading</option>
+              <option value="Inter">Inter</option>
+              <option value="Arial">Arial</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Times New Roman">Times New Roman</option>
+            </select>
+            <RibbonField
+              label="Font size"
+              value={fontSize}
+              placeholder={String(DEFAULT_FONT_SIZE)}
+              min={6}
+              max={400}
+              list="ribbon-font-sizes"
+              onCommit={(v) => setSize(v === null ? null : Number(v), false)}
+              onDone={refocus}
+            />
+            <datalist id="ribbon-font-sizes">
+              {FONT_SIZES.map((size) => (
+                <option key={size} value={size} />
+              ))}
+            </datalist>
+            <IconButton label="Larger text" icon="textGrow" onClick={() => stepSize(2)} />
+            <IconButton label="Smaller text" icon="textShrink" onClick={() => stepSize(-2)} />
+          </div>
+          <div className="format-row">
+            <IconButton
+              label="Bold"
+              pressed={ed.isActive('bold')}
+              onClick={() => apply((c) => c.toggleBold())}
+            >
+              <b>B</b>
+            </IconButton>
+            <IconButton
+              label="Italic"
+              pressed={ed.isActive('italic')}
+              onClick={() => apply((c) => c.toggleItalic())}
+            >
+              <i className="serif">I</i>
+            </IconButton>
+            <IconButton
+              label="Underline"
+              pressed={ed.isActive('underline')}
+              onClick={() => apply((c) => c.toggleUnderline())}
+            >
+              <u>U</u>
+            </IconButton>
+            <label className="ribbon-button small icon-only color-button" title="Text colour">
+              <span aria-hidden="true">A</span>
+              <span className="color-bar" style={{ background: color }} aria-hidden="true" />
+              <input
+                type="color"
+                aria-label="Text colour"
+                value={color}
+                onChange={(e) => apply((chain) => chain.setColor(e.target.value), false)}
+              />
+            </label>
+          </div>
         </div>
       </Group>
       <Group label="Paragraph">
-        <div className="format-row">
-          <select
-            className="ribbon-select"
-            aria-label="Align"
-            value={align}
-            onChange={(e) => apply((chain) => chain.setTextAlign(e.target.value))}
-          >
-            <option value="left">Left</option>
-            <option value="center">Centre</option>
-            <option value="right">Right</option>
-            <option value="justify">Justify</option>
-          </select>
-          {toggle('Bulleted list', 'bulletList', (c) => c.toggleBulletList(), '•')}
-          {toggle('Numbered list', 'orderedList', (c) => c.toggleOrderedList(), '1.')}
+        <div className="format-rows">
+          <div className="format-row" role="radiogroup" aria-label="Alignment">
+            {(
+              [
+                ['left', 'Align left', 'alignLeft'],
+                ['center', 'Align centre', 'alignCenter'],
+                ['right', 'Align right', 'alignRight'],
+                ['justify', 'Justify', 'alignJustify'],
+              ] as const
+            ).map(([value, label, icon]) => (
+              <IconButton
+                key={value}
+                label={label}
+                icon={icon}
+                pressed={align === value}
+                onClick={() => apply((chain) => chain.setTextAlign(value))}
+              />
+            ))}
+          </div>
+          <div className="format-row">
+            <IconButton
+              label="Bulleted list"
+              icon="listBullet"
+              pressed={ed.isActive('bulletList')}
+              onClick={() => apply((c) => c.toggleBulletList())}
+            />
+            <IconButton
+              label="Numbered list"
+              icon="listNumber"
+              pressed={ed.isActive('orderedList')}
+              onClick={() => apply((c) => c.toggleOrderedList())}
+            />
+            <IconPopover label="Line and paragraph spacing" icon="lineSpacing">
+              {(close) => (
+                <>
+                  {LINE_HEIGHTS.map((value) =>
+                    menuItem(
+                      `Line spacing ${value}`,
+                      (lineHeight || '1.3') === value,
+                      () => paragraph({ lineHeight: value === '1.3' ? null : value }),
+                      close,
+                    ),
+                  )}
+                  <div className="menu-separator" />
+                  {menuItem(
+                    'Space before paragraph',
+                    spaceBefore > 0,
+                    () => paragraph({ spaceBefore: spaceBefore > 0 ? null : PARAGRAPH_SPACE }),
+                    close,
+                  )}
+                  {menuItem(
+                    'Space after paragraph',
+                    spaceAfter > 0,
+                    () => paragraph({ spaceAfter: spaceAfter > 0 ? null : PARAGRAPH_SPACE }),
+                    close,
+                  )}
+                </>
+              )}
+            </IconPopover>
+            <IconPopover label="Link" icon="link" pressed={href !== ''}>
+              {(close) => (
+                <div className="link-popover">
+                  <RibbonField
+                    label="Link address"
+                    type="text"
+                    value={href}
+                    placeholder="https://… then Enter"
+                    onCommit={(v) =>
+                      apply(
+                        (c) =>
+                          v === null
+                            ? c.extendMarkRange('link').unsetLink()
+                            : c.extendMarkRange('link').setLink({ href: v }),
+                        false,
+                      )
+                    }
+                    onDone={() => {
+                      close();
+                      refocus();
+                    }}
+                  />
+                  <button
+                    className="menu-item"
+                    disabled={href === ''}
+                    onClick={() => {
+                      close();
+                      apply((c) => c.extendMarkRange('link').unsetLink());
+                    }}
+                  >
+                    Remove link
+                  </button>
+                </div>
+              )}
+            </IconPopover>
+          </div>
         </div>
-        <div className="format-row">
-          <label className="ribbon-field">
-            Line
-            <RibbonField
-              label="Line height"
-              value={lineHeight}
-              placeholder="1.3"
-              min={0.5}
-              max={4}
-              onCommit={(v) =>
-                apply((c) => c.updateAttributes('paragraph', { lineHeight: v }), false)
-              }
-              onDone={refocus}
-            />
-          </label>
-          <label className="ribbon-field">
-            Before
-            <RibbonField
-              label="Space before"
-              value={spaceBefore}
-              placeholder="0"
-              min={0}
-              max={200}
-              onCommit={(v) =>
-                apply(
-                  (c) =>
-                    c.updateAttributes('paragraph', { spaceBefore: v === null ? null : Number(v) }),
-                  false,
-                )
-              }
-              onDone={refocus}
-            />
-          </label>
-          <label className="ribbon-field">
-            After
-            <RibbonField
-              label="Space after"
-              value={spaceAfter}
-              placeholder="0"
-              min={0}
-              max={200}
-              onCommit={(v) =>
-                apply(
-                  (c) =>
-                    c.updateAttributes('paragraph', { spaceAfter: v === null ? null : Number(v) }),
-                  false,
-                )
-              }
-              onDone={refocus}
-            />
-          </label>
-        </div>
-      </Group>
-      <Group label="Link">
-        <RibbonField
-          label="Link address"
-          type="text"
-          value={href}
-          placeholder="https://… then Enter"
-          onCommit={(v) =>
-            apply(
-              (c) =>
-                v === null
-                  ? c.extendMarkRange('link').unsetLink()
-                  : c.extendMarkRange('link').setLink({ href: v }),
-              false,
-            )
-          }
-          onDone={refocus}
-        />
       </Group>
       {obj.type === 'text' && (
-        <Group label="Text Box">
-          <label className="ribbon-field">
-            Autofit
-            <select
-              className="ribbon-select"
-              aria-label="Autofit"
-              value={obj.props.autofit}
-              onChange={(e) =>
-                getEditorState().open?.history.execute('object.update', {
-                  objectId: obj.id,
-                  changes: { props: { autofit: e.target.value } },
-                })
-              }
-            >
-              <option value="none">Fixed</option>
-              <option value="shrinkText">Shrink text</option>
-              <option value="growShape">Grow shape</option>
-            </select>
-          </label>
+        <Group label="Fit">
+          <div className="format-row" role="radiogroup" aria-label="Autofit">
+            {(
+              [
+                ['none', 'Fixed size', 'fitFixed'],
+                ['shrinkText', 'Shrink text to fit', 'fitShrink'],
+                ['growShape', 'Grow box to fit', 'fitGrow'],
+              ] as const
+            ).map(([value, label, icon]) => (
+              <IconButton
+                key={value}
+                label={label}
+                icon={icon}
+                pressed={obj.props.autofit === value}
+                onClick={() =>
+                  getEditorState().open?.history.execute('object.update', {
+                    objectId: obj.id,
+                    changes: { props: { autofit: value } },
+                  })
+                }
+              />
+            ))}
+          </div>
         </Group>
       )}
     </>
