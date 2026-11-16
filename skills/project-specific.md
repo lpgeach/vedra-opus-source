@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player) and P3.5 (web publish) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). P3.1 and P3.2 merged (PRs #11, #12). **Unmerged work**: `wp/p3.5-web-publish` holds P3.5. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. Phase 3 lacks only P3.3 (timeline panel). `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). **Unmerged work**: `wp/p3.4-preview`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -202,6 +202,12 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 50. Commit text edits by object id, not from the store
 **Issue**: Clicking outside a text box cleared `editingTextId` first, and the editor then committed on unmount; the commit read the id from the store, found null and dropped the typed text. `commitTextEdit(id, doc)` now takes the id from the object being edited. Tests: the "clicking outside" and "switching view" cases in `e2e/text-edit.spec.ts`, run in both the built and dev (StrictMode) renderers.
 
+### 51. Preview window: sessions, navigation and Playwright
+**How**: `protocol.handle` on the default session does not serve a window that uses a `partition`; register on `session.fromPartition(...)`. An unhandled custom scheme fails with `ERR_FAILED` and Electron hands the URL to `xdg-open`. After a navigation refused by `will-navigate`, Playwright's view of that page stalls ("waiting for navigation to finish") although the page is fine: check it from the main process with `app.evaluate` and `webContents.executeJavaScript`. A group element is a 0x0 container, so use `toHaveCount`, not `toBeVisible`.
+
+### 52. Visible runs go to workspace 9
+**How**: Luke allows visible app runs on another workspace. This Hyprland (0.56, Lua config) rejects `hyprctl dispatch exec "[workspace 9 silent] …"`. Add a session rule first, `hyprctl eval 'hl.window_rule({ name = "eloquent-dev-ws9", match = { class = "^eloquent$" }, workspace = "9 silent" })'`, then launch with `hyprctl eval "hl.exec_cmd('<script>')"`. A rule on the launching process alone does not follow Electron's window. To run the whole e2e suite against the dev renderer, see #49.
+
 ## Ways of Working
 
 ### Git
@@ -240,6 +246,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Preview (P3.4) and text-editing fixes
+- Sandboxed preview window fed by the publish path, with slide, scene and project scope. Typing under `npm run dev` and keeping text on click-away fixed.
 
 ### 2026-11-16 - Web publish (P3.5)
 - `publishWeb` in `@eloquent/publish`; Publish dialog and menu item; safe staging and replacement; the player bundle ships in the app. The published course plays over HTTP and from `file://`.

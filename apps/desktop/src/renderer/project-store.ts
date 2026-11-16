@@ -164,6 +164,30 @@ export const editor = {
 
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
 
+  /** Play the current slide, its scene or the whole project in the preview window. */
+  async preview(kind: 'slide' | 'scene' | 'project'): Promise<void> {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    const scope =
+      kind === 'project' || !current
+        ? ({ kind: 'project' } as const)
+        : kind === 'scene'
+          ? ({ kind: 'scene', sceneId: current.scene.id } as const)
+          : ({ kind: 'slide', slideId: current.slide.id } as const);
+    try {
+      await window.eloquent.preview.open({
+        workspaceId: open.session.workspaceId,
+        projectJson: serializeProject(open.history.project),
+        scope,
+      });
+    } catch (error) {
+      setState({
+        error: `Preview could not start: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  },
+
   /** Edit a master or one of its layouts; with no id, the one last edited or the first. */
   openMaster: (targetId?: string) => {
     const open = state.open;

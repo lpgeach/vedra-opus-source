@@ -1,0 +1,176 @@
+/**
+ * Preview: the real player, fed the same files Publish writes, in a window of
+ * its own that has no preload and so no way to reach the editor or the OS.
+ * The files are held in memory and served from `eloquent-preview://<token>/`.
+ */
+import { BrowserWindow, session } from 'electron';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { publishWeb, scopeProject } from '@eloquent/publish';
+import type { PreviewScope } from '@eloquent/publish';
+import type { Project } from '@eloquent/model';
+import { mimeTypeForExtension } from './project/assets';
+import { assetPath } from './project/paths';
+import { PREVIEW_SCHEME } from './project/protocol';
+
+const PARTITION = 'eloquent-preview';
+
+const TEXT_TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+};
+
+/** Only what the course itself needs: its own files and inline script and style. */
+const CSP =
+  "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; form-action 'none'";
+
+/**
+ * The bar above the previewed course. Its buttons navigate to action
+ * addresses, which the main process intercepts; the page has no other channel.
+ */
+const TOOLBAR = `
+<style>
+#course{height:calc(100% - 36px)!important}
+#elo-preview-bar{box-sizing:border-box;height:36px;display:flex;gap:8px;align-items:center;padding:0 12px;background:#0b0f12;color:#f0f0f3;font:13px system-ui,sans-serif}
+#elo-preview-bar span{flex:1}
+#elo-preview-bar button{padding:3px 12px;border:1px solid #5c6670;border-radius:4px;background:#2b3138;color:inherit;font:inherit;cursor:pointer}
+</style>
+<script>
+(function () {
+  var bar = document.createElement('div');
+  bar.id = 'elo-preview-bar';
+  var label = document.createElement('span');
+  label.textContent = 'Preview';
+  bar.appendChild(label);
+  function button(text, action) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', function () {
+      var view = window.ELOQUENT_PLAYER.engine.getView();
+      location.href = '/__action/' + action + '?slide=' + encodeURIComponent(view.slideId || '');
+    });
+    bar.appendChild(b);
+  }
+  button('Replay', 'replay');
+  button('Edit', 'edit');
+  button('Close', 'close');
+  document.body.insertBefore(bar, document.body.firstChild);
+})();
+</script>
+`;
+
+export interface PreviewRequest {
+  project: Project;
+  workspaceDir: string;
+  scope: PreviewScope;
+  player: { js: string; css: string };
+}
+
+export class Previews {
+  private files = new Map<string, string | Uint8Array>();
+  private token = '';
+  private window: BrowserWindow | undefined;
+
+  constructor(
+    private readonly getParent: () => BrowserWindow | undefined,
+    /** The author asked to edit the slide the preview is showing. */
+    private readonly onEdit: (slideId: string) => void,
+  ) {}
+
+  /** Call once, after the app is ready. */
+  handleRequests(): void {
+    // The preview window has a session of its own, and a handler belongs to one session.
+    session.fromPartition(PARTITION).protocol.handle(PREVIEW_SCHEME, (request) => {
+      const url = new URL(request.url);
+      const path = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+      const data = url.hostname === this.token ? this.files.get(path) : undefined;
+      if (data === undefined) return new Response('Not found', { status: 404 });
+      const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+      const type = TEXT_TYPES[ext] ?? mimeTypeForExtension(ext) ?? 'application/octet-stream';
+      const body = typeof data === 'string' ? data : Buffer.from(data);
+      return new Response(body, {
+        headers: {
+          'content-type': type,
+          'cache-control': 'no-store',
+          'content-security-policy': CSP,
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    });
+  }
+
+  async open({ project, workspaceDir, scope, player }: PreviewRequest): Promise<void> {
+    const files = new Map<string, string | Uint8Array>();
+    await publishWeb(scopeProject(project, scope), {
+      player,
+      readAsset: (hash, meta) => readFile(assetPath(workspaceDir, hash, meta.ext)),
+      write: async (path, data) => void files.set(path, data),
+    });
+    const page = files.get('index.html') as string;
+    files.set('index.html', page.replace('</body>', `${TOOLBAR}</body>`));
+    this.files = files;
+    this.token = randomBytes(16).toString('hex');
+
+    const window = this.window && !this.window.isDestroyed() ? this.window : this.createWindow();
+    this.window = window;
+    await window.loadURL(`${PREVIEW_SCHEME}://${this.token}/index.html`);
+    window.show();
+    window.focus();
+  }
+
+  close(): void {
+    if (this.window && !this.window.isDestroyed()) this.window.close();
+  }
+
+  private createWindow(): BrowserWindow {
+    const window = new BrowserWindow({
+      width: 1024,
+      height: 680,
+      minWidth: 480,
+      minHeight: 360,
+      show: false,
+      title: 'Preview',
+      autoHideMenuBar: true,
+      webPreferences: {
+        // No preload: authored content in a preview gets no bridge at all.
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        partition: PARTITION,
+      },
+    });
+    window.setMenu(null);
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-navigate', (event, target) => {
+      // The page may not go anywhere; the toolbar's addresses are instructions to us.
+      event.preventDefault();
+      let url: URL;
+      try {
+        url = new URL(target);
+      } catch {
+        return;
+      }
+      if (url.protocol !== `${PREVIEW_SCHEME}:` || url.hostname !== this.token) return;
+      if (url.pathname === '/__action/replay') {
+        window.webContents.reload();
+      } else if (url.pathname === '/__action/close') {
+        window.close();
+      } else if (url.pathname === '/__action/edit') {
+        const slideId = url.searchParams.get('slide') ?? '';
+        window.close();
+        if (slideId) this.onEdit(slideId);
+        const parent = this.getParent();
+        if (parent && !parent.isDestroyed()) parent.focus();
+      }
+    });
+    window.on('closed', () => {
+      this.window = undefined;
+      this.files = new Map();
+      this.token = '';
+    });
+    return window;
+  }
+}

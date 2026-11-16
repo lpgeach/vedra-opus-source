@@ -34,6 +34,12 @@ export function buildApplicationMenu(
           accelerator: 'F10',
           click: () => onCommand('publish'),
         },
+        {
+          id: 'file.preview',
+          label: 'Preview Project',
+          accelerator: 'F12',
+          click: () => onCommand('preview'),
+        },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

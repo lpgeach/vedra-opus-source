@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import {
   createReadStream,
   mkdirSync,
-  createWriteStream,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -15,24 +14,8 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pipeline } from 'node:stream/promises';
-import { ZipFile } from 'yazl';
+import { packTwoSlides } from './fixture';
 import { answerDialogs, launchApp } from './launch';
-
-const fixture = join(import.meta.dirname, '../fixtures/projects/two-slides');
-
-/** The two-slides fixture as an `.eloquent` file, so the app can open it. */
-async function packFixture(dir: string): Promise<string> {
-  const target = join(dir, 'two-slides.eloquent');
-  const zip = new ZipFile();
-  zip.addFile(join(fixture, 'project.json'), 'project.json');
-  for (const name of readdirSync(join(fixture, 'assets'))) {
-    zip.addFile(join(fixture, 'assets', name), `assets/${name}`);
-  }
-  zip.end();
-  await pipeline(zip.outputStream, createWriteStream(target));
-  return target;
-}
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -82,7 +65,7 @@ async function playCourse(page: Page, address: string): Promise<void> {
 test('publishes the two-slides fixture; the course plays over HTTP and from file://', async () => {
   const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
   const out = join(work, 'out');
-  const projectFile = await packFixture(work);
+  const projectFile = await packTwoSlides(work);
   const { app, page } = await launchApp({ args: [projectFile] });
   try {
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
@@ -121,7 +104,7 @@ test('publishes the two-slides fixture; the course plays over HTTP and from file
 
 test('cancelling the dialog or an unusable folder leaves the author in control', async () => {
   const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
-  const projectFile = await packFixture(work);
+  const projectFile = await packTwoSlides(work);
   const { app, page } = await launchApp({ args: [projectFile] });
   try {
     await expect(page.getByTestId('stage-canvas')).toBeVisible();

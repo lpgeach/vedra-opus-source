@@ -69,15 +69,19 @@ export function App() {
           return editor.addSlide();
         case 'publish':
           return editor.setPublishOpen(true);
+        case 'preview':
+          return void editor.preview('project');
       }
     });
     const stopOpen = events.onOpenRequest((path) => void editor.openPath(path));
+    const stopPreviewEdit = events.onPreviewEdit((slideId) => editor.editSlide(slideId));
     void app.getLaunchPath().then((path) => {
       if (path) void editor.openPath(path);
     });
     return () => {
       stopMenu();
       stopOpen();
+      stopPreviewEdit();
     };
   }, []);
 

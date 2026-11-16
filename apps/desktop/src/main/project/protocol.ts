@@ -8,12 +8,19 @@ import { ASSET_HASH, ASSETS_DIR, WORKSPACE_ID } from './paths';
 export const ASSET_SCHEME = 'eloquent-asset';
 
 /** Must run before the app is ready. */
+export const PREVIEW_SCHEME = 'eloquent-preview';
+
+/**
+ * Must run before the app is ready, and only once: Electron accepts a single
+ * call, so every custom scheme the app uses is declared here.
+ */
 export function registerAssetScheme(): void {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: ASSET_SCHEME,
       privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
     },
+    { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
   ]);
 }
 
