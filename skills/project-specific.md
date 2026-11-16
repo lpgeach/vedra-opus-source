@@ -195,6 +195,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 48. Publishing, folders and the app bridge
 **How**: `publishToFolder` (main) builds in a hidden staging folder and renames it into `<parent>/<slug>`; it refuses a same-named folder that has no `content/data.js`. The Playwright e2e plays the published folder in a separate headless Chromium (`chromium.launch()`), over HTTP and from `file://`. `window.eloquent`'s key list is asserted in `e2e/shell.spec.ts`: adding a bridge group means updating it on purpose. `npm run build` now builds the player first; `apps/desktop/out/player` must exist for Publish to work.
 
+### 49. StrictMode and effect cleanups (typing did nothing under `npm run dev`)
+**Issue**: In development React StrictMode mounts, unmounts and remounts each component. `TextEditor`'s unmount cleanup committed the edit and set `committed`, so in `npm run dev` the editor closed the moment it opened and text could not be changed. The built app (and `npm run e2e`) does not double-mount, so every test passed.
+**Solution**: Cleanups with side effects (committing, saving, sending) must tolerate a fake unmount: defer to a microtask and skip if the component remounted (see `mounted` in `TextEditor.tsx`). To test dev behaviour headlessly: serve the renderer with `vite` (root `apps/desktop/src/renderer`, the react plugin, a fixed port) and run Playwright with `ELECTRON_RENDERER_URL=http://127.0.0.1:<port>` so the built main process loads it. Without a fix that run showed 0 editors; with it, typing works.
+
 ## Ways of Working
 
 ### Git

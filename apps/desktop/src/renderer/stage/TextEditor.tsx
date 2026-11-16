@@ -143,19 +143,29 @@ export function TextEditor({
     syncAutofit();
   });
 
+  // Commit what was typed when the editor goes away without Escape (focus moved,
+  // slide changed). In development React StrictMode mounts, unmounts and remounts
+  // every component at once; that fake unmount must not end the edit, so the
+  // commit waits a microtask and is skipped if the component came straight back.
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     return () => {
-      if (!committed.current) {
-        committed.current = true;
-        if (getActiveTextEditor() === editor) setActiveTextEditor(null);
-        const framePatch =
-          autofit === 'growShape' && object.type === 'text' && growHeightRef.current
-            ? { height: growHeightRef.current }
-            : undefined;
-        onCommit(latest.current, framePatch);
-      } else if (editor && getActiveTextEditor() === editor) {
-        setActiveTextEditor(null);
-      }
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (mounted.current) return;
+        if (!committed.current) {
+          committed.current = true;
+          if (getActiveTextEditor() === editor) setActiveTextEditor(null);
+          const framePatch =
+            autofit === 'growShape' && object.type === 'text' && growHeightRef.current
+              ? { height: growHeightRef.current }
+              : undefined;
+          onCommit(latest.current, framePatch);
+        } else if (editor && getActiveTextEditor() === editor) {
+          setActiveTextEditor(null);
+        }
+      });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
