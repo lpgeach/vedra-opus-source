@@ -1023,6 +1023,10 @@ test('the stage context menu selects, reorders, groups, duplicates and locks', a
     await clickStage(page, { x: 880, y: 200 });
     await expect(status(page)).toContainText('1 object selected');
     await chooseMenuItem(app, 'edit.copy');
+    // The menu command only starts the async copy; wait for it to reach the clipboard.
+    await expect
+      .poll(() => page.evaluate(() => window.eloquent.clipboard.read()))
+      .toContain('"eloquent":1');
     await clickStage(page, { x: 100, y: 600 });
     await rightClickStage(page, { x: 100, y: 600 });
     await chooseStageMenu(page, 'Paste');
