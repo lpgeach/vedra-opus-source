@@ -1,6 +1,6 @@
 import { createEngine } from '@eloquent/engine';
 import type { Engine, EngineView, SessionState } from '@eloquent/engine';
-import { resolveObjectState } from '@eloquent/model';
+import { resolveObjectState, variableValueText } from '@eloquent/model';
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
   applyTextAutofit,
@@ -51,7 +51,7 @@ interface SlideDom {
   /** object id → its element. */
   objects: Map<string, HTMLElement>;
   /** object id → the object and the state it is drawn in. */
-  drawn: Map<string, { object: SceneObject; state: string }>;
+  drawn: Map<string, { object: SceneObject; state: string; refersToVariables: boolean }>;
 }
 
 /** DOM events that tell the engine what the pointer is doing to an object. */
@@ -101,6 +101,11 @@ export function mountPlayer(
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
     idPrefix: 'play-',
+    // `%Name%` in text shows the variable's value as the engine has it now.
+    variables: (name) => {
+      const value = engine.getVariable(name);
+      return value === undefined ? undefined : variableValueText(value);
+    },
   });
   const { stage: size } = project;
 
@@ -147,6 +152,8 @@ export function mountPlayer(
   let dom: SlideDom | null = null;
   let dirty = true;
   let lastSignature = '';
+  /** A variable changed: text that refers to variables must be drawn again. */
+  let variablesChanged = false;
 
   const slideById = new Map<string, Slide>();
   for (const scene of project.scenes)
@@ -173,7 +180,12 @@ export function mountPlayer(
         const element = toDom(renderObject(object, context), document) as HTMLElement;
         container.append(element);
         result.objects.set(object.id, element);
-        result.drawn.set(object.id, { object, state: 'normal' });
+        result.drawn.set(object.id, {
+          object,
+          state: 'normal',
+          // Cheap and safe: any percent sign anywhere in the object might be a reference.
+          refersToVariables: JSON.stringify(object).includes('%'),
+        });
       }
       stage.append(container);
       result.layers.set(layer.id, container);
@@ -222,6 +234,13 @@ export function mountPlayer(
       lastSignature = '';
       fit();
     }
+    if (variablesChanged) {
+      variablesChanged = false;
+      for (const [id, drawn] of dom.drawn) {
+        const element = dom.objects.get(id);
+        if (element && drawn.refersToVariables) redraw(element, drawn.object, drawn.state);
+      }
+    }
     const sig = signature(view);
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -248,6 +267,7 @@ export function mountPlayer(
 
   // ------------------------------------------------------------------ events
   const stopEngineEvents = engine.on((event) => {
+    if (event.type === 'variableChange') variablesChanged = true;
     if (event.type === 'slideEnter') {
       dirty = true;
       options.onSlideChange?.(engine.getState());

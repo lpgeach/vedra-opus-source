@@ -57,7 +57,7 @@ export interface EngineView {
   canPrevious: boolean;
   /** Base layer first, then shown overlays bottom to top. */
   layers: LayerView[];
-  /** Current variable values by name. */
+  /** Current variable values by name, the built-in ones included. */
   variables: Record<string, VariableValue>;
 }
 
@@ -85,6 +85,8 @@ export interface SessionState {
   x?: Record<string, VariableValue>;
   /** Visited slide ids. */
   vis?: string[];
+  /** Seconds spent in the course so far. */
+  e?: number;
   /** Saved slides, for resuming. */
   sv?: Record<string, SavedSlide>;
 }
@@ -111,7 +113,7 @@ export interface Engine {
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;
-  /** Throws for an unknown name or a value of the wrong type. */
+  /** Throws for an unknown name, a built-in (read-only) variable, or a value of the wrong type. */
   setVariable(name: string, value: VariableValue): void;
   getView(): EngineView;
   on(listener: EngineListener): () => void;

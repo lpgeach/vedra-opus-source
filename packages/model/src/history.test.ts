@@ -13,8 +13,11 @@ import {
   createSlideLayout,
   createSlideMaster,
   createTextObject,
+  isBuiltInVariableName,
   placeholdersMissingFrom,
+  replaceVariableReferences,
   resolveObjectState,
+  variableUsage,
   findObject,
   findSlide,
   normalState,
@@ -612,6 +615,91 @@ describe('state commands', () => {
     next.execute('state.remove', { objectId: button.id, stateId: 'hover' });
     expect(next.project.scenes[0]!.slides[0]!.triggers).toEqual([]);
     expect(get().states).toHaveLength(2);
+  });
+});
+
+describe('variable commands', () => {
+  function withVariable() {
+    const { history } = setup();
+    const slide = history.project.scenes[0]!.slides[0]!;
+    const box = createTextObject('Hello %name%, score %Score% and %Other%');
+    history.execute('object.add', { layerId: slide.baseLayer.id, object: box });
+    const variable = { id: createId('var'), name: 'Name', type: 'text' as const, default: 'Ada' };
+    history.execute('variable.add', { variable });
+    const text = () => {
+      const object = findObject(history.project, box.id)!.object;
+      return JSON.stringify(object.type === 'text' ? object.props.text : null);
+    };
+    return { history, variable, text, slideId: slide.id };
+  }
+
+  it('adds variables and refuses duplicate, built-in and badly typed ones', () => {
+    const { history, variable } = withVariable();
+    expect(history.project.variables.some((v) => v.id === variable.id)).toBe(true);
+    const add = (name: string, extra: object = {}) =>
+      history.execute('variable.add', {
+        variable: { id: createId('var'), name, type: 'number', default: 0, ...extra } as never,
+      });
+    expect(() => add('NAME')).toThrow(/already/);
+    expect(() => add('slidenumber')).toThrow(/built-in/);
+    expect(() => add('Count', { default: 'x' })).toThrow(CommandError);
+    expect(() => add('not valid')).toThrow(CommandError);
+    add('Count');
+    expect(isBuiltInVariableName('PercentComplete')).toBe(true);
+  });
+
+  it('renaming rewrites every reference in text, ignoring case, and undo puts them back', () => {
+    const { history, variable, text } = withVariable();
+    history.execute('variable.update', { variableId: variable.id, changes: { name: 'Learner' } });
+    expect(text()).toContain('Hello %Learner%, score %Score% and %Other%');
+    expect(variableUsage(history.project, variable.id)).toEqual({ text: 1, triggers: 0 });
+    history.undo();
+    expect(text()).toContain('Hello %name%,');
+    expect(() =>
+      history.execute('variable.update', {
+        variableId: variable.id,
+        changes: { name: 'SlideCount' },
+      }),
+    ).toThrow(/built-in/);
+  });
+
+  it('changes type and default together, and refuses a default of the wrong type', () => {
+    const { history, variable } = withVariable();
+    history.execute('variable.update', {
+      variableId: variable.id,
+      changes: { type: 'number', default: 5 },
+    });
+    expect(history.project.variables.find((v) => v.id === variable.id)).toMatchObject({
+      type: 'number',
+      default: 5,
+    });
+    expect(() =>
+      history.execute('variable.update', { variableId: variable.id, changes: { default: 'five' } }),
+    ).toThrow(CommandError);
+  });
+
+  it('removing a variable removes the triggers that used it and reports usage first', () => {
+    const { history, variable, slideId } = withVariable();
+    const project = JSON.parse(JSON.stringify(history.project)) as Project;
+    project.scenes[0]!.slides[0]!.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'slide', id: slideId },
+      event: { type: 'variableChange', variable: variable.id },
+      action: { type: 'jumpToSlide', target: { kind: 'next' } },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    const next = createHistory(project, { validate: true });
+    expect(variableUsage(next.project, variable.id)).toEqual({ text: 1, triggers: 1 });
+    next.execute('variable.remove', { variableId: variable.id });
+    expect(next.project.variables.some((v) => v.id === variable.id)).toBe(false);
+    expect(next.project.scenes[0]!.slides[0]!.triggers).toEqual([]);
+    next.undo();
+    expect(next.project.scenes[0]!.slides[0]!.triggers).toHaveLength(1);
+    expect(replaceVariableReferences('%a% and %b%', (n) => (n === 'a' ? '1' : undefined))).toBe(
+      '1 and %b%',
+    );
   });
 });
 

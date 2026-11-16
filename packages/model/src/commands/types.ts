@@ -13,6 +13,7 @@ import type {
   SlideLayout,
   SlideMaster,
   Timing,
+  Variable,
 } from '../schema';
 
 /**
@@ -100,6 +101,15 @@ export interface CommandMap {
    * add to the slide's base layer, built by the caller with fresh ids.
    */
   'slide.setLayout': { slideId: string; layoutId: string | null; objects?: SceneObject[] };
+
+  'variable.add': { variable: Variable; index?: number };
+  /** Renaming also rewrites every `%Name%` reference in text. Type and default must still agree. */
+  'variable.update': {
+    variableId: string;
+    changes: { name?: string; type?: Variable['type']; default?: Variable['default'] };
+  };
+  /** Also removes triggers that read or set it. `%Name%` left in text then shows as written. */
+  'variable.remove': { variableId: string };
 
   /** Seconds. Cue points beyond the new end move back to it. */
   'layer.setDuration': { layerId: string; duration: number };

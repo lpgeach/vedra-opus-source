@@ -730,6 +730,11 @@ export function RightPanel({ open, current, size }: WithProject) {
             Triggers make things happen, such as showing a layer when a button is clicked. They will
             be listed and edited here.
           </Placeholder>
+          <div className="panel-actions">
+            <button onClick={() => editor.setVariablesOpen(true)}>
+              Variables ({open.project.variables.length})
+            </button>
+          </div>
         </section>
         <section data-testid="slide-layers" hidden={tab !== 'layers'}>
           <ul className="layer-list">

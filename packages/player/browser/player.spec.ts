@@ -1,4 +1,4 @@
-import { createButtonObject, createEmptyProject } from '@eloquent/model';
+import { createButtonObject, createEmptyProject, createTextObject } from '@eloquent/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -187,5 +187,30 @@ test('built-in states respond to the pointer: hover, down, selected in a button 
   // One of a set: selecting the second put the first back.
   expect(await look(one.id)).toEqual({ opacity: '1', top: '100px' });
   expect(await look(two.id)).toEqual({ opacity: '1', top: '300px' });
+  expect(failed).toEqual([]);
+});
+
+test('text showing a variable updates when the variable changes', async ({ page }) => {
+  const course = createEmptyProject('Variables');
+  course.variables.push({ id: 'var_score0000000000', name: 'Score', type: 'number', default: 0 });
+  const box = createTextObject('Score: %Score% on slide %SlideNumber% of %SlideCount%', {
+    x: 100,
+    y: 100,
+    width: 600,
+    height: 80,
+  });
+  box.timing = { start: 0, duration: 'untilEnd' };
+  course.scenes[0]!.slides[0]!.baseLayer.objects.push(box);
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  const text = page.locator(`[data-object-id="${box.id}"]`);
+  await expect(text).toContainText('Score: 0 on slide 1 of 1');
+  await page.evaluate(() =>
+    (
+      window as unknown as { player: { engine: { setVariable(n: string, v: number): void } } }
+    ).player.engine.setVariable('score', 12.5),
+  );
+  await tick(page, 16);
+  await expect(text).toContainText('Score: 12.5 on slide 1 of 1');
   expect(failed).toEqual([]);
 });

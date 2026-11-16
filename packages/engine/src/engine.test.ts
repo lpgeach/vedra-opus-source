@@ -41,9 +41,17 @@ function overlay(objects: SceneObject[] = [], duration = 4): Layer {
 }
 
 const types = (events: EngineEvent[]) => events.map((e) => e.type);
+/**
+ * The events an engine sends, apart from the built-in ElapsedSeconds ticking
+ * over each second, which every test with a clock would otherwise have to list.
+ * It has its own tests below.
+ */
 function record(engine: ReturnType<typeof createEngine>): EngineEvent[] {
   const events: EngineEvent[] = [];
-  engine.on((e) => events.push(e));
+  engine.on((e) => {
+    if (e.type === 'variableChange' && e.variableId.startsWith('builtin:')) return;
+    events.push(e);
+  });
   return events;
 }
 
@@ -447,7 +455,7 @@ describe('variables', () => {
 
   it('starts at the defaults, looks names up ignoring case and checks types', () => {
     const engine = createEngine(withVariables());
-    expect(engine.getView().variables).toEqual({ Score: 0, Done: false });
+    expect(engine.getView().variables).toMatchObject({ Score: 0, Done: false });
     expect(engine.getVariable('score')).toBe(0);
     expect(engine.getVariable('nope')).toBeUndefined();
     engine.setVariable('SCORE', 5);
@@ -465,6 +473,46 @@ describe('variables', () => {
     expect(events).toEqual([
       expect.objectContaining({ type: 'variableChange', name: 'Score', value: 3 }),
     ]);
+  });
+});
+
+describe('built-in variables', () => {
+  it('count slides, visits and progress, and cannot be set or reused', () => {
+    const project = projectOf(slideWith([], 5, 'A'), slideWith([], 5, 'B'), slideWith([], 5, 'C'));
+    const engine = createEngine(project);
+    expect(engine.getView().variables).toMatchObject({
+      SlideNumber: 1,
+      SlideCount: 3,
+      SlidesViewed: 1,
+      PercentComplete: 33,
+    });
+    engine.next();
+    engine.next();
+    engine.previous();
+    expect(engine.getVariable('slidenumber')).toBe(2);
+    expect(engine.getVariable('SlidesViewed')).toBe(3);
+    expect(engine.getVariable('PercentComplete')).toBe(100);
+    expect(() => engine.setVariable('SlideNumber', 4)).toThrow(/built in/);
+  });
+
+  it('count whole seconds of the session, announce each one and survive a restore', () => {
+    const engine = createEngine(projectOf(slideWith([], 100)));
+    const ticks: unknown[] = [];
+    engine.on((e) => {
+      if (e.type === 'variableChange' && e.name === 'ElapsedSeconds') ticks.push(e.value);
+    });
+    engine.tick(0);
+    engine.tick(900);
+    expect(engine.getVariable('ElapsedSeconds')).toBe(0);
+    engine.tick(2500);
+    expect(engine.getVariable('ElapsedSeconds')).toBe(2);
+    expect(ticks).toEqual([2]);
+    engine.tick(3100);
+    expect(ticks).toEqual([2, 3]);
+    const state = engine.getState();
+    expect(state.e).toBe(3.1);
+    const restored = createEngine(projectOf(slideWith([], 100)), { restore: state });
+    expect(restored.getVariable('ElapsedSeconds')).toBe(3);
   });
 });
 

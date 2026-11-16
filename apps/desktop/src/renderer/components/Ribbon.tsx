@@ -1,4 +1,5 @@
 import {
+  BUILT_IN_VARIABLES,
   placeholdersMissingFrom,
   shapePreset,
   shapePresetLabel,
@@ -148,6 +149,15 @@ function hasAnyText(doc: RichText): boolean {
     (typeof node.text === 'string' && node.text.length > 0) ||
     (node.content ?? []).some((child) => visit(child as { text?: string; content?: unknown[] }));
   return visit(doc as { content?: unknown[] });
+}
+
+/** The project's variables, then the built-in ones, by name. */
+function variableNames(): string[] {
+  const open = getEditorState().open;
+  return [
+    ...(open?.project.variables.map((variable) => variable.name) ?? []),
+    ...BUILT_IN_VARIABLES.map((variable) => variable.name),
+  ];
 }
 
 /** What a shape that has never had text starts from. */
@@ -592,6 +602,47 @@ function TextTab() {
                 </div>
               )}
             </IconPopover>
+            <IconPopover label="Insert variable" icon="variable">
+              {(close) => (
+                <>
+                  {variableNames().map((name) =>
+                    menuItem(
+                      `%${name}%`,
+                      false,
+                      () => {
+                        const text = `%${name}%`;
+                        if (editing) {
+                          apply((chain) => chain.insertContent(text));
+                          return;
+                        }
+                        // Not editing: start editing, with the reference at the end of the text.
+                        whenTextEditorOpens((ed) =>
+                          ed.chain().focus('end').insertContent(text).run(),
+                        );
+                        if (obj.type === 'shape' && !obj.props.text) {
+                          getEditorState().open?.history.execute('object.update', {
+                            objectId: obj.id,
+                            changes: { props: { text: EMPTY_TEXT } },
+                          });
+                        }
+                        editor.startEditingText(obj.id);
+                      },
+                      close,
+                    ),
+                  )}
+                  <div className="menu-separator" />
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      close();
+                      editor.setVariablesOpen(true);
+                    }}
+                  >
+                    Manage variables…
+                  </button>
+                </>
+              )}
+            </IconPopover>
           </div>
         </div>
       </Group>
@@ -843,6 +894,9 @@ function InsertTab() {
         <Command icon="text" label="Text Box" onClick={stage.insertTextBox} />
         <ShapeGallery />
         <Command icon="button" label="Button" onClick={stage.insertButton} />
+      </Group>
+      <Group label="Interactivity">
+        <Command icon="variable" label="Variables" onClick={() => editor.setVariablesOpen(true)} />
       </Group>
     </>
   );

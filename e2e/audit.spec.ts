@@ -68,6 +68,17 @@ for (const theme of ['Dark', 'Light'] as const) {
       await follows('[data-testid="stage-size-dialog"] input[aria-label="Stage width"]');
       await page.getByTestId('stage-size-dialog').getByRole('button', { name: 'Cancel' }).click();
 
+      await tab(page, 'Insert');
+      await page.getByRole('button', { name: 'Variables', exact: true }).click();
+      await page
+        .getByTestId('variables-dialog')
+        .getByRole('button', { name: 'Add variable' })
+        .click();
+      await follows('[data-testid="variables-dialog"]');
+      await follows('[data-testid="variables-dialog"] input');
+      await follows('[data-testid="variables-dialog"] select');
+      await page.getByTestId('variables-dialog').getByRole('button', { name: 'Close' }).click();
+
       await page.getByRole('button', { name: 'Publish', exact: true }).click();
       await follows('[data-testid="publish-dialog"]');
       await follows('[data-testid="publish-dialog"] input');
