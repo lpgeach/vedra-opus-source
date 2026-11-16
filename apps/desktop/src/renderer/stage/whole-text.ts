@@ -19,8 +19,18 @@ export function wholeTextEditor(doc: RichText): Editor {
     hidden.commands.setContent(doc, false);
     loaded = doc;
   }
-  hidden.commands.selectAll();
+  hidden.commands.setTextSelection(wholeRange(hidden));
   return hidden;
+}
+
+/**
+ * From the first text position to the last. An ordinary text selection, not
+ * "select all": list commands look for the list around the selection's ends,
+ * and an all-document selection has nothing around it, so lists could be
+ * turned on but never off.
+ */
+export function wholeRange(editor: Editor): { from: number; to: number } {
+  return { from: 0, to: editor.state.doc.content.size };
 }
 
 /** Call after saving the hidden editor's content, so the next read reloads the stored document. */

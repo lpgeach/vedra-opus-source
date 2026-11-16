@@ -158,3 +158,67 @@ test('a selected text box can be formatted as a whole without editing it', async
     await app.close();
   }
 });
+
+test('the icon tools: alignment, lists, spacing, link and fit', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await tabNamed(page, 'Text Format').click();
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+    // Alignment is one-of-four.
+    await expect(button('Align left')).toHaveAttribute('aria-pressed', 'true');
+    await button('Align centre').click();
+    await expect(button('Align centre')).toHaveAttribute('aria-pressed', 'true');
+    await expect(button('Align left')).toHaveAttribute('aria-pressed', 'false');
+    await expect(box.locator('p')).toHaveCSS('text-align', 'center');
+
+    await button('Bulleted list').click();
+    await expect(box.locator('ul li')).toHaveCount(1);
+    await expect(button('Bulleted list')).toHaveAttribute('aria-pressed', 'true');
+    await button('Numbered list').click();
+    await expect(box.locator('ol li')).toHaveCount(1);
+    await button('Numbered list').click();
+    await expect(box.locator('li')).toHaveCount(0);
+
+    await button('Line and paragraph spacing').click();
+    await page.getByRole('menuitemcheckbox', { name: 'Line spacing 2' }).click();
+    expect(await box.locator('p').evaluate((p: HTMLElement) => p.style.lineHeight)).toBe('2');
+    await button('Line and paragraph spacing').click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Line spacing 2' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.getByRole('menuitemcheckbox', { name: 'Space after paragraph' }).click();
+    expect(await box.locator('p').evaluate((p: HTMLElement) => p.style.marginBottom)).toBe('12px');
+
+    await button('Link').click();
+    await page.getByLabel('Link address').fill('https://example.com');
+    await page.getByLabel('Link address').press('Enter');
+    await expect(box.locator('a[href="https://example.com"]')).toHaveCount(1);
+    await expect(button('Link')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(button('Fixed size')).toHaveAttribute('aria-pressed', 'true');
+    await button('Shrink text to fit').click();
+    await expect(button('Shrink text to fit')).toHaveAttribute('aria-pressed', 'true');
+
+    // The colour button is the same size as the icon buttons beside it.
+    const sizes = await page.evaluate(() =>
+      ['[aria-label="Underline"]', '.color-button'].map((selector) => {
+        const box = document.querySelector(selector)!.getBoundingClientRect();
+        return [Math.round(box.width), Math.round(box.height), Math.round(box.top)];
+      }),
+    );
+    expect(sizes[1]).toEqual(sizes[0]);
+
+    if (process.env['ELOQUENT_SHOT']) {
+      await page.getByTestId('ribbon').screenshot({ path: process.env['ELOQUENT_SHOT'] });
+    }
+  } finally {
+    await app.close();
+  }
+});

@@ -219,6 +219,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: With a range selected in the TipTap editor, clicking an `<input type="number">` focuses it but Chromium leaves the selection in the editor; keys produce no `beforeinput`/`input` at all, with nothing calling `preventDefault`. A `type="text"` input takes the caret normally. This is why font size "did not work".
 **Solution**: Ribbon fields are `RibbonField`: `type="text"` with `inputMode="decimal"`, filtered to digits, committing each usable value as typed without calling `chain().focus()` (which would steal focus after one keystroke); Enter or Escape returns to the text. The Format panel's and Timeline's number inputs still use `type="number"` and will have the same problem if used mid-edit. Also: `window.prompt` does nothing in Electron, so the link field is inline. The ribbon re-renders on every editor transaction via `getTextEditorVersion`.
 
+### 56. Text Format tab is icon buttons in two rows
+**How**: `IconButton` and `IconPopover` in `Ribbon.tsx`; icons are our own drawings in `icons.tsx` (never copied from another product). Each group stacks two `.format-row`s inside `.format-rows`. Every icon button has an `aria-label` and `title`, which tests select by. Whole-box formatting selects with `wholeRange` (a text selection), not `selectAll`: with an all-document selection TipTap could turn a list on but not off. To look at the UI without a window, a test can save `locator.screenshot()` and the image can be read back.
+
 ## Ways of Working
 
 ### Git

@@ -1490,3 +1490,81 @@ button.link {
 .timeline-handle-end {
   right: 0;
 }
+
+/* ---------- Text Format tab: icon buttons ---------- */
+
+.ribbon-button.small.icon-only {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  min-width: 28px;
+  height: 26px;
+  padding: 0;
+  font-size: 14px;
+}
+
+.ribbon-button.small.icon-only .serif {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.ribbon-button.small.icon-only.color-button {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  /* Exactly as tall as its neighbours: the letter and the bar share that height. */
+  height: 26px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 13px;
+  cursor: pointer;
+}
+
+.color-button .color-bar {
+  flex: none;
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+}
+
+/* The real colour input covers the button, unseen, so a click opens the picker. */
+.color-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.menu-check {
+  display: inline-block;
+  width: 16px;
+}
+
+.link-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+
+.link-popover .ribbon-input {
+  width: 220px;
+}
+
+/* Two rows of tools per ribbon group. */
+.format-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.format-rows .format-row {
+  flex-wrap: nowrap;
+}
