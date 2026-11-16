@@ -104,6 +104,21 @@ Dependency direction is `model ← engine ← render ← player ← publish ← 
 - ESLint `no-restricted-imports` rules generated in `eslint.config.js`
 - `model`, `engine` and `publish` compile without DOM types, so using `document` there is a type error
 
+### The stage
+
+`apps/desktop/src/renderer/stage/` is where objects are drawn and manipulated. The rule that keeps it testable: **maths in pure modules, events in `Stage.tsx`**.
+
+| File             | Does                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `geometry.ts`    | Pure maths in stage units: rotation, hit testing, bounds, resize, scale, rotate. Unit and property tested. |
+| `transform.ts`   | Pure: applies a frame change to objects, descending into groups and re-boxing them.                        |
+| `actions.ts`     | What the ribbon, menu and keyboard call: insert, nudge, delete, select all, undo, redo.                    |
+| `RenderTree.tsx` | Draws a `RenderNode` from `@eloquent/render` with React; one memoised component per object.                |
+| `Selection.tsx`  | Selection outline, handles and marquee, in screen pixels so they do not scale with zoom.                   |
+| `Stage.tsx`      | Viewport, zoom, pan, and turning pointer and key events into calls to the modules above.                   |
+
+Every change goes through a history command. A drag opens a gesture (`editor.beginGesture`), sends `object.update` on each pointer move, and commits on release, so it is one undo step; Escape cancels it. Selection and zoom live in `project-store.ts`, not in the project. Decisions, and what is still to build, are in `docs/briefs/P2.2-stage.md`.
+
 ### The render package
 
 `@eloquent/render` draws objects. `renderObject(object, context)` is a pure function returning a `RenderNode` — plain data describing markup — and three thin back ends make it real: `toMarkup` (an escaped HTML string), `toDom` (DOM nodes, for the player), and a React adapter the editor will add in P2.2. Keep renderers pure and free of React: the player ships this package.

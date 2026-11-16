@@ -3,6 +3,7 @@ import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import type { PanelName } from '../../shared/settings';
 import { assetUrl, editor, slideNumbers } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
+import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
 import type { IconName } from './icons';
@@ -169,6 +170,16 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
                 {formatBytes(meta.byteLength)}
               </span>
             </span>
+            {meta.kind === 'image' && (
+              <button
+                className="media-insert"
+                aria-label={`Insert ${meta.fileName}`}
+                title="Put this picture on the slide"
+                onClick={() => stage.insertImage(hash)}
+              >
+                Insert
+              </button>
+            )}
           </li>
         ))}
       </ul>

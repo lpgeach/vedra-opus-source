@@ -72,8 +72,8 @@ test('every part of the layout is present with its placeholder content', async (
     await tab(page, 'Media').click();
     await expect(panel(page, 'left')).toContainText('Nothing imported yet');
 
-    await expect(page.getByTestId('stage')).toContainText('1280 × 720');
-    await expect(page.getByTestId('stage-slide-title')).toHaveText('Untitled Slide');
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await expect(page.getByTestId('zoom-level')).toHaveText(/^\d+%$/);
 
     await expect(panel(page, 'bottom')).toContainText('The timeline for “Untitled Slide”');
     await tab(page, 'States').click();
@@ -93,7 +93,7 @@ test('the stage frame keeps the project proportions and fits its area', async ()
   const { app, page } = await launchApp();
   try {
     await newProject(page);
-    const frame = await box(page.getByTestId('stage').locator('.slide-frame'));
+    const frame = await box(page.getByTestId('stage-canvas'));
     const area = await box(page.getByTestId('stage'));
     expect(frame.width / frame.height).toBeCloseTo(1280 / 720, 1);
     expect(frame.width).toBeLessThanOrEqual(area.width);
@@ -308,7 +308,7 @@ test('New Slide adds a slide after the current one and makes it current; undo ta
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(slideItems(page)).toHaveCount(2);
     await expect(status).toContainText('Slide 1 of 2');
-    await expect(page.getByTestId('stage-slide-title')).toBeVisible();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
 
     await page.getByRole('button', { name: 'Overview' }).click();
     await expect(page.getByTestId('overview').getByRole('button')).toHaveCount(2);

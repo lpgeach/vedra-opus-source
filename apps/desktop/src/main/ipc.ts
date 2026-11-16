@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron';
+import { app, clipboard, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../shared/ipc';
 import type { IpcArgs, IpcChannel, IpcEvent, IpcEvents, IpcResults } from '../shared/ipc';
@@ -41,6 +41,9 @@ export function registerIpcHandlers(context: IpcContext): void {
 
     'settings:load': () => settings.current,
     'settings:save': (next) => settings.save(next),
+
+    'clipboard:read': () => clipboard.readText(),
+    'clipboard:write': (text) => clipboard.writeText(text),
   };
 
   for (const channel of Object.keys(ipcChannels) as IpcChannel[]) {

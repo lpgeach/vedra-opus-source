@@ -1,0 +1,102 @@
+import { createGroupObject, createImageObject, createShapeObject } from '@eloquent/model';
+import type { AssetHash, AssetMeta } from '@eloquent/model';
+import { describe, expect, it } from 'vitest';
+import { parseObjects, preparePaste, serializeObjects } from './clipboard';
+import { leavesOf } from './transform';
+
+const rect = (x = 10, y = 20, width = 100, height = 50) =>
+  createShapeObject({ kind: 'rect' }, { x, y, width, height });
+
+const HASH = 'a'.repeat(64) as AssetHash;
+const imageMeta: AssetMeta = {
+  kind: 'image',
+  fileName: 'photo.png',
+  ext: 'png',
+  mimeType: 'image/png',
+  byteLength: 1024,
+  width: 640,
+  height: 480,
+};
+const assets = { [HASH]: imageMeta };
+
+describe('clipboard payload', () => {
+  it('round-trips objects under its own marker', () => {
+    const objects = [rect(), createImageObject(HASH, { x: 0, y: 0 }, 'Picture')];
+    expect(parseObjects(serializeObjects(objects))).toEqual(objects);
+  });
+
+  it('ignores text that is not an Eloquent payload', () => {
+    expect(parseObjects('')).toBeNull();
+    expect(parseObjects('hello')).toBeNull();
+    expect(parseObjects('{"objects": []}')).toBeNull();
+    expect(parseObjects('{"eloquent": 2, "objects": []}')).toBeNull();
+    expect(parseObjects('{"eloquent": 1, "objects": [{"type": "nope"}]}')).toBeNull();
+  });
+});
+
+describe('preparePaste', () => {
+  it('gives every object and group child a new id, without changing the input', () => {
+    const outer = createGroupObject([rect(), createGroupObject([rect(200, 200)])]);
+    const before = leavesOf(outer).map((leaf) => leaf.id);
+    const { objects, missingPictures } = preparePaste([outer], { assets });
+
+    expect(missingPictures).toBe(0);
+    const after = leavesOf(objects[0]!).map((leaf) => leaf.id);
+    expect(objects[0]!.id).not.toBe(outer.id);
+    expect(after).toHaveLength(before.length);
+    expect(after.some((id) => before.includes(id))).toBe(false);
+
+    // The copied object is what left the project, not what is pasted.
+    expect(leavesOf(outer).map((leaf) => leaf.id)).toEqual(before);
+  });
+
+  it('shifts every frame, including the insides of groups, by the offset', () => {
+    const child = rect(100, 100);
+    const group = createGroupObject([child, rect(300, 200)]);
+    const { objects } = preparePaste([group], { assets, offset: 16 });
+
+    const pasted = objects[0]!;
+    expect(pasted.frame.x).toBe(116);
+    expect(pasted.frame.y).toBe(116);
+    if (pasted.type !== 'group') throw new Error('expected a group');
+    expect(pasted.children[0]!.frame).toMatchObject({ x: 116, y: 116 });
+    expect(child.frame).toMatchObject({ x: 100, y: 100 });
+  });
+
+  it('leaves pasted pictures out when the receiving project lacks their file', () => {
+    const { objects, missingPictures } = preparePaste(
+      [rect(), createImageObject(HASH, { x: 0, y: 0 })],
+      { assets: {} },
+    );
+
+    expect(objects).toHaveLength(1);
+    expect(objects[0]!.type).toBe('shape');
+    expect(missingPictures).toBe(1);
+  });
+
+  it('keeps the rest of a group when one of its pictures is missing', () => {
+    const kept = rect(0, 0);
+    const group = createGroupObject([kept, createImageObject(HASH, { x: 0, y: 100 })]);
+    const { objects, missingPictures } = preparePaste([group], { assets: {} });
+
+    expect(missingPictures).toBe(1);
+    expect(objects).toHaveLength(1);
+    const pasted = objects[0]!;
+    expect(pasted.type).toBe('group');
+    if (pasted.type !== 'group') throw new Error('expected a group');
+    expect(pasted.children).toHaveLength(1);
+    // The group is re-boxed around what is left.
+    expect(pasted.frame).toEqual({ x: 0, y: 0, width: 100, height: 50, rotation: 0 });
+  });
+
+  it('drops a group with nothing left in it', () => {
+    const group = createGroupObject([
+      createImageObject(HASH, { x: 0, y: 0 }),
+      createImageObject(HASH, { x: 200, y: 0 }),
+    ]);
+    const { objects, missingPictures } = preparePaste([group], { assets: {} });
+
+    expect(missingPictures).toBe(2);
+    expect(objects).toEqual([]);
+  });
+});

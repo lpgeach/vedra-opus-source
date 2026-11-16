@@ -36,15 +36,55 @@ export function buildApplicationMenu(
     {
       label: '&Edit',
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        // Not the built-in roles: those only undo typing in a text field. The
+        // renderer decides between that and the document's own history.
+        {
+          id: 'edit.undo',
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: () => onCommand('undo'),
+        },
+        {
+          id: 'edit.redo',
+          label: 'Redo',
+          accelerator: isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y',
+          click: () => onCommand('redo'),
+        },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'delete' },
+        // Also not roles: the renderer cuts and copies objects on the stage,
+        // and hands the work to the browser when a text field has focus.
+        {
+          id: 'edit.cut',
+          label: 'Cut',
+          accelerator: 'CmdOrCtrl+X',
+          click: () => onCommand('cut'),
+        },
+        {
+          id: 'edit.copy',
+          label: 'Copy',
+          accelerator: 'CmdOrCtrl+C',
+          click: () => onCommand('copy'),
+        },
+        {
+          id: 'edit.paste',
+          label: 'Paste',
+          accelerator: 'CmdOrCtrl+V',
+          click: () => onCommand('paste'),
+        },
+        {
+          id: 'edit.duplicate',
+          label: 'Duplicate',
+          accelerator: 'CmdOrCtrl+D',
+          click: () => onCommand('duplicate'),
+        },
+        { id: 'edit.delete', label: 'Delete', click: () => onCommand('delete') },
         { type: 'separator' },
-        { role: 'selectAll' },
+        {
+          id: 'edit.selectAll',
+          label: 'Select All',
+          accelerator: 'CmdOrCtrl+A',
+          click: () => onCommand('selectAll'),
+        },
       ],
     },
     {

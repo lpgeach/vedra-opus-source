@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
 import type { Size } from '../layout';
-import { currentSlide, editor, useEditor } from '../project-store';
+import { currentSlide, editor, selectedObjects, useEditor } from '../project-store';
 import type { EditorView, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
 import { BottomPanel, LeftPanel, RightPanel } from './panels';
 import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
-import { Stage } from './Stage';
+import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
@@ -20,8 +20,9 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: top bar, ribbon, the current view, status bar. */
 export function Editor({ open }: { open: OpenProject }) {
-  const { view, selectedSlideId } = useEditor();
+  const { view, selectedSlideId, selection } = useEditor();
   const current = currentSlide(open.project, selectedSlideId);
+  const selected = selectedObjects(current?.slide, selection).length;
 
   return (
     <div className="editor" data-testid="editor" data-view={view}>
@@ -35,6 +36,7 @@ export function Editor({ open }: { open: OpenProject }) {
       <footer className="status-bar">
         <span data-testid="project-status">
           {current ? `Slide ${current.number} of ${current.total}` : 'No slides'} ·{' '}
+          {selected > 0 && `${selected} ${selected === 1 ? 'object' : 'objects'} selected · `}
           {open.session.dirty ? 'Unsaved changes' : 'Saved'}
           {open.session.sourcePath ? ` · ${open.session.sourcePath}` : ''}
         </span>

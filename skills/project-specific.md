@@ -7,7 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell) and P2.3 (object renderers) done. The app opens projects into an editor layout whose panels mostly hold placeholder text. `packages/render` can draw shapes, images, buttons and groups, but the editor stage does not use it yet, so nothing can be drawn on a slide in the app. Next: P2.2 (stage and direct manipulation), which puts the renderers on the stage.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. PR #6 (`43833316958`) is green on Linux, macOS and Windows with no flakes, including packaged smoke tests and the cross-instance clipboard e2e. A few macOS/Ubuntu e2e flakes appeared and were fixed in tests only (no app logic changed).
+- **Unmerged work**: pull requests #1–#6 are stacked and waiting for Luke (P2.2 is #6, based on `wp/p2.3-renderers`); `master` has none of it. Branch new work from the latest `wp/` branch.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -102,6 +103,52 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: `undo/redo invariant` in `packages/model/src/history.test.ts` runs 300 random edit sequences and takes about five seconds alone. Once more test files ran in parallel it hit Vitest's 5-second default and failed with "Test timed out", not with a counterexample.
 **Solution**: That one test has an explicit 60-second limit. Its assertions and run count are unchanged. A timeout there is about load, a counterexample is about a bug — read the message.
 
+### 23. Edit-menu roles only act on text fields
+**Issue**: Electron's built-in `undo`, `redo`, `delete` and `selectAll` menu roles undo typing in a text field. They do nothing for the document, and their accelerators swallow Ctrl+Z before the page sees it.
+**Solution**: Those items are ordinary menu commands sent to the renderer (`menu.ts`), and `App.tsx` decides: in a text field it calls the browser's own editing command, otherwise the stage action. Cut, Copy, Paste and Duplicate are done the same way. The page cannot run the clipboard's own paste command, so a paste inside a field reads the text through IPC and calls `document.execCommand('insertText')`.
+
+### 24. Keys the author holds must be watched on the window
+**Issue**: Space+drag to pan only worked while the stage had keyboard focus. After clicking a ribbon button, Space went to that button instead (and pressed it).
+**Solution**: `Stage.tsx` listens for Space on `window`, counts it only while the pointer is over the stage and the author is not typing in a field, and calls `preventDefault`.
+
+### 25. No assigning to refs during render
+**Issue**: `ref.current = () => …` in a component body fails lint (`react-hooks/refs`).
+**Solution**: For a listener attached once that must see current values, use `useEffectEvent` (see the wheel listener in `Stage.tsx`).
+
+### 26. Stage tests work in stage units, and scroll positions are whole pixels
+**How**: `e2e/stage.spec.ts` reads an object's frame from its inline style (`frameOf`) and converts stage points to screen points with the canvas's `data-zoom` (`onScreen`), so tests do not depend on window size. Anything compared after scrolling (zoom about the pointer, panning) can be off by up to one pixel and must allow for it; panning also stops at the scroll limit.
+
+### 27. Dragging and autosave
+**How**: A drag is a history gesture. While one is open the store does not send the document to main; `editor.commitGesture()` sends it once at the end. Always use `editor.beginGesture` / `commitGesture` / `cancelGesture` (or `asOneStep` in `stage/actions.ts`), not the history's own methods, or autosave will miss the change.
+
+### 28. Scripted edits after Prettier
+**Issue**: A search-and-replace script failed because Prettier had re-wrapped the line it was looking for.
+**Solution**: Look at the file as it is now before editing by exact text; after formatting, line breaks may not be where you wrote them.
+
+### 29. One wheel turn is many events on macOS
+**Issue**: Ctrl+wheel zoom keeps the stage point under the pointer in place. On macOS CI the point crept by just over a pixel: one wheel turn arrives as a burst of events, and re-reading the point from whole-pixel scroll positions for each event let rounding errors add up.
+**Solution (verified on Linux and in CI)**: `onWheel` in `Stage.tsx` keeps the first event's stage point for as long as the pointer has not moved, the zoom is the one last asked for, and nothing else has scrolled the stage. A time limit was tried first and failed when events arrived slowly. Also: wheel events report the pointer in whole pixels, so a test must park the pointer on a whole pixel.
+
+### 30. `npx playwright test` does not rebuild
+**Issue**: Running one e2e test with `npx playwright test …` after changing app code tests the previous build in `apps/desktop/out`.
+**Solution**: `npm run build` first, or use `npm run e2e`, which builds.
+
+### 31. Hidden windows have no shared system clipboard
+**Issue**: Locally `e2e/launch.ts` passes `--ozone-platform=headless`, so two app instances have no shared X/Wayland clipboard: copying in one and pasting in the other cannot work. The Linux CI job runs under xvfb and macOS/Windows have a real session, so the test does run there.
+**Solution**: The cross-instance clipboard e2e skips when `windowsHidden` is true (`e2e/stage.spec.ts`). Do not "fix" it by making the test visible locally; confirm it in CI. Use `ELOQUENT_E2E_SHOW=1` only if Luke agrees to windows.
+
+### 32. Clicking an already-selected object keeps the whole selection
+**Issue**: In a multi-selection, clicking one of the selected objects does not narrow the selection — that would break dragging several objects together. An e2e test that wants to act on just one must first click empty stage.
+**Solution**: Click an empty part of the stage (or press Escape) before clicking the single object. The context-menu tests do this explicitly.
+
+### 33. Rulers shrink the stage viewport and change Fit zoom
+**Issue**: Turning rulers on takes 20 px from the top and left of the viewport, so Fit chooses a smaller zoom. Screen coordinates read before the toggle no longer match object frames afterwards.
+**Solution**: Re-read the canvas's `data-zoom` (via `onScreen`) after toggling rulers or changing the view, and use `toHaveCount` for SVG `<line>` elements, which Playwright does not treat as visible.
+
+### 34. A guide lands within a unit, and the canvas can move first
+**Issue**: The guides e2e flaked on macOS (passed on Playwright's CI retry), including in the packaged smoke test where the guide landed 11 stage units off. A guide is rounded to whole stage units and screen-to-stage mapping is only exact to a fraction of a pixel, so the value can be 399 or 401. More importantly, showing rulers or focusing the stage can move the canvas (ResizeObserver/layout), so a stage point measured before the press can be stale.
+**Solution**: Wait for layout to settle (two animation frames) after showing rulers and after each press that can move the canvas, then read stage points from the settled canvas. Read the guide's `data-guide-x` / `data-guide-y`, allow one unit either way, and use that value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
+
 ## Ways of Working
 
 ### Git
@@ -143,6 +190,7 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 
 ### 2026-11-15 - Phase 1 and the editor shell
 - Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3).
+- Stage (P2.2) finished: direct manipulation, snapping, rulers/grid/guides, arrange commands, clipboard across slides and app instances, and the stage context menu.
 
 ### 2026-11-14 - Desktop pivot and Phase 0
 - Wrote `docs/PLAN.md`.

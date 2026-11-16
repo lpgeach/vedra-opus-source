@@ -1,0 +1,99 @@
+/**
+ * What Cut, Copy, Paste and Duplicate carry between slides and app instances.
+ *
+ * The system clipboard holds JSON text under an Eloquent marker, so pasting
+ * into another project or another running copy of the app works without any
+ * shared file. Anything else on the clipboard is ignored. Pure apart from
+ * `createId`, so it can be unit tested without the DOM.
+ */
+import { createId, forEachObject, sceneObjectSchema } from '@eloquent/model';
+import type { AssetHash, AssetMeta, SceneObject } from '@eloquent/model';
+import { z } from 'zod';
+import { selectionFrame } from './transform';
+
+/** How far a copy lands from its original when it is pasted on the same slide. */
+export const PASTE_OFFSET = 16;
+
+/** The marker and version that say a clipboard payload is ours. */
+const payloadSchema = z.object({
+  eloquent: z.literal(1),
+  objects: z.array(sceneObjectSchema),
+});
+
+/** The JSON text to put on the clipboard for these objects. */
+export function serializeObjects(objects: readonly SceneObject[]): string {
+  return JSON.stringify({ eloquent: 1, objects });
+}
+
+/** The objects in a clipboard payload, or null when the text is not one. */
+export function parseObjects(text: string): SceneObject[] | null {
+  if (text.length === 0) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const parsed = payloadSchema.safeParse(raw);
+  return parsed.success ? parsed.data.objects : null;
+}
+
+export interface PasteOptions {
+  /** The media the receiving project has, by hash. */
+  assets: Readonly<Partial<Record<AssetHash, AssetMeta>>>;
+  /** Stage units to shift everything by; 0 keeps the copied position. */
+  offset?: number;
+}
+
+export interface PasteResult {
+  objects: SceneObject[];
+  /** Pictures left out because the receiving project does not have their file. */
+  missingPictures: number;
+}
+
+/**
+ * Turn copied objects into objects that can be added to a slide: fresh ids,
+ * shifted if asked, and without pictures whose file the project does not have.
+ *
+ * A group whose picture is missing keeps its other children; a group with none
+ * left is dropped too. The input is not changed.
+ */
+export function preparePaste(
+  copied: readonly SceneObject[],
+  { assets, offset = 0 }: PasteOptions,
+): PasteResult {
+  let missingPictures = 0;
+
+  const keep = (object: SceneObject): SceneObject | null => {
+    if (object.type === 'image') {
+      if (!Object.hasOwn(assets, object.props.asset)) {
+        missingPictures += 1;
+        return null;
+      }
+      return object;
+    }
+    if (object.type === 'group') {
+      const children = object.children
+        .map(keep)
+        .filter((child): child is SceneObject => child !== null);
+      if (children.length === 0) return null;
+      const box = selectionFrame({ ...object, children });
+      return { ...object, frame: box, children };
+    }
+    return object;
+  };
+
+  const objects = structuredClone(copied)
+    .map(keep)
+    .filter((object): object is SceneObject => object !== null);
+
+  for (const object of objects) {
+    forEachObject([object], (each) => {
+      each.id = createId('obj');
+      each.frame.x += offset;
+      each.frame.y += offset;
+    });
+  }
+
+  return { objects, missingPictures };
+}
