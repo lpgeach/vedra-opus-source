@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 // ---------------------------------------------------------------- primitives
 
@@ -234,6 +234,11 @@ export const textObjectSchema = z.strictObject({
     text: richTextSchema,
     autofit: z.enum(['none', 'shrinkText', 'growShape']),
     padding: nonNegative,
+    /**
+     * Marks a text box as a layout's title or content placeholder (in a
+     * layout), or as the slide's own copy of one. Ordinary text boxes are null.
+     */
+    placeholder: z.enum(['title', 'content']).nullable(),
   }),
 });
 export type TextObject = z.infer<typeof textObjectSchema>;

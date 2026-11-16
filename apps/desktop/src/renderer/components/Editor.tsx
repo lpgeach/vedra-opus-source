@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
 import type { Size } from '../layout';
-import { currentSlide, editor, selectedObjects, useEditor } from '../project-store';
+import { editedSlide, editor, selectedObjects, useEditor } from '../project-store';
 import type { EditorView, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
-import { BottomPanel, LeftPanel, RightPanel } from './panels';
+import { BottomPanel, LeftPanel, MasterPanel, RightPanel } from './panels';
 import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
@@ -20,23 +20,27 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: top bar, ribbon, the current view, status bar. */
 export function Editor({ open }: { open: OpenProject }) {
-  const { view, selectedSlideId, selection } = useEditor();
-  const current = currentSlide(open.project, selectedSlideId);
+  const { view, selectedSlideId, masterTargetId, selection } = useEditor();
+  const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
 
   return (
     <div className="editor" data-testid="editor" data-view={view}>
       <TopBar open={open} view={view} />
       <Ribbon />
-      {view === 'slide' ? (
-        <SlideView open={open} current={current} />
+      {view === 'slide' || view === 'master' ? (
+        <SlideView open={open} current={current} master={view === 'master'} />
       ) : (
         <Overview open={open} current={current} />
       )}
       <footer className="status-bar">
         <span data-testid="project-status">
-          {current ? `Slide ${current.number} of ${current.total}` : 'No slides'} ·{' '}
-          {selected > 0 && `${selected} ${selected === 1 ? 'object' : 'objects'} selected · `}
+          {current?.isMaster
+            ? `Master View: ${current.slide.title}`
+            : current
+              ? `Slide ${current.number} of ${current.total}`
+              : 'No slides'}{' '}
+          · {selected > 0 && `${selected} ${selected === 1 ? 'object' : 'objects'} selected · `}
           {open.session.dirty ? 'Unsaved changes' : 'Saved'}
           {open.session.sourcePath ? ` · ${open.session.sourcePath}` : ''}
         </span>
@@ -94,13 +98,21 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
           <Icon name="slide" />
           <span>Slide View</span>
         </button>
+        <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
+          <Icon name="slide" />
+          <span>Master View</span>
+        </button>
       </div>
     </header>
   );
 }
 
 /** Panels around the stage, with a divider on each panel's inner edge. */
-function SlideView({ open, current }: Pick<Parameters<typeof Stage>[0], 'open' | 'current'>) {
+function SlideView({
+  open,
+  current,
+  master,
+}: Pick<Parameters<typeof Stage>[0], 'open' | 'current'> & { master: boolean }) {
   const { layout } = useSettings();
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [workspace, setWorkspace] = useState<Size | null>(null);
@@ -139,7 +151,11 @@ function SlideView({ open, current }: Pick<Parameters<typeof Stage>[0], 'open' |
     <div className="workspace" ref={workspaceRef}>
       {sizes && (
         <>
-          <LeftPanel open={open} current={current} size={sizes.left} />
+          {master ? (
+            <MasterPanel open={open} size={sizes.left} />
+          ) : (
+            <LeftPanel open={open} current={current} size={sizes.left} />
+          )}
           {splitter('left')}
           <div className="centre">
             <Stage open={open} current={current} />

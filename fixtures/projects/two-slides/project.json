@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -81,7 +81,8 @@
                     ]
                   },
                   "autofit": "none",
-                  "padding": 8
+                  "padding": 8,
+                  "placeholder": null
                 }
               },
               {
@@ -383,7 +384,8 @@
                     ]
                   },
                   "autofit": "none",
-                  "padding": 8
+                  "padding": 8,
+                  "placeholder": null
                 }
               },
               {

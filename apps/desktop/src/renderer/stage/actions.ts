@@ -12,7 +12,7 @@ import {
   forEachObject,
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
-import { currentSlide, editor, getEditorState, selectedObjects } from '../project-store';
+import { editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
 import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
 import type { Align, DistributeAxis, Point } from './geometry';
@@ -26,9 +26,9 @@ const MAX_PICTURE_SHARE = 0.8;
 
 /** The project, slide and layer being edited, or null when there is nothing to edit. */
 function editing() {
-  const { open, selectedSlideId, selection } = getEditorState();
+  const { open, view, selectedSlideId, masterTargetId, selection } = getEditorState();
   if (!open) return null;
-  const current = currentSlide(open.project, selectedSlideId);
+  const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   if (!current) return null;
   // Only the base layer is edited until slide layers arrive (P4.2).
   const layer = current.slide.baseLayer;

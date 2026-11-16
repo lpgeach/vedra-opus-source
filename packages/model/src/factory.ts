@@ -16,6 +16,8 @@ import type {
   ShapeGeometry,
   ShapeObject,
   Slide,
+  SlideLayout,
+  SlideMaster,
   TextObject,
   Theme,
 } from './schema';
@@ -182,7 +184,7 @@ export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text
   return {
     ...objectBase(name, frame),
     type: 'text',
-    props: { text: plainRichText(text), autofit: 'none', padding: 8 },
+    props: { text: plainRichText(text), autofit: 'none', padding: 8, placeholder: null },
   };
 }
 
@@ -200,4 +202,72 @@ export function createGroupObject(children: SceneObject[], name = 'Group'): Grou
       ? { ...DEFAULT_FRAME, width: 0, height: 0 }
       : { x: left, y: top, width: right - left, height: bottom - top, rotation: 0 };
   return { ...objectBase(name, frame), type: 'group', children };
+}
+
+// ------------------------------------------------------------ masters, layouts
+
+const PLACEHOLDER_NAMES = { title: 'Title Placeholder', content: 'Content Placeholder' } as const;
+const PLACEHOLDER_PROMPTS = { title: 'Click to edit the title', content: 'Click to add text' };
+
+/**
+ * A title or content placeholder. In a layout it carries a prompt; on a slide
+ * (`prompt` false) it starts empty and holds the slide's own text.
+ */
+export function createPlaceholder(
+  kind: 'title' | 'content',
+  frame: FrameInput = {},
+  prompt = true,
+): TextObject {
+  const box = createTextObject(
+    prompt ? PLACEHOLDER_PROMPTS[kind] : '',
+    frame,
+    PLACEHOLDER_NAMES[kind],
+  );
+  box.props.placeholder = kind;
+  return box;
+}
+
+const TITLE_FRAME = { x: 80, y: 48, width: 1120, height: 96 };
+const CONTENT_FRAME = { x: 80, y: 176, width: 1120, height: 472 };
+
+export function createSlideLayout(
+  name: string,
+  placeholders: readonly ('title' | 'content')[] = [],
+): SlideLayout {
+  const layer = createLayer(name);
+  for (const kind of placeholders) {
+    layer.objects.push(createPlaceholder(kind, kind === 'title' ? TITLE_FRAME : CONTENT_FRAME));
+  }
+  return { id: createId('layout'), name, layer };
+}
+
+/** A master with three starter layouts. */
+export function createSlideMaster(name = 'Master'): SlideMaster {
+  return {
+    id: createId('master'),
+    name,
+    layer: createLayer(`${name} Layer`),
+    layouts: [
+      createSlideLayout('Title and Content', ['title', 'content']),
+      createSlideLayout('Title Only', ['title']),
+      createSlideLayout('Blank'),
+    ],
+  };
+}
+
+/**
+ * Copies of a layout's placeholders that the slide does not have yet, with
+ * fresh ids and empty text, ready for `slide.setLayout`'s `objects`.
+ */
+export function placeholdersMissingFrom(layout: SlideLayout, slide: Slide): TextObject[] {
+  const have = new Set(
+    slide.baseLayer.objects.flatMap((o) =>
+      o.type === 'text' && o.props.placeholder ? [o.props.placeholder] : [],
+    ),
+  );
+  return layout.layer.objects.flatMap((o) =>
+    o.type === 'text' && o.props.placeholder && !have.has(o.props.placeholder)
+      ? [createPlaceholder(o.props.placeholder, o.frame, false)]
+      : [],
+  );
 }

@@ -1,3 +1,4 @@
+import { createPlaceholder, createSlideLayout, createSlideMaster } from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
@@ -11,7 +12,14 @@ import type {
 } from '@eloquent/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import type { PanelName } from '../../shared/settings';
-import { assetUrl, editor, selectedObjects, slideNumbers, useEditor } from '../project-store';
+import {
+  assetUrl,
+  editor,
+  findMasterTarget,
+  selectedObjects,
+  slideNumbers,
+  useEditor,
+} from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
@@ -127,16 +135,158 @@ export function LeftPanel({ open, current, size }: WithProject) {
   );
 }
 
+/** Master View's left panel: the masters and their layouts, and what can be done to them. */
+export function MasterPanel({ open, size }: { open: OpenProject; size: number }) {
+  const { masterTargetId } = useEditor();
+  const { project, history } = open;
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const target = masterTargetId ? findMasterTarget(project, masterTargetId) : undefined;
+  const isLayout =
+    !!masterTargetId && project.masters.some((m) => m.layouts.some((l) => l.id === masterTargetId));
+  const owner = project.masters.find(
+    (m) => m.id === masterTargetId || m.layouts.some((l) => l.id === masterTargetId),
+  );
+  const label = 'Masters panel';
+
+  const finish = (id: string, value: string | null) => {
+    setRenaming(null);
+    const name = value?.trim();
+    if (!name) return;
+    if (project.masters.some((m) => m.id === id)) {
+      if (project.masters.find((m) => m.id === id)!.name !== name) {
+        history.execute('master.rename', { masterId: id, name });
+      }
+    } else {
+      history.execute('layout.rename', { layoutId: id, name });
+    }
+  };
+  const rename = (id: string, name: string) =>
+    renaming === id ? (
+      <input
+        className="overview-rename"
+        aria-label="Name"
+        defaultValue={name}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') finish(id, e.currentTarget.value);
+          else if (e.key === 'Escape') finish(id, null);
+        }}
+        onBlur={(e) => finish(id, e.currentTarget.value)}
+      />
+    ) : (
+      <span className="slide-name">{name}</span>
+    );
+
+  const addPlaceholder = (kind: 'title' | 'content') => {
+    if (!masterTargetId || !isLayout) return;
+    const layer = owner?.layouts.find((l) => l.id === masterTargetId)?.layer;
+    if (!layer) return;
+    const object = createPlaceholder(
+      kind,
+      kind === 'title'
+        ? { x: 80, y: 48, width: 1120, height: 96 }
+        : { x: 80, y: 176, width: 1120, height: 472 },
+    );
+    history.execute('object.add', { layerId: layer.id, object });
+    editor.select([object.id]);
+  };
+
+  return (
+    <Panel name="left" label={label} size={size}>
+      <header className="panel-header">
+        <h2 className="panel-title">Masters</h2>
+        <CollapseButton name="left" label={label} />
+      </header>
+      <div className="panel-body master-list" data-testid="master-list">
+        {project.masters.length === 0 && (
+          <Placeholder>
+            No masters yet. Add one to give slides shared backgrounds and layouts.
+          </Placeholder>
+        )}
+        {project.masters.map((master) => (
+          <section key={master.id} aria-label={master.name}>
+            <button
+              className="master-item"
+              aria-current={master.id === masterTargetId ? 'true' : undefined}
+              onClick={() => editor.openMaster(master.id)}
+              onDoubleClick={() => setRenaming(master.id)}
+            >
+              <strong>{rename(master.id, master.name)}</strong>
+            </button>
+            <ol>
+              {master.layouts.map((layout) => (
+                <li key={layout.id}>
+                  <button
+                    className="master-item"
+                    aria-current={layout.id === masterTargetId ? 'true' : undefined}
+                    onClick={() => editor.openMaster(layout.id)}
+                    onDoubleClick={() => setRenaming(layout.id)}
+                  >
+                    {rename(layout.id, layout.name)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+        <div className="master-actions" role="toolbar" aria-label="Master actions">
+          <button
+            onClick={() => {
+              const master = createSlideMaster(`Master ${project.masters.length + 1}`);
+              history.execute('master.add', { master });
+              editor.openMaster(master.id);
+            }}
+          >
+            Add master
+          </button>
+          <button
+            disabled={!owner}
+            onClick={() => {
+              if (!owner) return;
+              const layout = createSlideLayout(`Layout ${owner.layouts.length + 1}`);
+              history.execute('layout.add', { masterId: owner.id, layout });
+              editor.openMaster(layout.id);
+            }}
+          >
+            Add layout
+          </button>
+          <button disabled={!target} onClick={() => masterTargetId && setRenaming(masterTargetId)}>
+            Rename
+          </button>
+          <button
+            disabled={!target}
+            onClick={() => {
+              if (!masterTargetId) return;
+              if (isLayout) history.execute('layout.remove', { layoutId: masterTargetId });
+              else history.execute('master.remove', { masterId: masterTargetId });
+              editor.openMaster();
+            }}
+          >
+            Delete
+          </button>
+        </div>
+        {isLayout && (
+          <div className="master-actions" role="toolbar" aria-label="Placeholders">
+            <button onClick={() => addPlaceholder('title')}>Add title placeholder</button>
+            <button onClick={() => addPlaceholder('content')}>Add content placeholder</button>
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   const numbers = slideNumbers(open.project);
   const { theme, stage, assets } = open.project;
   const context = useMemo(
     () =>
       createRenderContext(
-        { theme, stage, assets },
+        { theme, stage, assets, masters: open.project.masters },
         { assetUrl: (hash) => assetUrl(open.session, hash), idPrefix: 'list-' },
       ),
-    [theme, stage, assets, open.session],
+    [theme, stage, assets, open.project.masters, open.session],
   );
   return (
     <nav className="slide-list" data-testid="slide-list" aria-label="Scenes and slides">
