@@ -312,7 +312,7 @@ test('New Slide adds a slide after the current one and makes it current; undo ta
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
 
     await page.getByRole('button', { name: 'Overview' }).click();
-    await expect(page.getByTestId('overview').getByRole('button')).toHaveCount(2);
+    await expect(page.getByTestId('overview').locator('.overview-card')).toHaveCount(2);
   } finally {
     await app.close();
   }
