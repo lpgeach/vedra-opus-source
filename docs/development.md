@@ -56,6 +56,45 @@ The renderer talks to main only through `window.eloquent`.
 
 Everything except Electron and Node built-ins is bundled into the build output, so the packaged app ships no `node_modules`. Keep all dependencies in `devDependencies`. Avoid native Node modules; they complicate packaging on three platforms.
 
+## Project files
+
+A project is one `.eloquent` file: a zip of `project.json`, `meta.json` and `assets/<sha256>.<ext>`. The code is in `apps/desktop/src/main/project/`.
+
+| File           | Does                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `container.ts` | Reads and writes the zip. Saves are built beside the target and renamed over it. Only known entry names are ever extracted.  |
+| `workspace.ts` | The unpacked working copy under `<userData>/workspaces/<id>/` while a project is open; finds crash leftovers at launch.      |
+| `assets.ts`    | Imports media by content hash; the allow-list of file types.                                                                 |
+| `protocol.ts`  | Serves `eloquent-asset://<workspaceId>/<hash>` to the renderer.                                                              |
+| `recent.ts`    | Recent-files list.                                                                                                           |
+| `session.ts`   | The one open project: open, autosave, save, unsaved-changes prompt, recovery. The only file here that uses Electron dialogs. |
+
+How it flows: the renderer owns the document (`createHistory` in `src/renderer/project-store.ts`) and sends the serialised project to main after every change. Main keeps the latest copy, marks the project dirty, and writes the working copy shortly after. Save packs the working copy into the `.eloquent` file. A working copy still on disk at the next launch with unsaved changes is offered for recovery.
+
+In e2e tests, native dialogs are replaced with canned answers by `answerDialogs` in `e2e/launch.ts`.
+
+## The editor window
+
+The renderer's editor lives in `apps/desktop/src/renderer/`. Design decisions are in `docs/briefs/P2.1-application-shell.md`.
+
+| File                      | Does                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `project-store.ts`        | The open project: its edit history, file status, which view is showing and which slide is current.                           |
+| `ui-store.ts`             | How the editor is arranged: panel sizes, collapsed panels, panel tabs, theme. Loaded from main at start-up, saved on change. |
+| `layout.ts`               | Pure rules for panel sizes (minimums, keeping room for the stage). Unit tested; no DOM.                                      |
+| `components/Editor.tsx`   | Top bar, ribbon, Slide View (panels around the stage) or Overview, status bar.                                               |
+| `components/panels.tsx`   | The left, bottom and right panels and their collapsed rails.                                                                 |
+| `components/Ribbon.tsx`   | Ribbon tabs and commands. A command with no `onClick` shows disabled until its work package builds it.                       |
+| `components/Splitter.tsx` | The draggable, keyboard-operable divider beside each panel.                                                                  |
+| `components/icons.tsx`    | The icon set, drawn for this project. Add icons here; do not add an icon library.                                            |
+| `index.css`               | All styling. Colours are custom properties defined once as `light-dark(light, dark)`.                                        |
+
+Settings (`src/shared/settings.ts`) are stored by main in `<userData>/settings.json`. They are application state and never go in a project file. Reading tolerates a missing, damaged or partly invalid file by falling back to defaults part by part.
+
+The theme is applied twice from the same setting: main sets `nativeTheme.themeSource` for native menus and dialogs, and the page sets `data-theme` on `<html>`, which switches `color-scheme`. Do not rely on `prefers-color-scheme` following `nativeTheme` — it does not in headless test runs.
+
+To add a panel tab, ribbon command or menu command that the renderer carries out: menu items send `event:menuCommand` (add the name to the union in `shared/ipc.ts` and handle it in `App.tsx`); give the menu item an `id` so an e2e test can choose it.
+
 ## Packages
 
 `packages/*` are consumed as TypeScript source (each `package.json` exports `./src/index.ts`); there is no per-package build step.
@@ -65,19 +104,58 @@ Dependency direction is `model ← engine ← render ← player ← publish ← 
 - ESLint `no-restricted-imports` rules generated in `eslint.config.js`
 - `model`, `engine` and `publish` compile without DOM types, so using `document` there is a type error
 
+### The stage
+
+`apps/desktop/src/renderer/stage/` is where objects are drawn and manipulated. The rule that keeps it testable: **maths in pure modules, events in `Stage.tsx`**.
+
+| File             | Does                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `geometry.ts`    | Pure maths in stage units: rotation, hit testing, bounds, resize, scale, rotate. Unit and property tested. |
+| `transform.ts`   | Pure: applies a frame change to objects, descending into groups and re-boxing them.                        |
+| `actions.ts`     | What the ribbon, menu and keyboard call: insert, nudge, delete, select all, undo, redo.                    |
+| `RenderTree.tsx` | Draws a `RenderNode` from `@eloquent/render` with React; one memoised component per object.                |
+| `Selection.tsx`  | Selection outline, handles and marquee, in screen pixels so they do not scale with zoom.                   |
+| `Stage.tsx`      | Viewport, zoom, pan, and turning pointer and key events into calls to the modules above.                   |
+
+Every change goes through a history command. A drag opens a gesture (`editor.beginGesture`), sends `object.update` on each pointer move, and commits on release, so it is one undo step; Escape cancels it. Selection and zoom live in `project-store.ts`, not in the project. Decisions, and what is still to build, are in `docs/briefs/P2.2-stage.md`.
+
+### The render package
+
+`@eloquent/render` draws objects. `renderObject(object, context)` is a pure function returning a `RenderNode` — plain data describing markup — and three thin back ends make it real: `toMarkup` (an escaped HTML string), `toDom` (DOM nodes, for the player), and a React adapter the editor will add in P2.2. Keep renderers pure and free of React: the player ships this package.
+
+| File          | Does                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `node.ts`     | `RenderNode`, the `h()` builder, `toMarkup`, `toDom`.                                    |
+| `context.ts`  | `RenderContext`: theme, stage size, asset URLs, id prefix. `resolveColor`.               |
+| `geometry.ts` | Pure maths: shape outlines as SVG paths, gradient lines, crop and cover placement.       |
+| `objects.ts`  | The wrapper every object shares, and the renderer for each object type, layer and slide. |
+| `text.ts`     | Provisional plain-text drawing. P2.4 replaces it with the rich-text serializer.          |
+
+Design decisions (how lines use their frame, gradient angles, why groups have no size) are in `docs/briefs/P2.3-object-renderers.md`. To add an object type: add its renderer and a `case` in `renderObject` (the compiler flags a missing one), unit tests for its structure, and visual cases.
+
 ## Testing
 
-| Kind       | Where                                                    | Tool                        |
-| ---------- | -------------------------------------------------------- | --------------------------- |
-| Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                      |
-| End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron |
+| Kind       | Where                                                    | Tool                         |
+| ---------- | -------------------------------------------------------- | ---------------------------- |
+| Unit       | `packages/*/src/**/*.test.ts`, `apps/*/src/**/*.test.ts` | Vitest                       |
+| End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron  |
+| Visual     | `packages/render/visual/*.spec.ts`                       | Playwright in three browsers |
 
-E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. To run the same tests against a packaged build:
+E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. On a Linux desktop the tests run without showing any window; set `ELOQUENT_E2E_SHOW=1` to watch them. To run the same tests against a packaged build:
 
 ```bash
 npm run package
 ELOQUENT_E2E_EXECUTABLE=apps/desktop/release/linux-unpacked/eloquent npx playwright test
 ```
+
+### Visual tests
+
+`npm run test:visual` draws each case in `packages/render/visual/` in Chromium, Firefox and WebKit and compares every one with the same reference image in `packages/render/visual/__snapshots__/`. Sharing one reference across engines is the point: it shows objects look the same everywhere. A small tolerance (set in `playwright.render.config.ts`) allows for engines smoothing edges differently.
+
+- First time: `npx playwright install chromium firefox webkit`. WebKit needs system libraries that Playwright only supports on Ubuntu and Debian; where it cannot start (Arch, for one), run the other two with `npm run test:visual -- --project=chromium --project=firefox` and let CI cover WebKit.
+- After an intended change to how something is drawn: `npm run test:visual:update` regenerates references with Chromium. Look at the changed images before committing them, then run the other engines against them.
+- Cases contain no text, because fonts differ between systems. Text gets its own snapshots with bundled fonts in P2.4.
+- CI runs them in the `Visual` job, on Linux only.
 
 ## Packaging
 

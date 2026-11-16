@@ -6,6 +6,15 @@ import { join } from 'node:path';
 
 const appDir = join(import.meta.dirname, '../apps/desktop');
 
+/**
+ * On a Linux desktop, the app draws to an off-screen surface so test runs do
+ * not pop windows up over whatever the developer is doing. CI already has a
+ * virtual display, and ELOQUENT_E2E_SHOW=1 brings the windows back for
+ * debugging. Tests about real window geometry cannot run while hidden.
+ */
+export const windowsHidden =
+  process.platform === 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
+
 export interface LaunchedApp {
   app: ElectronApplication;
   page: Page;
@@ -20,7 +29,9 @@ export interface LaunchedApp {
  * first). Set ELOQUENT_E2E_EXECUTABLE to a packaged binary to run the same
  * tests against an installer's output instead.
  */
-export async function launchApp(options: { userDataDir?: string } = {}): Promise<LaunchedApp> {
+export async function launchApp(
+  options: { userDataDir?: string; args?: string[] } = {},
+): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'eloquent-e2e-'));
 
   // Editors built on Electron (VS Code and friends) export ELECTRON_RUN_AS_NODE
@@ -28,10 +39,44 @@ export async function launchApp(options: { userDataDir?: string } = {}): Promise
   const env = { ...process.env, ELOQUENT_USER_DATA: userDataDir } as Record<string, string>;
   delete env['ELECTRON_RUN_AS_NODE'];
 
+  const flags = windowsHidden ? ['--ozone-platform=headless'] : [];
+
   const executablePath = process.env['ELOQUENT_E2E_EXECUTABLE'];
   const app = await electron.launch(
-    executablePath ? { executablePath, args: [], env } : { args: [appDir], env },
+    executablePath
+      ? { executablePath, args: [...flags, ...(options.args ?? [])], env }
+      : { args: [appDir, ...flags, ...(options.args ?? [])], env },
   );
   const page = await app.firstWindow();
   return { app, page, userDataDir };
+}
+
+/**
+ * Native dialogs cannot be driven from a test, so replace them in the main
+ * process with canned answers. Each call consumes the next answer in its list;
+ * a dialog with no answer left fails the test loudly instead of hanging.
+ */
+export async function answerDialogs(
+  app: ElectronApplication,
+  answers: {
+    /** Files "chosen" in successive open dialogs. */
+    open?: string[][];
+    /** Paths "chosen" in successive save dialogs. */
+    save?: string[];
+    /** Button indexes "clicked" in successive message boxes. */
+    message?: number[];
+  },
+): Promise<void> {
+  await app.evaluate(({ dialog }, { open = [], save = [], message = [] }) => {
+    const next = <T>(queue: T[], what: string): T => {
+      if (queue.length === 0) throw new Error(`Unexpected ${what} dialog during a test`);
+      return queue.shift() as T;
+    };
+    dialog.showOpenDialog = () =>
+      Promise.resolve({ canceled: false, filePaths: next(open, 'open') });
+    dialog.showSaveDialog = () =>
+      Promise.resolve({ canceled: false, filePath: next(save, 'save') });
+    dialog.showMessageBox = () =>
+      Promise.resolve({ response: next(message, 'message'), checkboxChecked: false });
+  }, answers);
 }

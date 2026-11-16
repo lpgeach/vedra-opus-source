@@ -1,0 +1,466 @@
+import {
+  createButtonObject,
+  createEmptyProject,
+  createGroupObject,
+  createImageObject,
+  createShapeObject,
+  createTextObject,
+  shapePreset,
+} from '@eloquent/model';
+import type { Appearance, Project, SceneObject } from '@eloquent/model';
+import { describe, expect, it } from 'vitest';
+import {
+  closedPath,
+  coverPlacement,
+  createRenderContext,
+  cropPlacement,
+  gradientLine,
+  h,
+  linePath,
+  renderLayer,
+  renderObject,
+  renderSlide,
+  roundRectPath,
+  toMarkup,
+} from './index';
+import type { RenderChild, RenderNode } from './index';
+
+const HASH = 'a'.repeat(64);
+const OTHER_HASH = 'b'.repeat(64);
+
+function project(): Project {
+  const result = createEmptyProject();
+  result.assets[HASH] = {
+    kind: 'image',
+    fileName: 'photo.png',
+    ext: 'png',
+    mimeType: 'image/png',
+    byteLength: 10,
+  };
+  return result;
+}
+const context = (idPrefix?: string) =>
+  createRenderContext(project(), {
+    assetUrl: (hash) => `asset://${hash}`,
+    ...(idPrefix === undefined ? {} : { idPrefix }),
+  });
+
+/** Every element in a tree, depth first. */
+function all(node: RenderChild): RenderNode[] {
+  if (typeof node === 'string') return [];
+  return [node, ...node.children.flatMap(all)];
+}
+const find = (node: RenderNode, tag: string) => all(node).filter((each) => each.tag === tag);
+const only = (node: RenderNode, tag: string) => {
+  const found = find(node, tag);
+  expect(found, `<${tag}> elements`).toHaveLength(1);
+  return found[0]!;
+};
+
+function shape(appearance: Partial<Appearance> = {}, geometry = { kind: 'rect' } as const) {
+  const object = createShapeObject(geometry, { x: 10, y: 20, width: 200, height: 100 });
+  Object.assign(object.props.appearance, appearance);
+  return object;
+}
+
+describe('paths', () => {
+  it('draws each closed geometry inside the box', () => {
+    expect(closedPath({ kind: 'rect' }, 200, 100)).toBe('M0 0H200V100H0Z');
+    expect(closedPath({ kind: 'triangle' }, 200, 100)).toBe('M100 0L200 100L0 100Z');
+    expect(closedPath({ kind: 'ellipse' }, 200, 100)).toBe(
+      'M0 50A100 50 0 1 1 200 50A100 50 0 1 1 0 50Z',
+    );
+    expect(closedPath(shapePreset('diamond'), 200, 100)).toBe('M100 0L200 50L100 100L0 50Z');
+  });
+
+  it('rounds corners, never by more than half the shorter side', () => {
+    expect(roundRectPath(200, 100, 10)).toBe(
+      'M10 0H190A10 10 0 0 1 200 10V90A10 10 0 0 1 190 100H10A10 10 0 0 1 0 90V10A10 10 0 0 1 10 0Z',
+    );
+    expect(roundRectPath(200, 100, 999)).toBe(roundRectPath(200, 100, 50));
+    expect(roundRectPath(200, 100, 0)).toBe('M0 0H200V100H0Z');
+    expect(roundRectPath(200, 100, -5)).toBe('M0 0H200V100H0Z');
+  });
+
+  it('runs a line along the middle of the box', () => {
+    expect(linePath({ kind: 'line' }, 300, 40, 2)).toEqual({ line: 'M0 20H300' });
+    expect(linePath({ kind: 'line' }, 300, 0, 2)).toEqual({ line: 'M0 0H300' });
+  });
+
+  it('gives an arrow a head at the right end and stops the line inside it', () => {
+    const thin = linePath({ kind: 'arrow' }, 300, 0, 2);
+    expect(thin.head).toBe('M300 0L290 -4L290 4Z');
+    expect(thin.line).toBe('M0 0H291');
+    // The head grows with the outline.
+    expect(linePath({ kind: 'arrow' }, 300, 0, 10).head).toBe('M300 0L260 -15L260 15Z');
+    // An arrow shorter than its head is all head.
+    expect(linePath({ kind: 'arrow' }, 6, 0, 2).head).toBe('M6 0L0 -4L0 4Z');
+  });
+});
+
+describe('gradientLine', () => {
+  const rounded = (line: ReturnType<typeof gradientLine>) =>
+    // Adding zero turns the -0 that rounding a tiny negative gives into 0.
+    Object.fromEntries(Object.entries(line).map(([key, value]) => [key, Math.round(value) + 0]));
+
+  it('runs left to right at 0° and top to bottom at 90°', () => {
+    expect(rounded(gradientLine(0, 200, 100))).toEqual({ x1: 0, y1: 50, x2: 200, y2: 50 });
+    expect(rounded(gradientLine(90, 200, 100))).toEqual({ x1: 100, y1: 0, x2: 100, y2: 100 });
+    expect(rounded(gradientLine(180, 200, 100))).toEqual({ x1: 200, y1: 50, x2: 0, y2: 50 });
+  });
+
+  it('reaches the corners on a diagonal', () => {
+    // On a square at 45° the line is the diagonal itself.
+    expect(rounded(gradientLine(45, 100, 100))).toEqual({ x1: 0, y1: 0, x2: 100, y2: 100 });
+  });
+});
+
+describe('coverPlacement', () => {
+  it('scales to the tighter side and centres the overflow', () => {
+    expect(coverPlacement(200, 100, 200, 140)).toEqual({ x: -40, y: 0, width: 280, height: 140 });
+    expect(coverPlacement(100, 200, 200, 100)).toEqual({ x: 0, y: -150, width: 200, height: 400 });
+    expect(coverPlacement(64, 64, 64, 64)).toEqual({ x: 0, y: 0, width: 64, height: 64 });
+  });
+});
+
+describe('cropPlacement', () => {
+  it('fills the frame when there is no crop', () => {
+    expect(cropPlacement(null, 300, 200)).toEqual({ left: 0, top: 0, width: 300, height: 200 });
+  });
+
+  it('enlarges and shifts the image so only the cropped region shows', () => {
+    // The right half of the picture, shown in a 300×200 frame.
+    expect(cropPlacement({ x: 0.5, y: 0, width: 0.5, height: 1 }, 300, 200)).toEqual({
+      left: -300,
+      top: 0,
+      width: 600,
+      height: 200,
+    });
+    // The middle quarter.
+    expect(cropPlacement({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 }, 300, 200)).toEqual({
+      left: -150,
+      top: -100,
+      width: 600,
+      height: 400,
+    });
+  });
+
+  it('ignores a crop with no area', () => {
+    expect(cropPlacement({ x: 0.2, y: 0.2, width: 0, height: 0.5 }, 300, 200)).toEqual({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 200,
+    });
+  });
+});
+
+describe('the object wrapper', () => {
+  it('places the object at its frame and identifies it', () => {
+    const object = shape();
+    const node = renderObject(object, context());
+    expect(node.attrs).toMatchObject({
+      'data-object-id': object.id,
+      'data-object-type': 'shape',
+    });
+    expect(node.style).toMatchObject({
+      position: 'absolute',
+      left: '10px',
+      top: '20px',
+      width: '200px',
+      height: '100px',
+    });
+    expect(node.style).not.toHaveProperty('transform');
+    expect(node.style).not.toHaveProperty('opacity');
+    expect(node.style).not.toHaveProperty('filter');
+  });
+
+  it('rotates, fades and shadows through the wrapper', () => {
+    const object = shape({
+      opacity: 0.5,
+      shadow: { color: { theme: 'text' }, offsetX: 4, offsetY: 6, blur: 8 },
+    });
+    object.frame.rotation = 30;
+    const { style } = renderObject(object, context());
+    expect(style['transform']).toBe('rotate(30deg)');
+    expect(style['opacity']).toBe('0.5');
+    expect(style['filter']).toBe('drop-shadow(4px 6px 8px #1c2024)');
+  });
+});
+
+describe('shapes', () => {
+  it('fills with a literal colour or the theme colour it refers to', () => {
+    const literal = renderObject(shape({ fill: { kind: 'solid', color: '#ff000080' } }), context());
+    expect(only(literal, 'path').attrs['fill']).toBe('#ff000080');
+    const themed = renderObject(
+      shape({ fill: { kind: 'solid', color: { theme: 'accent2' } } }),
+      context(),
+    );
+    expect(only(themed, 'path').attrs['fill']).toBe('#12a594');
+    expect(find(themed, 'defs')).toHaveLength(0);
+  });
+
+  it('draws no outline when there is none or its width is zero', () => {
+    for (const stroke of [null, { color: '#000000', width: 0, dash: 'solid' } as const]) {
+      const path = only(renderObject(shape({ stroke }), context()), 'path');
+      expect(path.attrs['stroke']).toBe('none');
+      expect(path.attrs).not.toHaveProperty('stroke-width');
+    }
+  });
+
+  it('scales dashes and dots with the outline width', () => {
+    const outline = (dash: 'solid' | 'dash' | 'dot') =>
+      only(renderObject(shape({ stroke: { color: '#112233', width: 4, dash } }), context()), 'path')
+        .attrs;
+    expect(outline('solid')).toMatchObject({ stroke: '#112233', 'stroke-width': '4' });
+    expect(outline('solid')).not.toHaveProperty('stroke-dasharray');
+    expect(outline('dash')['stroke-dasharray']).toBe('12 8');
+    expect(outline('dot')).toMatchObject({ 'stroke-dasharray': '0 8', 'stroke-linecap': 'round' });
+  });
+
+  it('defines a gradient in pixels and points the fill at it', () => {
+    const object = shape({
+      fill: {
+        kind: 'gradient',
+        angle: 90,
+        stops: [
+          { offset: 0, color: '#ffffff' },
+          { offset: 1, color: { theme: 'accent1' } },
+        ],
+      },
+    });
+    const node = renderObject(object, context());
+    const gradient = only(node, 'linearGradient');
+    expect(gradient.attrs).toMatchObject({
+      id: `${object.id}-fill`,
+      gradientUnits: 'userSpaceOnUse',
+      x1: '100',
+      y1: '0',
+      x2: '100',
+      y2: '100',
+    });
+    expect(find(node, 'stop').map((stop) => stop.attrs)).toEqual([
+      { offset: '0', 'stop-color': '#ffffff' },
+      { offset: '1', 'stop-color': '#2f6fed' },
+    ]);
+    expect(only(node, 'path').attrs['fill']).toBe(`url(#${object.id}-fill)`);
+  });
+
+  it('prefixes ids so two renderings of a slide do not clash', () => {
+    const object = shape({
+      fill: {
+        kind: 'gradient',
+        angle: 0,
+        stops: [
+          { offset: 0, color: '#000000' },
+          { offset: 1, color: '#ffffff' },
+        ],
+      },
+    });
+    const node = renderObject(object, context('thumb 1/'));
+    const id = only(node, 'linearGradient').attrs['id'];
+    expect(id).toBe(`thumb-1-${object.id}-fill`);
+    expect(only(node, 'path').attrs['fill']).toBe(`url(#${id})`);
+  });
+
+  it('fills with an image placed to cover the shape when its size is known', () => {
+    const source = project();
+    // A 200×100 picture in a 200×100 shape fits exactly...
+    Object.assign(source.assets[HASH]!, { width: 200, height: 100 });
+    const ctx = createRenderContext(source, { assetUrl: (hash) => `asset://${hash}` });
+    const exact = renderObject(shape({ fill: { kind: 'image', asset: HASH } }), ctx);
+    expect(only(exact, 'pattern').attrs).toMatchObject({
+      patternUnits: 'userSpaceOnUse',
+      width: '200',
+      height: '100',
+    });
+    expect(only(exact, 'image').attrs).toEqual({
+      href: `asset://${HASH}`,
+      x: '0',
+      y: '0',
+      width: '200',
+      height: '100',
+    });
+
+    // ...and a square picture is enlarged and centred, overflowing top and bottom.
+    Object.assign(source.assets[HASH]!, { width: 50, height: 50 });
+    const square = renderObject(shape({ fill: { kind: 'image', asset: HASH } }), ctx);
+    expect(only(square, 'image').attrs).toMatchObject({
+      x: '0',
+      y: '-50',
+      width: '200',
+      height: '200',
+    });
+  });
+
+  it('asks the browser to cover the shape when the picture size is unknown', () => {
+    const node = renderObject(shape({ fill: { kind: 'image', asset: HASH } }), context());
+    expect(only(node, 'image').attrs).toMatchObject({
+      href: `asset://${HASH}`,
+      width: '200',
+      height: '100',
+      preserveAspectRatio: 'xMidYMid slice',
+    });
+  });
+
+  it('falls back to a plain fill when the fill image is not in the project', () => {
+    const node = renderObject(shape({ fill: { kind: 'image', asset: OTHER_HASH } }), context());
+    expect(find(node, 'pattern')).toHaveLength(0);
+    expect(only(node, 'path').attrs['fill']).toBe('#e3e5e8');
+  });
+
+  it('draws a line as its outline only, and nothing without one', () => {
+    const line = createShapeObject({ kind: 'line' }, { width: 300 });
+    const drawn = only(renderObject(line, context()), 'path');
+    expect(drawn.attrs).toMatchObject({ d: 'M0 0H300', fill: 'none', 'stroke-width': '2' });
+
+    line.props.appearance.stroke = null;
+    expect(find(renderObject(line, context()), 'path')).toHaveLength(0);
+  });
+
+  it('never gives the drawing surface a zero side, which would hide a flat line', () => {
+    const line = createShapeObject({ kind: 'line' }, { width: 300 });
+    expect(line.frame.height).toBe(0);
+    expect(only(renderObject(line, context()), 'svg').attrs).toMatchObject({
+      width: '300',
+      height: '1',
+    });
+  });
+
+  it('fills an arrow head with the outline colour', () => {
+    const arrow = createShapeObject({ kind: 'arrow' }, { width: 300 });
+    arrow.props.appearance.stroke = { color: '#aa0000', width: 2, dash: 'dash' };
+    const [line, head] = find(renderObject(arrow, context()), 'path');
+    expect(line!.attrs).toMatchObject({ stroke: '#aa0000', 'stroke-dasharray': '6 4' });
+    expect(head!.attrs).toEqual({ d: 'M300 0L290 -4L290 4Z', fill: '#aa0000' });
+  });
+});
+
+describe('images', () => {
+  it('fills the frame and carries the alternative text', () => {
+    const object = createImageObject(HASH, { width: 300, height: 200 });
+    object.a11y.altText = 'A fire door';
+    const img = only(renderObject(object, context()), 'img');
+    expect(img.attrs).toMatchObject({ src: `asset://${HASH}`, alt: 'A fire door' });
+    expect(img.style).toMatchObject({ left: '0px', top: '0px', width: '300px', height: '200px' });
+  });
+
+  it('clips to the frame and shifts the picture when cropped', () => {
+    const object = createImageObject(HASH, { width: 300, height: 200 });
+    object.props.crop = { x: 0.5, y: 0, width: 0.5, height: 1 };
+    object.props.opacity = 0.4;
+    const node = renderObject(object, context());
+    expect(node.style).toMatchObject({ overflow: 'hidden', opacity: '0.4' });
+    expect(only(node, 'img').style).toMatchObject({ left: '-300px', width: '600px' });
+  });
+
+  it('draws a placeholder, not a broken image, when the file is missing', () => {
+    const node = renderObject(createImageObject(OTHER_HASH), context());
+    expect(find(node, 'img')).toHaveLength(0);
+    expect(find(node, 'path').length).toBeGreaterThan(0);
+  });
+
+  it('treats an asset the project does not list as missing even if a URL could be made', () => {
+    const made: string[] = [];
+    const strict = createRenderContext(project(), {
+      assetUrl: (hash) => {
+        made.push(hash);
+        return `asset://${hash}`;
+      },
+    });
+    renderObject(createImageObject(OTHER_HASH), strict);
+    expect(made).toEqual([]);
+  });
+});
+
+describe('buttons, text and groups', () => {
+  it('draws a button as a rounded rectangle with its label', () => {
+    const button = createButtonObject('Continue', { width: 160, height: 48 });
+    const node = renderObject(button, context());
+    expect(only(node, 'path').attrs['d']).toBe(roundRectPath(160, 48, 6));
+    expect(toMarkup(node)).toContain('>Continue</p>');
+  });
+
+  it('leaves out the text layer when there is no text', () => {
+    const markup = toMarkup(renderObject(createButtonObject(''), context()));
+    expect(markup).not.toContain('elo-text');
+  });
+
+  it('draws a text box paragraph by paragraph, keeping blank lines', () => {
+    const node = renderObject(createTextObject('One\n\nThree'), context());
+    expect(find(node, 'p').map((p) => p.children[0])).toEqual(['One', ' ', 'Three']);
+  });
+
+  it('draws a group as a container of its children, in order', () => {
+    const children = [shape(), createButtonObject()];
+    const group = createGroupObject(children);
+    const node = renderObject(group, context());
+    expect(node.attrs['data-object-type']).toBe('group');
+    expect(node.style).toMatchObject({ left: '0', top: '0', width: '0', height: '0' });
+    expect(node.children.map((child) => (child as RenderNode).attrs['data-object-id'])).toEqual(
+      children.map((child) => child.id),
+    );
+    // Children keep their own stage positions.
+    expect((node.children[0] as RenderNode).style).toMatchObject({ left: '10px', top: '20px' });
+  });
+});
+
+describe('layers and slides', () => {
+  it('draws a layer back to front and a slide at stage size on the theme background', () => {
+    const source = project();
+    const slide = source.scenes[0]!.slides[0]!;
+    const objects: SceneObject[] = [shape(), createButtonObject()];
+    slide.baseLayer.objects.push(...objects);
+    const ctx = createRenderContext(source, { assetUrl: () => undefined });
+
+    const layer = renderLayer(slide.baseLayer, ctx);
+    expect(layer.children.map((child) => (child as RenderNode).attrs['data-object-id'])).toEqual(
+      objects.map((object) => object.id),
+    );
+
+    const rendered = renderSlide(slide, ctx);
+    expect(rendered.style).toMatchObject({
+      width: '1280px',
+      height: '720px',
+      overflow: 'hidden',
+      background: '#ffffff',
+    });
+    expect(rendered.attrs['data-slide-id']).toBe(slide.id);
+  });
+});
+
+describe('toMarkup', () => {
+  it('escapes text and attribute values', () => {
+    const node = h('div', { attrs: { title: 'a "quoted" <b> & c' } }, ['1 < 2 & "ok"']);
+    expect(toMarkup(node)).toBe(
+      '<div title="a &quot;quoted&quot; &lt;b&gt; &amp; c">1 &lt; 2 &amp; "ok"</div>',
+    );
+  });
+
+  it('cannot be broken out of by authored text', () => {
+    const hostile = '</p><script>alert(1)</script>';
+    const object = createImageObject(HASH);
+    object.a11y.altText = '"><img src=x onerror=alert(1)>';
+    const markup =
+      toMarkup(renderObject(createTextObject(hostile), context())) +
+      toMarkup(renderObject(object, context()));
+    expect(markup).not.toContain('<script');
+    expect(markup).not.toContain('<img src=x');
+    expect(markup).toContain('&lt;script&gt;');
+  });
+
+  it('writes styles inline, omits empty ones, and does not close void elements', () => {
+    expect(toMarkup(h('img', { attrs: { src: 'a.png' }, style: { width: '10px' } }))).toBe(
+      '<img src="a.png" style="width:10px">',
+    );
+    expect(toMarkup(h('p', { style: { color: false, margin: null } }))).toBe('<p></p>');
+  });
+
+  it('rounds numbers and never writes negative zero', () => {
+    expect(h('i', { attrs: { a: 1 / 3, b: -0, c: 2 } }).attrs).toEqual({
+      a: '0.333',
+      b: '0',
+      c: '2',
+    });
+  });
+});

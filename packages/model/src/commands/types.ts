@@ -1,0 +1,98 @@
+import type { Draft } from 'immer';
+import type {
+  AssetHash,
+  AssetMeta,
+  Frame,
+  GroupObject,
+  Project,
+  Scene,
+  SceneObject,
+  Slide,
+  Timing,
+} from '../schema';
+
+/**
+ * Thrown when a command cannot be applied: an id that does not exist, an index
+ * out of range, a payload that would make the project invalid. The project is
+ * left exactly as it was. The message is for developers, not end users.
+ */
+export class CommandError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CommandError';
+  }
+}
+
+/**
+ * Fields `object.update` can change. `frame`, `timing`, `a11y` and `props`
+ * merge into the existing value one level deep; everything else replaces.
+ */
+export interface ObjectChanges {
+  locked?: boolean;
+  hiddenInEditor?: boolean;
+  buttonSet?: string | null;
+  frame?: Partial<Frame>;
+  timing?: Partial<Timing>;
+  a11y?: Partial<SceneObject['a11y']>;
+  /** Keys of the object's own `props`; checked against that object type's schema. */
+  props?: Record<string, unknown>;
+}
+
+/**
+ * Every command and its payload. Payloads identify things by id. An `index` is
+ * the position the item should end up at; omitted means "at the end" (for
+ * objects, the top of the z-order).
+ *
+ * Objects, slides and scenes passed in become part of the project and are
+ * frozen with it — build a fresh one for each command.
+ */
+export interface CommandMap {
+  'project.rename': { title: string };
+  /** Sets the stage size only; objects keep their frames. */
+  'project.setStageSize': { width: number; height: number };
+
+  /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
+  'asset.add': { hash: AssetHash; meta: AssetMeta };
+
+  'scene.add': { scene: Scene; index?: number };
+  /** Also removes triggers elsewhere that jump to the scene's slides. The last scene cannot be removed. */
+  'scene.remove': { sceneId: string };
+  'scene.rename': { sceneId: string; title: string };
+  'scene.move': { sceneId: string; index: number };
+
+  'slide.add': { sceneId: string; slide: Slide; index?: number };
+  /** Also removes triggers on other slides that jump to this one. */
+  'slide.remove': { slideId: string };
+  'slide.rename': { slideId: string; title: string };
+  /** Moves within a scene or to another scene. */
+  'slide.move': { slideId: string; sceneId: string; index: number };
+
+  'object.add': { layerId: string; object: SceneObject; index?: number };
+  /** Also removes triggers on the slide that refer to the removed objects. */
+  'object.remove': { objectIds: string[] };
+  'object.update': { objectId: string; changes: ObjectChanges };
+  /** Changes z-order within the object's layer or group. */
+  'object.reorder': { objectId: string; index: number };
+  'object.rename': { objectId: string; name: string };
+  /**
+   * Gather sibling objects into a group. `group` is a new, empty group (from
+   * `createGroupObject([])`); the objects move into it in their z-order and it
+   * takes the place of the topmost of them. Its frame becomes the box around them.
+   */
+  'object.group': { objectIds: string[]; group: GroupObject };
+  /**
+   * Dissolve a group, leaving its children where it was in the z-order. Also
+   * removes triggers that refer to the group itself, which no longer exists.
+   */
+  'object.ungroup': { groupId: string };
+}
+
+export type CommandName = keyof CommandMap;
+
+/** Applies one command by mutating an Immer draft. Throws CommandError to reject it. */
+export type CommandHandler<K extends CommandName> = (
+  draft: Draft<Project>,
+  payload: CommandMap[K],
+) => void;
+
+export type CommandHandlers = { [K in CommandName]: CommandHandler<K> };

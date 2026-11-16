@@ -1,0 +1,272 @@
+/**
+ * The open project as the renderer sees it: the document's edit history, what
+ * main says about the file on disk, and where the author is looking (which
+ * view, which slide). React reads it through `useEditor`.
+ *
+ * How the panels are arranged is separate, in ui-store.ts: that belongs to the
+ * installation, this belongs to the open project.
+ */
+import {
+  allSlides,
+  createHistory,
+  createSlide,
+  findSlide,
+  serializeProject,
+} from '@eloquent/model';
+import type { History, Project, Scene, SceneObject, Slide } from '@eloquent/model';
+import { useSyncExternalStore } from 'react';
+import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
+import { ui } from './ui-store';
+
+export interface OpenProject {
+  history: History;
+  project: Project;
+  session: SessionInfo;
+}
+
+export type EditorView = 'slide' | 'overview';
+
+/** How large the stage is drawn: to fit its area, or a fixed scale (1 = 100%). */
+export type Zoom = 'fit' | number;
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 8;
+
+export interface EditorState {
+  open: OpenProject | null;
+  view: EditorView;
+  /**
+   * The slide the author last chose. It may no longer exist (undo can remove
+   * it), so read the slide being edited through `currentSlide`, not this.
+   */
+  selectedSlideId: string | null;
+  /**
+   * Ids of the selected top-level objects on the current slide. Like the slide
+   * id these can go stale; read them through `selectedObjects`.
+   */
+  selection: readonly string[];
+  zoom: Zoom;
+  /** A message for the author about the last thing that went wrong, if any. */
+  error: string | null;
+}
+
+let state: EditorState = {
+  open: null,
+  view: 'slide',
+  selectedSlideId: null,
+  selection: [],
+  zoom: 'fit',
+  error: null,
+};
+const listeners = new Set<() => void>();
+let stopWatchingHistory: (() => void) | undefined;
+let sendAfterGesture: (() => void) | undefined;
+
+function setState(next: Partial<EditorState>): void {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+}
+
+function setSession(session: SessionInfo): void {
+  // Ignore news about a project that has since been replaced.
+  if (state.open?.session.workspaceId !== session.workspaceId) return;
+  setState({ open: { ...state.open, session } });
+}
+
+function adopt(project: Project, session: SessionInfo): void {
+  stopWatchingHistory?.();
+  const history = createHistory(project, { validate: import.meta.env.DEV });
+
+  let sendQueued = false;
+  const send = () => {
+    // Several changes in one tick (a multi-command action) go to main as one message.
+    if (sendQueued) return;
+    sendQueued = true;
+    queueMicrotask(() => {
+      sendQueued = false;
+      void window.eloquent.project.autosave(serializeProject(history.project)).then(setSession);
+    });
+  };
+  sendAfterGesture = send;
+  stopWatchingHistory = history.subscribe(() => {
+    setState({ open: { history, project: history.project, session: state.open!.session } });
+    // A drag changes the document on every pointer move. Main hears about it
+    // once, when the drag ends (see `editor.commitGesture`).
+    if (!history.inGesture) send();
+  });
+  setState({
+    open: { history, project: history.project, session },
+    view: 'slide',
+    selectedSlideId: null,
+    selection: [],
+    zoom: 'fit',
+    error: null,
+  });
+}
+
+/** Apply the outcome of anything that opens a project. */
+function settle(result: OpenResult): void {
+  if (result.status === 'opened') adopt(result.project, result.session);
+  else if (result.status === 'failed') setState({ error: result.message });
+}
+
+const current = () => serializeProject(state.open!.history.project);
+
+export const editor = {
+  newProject: async () => settle(await window.eloquent.project.create()),
+  openProject: async () => settle(await window.eloquent.project.open()),
+  openPath: async (path: string) => settle(await window.eloquent.project.openPath(path)),
+  recover: async (workspaceId: string) =>
+    settle(await window.eloquent.project.recover(workspaceId)),
+
+  async save(as = false): Promise<void> {
+    if (!state.open) return;
+    const { project } = window.eloquent;
+    const result = await (as ? project.saveAs(current()) : project.save(current()));
+    if (result.status === 'saved') setSession(result.session);
+  },
+
+  /** Ask for files and add them to the project's media. Returns what was added. */
+  async importAssets(): Promise<ImportedAsset[]> {
+    const open = state.open;
+    if (!open) return [];
+    const { imported, rejected } = await window.eloquent.project.importAssets();
+    if (imported.length > 0) {
+      open.history.beginGesture('Import media');
+      for (const asset of imported) open.history.execute('asset.add', asset);
+      open.history.commitGesture();
+      // Show the author what they just brought in.
+      ui.showLeftTab('media');
+    }
+    setState({ error: rejected.length > 0 ? rejected.join(' ') : null });
+    return imported;
+  },
+
+  setView: (view: EditorView) => setState({ view }),
+
+  selectSlide: (slideId: string) => {
+    if (slideId !== state.selectedSlideId) setState({ selectedSlideId: slideId, selection: [] });
+  },
+
+  /** Open a slide for editing, from wherever the author is. */
+  editSlide: (slideId: string) => {
+    editor.selectSlide(slideId);
+    setState({ view: 'slide' });
+  },
+
+  /** Replace the selection with these top-level objects of the current slide. */
+  select(objectIds: readonly string[]): void {
+    const same =
+      objectIds.length === state.selection.length &&
+      objectIds.every((id, index) => id === state.selection[index]);
+    if (!same) setState({ selection: [...objectIds] });
+  },
+
+  setZoom(zoom: Zoom): void {
+    setState({ zoom: zoom === 'fit' ? zoom : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) });
+  },
+
+  /**
+   * Group the commands that follow into one undo step: a drag, or one action
+   * that changes several objects. Always pair with `commitGesture` or
+   * `cancelGesture`.
+   */
+  beginGesture(label: string): void {
+    state.open?.history.beginGesture(label);
+  },
+
+  commitGesture(): void {
+    const history = state.open?.history;
+    if (!history?.inGesture) return;
+    history.commitGesture();
+    sendAfterGesture?.();
+  },
+
+  /** Abandon a gesture, putting the document back as it was when it began. */
+  cancelGesture(): void {
+    const history = state.open?.history;
+    if (history?.inGesture) history.cancelGesture();
+  },
+
+  showError: (message: string) => setState({ error: message }),
+
+  /** Add a blank slide after the current one and make it current. */
+  addSlide(): void {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    // With no slide to follow (every slide deleted), start the first scene off.
+    const sceneId = current?.scene.id ?? open.project.scenes[0]?.id;
+    if (!sceneId) return;
+    const slide = createSlide();
+    open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
+    setState({ selectedSlideId: slide.id, selection: [] });
+  },
+
+  dismissError: () => setState({ error: null }),
+};
+
+export interface CurrentSlide {
+  slide: Slide;
+  scene: Scene;
+  /** Position within its scene. */
+  index: number;
+  /** Position within the whole project, counting from 1. */
+  number: number;
+  /** Slides in the whole project. */
+  total: number;
+}
+
+/**
+ * The slide being edited: the selected one if it still exists, otherwise the
+ * project's first. Undefined only for a project with no slides at all.
+ */
+export function currentSlide(
+  project: Project,
+  selectedSlideId: string | null,
+): CurrentSlide | undefined {
+  const slides = allSlides(project);
+  const found = selectedSlideId ? findSlide(project, selectedSlideId) : undefined;
+  const slide = found?.slide ?? slides[0]?.slide;
+  if (!slide) return undefined;
+  const location = found ?? findSlide(project, slide.id)!;
+  return {
+    slide,
+    scene: location.scene,
+    index: location.index,
+    number: slides.findIndex((each) => each.slide.id === slide.id) + 1,
+    total: slides.length,
+  };
+}
+
+/** The state right now, for code that acts rather than renders. */
+export const getEditorState = (): EditorState => state;
+
+export function useEditor(): EditorState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => state,
+  );
+}
+
+/** URL the renderer can load an asset of the open project from. */
+export function assetUrl(session: SessionInfo, hash: string): string {
+  return `eloquent-asset://${session.workspaceId}/${hash}`;
+}
+
+/** Each slide's number in the project, counting from 1 across scenes. */
+export function slideNumbers(project: Project): Map<string, number> {
+  return new Map(allSlides(project).map(({ slide }, index) => [slide.id, index + 1]));
+}
+
+/** The selected objects that still exist on the slide, in z-order (back to front). */
+export function selectedObjects(
+  slide: Slide | undefined,
+  selection: readonly string[],
+): SceneObject[] {
+  if (!slide || selection.length === 0) return [];
+  const chosen = new Set(selection);
+  return slide.baseLayer.objects.filter((object) => chosen.has(object.id));
+}

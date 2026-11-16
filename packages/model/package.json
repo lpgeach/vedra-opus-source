@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "fast-check": "^4.10.2",
+    "immer": "^11.2.10",
     "zod": "^4.6.7"
   }
 }

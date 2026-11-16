@@ -1,0 +1,170 @@
+/**
+ * Reading and writing `.eloquent` files: a zip holding project.json, meta.json
+ * and assets/<sha256>.<ext> (docs/PLAN.md §3.4).
+ */
+import { parseProject, serializeProject } from '@eloquent/model';
+import type { Project } from '@eloquent/model';
+import { randomBytes } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import yauzl from 'yauzl';
+import type { Entry, ZipFile as ZipReader } from 'yauzl';
+import { ZipFile as ZipWriter } from 'yazl';
+import { ASSET_FILE, assetPath, ASSETS_DIR, META_FILE, PROJECT_FILE } from './paths';
+
+const MAX_PROJECT_JSON_BYTES = 256 * 1024 * 1024;
+const MAX_ASSET_BYTES = 2 * 1024 * 1024 * 1024;
+
+export interface ContainerMeta {
+  formatVersion: number;
+  appVersion: string;
+  createdAt: string;
+  modifiedAt: string;
+}
+
+/** The file could not be read as an Eloquent project. `message` is safe to show the author. */
+export class ContainerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContainerError';
+  }
+}
+
+function openZip(filePath: string): Promise<ZipReader> {
+  return new Promise((resolve, reject) => {
+    yauzl.open(filePath, { lazyEntries: true, autoClose: false }, (error, zip) => {
+      if (error) reject(new ContainerError('This file is not an Eloquent project or is damaged.'));
+      else resolve(zip);
+    });
+  });
+}
+
+function extractEntry(zip: ZipReader, entry: Entry, target: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    zip.openReadStream(entry, (error, stream) => {
+      if (error) return reject(error);
+      pipeline(stream, createWriteStream(target)).then(resolve, reject);
+    });
+  });
+}
+
+/**
+ * Where an entry may be written, or null to skip it. Only names we know are
+ * extracted, to fixed locations built from validated parts — an entry can
+ * never choose its own path, which rules out zip-slip by construction.
+ */
+function destinationFor(entry: Entry, workspaceDir: string): string | null {
+  const name = entry.fileName;
+  if (name === PROJECT_FILE || name === META_FILE) {
+    if (entry.uncompressedSize > MAX_PROJECT_JSON_BYTES) {
+      throw new ContainerError('The project data in this file is too large to open.');
+    }
+    return join(workspaceDir, name);
+  }
+  const assetName = name.startsWith(`${ASSETS_DIR}/`) ? name.slice(ASSETS_DIR.length + 1) : null;
+  if (assetName !== null && ASSET_FILE.test(assetName)) {
+    if (entry.uncompressedSize > MAX_ASSET_BYTES) {
+      throw new ContainerError(`A media file in this project is too large to open.`);
+    }
+    return join(workspaceDir, ASSETS_DIR, assetName);
+  }
+  // Folders, caches such as thumbs/, and anything unrecognised.
+  return null;
+}
+
+/** Unpack a `.eloquent` file into an empty workspace directory and return its project. */
+export async function unpackContainer(filePath: string, workspaceDir: string): Promise<Project> {
+  await mkdir(join(workspaceDir, ASSETS_DIR), { recursive: true });
+  const zip = await openZip(filePath);
+  let sawProject = false;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      zip.on('error', reject);
+      zip.on('end', resolve);
+      zip.on('entry', (entry: Entry) => {
+        Promise.resolve()
+          .then(() => destinationFor(entry, workspaceDir))
+          .then((target) => {
+            if (target === null) return;
+            if (entry.fileName === PROJECT_FILE) sawProject = true;
+            return extractEntry(zip, entry, target);
+          })
+          .then(() => zip.readEntry(), reject);
+      });
+      zip.readEntry();
+    });
+  } catch (error) {
+    if (error instanceof ContainerError) throw error;
+    throw new ContainerError('This file is damaged and could not be read.');
+  } finally {
+    zip.close();
+  }
+  if (!sawProject) throw new ContainerError('This file does not contain an Eloquent project.');
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await readFile(join(workspaceDir, PROJECT_FILE), 'utf8'));
+  } catch {
+    throw new ContainerError('The project data in this file is damaged.');
+  }
+  // Throws ProjectValidationError with the details if the document is not valid.
+  return parseProject(raw);
+}
+
+/** Read a container's meta.json from an unpacked workspace, if it has a usable one. */
+export async function readMeta(workspaceDir: string): Promise<Partial<ContainerMeta>> {
+  try {
+    const meta: unknown = JSON.parse(await readFile(join(workspaceDir, META_FILE), 'utf8'));
+    return typeof meta === 'object' && meta !== null ? (meta as Partial<ContainerMeta>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Write a `.eloquent` file from a project and the workspace holding its
+ * assets. The file appears at `targetPath` complete or not at all: it is
+ * built beside the target and renamed over it, so a failure part-way leaves
+ * any existing file untouched. Only assets the project lists are included.
+ */
+export async function packContainer(
+  project: Project,
+  workspaceDir: string,
+  targetPath: string,
+  meta: ContainerMeta,
+): Promise<void> {
+  const tempPath = join(
+    dirname(targetPath),
+    `.${basename(targetPath)}.tmp-${randomBytes(6).toString('hex')}`,
+  );
+  try {
+    const zip = new ZipWriter();
+    const written = pipeline(zip.outputStream, createWriteStream(tempPath));
+    // If an asset file is missing, yazl reports it on the zip itself.
+    const failed = new Promise<never>((_, reject) => zip.on('error', reject));
+
+    zip.addBuffer(Buffer.from(serializeProject(project)), PROJECT_FILE);
+    zip.addBuffer(Buffer.from(JSON.stringify(meta, null, 2)), META_FILE);
+    for (const [hash, asset] of Object.entries(project.assets)) {
+      zip.addFile(assetPath(workspaceDir, hash, asset.ext), `${ASSETS_DIR}/${hash}.${asset.ext}`, {
+        // Media is already compressed; storing it keeps saves fast.
+        compress: false,
+      });
+    }
+    zip.end();
+    await Promise.race([written, failed]);
+
+    const handle = await open(tempPath, 'r+');
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(tempPath, targetPath);
+  } catch (error) {
+    await rm(tempPath, { force: true });
+    throw error;
+  }
+}

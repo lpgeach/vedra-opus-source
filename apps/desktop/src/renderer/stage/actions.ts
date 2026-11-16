@@ -1,0 +1,391 @@
+/**
+ * What the author can do to the objects on the current slide, apart from
+ * dragging them: the things the ribbon, the menu and the keyboard call.
+ * Everything here goes through history commands, so everything is undoable.
+ */
+import {
+  createButtonObject,
+  createGroupObject,
+  createImageObject,
+  createShapeObject,
+  createTextObject,
+  forEachObject,
+} from '@eloquent/model';
+import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
+import { currentSlide, editor, getEditorState, selectedObjects } from '../project-store';
+import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
+import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
+import type { Align, DistributeAxis, Point } from './geometry';
+import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';
+import type { FrameUpdate } from './transform';
+
+/** How far a new object is shifted when the usual spot is taken, so it does not hide the last one. */
+const CASCADE = 16;
+/** A picture larger than this share of the stage is scaled down when inserted. */
+const MAX_PICTURE_SHARE = 0.8;
+
+/** The project, slide and layer being edited, or null when there is nothing to edit. */
+function editing() {
+  const { open, selectedSlideId, selection } = getEditorState();
+  if (!open) return null;
+  const current = currentSlide(open.project, selectedSlideId);
+  if (!current) return null;
+  // Only the base layer is edited until slide layers arrive (P4.2).
+  const layer = current.slide.baseLayer;
+  return {
+    history: open.history,
+    project: open.project,
+    slide: current.slide,
+    layer,
+    selected: selectedObjects(current.slide, selection),
+  };
+}
+
+/** Run several commands as one undo step. */
+function asOneStep(label: string, run: () => void): void {
+  const history = getEditorState().open?.history;
+  if (!history) return;
+  // Already inside a drag: its own gesture collects the commands.
+  if (history.inGesture) {
+    run();
+    return;
+  }
+  editor.beginGesture(label);
+  try {
+    run();
+  } catch (error) {
+    editor.cancelGesture();
+    throw error;
+  }
+  editor.commitGesture();
+}
+
+/** How an object should move in the z-order: one place, or all the way. */
+type Reorder = 'forward' | 'backward' | 'front' | 'back';
+
+/** Where the last objects copied from this window came from, if anywhere. */
+let copiedFrom: { workspaceId: string | null; slideId: string } | null = null;
+/** The clipboard write in progress, so a paste straight after a copy waits for it. */
+let pendingWrite: Promise<void> | null = null;
+
+/** How far a paste should shift, so a copy on the same slide does not hide its original. */
+function pasteOffset(slideId: string): number {
+  const workspaceId = getEditorState().open?.session.workspaceId ?? null;
+  return copiedFrom?.workspaceId === workspaceId && copiedFrom.slideId === slideId
+    ? PASTE_OFFSET
+    : 0;
+}
+
+/** Add copied objects to the current slide and select them. */
+function pasteObjects(copied: readonly SceneObject[], label: string, offset: number): void {
+  const context = editing();
+  if (!context || copied.length === 0) return;
+  const { objects, missingPictures } = preparePaste(copied, {
+    assets: context.project.assets,
+    offset,
+  });
+  if (missingPictures === 1) {
+    editor.showError('A picture was not pasted because this project does not have its file.');
+  } else if (missingPictures > 1) {
+    editor.showError(
+      `${missingPictures} pictures were not pasted because this project does not have their files.`,
+    );
+  }
+  if (objects.length === 0) return;
+  asOneStep(label, () => {
+    // Added back to front, so their z-order is kept and they end up on top.
+    for (const object of objects) {
+      context.history.execute('object.add', { layerId: context.layer.id, object });
+    }
+  });
+  editor.select(objects.map((object) => object.id));
+}
+
+/** Frame updates that move each of `objects`, and everything inside them, by its move. */
+function movedObjects(objects: readonly SceneObject[], moves: readonly Point[]): FrameUpdate[] {
+  const byLeaf = new Map<string, Point>();
+  objects.forEach((object, index) => {
+    const move = moves[index]!;
+    for (const leaf of leavesOf(object)) byLeaf.set(leaf.id, move);
+  });
+  return transformObjects(objects, (frame, object) => {
+    const move = byLeaf.get(object.id)!;
+    return moveFrame(frame, move.x, move.y);
+  });
+}
+
+export const stage = {
+  /** Add an object in the middle of the stage, on top, and select it. */
+  insert(object: SceneObject): void {
+    const context = editing();
+    if (!context) return;
+    const { width, height } = context.project.stage;
+    let x = Math.round((width - object.frame.width) / 2);
+    let y = Math.round((height - object.frame.height) / 2);
+    const taken = (atX: number, atY: number) =>
+      context.layer.objects.some((each) => each.frame.x === atX && each.frame.y === atY);
+    while (taken(x, y)) {
+      x += CASCADE;
+      y += CASCADE;
+    }
+    object.frame.x = x;
+    object.frame.y = y;
+    context.history.execute('object.add', { layerId: context.layer.id, object });
+    editor.select([object.id]);
+  },
+
+  insertShape(geometry: ShapeGeometry, name: string): void {
+    stage.insert(createShapeObject(geometry, {}, name));
+  },
+
+  insertTextBox(): void {
+    stage.insert(createTextObject('Text', { width: 320, height: 60 }));
+  },
+
+  insertButton(): void {
+    stage.insert(createButtonObject('Button'));
+  },
+
+  /** Put a picture from the project's media on the slide at its natural size, if it fits. */
+  insertImage(hash: AssetHash): void {
+    const context = editing();
+    const meta = context?.project.assets[hash];
+    if (!context || meta?.kind !== 'image') return;
+    let width = meta.width || 320;
+    let height = meta.height || 240;
+    const { stage: size } = context.project;
+    const scale = Math.min(
+      1,
+      (size.width * MAX_PICTURE_SHARE) / width,
+      (size.height * MAX_PICTURE_SHARE) / height,
+    );
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+    const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Picture';
+    stage.insert(createImageObject(hash, { width, height }, name));
+  },
+
+  /** Ask for picture files, add them to the project's media, and put them on the slide. */
+  async insertPictureFromFile(): Promise<void> {
+    const imported = await editor.importAssets();
+    const pictures = imported.filter((asset) => asset.meta.kind === 'image');
+    if (pictures.length === 0) return;
+    asOneStep('Insert picture', () => {
+      for (const picture of pictures) stage.insertImage(picture.hash);
+    });
+  },
+
+  /** Give objects new frames. Frames that would not change produce no command. */
+  applyFrames(updates: readonly FrameUpdate[]): void {
+    const context = editing();
+    if (!context) return;
+    const now = new Map<string, Frame>();
+    forEachObject(context.layer.objects, (object) => {
+      now.set(object.id, object.frame);
+    });
+    for (const { objectId, frame } of changedOnly(updates, now)) {
+      context.history.execute('object.update', { objectId, changes: { frame } });
+    }
+  },
+
+  /** Move the selection by a distance in stage units. */
+  nudge(dx: number, dy: number): void {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    asOneStep('Nudge', () => {
+      stage.applyFrames(transformObjects(context.selected, (frame) => moveFrame(frame, dx, dy)));
+    });
+  },
+
+  deleteSelection(): void {
+    const context = editing();
+    // A locked object cannot be removed from the stage.
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
+    context.history.execute('object.remove', {
+      objectIds: targets.map((object) => object.id),
+    });
+    editor.select([]);
+  },
+
+  selectAll(): void {
+    const context = editing();
+    if (context) {
+      editor.select(
+        context.layer.objects.filter((object) => !object.locked).map((object) => object.id),
+      );
+    }
+  },
+
+  /** Gather the selected top-level objects into a group and select it. */
+  group(): void {
+    const context = editing();
+    const members = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || members.length < 2) return;
+    const group: GroupObject = createGroupObject([]);
+    context.history.execute('object.group', {
+      objectIds: members.map((object) => object.id),
+      group,
+    });
+    editor.select([group.id]);
+  },
+
+  /** Dissolve every selected group and select what came out of them. */
+  ungroup(): void {
+    const context = editing();
+    const groups = context?.selected.filter((object) => object.type === 'group') ?? [];
+    if (!context || groups.length === 0) return;
+    const freed = groups.flatMap((group) => group.children.map((child) => child.id));
+    asOneStep('Ungroup', () => {
+      for (const group of groups) context.history.execute('object.ungroup', { groupId: group.id });
+    });
+    editor.select(freed);
+  },
+
+  /** Keep the selection where it is, but make it unselectable by click from now on. */
+  lockSelection(): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
+    asOneStep('Lock', () => {
+      for (const object of targets) {
+        context.history.execute('object.update', {
+          objectId: object.id,
+          changes: { locked: true },
+        });
+      }
+    });
+    editor.select([]);
+  },
+
+  /** Unlock everything on the slide, since a locked object cannot be clicked to unlock it. */
+  unlockAll(): void {
+    const context = editing();
+    if (!context) return;
+    const locked: string[] = [];
+    forEachObject(context.layer.objects, (object) => {
+      if (object.locked) locked.push(object.id);
+    });
+    if (locked.length === 0) return;
+    asOneStep('Unlock All', () => {
+      for (const objectId of locked) {
+        context.history.execute('object.update', { objectId, changes: { locked: false } });
+      }
+    });
+  },
+
+  /** Move the selection in the z-order, keeping the selected objects' relative order. */
+  reorder(mode: Reorder): void {
+    const context = editing();
+    if (!context) return;
+    const selectedIds = new Set(
+      context.selected.filter((object) => !object.locked).map((object) => object.id),
+    );
+    if (selectedIds.size === 0) return;
+
+    // Plan the moves on a copy of the order, so each command's target index
+    // matches the state the one before it will have left.
+    const order = context.layer.objects.map((object) => object.id);
+    const chosen = order.filter((id) => selectedIds.has(id));
+    // Moving up, the topmost goes first so the selection keeps its order;
+    // moving down, the bottommost does.
+    const moving = mode === 'forward' || mode === 'back' ? [...chosen].reverse() : chosen;
+    const steps: { objectId: string; index: number }[] = [];
+    for (const objectId of moving) {
+      const from = order.indexOf(objectId);
+      const to =
+        mode === 'front'
+          ? order.length - 1
+          : mode === 'back'
+            ? 0
+            : mode === 'forward'
+              ? Math.min(from + 1, order.length - 1)
+              : Math.max(from - 1, 0);
+      if (to === from) continue;
+      order.splice(from, 1);
+      order.splice(to, 0, objectId);
+      steps.push({ objectId, index: to });
+    }
+    if (steps.length === 0) return;
+    asOneStep('Reorder', () => {
+      for (const step of steps) context.history.execute('object.reorder', step);
+    });
+  },
+
+  /**
+   * Line the selection up. One object lines up in the stage; several line up
+   * in the box around them. Rotated objects line up by what is seen.
+   */
+  align(align: Align): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length === 0) return;
+    const boxes = targets.map((object) => boundsOf(selectionFrame(object)));
+    const container =
+      targets.length === 1
+        ? { x: 0, y: 0, width: context.project.stage.width, height: context.project.stage.height }
+        : unionRects(boxes)!;
+    const moves = alignMoves(boxes, align, container);
+    asOneStep('Align', () => {
+      stage.applyFrames(movedObjects(targets, moves));
+    });
+  },
+
+  /** Even out the gaps between three or more selected objects. */
+  distribute(axis: DistributeAxis): void {
+    const context = editing();
+    const targets = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context || targets.length < 3) return;
+    const boxes = targets.map((object) => boundsOf(selectionFrame(object)));
+    const moves = distributeMoves(boxes, axis);
+    asOneStep('Distribute', () => {
+      stage.applyFrames(movedObjects(targets, moves));
+    });
+  },
+
+  /** Put the selected objects on the system clipboard, for this or another window. */
+  async copy(): Promise<void> {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    pendingWrite = window.eloquent.clipboard.write(serializeObjects(context.selected));
+    await pendingWrite;
+    copiedFrom = {
+      workspaceId: getEditorState().open?.session.workspaceId ?? null,
+      slideId: context.slide.id,
+    };
+  },
+
+  /** Copy, then remove the selection from the slide. */
+  async cut(): Promise<void> {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    await stage.copy();
+    stage.deleteSelection();
+  },
+
+  /** Add the objects on the system clipboard to this slide. */
+  async paste(): Promise<void> {
+    const context = editing();
+    if (!context) return;
+    // A copy's write is still in flight when Paste follows it immediately.
+    if (pendingWrite) await pendingWrite.catch(() => undefined);
+    const copied = parseObjects(await window.eloquent.clipboard.read());
+    if (!copied || copied.length === 0) return;
+    pasteObjects(copied, 'Paste', pasteOffset(context.slide.id));
+  },
+
+  /** Copy the selection in place, without touching the system clipboard. */
+  duplicate(): void {
+    const context = editing();
+    if (!context || context.selected.length === 0) return;
+    pasteObjects(context.selected, 'Duplicate', PASTE_OFFSET);
+  },
+
+  undo(): void {
+    getEditorState().open?.history.undo();
+  },
+
+  redo(): void {
+    getEditorState().open?.history.redo();
+  },
+};

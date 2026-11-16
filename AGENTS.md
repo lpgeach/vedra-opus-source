@@ -5,10 +5,11 @@ Eloquent is an Electron desktop eLearning authoring tool (Linux, macOS, Windows)
 ## Start of every session
 
 1. Read `skills/project-specific.md` — current state and known pitfalls. Short; read all of it.
-2. Open `docs/PLAN.md` section 8 and find the first work package with an unticked box whose dependencies are ticked. That is your task. Read sections 1, 3, 4 and 5 of the plan the first time you work here.
-3. Check `docs/briefs/` for a brief named after your work package (for example `P1.2-commands-and-undo.md`). If one exists, follow it; it resolves design questions the plan leaves open.
-4. Read the most recent file in `logs/` for what the last session did and left unfinished.
-5. Run the checks before changing anything, so you know the starting point is green:
+2. Read the most recent file in `logs/`. It says what the last session did, what is unfinished, and what to do next. **If a work package is part-done, the log's "Where this stopped" section is your starting point, and you continue on that package's existing branch.**
+3. Otherwise, open `docs/PLAN.md` section 8 and find the first work package with an unticked box whose dependencies are ticked. That is your task. Read sections 1, 3, 4 and 5 of the plan the first time you work here.
+4. Check `docs/briefs/` for a brief named after your work package (for example `P1.2-commands-and-undo.md`). If one exists, follow it; it resolves design questions the plan leaves open. If none exists, write one before the code.
+5. Run `git status` and `git branch --show-current`, and `gh pr list` to see which branches are still waiting to be merged.
+6. Run the checks before changing anything, so you know the starting point is green:
 
 ```bash
 npm install
@@ -27,6 +28,9 @@ env -u ELECTRON_RUN_AS_NODE npm run e2e
 - **Changing the saved project format** (`packages/model/src/schema.ts`) requires a version bump, a migration and a legacy fixture. See `skills/model-package.md`.
 - **Check installed versions before writing config or using an API.** This repo uses recent major versions (Vite 8, ESLint 10, Zod 4, React 19, electron-vite 6) that differ from older documentation. Read the package's own types in `node_modules` when unsure.
 - **Stop and ask Luke** before: changing the trigger/runtime rules in plan section 5, changing package boundaries, adding a native Node module, bundling third-party binaries, or anything that sends data off the machine.
+- **No AI attribution, anywhere.** No `Co-Authored-By` trailers, no "generated with" lines, in commits, pull requests, files or the app. Luke had four commits rewritten to remove them.
+- **Do not put windows on Luke's desktop.** `npm run e2e` already runs without visible windows on Linux. Do not run `npm run dev` or open the app yourself unless Luke asks; if you must, use another workspace (`skills/project-specific.md` #6a).
+- **Names must not echo the product we are matching.** Nothing called "Story…" (`skills/project-specific.md` #18).
 - **Do not copy from Articulate.** No names, icons, artwork, templates, or help text, and no reading or writing the `.story` format. We match capabilities, with our own design.
 
 ## Definition of done
@@ -35,6 +39,7 @@ A work package is done when all of these are true:
 
 - [ ] Every check in its "Done when" line is covered by a test that passes.
 - [ ] `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` and `npm run e2e` pass locally.
+- [ ] If you touched `packages/render`: `npm run test:visual` passes (see `docs/development.md`, "Visual tests").
 - [ ] CI is green on Linux, macOS and Windows for the branch (`gh run list --branch <branch>`).
 - [ ] Its box is ticked in `docs/PLAN.md`.
 - [ ] `skills/project-specific.md` is updated: the "Current State" section, plus any new pitfall you hit.

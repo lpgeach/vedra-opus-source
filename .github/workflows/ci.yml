@@ -43,6 +43,28 @@ jobs:
             playwright-report
             test-results
 
+  visual:
+    name: Visual (Chromium, Firefox, WebKit)
+    # One system is enough: the point is that three browser engines agree with
+    # one set of reference images, and those were made on Linux.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:visual
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-test-results
+          path: |
+            playwright-report
+            test-results
+
   package:
     name: Package (${{ matrix.os }})
     needs: verify

@@ -1,5 +1,5 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-11-14
+**Last Updated**: 2026-11-15
 **Status**: Active
 
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
@@ -7,7 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phase 0 complete (CI green on all three systems). Phase 1 under way: schema (P1.1) and fixtures (P1.4) done; commands (P1.2) and the project file (P1.3) are next.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage) and P2.3 (object renderers) done. On `wp/p2.2-stage` the author can insert, select, move, resize, rotate, nudge and delete objects; zoom and pan; group and ungroup; lock and unlock all; reorder; align and distribute; snap; show rulers, grid and draggable guides; cut, copy, paste and duplicate (including across slides and app instances); and use the stage's context menu. All three steps of `docs/briefs/P2.2-stage.md` are built. PR #6 (`43833316958`) is green on Linux, macOS and Windows with no flakes, including packaged smoke tests and the cross-instance clipboard e2e. A few macOS/Ubuntu e2e flakes appeared and were fixed in tests only (no app logic changed).
+- **Unmerged work**: pull requests #1–#6 are stacked and waiting for Luke (P2.2 is #6, based on `wp/p2.3-renderers`); `master` has none of it. Branch new work from the latest `wp/` branch.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -36,6 +37,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: On tiling compositors (Luke's machine runs Hyprland), the window manager ignores `setSize`, so exact-size assertions are meaningless and racy.
 **Solution**: The e2e test detects this and skips the exact round-trip check. It runs for real in CI. Apply the same pattern to any future test that depends on window geometry.
 
+### 6a. Local e2e runs are windowless on Linux
+**Why**: Luke does not want test windows appearing on his desktop.
+**How**: `e2e/launch.ts` passes `--ozone-platform=headless` on Linux outside CI. The window-size test is skipped in that mode (the off-screen surface has no real screen) and still runs in CI on all three systems. Use `ELOQUENT_E2E_SHOW=1 npm run e2e` to see the windows. If you ever need to launch the app visibly for a manual check, tell Luke first or open it on another workspace (`hyprctl dispatch exec "[workspace 9 silent] <command>"`).
+
 ### 7. CI displays are small
 **Issue**: The Windows CI runner's screen is 1024×768. A window created larger than the screen is clamped, so a test that saved 1111×777 got 1024×720 back on relaunch.
 **Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600).
@@ -43,6 +48,106 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 8. npm install-script warnings
 **Issue**: npm 11 reports `electron-winstaller` has an install script not covered by `allowScripts`.
 **Status**: Harmless on Linux/macOS. If Windows packaging fails in CI on a missing 7z binary, approve it with `npm install-scripts approve electron-winstaller`.
+
+### 9. Never add Claude/AI co-author or attribution lines
+**Rule (Luke, 2026-11-14)**: No `Co-Authored-By` trailers and no "generated with" lines in commits, pull requests, files or the app. Four commits had to be rewritten to remove them.
+
+### 10. Long shell commands can be killed
+**Issue**: A single command chaining push, PR creation, branch creation and `npm install` was killed part-way (exit 137), leaving the install undone.
+**Solution**: Keep installs and network operations in separate commands and check state (`git status`, `git branch --show-current`) after any interruption before continuing.
+
+### 11. TypeScript interfaces cannot have a method called `new`
+**Issue**: `new(): Promise<…>` in an interface is a constructor signature, not a method, so `window.eloquent.project.new` could not be typed.
+**Solution**: The bridge method is `project.create()` (the IPC channel is still `project:new`).
+
+### 12. Tests that close a dirty project must answer the prompt
+**Issue**: Closing the app with unsaved changes shows a Save / Don't Save / Cancel box. In an e2e test with no answer queued, `answerDialogs` makes that throw rather than hang, but a test that never called `answerDialogs` would hang on a real dialog.
+**Solution**: Any e2e test that ends with unsaved changes calls `answerDialogs(app, { message: [1] })` (Don't Save) before closing.
+
+### 13. macOS keeps running with no windows
+**Issue**: On macOS closing the last window does not quit the app, so a test waiting for the app to exit after closing its window waits forever.
+**Solution**: Wait for the effect you care about (a file on disk, window count), then call `app.close()`.
+
+### 14. Killing the app on Windows leaves the profile locked
+**Issue**: After `process.kill()` on the main process, Electron's helper processes stay alive on Windows and keep the single-instance lock. Every new launch then exits at once with code 0 (it believes it is a second instance); Playwright reports `electron.launch: WebSocket error: read ECONNRESET`. Waiting 20 seconds did not clear it in CI.
+**Solution**: To simulate a crash in a test, kill the whole process tree on Windows (`taskkill /pid <pid> /T /F`) — see `crash()` in `e2e/project-files.spec.ts`. When the lock is refused the app now prints "Eloquent is already running" to stderr, which shows up in Playwright's launch log.
+
+### 15. `prefers-color-scheme` does not follow `nativeTheme` in headless runs
+**Issue**: Setting `nativeTheme.themeSource = 'dark'` in main did not change the page's `prefers-color-scheme` under `--ozone-platform=headless` (how e2e runs locally), so a dark-theme test failed.
+**Solution**: The page applies the theme itself: `ui-store.ts` sets `data-theme` on `<html>`, CSS switches `color-scheme`, and every colour is `light-dark(light, dark)`. Main still sets `nativeTheme` for native menus and dialogs.
+
+### 16. No counters mutated during render
+**Issue**: `let n = 0` incremented inside a `.map()` in JSX fails lint (`react-hooks/immutability`, part of the React Compiler rules in this version of the plugin).
+**Solution**: Compute the values first (see `slideNumbers` in `project-store.ts`).
+
+### 17. Playwright matches accessible names by substring
+**Issue**: `getByRole('button', { name: 'Left Panel' })` also matches a button labelled "Hide left panel" (case-insensitive substring), and the test fails as ambiguous. The same control appearing in two visible places (ribbon and panel) fails the same way.
+**Solution**: Pass `exact: true`, or use a `data-testid` for controls whose names overlap. Keep each command in one visible place.
+
+### 18. Keep names away from "Storyline"
+**Rule (Luke, 2026-11-15)**: Nothing in the app may be named so that it echoes the product we are matching. The all-slides view was first called "Story View" and was renamed **Overview**. Do not use "Story…" for any feature, file, test id or menu item. `docs/PLAN.md` was updated to match (P2.6, P4.5, the feature map).
+
+### 19. WebKit visual tests cannot run on Arch
+**Issue**: Playwright's WebKit needs Ubuntu/Debian system libraries (`libicu74`, `libmanette`, …). On Luke's machine it fails to launch with "Host system is missing dependencies". Docker is installed but this user is not allowed to use it.
+**Solution**: Locally run `npm run test:visual -- --project=chromium --project=firefox`. CI's `Visual` job runs all three. Say in the log that WebKit was verified in CI only.
+
+### 20. Engines disagree about SVG pictures inside SVG
+**Issue**: `<image preserveAspectRatio="xMidYMid slice">` covering a shape works for bitmaps everywhere, but when the picture is itself an SVG, Chromium letterboxes it while Firefox covers. The cross-engine visual test caught this.
+**Solution**: When the picture's size is known, the renderer computes the placement itself (`coverPlacement`) so no engine has to interpret `preserveAspectRatio`. Prefer explicit geometry over browser fitting rules in renderers.
+
+### 21. An SVG with a zero side draws nothing
+**Issue**: `<svg height="0">` disables rendering even with `overflow: visible`, so a perfectly horizontal line (frame height 0) vanished.
+**Solution**: The renderer's `canvas()` makes each side at least 1 px. Lines are drawn along the vertical middle of their frame.
+
+### 22. The undo property test needs more than the default time limit
+**Issue**: `undo/redo invariant` in `packages/model/src/history.test.ts` runs 300 random edit sequences and takes about five seconds alone. Once more test files ran in parallel it hit Vitest's 5-second default and failed with "Test timed out", not with a counterexample.
+**Solution**: That one test has an explicit 60-second limit. Its assertions and run count are unchanged. A timeout there is about load, a counterexample is about a bug — read the message.
+
+### 23. Edit-menu roles only act on text fields
+**Issue**: Electron's built-in `undo`, `redo`, `delete` and `selectAll` menu roles undo typing in a text field. They do nothing for the document, and their accelerators swallow Ctrl+Z before the page sees it.
+**Solution**: Those items are ordinary menu commands sent to the renderer (`menu.ts`), and `App.tsx` decides: in a text field it calls the browser's own editing command, otherwise the stage action. Cut, Copy, Paste and Duplicate are done the same way. The page cannot run the clipboard's own paste command, so a paste inside a field reads the text through IPC and calls `document.execCommand('insertText')`.
+
+### 24. Keys the author holds must be watched on the window
+**Issue**: Space+drag to pan only worked while the stage had keyboard focus. After clicking a ribbon button, Space went to that button instead (and pressed it).
+**Solution**: `Stage.tsx` listens for Space on `window`, counts it only while the pointer is over the stage and the author is not typing in a field, and calls `preventDefault`.
+
+### 25. No assigning to refs during render
+**Issue**: `ref.current = () => …` in a component body fails lint (`react-hooks/refs`).
+**Solution**: For a listener attached once that must see current values, use `useEffectEvent` (see the wheel listener in `Stage.tsx`).
+
+### 26. Stage tests work in stage units, and scroll positions are whole pixels
+**How**: `e2e/stage.spec.ts` reads an object's frame from its inline style (`frameOf`) and converts stage points to screen points with the canvas's `data-zoom` (`onScreen`), so tests do not depend on window size. Anything compared after scrolling (zoom about the pointer, panning) can be off by up to one pixel and must allow for it; panning also stops at the scroll limit.
+
+### 27. Dragging and autosave
+**How**: A drag is a history gesture. While one is open the store does not send the document to main; `editor.commitGesture()` sends it once at the end. Always use `editor.beginGesture` / `commitGesture` / `cancelGesture` (or `asOneStep` in `stage/actions.ts`), not the history's own methods, or autosave will miss the change.
+
+### 28. Scripted edits after Prettier
+**Issue**: A search-and-replace script failed because Prettier had re-wrapped the line it was looking for.
+**Solution**: Look at the file as it is now before editing by exact text; after formatting, line breaks may not be where you wrote them.
+
+### 29. One wheel turn is many events on macOS
+**Issue**: Ctrl+wheel zoom keeps the stage point under the pointer in place. On macOS CI the point crept by just over a pixel: one wheel turn arrives as a burst of events, and re-reading the point from whole-pixel scroll positions for each event let rounding errors add up.
+**Solution (verified on Linux and in CI)**: `onWheel` in `Stage.tsx` keeps the first event's stage point for as long as the pointer has not moved, the zoom is the one last asked for, and nothing else has scrolled the stage. A time limit was tried first and failed when events arrived slowly. Also: wheel events report the pointer in whole pixels, so a test must park the pointer on a whole pixel.
+
+### 30. `npx playwright test` does not rebuild
+**Issue**: Running one e2e test with `npx playwright test …` after changing app code tests the previous build in `apps/desktop/out`.
+**Solution**: `npm run build` first, or use `npm run e2e`, which builds.
+
+### 31. Hidden windows have no shared system clipboard
+**Issue**: Locally `e2e/launch.ts` passes `--ozone-platform=headless`, so two app instances have no shared X/Wayland clipboard: copying in one and pasting in the other cannot work. The Linux CI job runs under xvfb and macOS/Windows have a real session, so the test does run there.
+**Solution**: The cross-instance clipboard e2e skips when `windowsHidden` is true (`e2e/stage.spec.ts`). Do not "fix" it by making the test visible locally; confirm it in CI. Use `ELOQUENT_E2E_SHOW=1` only if Luke agrees to windows.
+
+### 32. Clicking an already-selected object keeps the whole selection
+**Issue**: In a multi-selection, clicking one of the selected objects does not narrow the selection — that would break dragging several objects together. An e2e test that wants to act on just one must first click empty stage.
+**Solution**: Click an empty part of the stage (or press Escape) before clicking the single object. The context-menu tests do this explicitly.
+
+### 33. Rulers shrink the stage viewport and change Fit zoom
+**Issue**: Turning rulers on takes 20 px from the top and left of the viewport, so Fit chooses a smaller zoom. Screen coordinates read before the toggle no longer match object frames afterwards.
+**Solution**: Re-read the canvas's `data-zoom` (via `onScreen`) after toggling rulers or changing the view, and use `toHaveCount` for SVG `<line>` elements, which Playwright does not treat as visible.
+
+### 34. A guide lands within a unit, and the canvas can move first
+**Issue**: The guides e2e flaked on macOS (passed on Playwright's CI retry), including in the packaged smoke test where the guide landed 11 stage units off. A guide is rounded to whole stage units and screen-to-stage mapping is only exact to a fraction of a pixel, so the value can be 399 or 401. More importantly, showing rulers or focusing the stage can move the canvas (ResizeObserver/layout), so a stage point measured before the press can be stale.
+**Solution**: Wait for layout to settle (two animation frames) after showing rulers and after each press that can move the canvas, then read stage points from the settled canvas. Read the guide's `data-guide-x` / `data-guide-y`, allow one unit either way, and use that value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
 
 ## Ways of Working
 
@@ -82,6 +187,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-15 - Phase 1 and the editor shell
+- Commands and undo (P1.2), project files (P1.3), editor layout with persisted panels and themes (P2.1), object renderers with three-browser visual tests (P2.3).
+- Stage (P2.2) finished: direct manipulation, snapping, rulers/grid/guides, arrange commands, clipboard across slides and app instances, and the stage context menu.
 
 ### 2026-11-14 - Desktop pivot and Phase 0
 - Wrote `docs/PLAN.md`.

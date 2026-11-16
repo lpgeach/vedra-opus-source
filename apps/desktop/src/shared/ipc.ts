@@ -4,33 +4,181 @@
  * Every channel is listed here with a Zod schema for its arguments. Main
  * validates arguments against the schema before running the handler; preload
  * derives `window.eloquent` from the same table. To add a channel: add an
- * entry here, add its handler in main/ipc.ts — the compiler flags anything
- * missing.
+ * entry to `ipcChannels` and `IpcResults`, add its handler in main/ipc.ts
+ * (the compiler flags a missing one), and expose it in preload/index.ts.
+ *
+ * Preload must import this file for types only: it is sandboxed and cannot
+ * carry Zod.
  */
+import type { AssetMeta, Project, ProjectIssue } from '@eloquent/model';
 import { z } from 'zod';
+import { settingsSchema } from './settings';
+import type { Settings } from './settings';
 
-export const appInfoSchema = z.object({
-  name: z.string(),
-  version: z.string(),
-  platform: z.string(),
-});
-export type AppInfo = z.infer<typeof appInfoSchema>;
+export interface AppInfo {
+  name: string;
+  version: string;
+  platform: string;
+}
+
+/** The project currently open in the window, as main sees it. */
+export interface SessionInfo {
+  /** Also the host of this project's asset URLs: `eloquent-asset://<workspaceId>/<hash>`. */
+  workspaceId: string;
+  /** The `.eloquent` file on disk, or null if the project has never been saved. */
+  sourcePath: string | null;
+  /** True when there are changes not yet written to `sourcePath`. */
+  dirty: boolean;
+}
+
+export type OpenResult =
+  | { status: 'opened'; session: SessionInfo; project: Project }
+  /** The author backed out of a dialog, or chose to keep the project that was already open. */
+  | { status: 'cancelled' }
+  /** `message` is written for the author; `issues` carries detail for a "more info" view. */
+  | { status: 'failed'; message: string; issues: ProjectIssue[] };
+
+export type SaveResult = { status: 'saved'; session: SessionInfo } | { status: 'cancelled' };
+
+export interface ImportedAsset {
+  hash: string;
+  meta: AssetMeta;
+}
+
+export interface ImportResult {
+  imported: ImportedAsset[];
+  /** Messages, written for the author, for files that could not be imported. */
+  rejected: string[];
+}
+
+export interface RecentFile {
+  path: string;
+  name: string;
+}
+
+/** A project left over from a session that did not close cleanly. */
+export interface RecoverableProject {
+  workspaceId: string;
+  title: string;
+  sourcePath: string | null;
+  modifiedAt: string;
+}
+
+const none = z.tuple([]);
+/** A serialised project (the text of project.json). */
+const projectJson = z.tuple([z.string().min(2)]);
+const workspaceId = z.tuple([z.string().regex(/^[0-9a-f]{32}$/)]);
 
 export const ipcChannels = {
-  'app:getInfo': { args: z.tuple([]) },
+  'app:getInfo': { args: none },
+  /** A project file the OS asked the app to open at launch, if any. */
+  'app:getLaunchPath': { args: none },
+
+  'project:new': { args: none },
+  /** Shows the open dialog. */
+  'project:open': { args: none },
+  'project:openPath': { args: z.tuple([z.string().min(1)]) },
+  /** Hand main the latest document. It becomes the crash-recovery copy. */
+  'project:autosave': { args: projectJson },
+  /** Save to the project's file, asking for a location first if it has none. */
+  'project:save': { args: projectJson },
+  'project:saveAs': { args: projectJson },
+  /** Shows the file dialog and copies the chosen files into the project. */
+  'project:importAssets': { args: none },
+  'project:listRecent': { args: none },
+  'project:listRecoverable': { args: none },
+  'project:recover': { args: workspaceId },
+  'project:discardRecovery': { args: workspaceId },
+
+  'settings:load': { args: none },
+  /** Replace the stored settings. Main also applies the theme to native UI. */
+  'settings:save': { args: z.tuple([settingsSchema]) },
+
+  /** The text on the system clipboard, or an empty string when there is none. */
+  'clipboard:read': { args: none },
+  /** Replace the system clipboard's text. */
+  'clipboard:write': { args: z.tuple([z.string().max(8_000_000)]) },
 } as const;
 
 /** Result type of each channel. Kept separate so results stay plain TS types. */
 export interface IpcResults {
   'app:getInfo': AppInfo;
+  'app:getLaunchPath': string | null;
+  'project:new': OpenResult;
+  'project:open': OpenResult;
+  'project:openPath': OpenResult;
+  'project:autosave': SessionInfo;
+  'project:save': SaveResult;
+  'project:saveAs': SaveResult;
+  'project:importAssets': ImportResult;
+  'project:listRecent': RecentFile[];
+  'project:listRecoverable': RecoverableProject[];
+  'project:recover': OpenResult;
+  'project:discardRecovery': void;
+  'settings:load': Settings;
+  'settings:save': void;
+  'clipboard:read': string;
+  'clipboard:write': void;
 }
 
 export type IpcChannel = keyof typeof ipcChannels;
 export type IpcArgs<C extends IpcChannel> = z.infer<(typeof ipcChannels)[C]['args']>;
 
+/** Messages main pushes to the renderer, and their payloads. */
+export interface IpcEvents {
+  /** An application-menu item was chosen that the renderer carries out. */
+  'event:menuCommand':
+    | 'new'
+    | 'open'
+    | 'save'
+    | 'saveAs'
+    | 'undo'
+    | 'redo'
+    | 'cut'
+    | 'copy'
+    | 'paste'
+    | 'duplicate'
+    | 'delete'
+    | 'selectAll'
+    | 'overview'
+    | 'slideView'
+    | 'newSlide';
+  /** The OS asked the running app to open a project file. */
+  'event:openRequest': string;
+}
+export type IpcEvent = keyof IpcEvents;
+
+type Unsubscribe = () => void;
+
 /** Shape of `window.eloquent` in the renderer. */
 export interface EloquentApi {
   app: {
     getInfo(): Promise<AppInfo>;
+    getLaunchPath(): Promise<string | null>;
+  };
+  project: {
+    create(): Promise<OpenResult>;
+    open(): Promise<OpenResult>;
+    openPath(path: string): Promise<OpenResult>;
+    autosave(projectJson: string): Promise<SessionInfo>;
+    save(projectJson: string): Promise<SaveResult>;
+    saveAs(projectJson: string): Promise<SaveResult>;
+    importAssets(): Promise<ImportResult>;
+    listRecent(): Promise<RecentFile[]>;
+    listRecoverable(): Promise<RecoverableProject[]>;
+    recover(workspaceId: string): Promise<OpenResult>;
+    discardRecovery(workspaceId: string): Promise<void>;
+  };
+  settings: {
+    load(): Promise<Settings>;
+    save(settings: Settings): Promise<void>;
+  };
+  clipboard: {
+    read(): Promise<string>;
+    write(text: string): Promise<void>;
+  };
+  events: {
+    onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;
+    onOpenRequest(listener: (path: string) => void): Unsubscribe;
   };
 }

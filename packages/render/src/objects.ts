@@ -1,0 +1,355 @@
+/**
+ * Renderers for each object type. Every object gets the same wrapper — an
+ * absolutely positioned box at its frame, rotated about its centre — with the
+ * type's own drawing inside. See docs/briefs/P2.3-object-renderers.md.
+ */
+import type {
+  Appearance,
+  ButtonObject,
+  Fill,
+  GroupObject,
+  ImageObject,
+  Layer,
+  SceneObject,
+  Shadow,
+  ShapeObject,
+  Slide,
+  Stroke,
+  TextObject,
+} from '@eloquent/model';
+import { resolveColor } from './context';
+import type { RenderContext } from './context';
+import {
+  closedPath,
+  coverPlacement,
+  cropPlacement,
+  gradientLine,
+  isOpen,
+  linePath,
+  roundRectPath,
+} from './geometry';
+import { h, num, px } from './node';
+import type { RenderNode } from './node';
+import { renderTextBlock } from './text';
+
+type Value = string | number | null | undefined | false;
+
+/** Shown where an image should be but its file cannot be loaded. */
+const MISSING = { fill: '#e3e5e8', line: '#a9aeb6' };
+
+// ------------------------------------------------------------------- wrapper
+
+function shadowFilter(shadow: Shadow | null, context: RenderContext): string | false {
+  if (!shadow) return false;
+  // drop-shadow follows the drawn outline (a star casts a star-shaped shadow),
+  // unlike box-shadow, which would follow the rectangular frame.
+  const color = resolveColor(shadow.color, context);
+  return `drop-shadow(${px(shadow.offsetX)} ${px(shadow.offsetY)} ${px(shadow.blur)} ${color})`;
+}
+
+function wrapper(
+  object: SceneObject,
+  style: Record<string, Value>,
+  children: (RenderNode | null)[],
+): RenderNode {
+  const { x, y, width, height, rotation } = object.frame;
+  return h(
+    'div',
+    {
+      attrs: {
+        class: 'elo-object',
+        'data-object-id': object.id,
+        'data-object-type': object.type,
+      },
+      style: {
+        position: 'absolute',
+        left: px(x),
+        top: px(y),
+        width: px(width),
+        height: px(height),
+        transform: rotation !== 0 && `rotate(${num(rotation)}deg)`,
+        ...style,
+      },
+    },
+    children,
+  );
+}
+
+const appearanceStyle = (appearance: Appearance, context: RenderContext) => ({
+  opacity: appearance.opacity < 1 && appearance.opacity,
+  filter: shadowFilter(appearance.shadow, context),
+});
+
+// --------------------------------------------------------------------- paint
+
+interface Paint {
+  /** Value for the `fill` attribute. */
+  fill: string;
+  /** A gradient or pattern the fill refers to. */
+  def?: RenderNode;
+}
+
+function paint(
+  fill: Fill,
+  id: string,
+  width: number,
+  height: number,
+  context: RenderContext,
+): Paint {
+  switch (fill.kind) {
+    case 'none':
+      return { fill: 'none' };
+    case 'solid':
+      return { fill: resolveColor(fill.color, context) };
+    case 'gradient':
+      return {
+        fill: `url(#${id})`,
+        def: h(
+          'linearGradient',
+          {
+            attrs: {
+              id,
+              gradientUnits: 'userSpaceOnUse',
+              ...gradientLine(fill.angle, width, height),
+            },
+          },
+          fill.stops.map((stop) =>
+            h('stop', {
+              attrs: { offset: stop.offset, 'stop-color': resolveColor(stop.color, context) },
+            }),
+          ),
+        ),
+      };
+    case 'image': {
+      const url = context.assetUrl(fill.asset);
+      if (!url) return { fill: MISSING.fill };
+      // Cover the shape, centred, cropping whatever overflows. When the
+      // picture's size is known the placement is worked out here, because
+      // engines disagree about `preserveAspectRatio` on a picture that is
+      // itself an SVG (Chromium letterboxes it). `slice` is the fallback for
+      // pictures imported without a size.
+      const meta = context.assets[fill.asset];
+      const placed =
+        meta?.width && meta.height
+          ? { ...coverPlacement(meta.width, meta.height, width, height) }
+          : { x: 0, y: 0, width, height, preserveAspectRatio: 'xMidYMid slice' };
+      return {
+        fill: `url(#${id})`,
+        def: h('pattern', { attrs: { id, patternUnits: 'userSpaceOnUse', width, height } }, [
+          h('image', { attrs: { href: url, ...placed } }),
+        ]),
+      };
+    }
+  }
+}
+
+function strokeAttrs(stroke: Stroke | null, context: RenderContext): Record<string, Value> {
+  if (!stroke || stroke.width <= 0) return { stroke: 'none' };
+  const { width } = stroke;
+  return {
+    stroke: resolveColor(stroke.color, context),
+    'stroke-width': width,
+    // Dashes scale with the outline so thick and thin lines look alike.
+    'stroke-dasharray':
+      stroke.dash === 'dash'
+        ? `${num(width * 3)} ${num(width * 2)}`
+        : stroke.dash === 'dot'
+          ? `0 ${num(width * 2)}`
+          : false,
+    // A zero-length dash with round ends draws a dot.
+    'stroke-linecap': stroke.dash === 'dot' && 'round',
+  };
+}
+
+/**
+ * The SVG canvas inside an object's box. Its content may spill outside (an
+ * outline is centred on the edge), so overflow is visible. An SVG with a zero
+ * width or height draws nothing at all, which would hide a perfectly
+ * horizontal line, so each side is at least one pixel.
+ */
+function canvas(
+  width: number,
+  height: number,
+  children: (RenderNode | null | false)[],
+): RenderNode {
+  const [w, h_] = [Math.max(width, 1), Math.max(height, 1)];
+  return h(
+    'svg',
+    {
+      attrs: { width: w, height: h_, viewBox: `0 0 ${num(w)} ${num(h_)}`, 'aria-hidden': 'true' },
+      style: { position: 'absolute', left: '0', top: '0', display: 'block', overflow: 'visible' },
+    },
+    children,
+  );
+}
+
+/** A filled, outlined path with whatever definitions its fill needs. */
+function paintedPath(
+  d: string,
+  appearance: Appearance,
+  object: SceneObject,
+  context: RenderContext,
+): RenderNode {
+  const { width, height } = object.frame;
+  const { fill, def } = paint(
+    appearance.fill,
+    `${context.idPrefix}${object.id}-fill`,
+    width,
+    height,
+    context,
+  );
+  return canvas(width, height, [
+    def ? h('defs', {}, [def]) : null,
+    h('path', { attrs: { d, fill, ...strokeAttrs(appearance.stroke, context) } }),
+  ]);
+}
+
+// --------------------------------------------------------------------- types
+
+function renderShape(object: ShapeObject, context: RenderContext): RenderNode {
+  const { geometry, appearance, text } = object.props;
+  const { width, height } = object.frame;
+  const label = text && renderTextBlock(text, context, { padding: 8, align: 'center' });
+
+  if (!isOpen(geometry)) {
+    return wrapper(object, appearanceStyle(appearance, context), [
+      paintedPath(closedPath(geometry, width, height), appearance, object, context),
+      label,
+    ]);
+  }
+
+  // A line is its outline: with none, there is nothing to draw.
+  const stroke = strokeAttrs(appearance.stroke, context);
+  const drawn = stroke['stroke'] !== 'none';
+  const parts = linePath(geometry, width, height, appearance.stroke?.width ?? 0);
+  return wrapper(object, appearanceStyle(appearance, context), [
+    canvas(width, height, [
+      drawn && h('path', { attrs: { d: parts.line, fill: 'none', ...stroke } }),
+      drawn && parts.head ? h('path', { attrs: { d: parts.head, fill: stroke['stroke'] } }) : null,
+    ]),
+    label,
+  ]);
+}
+
+function renderImage(object: ImageObject, context: RenderContext): RenderNode {
+  const { asset, crop, opacity } = object.props;
+  const { width, height } = object.frame;
+  const style = { opacity: opacity < 1 && opacity, overflow: 'hidden' };
+  const url = context.assetUrl(asset);
+
+  if (!url) {
+    const [w, h_] = [num(width), num(height)];
+    return wrapper(object, style, [
+      canvas(width, height, [
+        h('path', { attrs: { d: roundRectPath(width, height, 0), fill: MISSING.fill } }),
+        h('path', {
+          attrs: {
+            d: `M0 0L${w} ${h_}M${w} 0L0 ${h_}`,
+            fill: 'none',
+            stroke: MISSING.line,
+            'stroke-width': 1,
+          },
+        }),
+      ]),
+    ]);
+  }
+
+  const placed = cropPlacement(crop, width, height);
+  return wrapper(object, style, [
+    h('img', {
+      attrs: { src: url, alt: object.a11y.altText, draggable: 'false' },
+      style: {
+        position: 'absolute',
+        left: px(placed.left),
+        top: px(placed.top),
+        width: px(placed.width),
+        height: px(placed.height),
+        'max-width': 'none',
+        display: 'block',
+      },
+    }),
+  ]);
+}
+
+function renderButton(object: ButtonObject, context: RenderContext): RenderNode {
+  const { appearance, cornerRadius, text } = object.props;
+  const { width, height } = object.frame;
+  return wrapper(object, appearanceStyle(appearance, context), [
+    paintedPath(roundRectPath(width, height, cornerRadius), appearance, object, context),
+    renderTextBlock(text, context, { padding: 8, align: 'center' }),
+  ]);
+}
+
+function renderText(object: TextObject, context: RenderContext): RenderNode {
+  const { text, padding } = object.props;
+  return wrapper(object, {}, [renderTextBlock(text, context, { padding, align: 'start' })]);
+}
+
+/**
+ * A group is only a container. Its children carry frames in stage units, so
+ * the group sits at the stage origin with no size and applies no rotation of
+ * its own.
+ */
+function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
+  return h(
+    'div',
+    {
+      attrs: { class: 'elo-object', 'data-object-id': object.id, 'data-object-type': 'group' },
+      style: { position: 'absolute', left: '0', top: '0', width: '0', height: '0' },
+    },
+    object.children.map((child) => renderObject(child, context)),
+  );
+}
+
+// -------------------------------------------------------------------- public
+
+/** Draw one object in its normal look. */
+export function renderObject(object: SceneObject, context: RenderContext): RenderNode {
+  switch (object.type) {
+    case 'shape':
+      return renderShape(object, context);
+    case 'image':
+      return renderImage(object, context);
+    case 'button':
+      return renderButton(object, context);
+    case 'text':
+      return renderText(object, context);
+    case 'group':
+      return renderGroup(object, context);
+  }
+}
+
+/** A layer's objects, back to front. */
+export function renderLayer(layer: Layer, context: RenderContext): RenderNode {
+  return h(
+    'div',
+    {
+      attrs: { class: 'elo-layer', 'data-layer-id': layer.id },
+      style: { position: 'absolute', left: '0', top: '0', width: '0', height: '0' },
+    },
+    layer.objects.map((object) => renderObject(object, context)),
+  );
+}
+
+/**
+ * A slide as it first appears: the stage at its natural size, the theme
+ * background and the base layer. Overlay layers are shown by triggers at run
+ * time and master layers arrive with P2.7, so neither is drawn here. Scale it
+ * with a CSS transform on a parent; everything inside is in stage units.
+ */
+export function renderSlide(slide: Slide, context: RenderContext): RenderNode {
+  return h(
+    'div',
+    {
+      attrs: { class: 'elo-slide', 'data-slide-id': slide.id },
+      style: {
+        position: 'relative',
+        width: px(context.stage.width),
+        height: px(context.stage.height),
+        overflow: 'hidden',
+        background: context.theme.colors.background,
+      },
+    },
+    [renderLayer(slide.baseLayer, context)],
+  );
+}

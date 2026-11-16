@@ -6,6 +6,8 @@
  */
 export * from './schema';
 export * from './factory';
+export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
+export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
 export type { IdPrefix } from './ids';
 export { ProjectValidationError } from './errors';
@@ -13,3 +15,8 @@ export type { ProjectIssue } from './errors';
 export { migrateToCurrent } from './migrations';
 export { findReferenceIssues, parseProject, serializeProject } from './validate';
 export { allSlides, forEachObject, slideLayers } from './traverse';
+export * from './find';
+export { CommandError } from './commands/types';
+export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
+export { createHistory } from './history';
+export type { Change, History, HistoryOptions, Patch } from './history';

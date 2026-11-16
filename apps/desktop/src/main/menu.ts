@@ -1,25 +1,32 @@
 import { Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
+import type { IpcEvents } from '../shared/ipc';
 
 const isMac = process.platform === 'darwin';
 
 /**
- * Application menu skeleton. Items with `enabled: false` are placeholders whose
- * commands arrive with later work packages (file handling in P1.3, editing
- * commands in P1.2/P2.2, insert in P2.3+). `CmdOrCtrl` gives each platform its
- * own modifier.
+ * Application menu. Items with a `click` are carried out by the renderer.
+ * Items with `enabled: false` are placeholders whose commands arrive with
+ * later work packages (editing commands in P2.2, insert in P2.3+, publish in
+ * P3.5). `CmdOrCtrl` gives each platform its own modifier.
  */
-export function buildApplicationMenu(): Menu {
+export function buildApplicationMenu(
+  onCommand: (command: IpcEvents['event:menuCommand']) => void,
+): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
     {
       label: '&File',
       submenu: [
-        { label: 'New Project', accelerator: 'CmdOrCtrl+N', enabled: false },
-        { label: 'Open…', accelerator: 'CmdOrCtrl+O', enabled: false },
+        { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => onCommand('new') },
+        { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => onCommand('open') },
         { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', enabled: false },
-        { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', enabled: false },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
+        {
+          label: 'Save As…',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: () => onCommand('saveAs'),
+        },
         { type: 'separator' },
         { label: 'Publish…', accelerator: 'F10', enabled: false },
         { type: 'separator' },
@@ -29,22 +36,72 @@ export function buildApplicationMenu(): Menu {
     {
       label: '&Edit',
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        // Not the built-in roles: those only undo typing in a text field. The
+        // renderer decides between that and the document's own history.
+        {
+          id: 'edit.undo',
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: () => onCommand('undo'),
+        },
+        {
+          id: 'edit.redo',
+          label: 'Redo',
+          accelerator: isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y',
+          click: () => onCommand('redo'),
+        },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'delete' },
+        // Also not roles: the renderer cuts and copies objects on the stage,
+        // and hands the work to the browser when a text field has focus.
+        {
+          id: 'edit.cut',
+          label: 'Cut',
+          accelerator: 'CmdOrCtrl+X',
+          click: () => onCommand('cut'),
+        },
+        {
+          id: 'edit.copy',
+          label: 'Copy',
+          accelerator: 'CmdOrCtrl+C',
+          click: () => onCommand('copy'),
+        },
+        {
+          id: 'edit.paste',
+          label: 'Paste',
+          accelerator: 'CmdOrCtrl+V',
+          click: () => onCommand('paste'),
+        },
+        {
+          id: 'edit.duplicate',
+          label: 'Duplicate',
+          accelerator: 'CmdOrCtrl+D',
+          click: () => onCommand('duplicate'),
+        },
+        { id: 'edit.delete', label: 'Delete', click: () => onCommand('delete') },
         { type: 'separator' },
-        { role: 'selectAll' },
+        {
+          id: 'edit.selectAll',
+          label: 'Select All',
+          accelerator: 'CmdOrCtrl+A',
+          click: () => onCommand('selectAll'),
+        },
       ],
     },
     {
       label: '&View',
       submenu: [
-        { label: 'Story View', accelerator: 'CmdOrCtrl+1', enabled: false },
-        { label: 'Slide View', accelerator: 'CmdOrCtrl+2', enabled: false },
+        {
+          id: 'view.overview',
+          label: 'Overview',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => onCommand('overview'),
+        },
+        {
+          id: 'view.slide',
+          label: 'Slide View',
+          accelerator: 'CmdOrCtrl+2',
+          click: () => onCommand('slideView'),
+        },
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { type: 'separator' },
@@ -55,7 +112,12 @@ export function buildApplicationMenu(): Menu {
     {
       label: '&Insert',
       submenu: [
-        { label: 'New Slide', accelerator: 'CmdOrCtrl+M', enabled: false },
+        {
+          id: 'insert.newSlide',
+          label: 'New Slide',
+          accelerator: 'CmdOrCtrl+M',
+          click: () => onCommand('newSlide'),
+        },
         { type: 'separator' },
         { label: 'Text Box', enabled: false },
         { label: 'Shape', enabled: false },

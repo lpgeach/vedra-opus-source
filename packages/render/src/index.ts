@@ -1,7 +1,21 @@
 /**
- * @eloquent/render — object renderers (shape/text/image → DOM/SVG) shared by
- * the editor stage and the player, so both draw identical markup.
+ * @eloquent/render — draws project objects as HTML and SVG, identically in
+ * the editor, in preview and in published courses.
  *
- * May import @eloquent/model and @eloquent/engine. See docs/PLAN.md P2.3.
+ * Renderers are pure functions from model objects to a plain description of
+ * markup (`RenderNode`); `toMarkup` and `toDom` make it real. No React here:
+ * the player ships this package. See docs/briefs/P2.3-object-renderers.md.
  */
-export {};
+export { createRenderContext, resolveColor } from './context';
+export type { RenderContext, RenderContextOptions } from './context';
+export {
+  closedPath,
+  coverPlacement,
+  cropPlacement,
+  gradientLine,
+  linePath,
+  roundRectPath,
+} from './geometry';
+export { h, styleText, toDom, toMarkup } from './node';
+export type { RenderChild, RenderNode } from './node';
+export { renderLayer, renderObject, renderSlide } from './objects';

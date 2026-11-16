@@ -1,0 +1,366 @@
+/**
+ * The project open in the main window, and everything that happens to it on
+ * disk. One window, one project: opening another replaces the current one.
+ */
+import { createEmptyProject, parseProject, ProjectValidationError } from '@eloquent/model';
+import type { Project } from '@eloquent/model';
+import { app, dialog } from 'electron';
+import type { BrowserWindow, MessageBoxOptions } from 'electron';
+import { rmSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+import type {
+  ImportResult,
+  OpenResult,
+  RecentFile,
+  RecoverableProject,
+  SaveResult,
+  SessionInfo,
+} from '../../shared/ipc';
+import { importAsset, IMPORTABLE_EXTENSIONS, UnsupportedAssetError } from './assets';
+import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
+import { FILE_EXTENSION } from './paths';
+import { addRecent, readRecent } from './recent';
+import {
+  createWorkspace,
+  findRecoverableWorkspaces,
+  readWorkspaceProject,
+  removeWorkspace,
+  workspaceDir,
+  writeWorkspaceInfo,
+  writeWorkspaceProject,
+} from './workspace';
+import type { RecoverableWorkspace, Workspace } from './workspace';
+
+interface Session {
+  workspace: Workspace;
+  sourcePath: string | null;
+  dirty: boolean;
+  /** The latest document the renderer has sent. */
+  project: Project;
+}
+
+const AUTOSAVE_DELAY_MS = 400;
+const fileFilter = { name: 'Eloquent Project', extensions: [FILE_EXTENSION] };
+
+export class ProjectSessions {
+  private session: Session | null = null;
+  private recoverable: RecoverableWorkspace[] = [];
+  private autosaveTimer: NodeJS.Timeout | undefined;
+  /** Disk writes for the working copy, run strictly one after another. */
+  private writes: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly getWindow: () => BrowserWindow | undefined,
+    readonly workspacesRoot: string,
+    private readonly recentFile: string,
+  ) {}
+
+  /** Call once at launch, before any project is opened. */
+  async findLeftovers(): Promise<void> {
+    this.recoverable = await findRecoverableWorkspaces(this.workspacesRoot);
+  }
+
+  get isDirty(): boolean {
+    return this.session?.dirty ?? false;
+  }
+
+  // ------------------------------------------------------------ opening
+
+  async newProject(): Promise<OpenResult> {
+    if (!(await this.confirmLeavingCurrent())) return { status: 'cancelled' };
+    const workspace = await createWorkspace(this.workspacesRoot);
+    return this.adopt({ workspace, sourcePath: null, dirty: false, project: createEmptyProject() });
+  }
+
+  async openWithDialog(): Promise<OpenResult> {
+    const window = this.getWindow();
+    const options = { properties: ['openFile' as const], filters: [fileFilter] };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const [filePath] = result.filePaths;
+    if (result.canceled || !filePath) return { status: 'cancelled' };
+    return this.openPath(filePath);
+  }
+
+  async openPath(filePath: string): Promise<OpenResult> {
+    if (!(await this.confirmLeavingCurrent())) return { status: 'cancelled' };
+    const workspace = await createWorkspace(this.workspacesRoot);
+    let project: Project;
+    try {
+      project = await unpackContainer(filePath, workspace.dir);
+    } catch (error) {
+      await removeWorkspace(workspace.dir);
+      if (error instanceof ProjectValidationError) {
+        return {
+          status: 'failed',
+          message: `"${basename(filePath)}" could not be opened because its contents are not valid.`,
+          issues: [...error.issues],
+        };
+      }
+      const message =
+        error instanceof ContainerError
+          ? error.message
+          : `"${basename(filePath)}" could not be read.`;
+      return { status: 'failed', message, issues: [] };
+    }
+    await this.remember(filePath);
+    return this.adopt({ workspace, sourcePath: filePath, dirty: false, project });
+  }
+
+  async recover(workspaceId: string): Promise<OpenResult> {
+    const leftover = this.recoverable.find((each) => each.id === workspaceId);
+    if (!leftover) {
+      return {
+        status: 'failed',
+        message: 'That recovered project is no longer available.',
+        issues: [],
+      };
+    }
+    if (!(await this.confirmLeavingCurrent())) return { status: 'cancelled' };
+    const project = await readWorkspaceProject(leftover.dir);
+    this.recoverable = this.recoverable.filter((each) => each !== leftover);
+    return this.adopt({
+      workspace: { id: leftover.id, dir: leftover.dir },
+      sourcePath: leftover.sourcePath,
+      dirty: true,
+      project,
+    });
+  }
+
+  async discardRecovery(workspaceId: string): Promise<void> {
+    const leftover = this.recoverable.find((each) => each.id === workspaceId);
+    if (!leftover) return;
+    this.recoverable = this.recoverable.filter((each) => each !== leftover);
+    await removeWorkspace(workspaceDir(this.workspacesRoot, workspaceId));
+  }
+
+  listRecoverable(): RecoverableProject[] {
+    return this.recoverable.map(({ id, title, sourcePath, modifiedAt }) => ({
+      workspaceId: id,
+      title,
+      sourcePath,
+      modifiedAt,
+    }));
+  }
+
+  async listRecent(): Promise<RecentFile[]> {
+    const paths = await readRecent(this.recentFile);
+    return paths.map((path) => ({ path, name: basename(path, extname(path)) }));
+  }
+
+  // ------------------------------------------------------------- saving
+
+  /** Take the renderer's latest document and schedule it to the working copy. */
+  autosave(projectJson: string): SessionInfo {
+    const session = this.requireSession();
+    session.project = parseProject(JSON.parse(projectJson));
+    session.dirty = true;
+    this.updateWindow();
+    clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = setTimeout(() => void this.flush(), AUTOSAVE_DELAY_MS);
+    return this.info(session);
+  }
+
+  async save(projectJson: string): Promise<SaveResult> {
+    const session = this.requireSession();
+    session.project = parseProject(JSON.parse(projectJson));
+    if (!session.sourcePath) return this.saveAs(projectJson);
+    return this.saveTo(session, session.sourcePath);
+  }
+
+  async saveAs(projectJson: string): Promise<SaveResult> {
+    const session = this.requireSession();
+    session.project = parseProject(JSON.parse(projectJson));
+    const suggested =
+      session.sourcePath ??
+      join(app.getPath('documents'), `${safeFileName(session.project.title)}.${FILE_EXTENSION}`);
+    const window = this.getWindow();
+    const options = { defaultPath: suggested, filters: [fileFilter] };
+    const result = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return { status: 'cancelled' };
+    const target =
+      extname(result.filePath).toLowerCase() === `.${FILE_EXTENSION}`
+        ? result.filePath
+        : `${result.filePath}.${FILE_EXTENSION}`;
+    return this.saveTo(session, target);
+  }
+
+  private async saveTo(session: Session, target: string): Promise<SaveResult> {
+    await this.flush();
+    const now = new Date().toISOString();
+    const previous = await readMeta(session.workspace.dir);
+    await packContainer(session.project, session.workspace.dir, target, {
+      formatVersion: session.project.formatVersion,
+      appVersion: app.getVersion(),
+      createdAt: typeof previous.createdAt === 'string' ? previous.createdAt : now,
+      modifiedAt: now,
+    });
+    session.sourcePath = target;
+    session.dirty = false;
+    await this.writeInfo(session);
+    await this.remember(target);
+    this.updateWindow();
+    return { status: 'saved', session: this.info(session) };
+  }
+
+  /** Write the working copy now, after any write already under way. */
+  private flush(): Promise<void> {
+    clearTimeout(this.autosaveTimer);
+    const session = this.session;
+    if (!session) return this.writes;
+    const { project } = session;
+    this.writes = this.writes
+      .then(async () => {
+        // The session may have been replaced while this write was queued.
+        if (this.session !== session) return;
+        await writeWorkspaceProject(session.workspace, project);
+        await this.writeInfo(session);
+      })
+      .catch((error: unknown) => {
+        console.error('Autosave failed', error);
+      });
+    return this.writes;
+  }
+
+  // ------------------------------------------------------------- assets
+
+  async importAssets(): Promise<ImportResult> {
+    const session = this.requireSession();
+    const window = this.getWindow();
+    const options = {
+      properties: ['openFile' as const, 'multiSelections' as const],
+      filters: [{ name: 'Media', extensions: IMPORTABLE_EXTENSIONS }],
+    };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const outcome: ImportResult = { imported: [], rejected: [] };
+    if (result.canceled) return outcome;
+
+    for (const filePath of result.filePaths) {
+      try {
+        outcome.imported.push(await importAsset(session.workspace.dir, filePath));
+      } catch (error) {
+        outcome.rejected.push(
+          error instanceof UnsupportedAssetError
+            ? error.message
+            : `"${basename(filePath)}" could not be read.`,
+        );
+      }
+    }
+    return outcome;
+  }
+
+  // ------------------------------------------------------------ closing
+
+  /**
+   * If the open project has unsaved changes, ask what to do. Returns false if
+   * the author cancelled and the project must stay open.
+   */
+  async confirmLeavingCurrent(): Promise<boolean> {
+    const session = this.session;
+    if (session?.dirty) {
+      const options: MessageBoxOptions = {
+        type: 'warning',
+        message: `Do you want to save the changes you made to "${session.project.title}"?`,
+        detail: "Your changes will be lost if you don't save them.",
+        buttons: ['Save', "Don't Save", 'Cancel'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      };
+      const window = this.getWindow();
+      const { response } = window
+        ? await dialog.showMessageBox(window, options)
+        : await dialog.showMessageBox(options);
+      if (response === 2) return false;
+      if (response === 0) {
+        const saved = session.sourcePath
+          ? await this.saveTo(session, session.sourcePath)
+          : await this.saveAs(JSON.stringify(session.project));
+        if (saved.status !== 'saved') return false;
+      }
+    }
+    this.discardCurrent();
+    return true;
+  }
+
+  /**
+   * Forget the open project and delete its working copy. Synchronous so it
+   * completes even when called on the way out of the process.
+   */
+  discardCurrent(): void {
+    clearTimeout(this.autosaveTimer);
+    const session = this.session;
+    this.session = null;
+    if (session) rmSync(session.workspace.dir, { recursive: true, force: true });
+    this.updateWindow();
+  }
+
+  // ------------------------------------------------------------ helpers
+
+  private async adopt(session: Session): Promise<OpenResult> {
+    this.session = session;
+    await writeWorkspaceProject(session.workspace, session.project);
+    await this.writeInfo(session);
+    this.updateWindow();
+    return { status: 'opened', session: this.info(session), project: session.project };
+  }
+
+  private requireSession(): Session {
+    if (!this.session) throw new Error('No project is open');
+    return this.session;
+  }
+
+  private info(session: Session): SessionInfo {
+    return {
+      workspaceId: session.workspace.id,
+      sourcePath: session.sourcePath,
+      dirty: session.dirty,
+    };
+  }
+
+  private writeInfo(session: Session): Promise<void> {
+    return writeWorkspaceInfo(session.workspace, {
+      sourcePath: session.sourcePath,
+      dirty: session.dirty,
+      modifiedAt: new Date().toISOString(),
+    });
+  }
+
+  private async remember(filePath: string): Promise<void> {
+    await addRecent(this.recentFile, filePath);
+    app.addRecentDocument(filePath);
+  }
+
+  /** Reflect the open project and its unsaved state in the window chrome. */
+  private updateWindow(): void {
+    const window = this.getWindow();
+    if (!window || window.isDestroyed()) return;
+    const session = this.session;
+    if (!session) {
+      window.setTitle('Eloquent');
+      window.setDocumentEdited(false);
+      window.setRepresentedFilename('');
+      return;
+    }
+    // macOS marks unsaved documents with a dot in the close button instead of in the title.
+    const marker = session.dirty && process.platform !== 'darwin' ? ' •' : '';
+    window.setTitle(`${session.project.title}${marker} — Eloquent`);
+    window.setDocumentEdited(session.dirty);
+    window.setRepresentedFilename(session.sourcePath ?? '');
+  }
+}
+
+/** A project title made safe to suggest as a file name on any OS. */
+function safeFileName(title: string): string {
+  const forbidden = '<>:"/\\|?*';
+  const cleaned = [...title]
+    .map((char) => (forbidden.includes(char) || char.charCodeAt(0) < 32 ? ' ' : char))
+    .join('')
+    .trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 100) : 'Untitled Project';
+}
