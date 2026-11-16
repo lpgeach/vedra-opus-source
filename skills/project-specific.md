@@ -145,9 +145,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: Turning rulers on takes 20 px from the top and left of the viewport, so Fit chooses a smaller zoom. Screen coordinates read before the toggle no longer match object frames afterwards.
 **Solution**: Re-read the canvas's `data-zoom` (via `onScreen`) after toggling rulers or changing the view, and use `toHaveCount` for SVG `<line>` elements, which Playwright does not treat as visible.
 
-### 34. A guide lands within a unit, not on an exact one
-**Issue**: The guides e2e failed once on macOS (then passed on Playwright's CI retry) looking for `[data-guide-x="400"]`. A guide is rounded to whole stage units and the screen-to-stage mapping is only exact to a fraction of a pixel, so the attribute can legitimately be 399 or 401; a busy runner can also coalesce a drag's moves.
-**Solution**: Read the guide's `data-guide-x` / `data-guide-y` and allow one unit either way, then use the read value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
+### 34. A guide lands within a unit, and the canvas can move first
+**Issue**: The guides e2e flaked on macOS (passed on Playwright's CI retry), including in the packaged smoke test where the guide landed 11 stage units off. A guide is rounded to whole stage units and screen-to-stage mapping is only exact to a fraction of a pixel, so the value can be 399 or 401. More importantly, showing rulers or focusing the stage can move the canvas (ResizeObserver/layout), so a stage point measured before the press can be stale.
+**Solution**: Wait for layout to settle (two animation frames) after showing rulers and after each press that can move the canvas, then read stage points from the settled canvas. Read the guide's `data-guide-x` / `data-guide-y`, allow one unit either way, and use that value in later assertions. Drive guide drags with `{ steps: 4 }` so moves are not coalesced. Treat a CI "flaky" as something to fix before calling a package done.
 
 ## Ways of Working
 
