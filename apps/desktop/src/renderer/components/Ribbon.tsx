@@ -203,8 +203,29 @@ function RibbonField({
   // Applying a change can make the text editor take focus back. While that is
   // put right, the blur and focus it causes must not reset what is being typed.
   const committing = useRef(false);
+  // Each keystroke applies, so the author sees the result as they type. For a
+  // whole box those are document changes; they are gathered into one undo step
+  // that ends when the field is left. (While editing text, the text editor
+  // keeps its own history until the edit is committed.)
+  const gathering = useRef(false);
+  const finish = () => {
+    if (gathering.current) editor.commitGesture();
+    gathering.current = false;
+  };
+  // If the field goes away mid-entry (its tab closes), the step still has to end.
+  useEffect(
+    () => () => {
+      if (gathering.current) editor.commitGesture();
+      gathering.current = false;
+    },
+    [],
+  );
   const commit = (input: HTMLInputElement, next: string | null) => {
     committing.current = true;
+    if (!gathering.current && getActiveTextEditor() === null) {
+      editor.beginGesture('Format text');
+      gathering.current = true;
+    }
     onCommit(next);
     if (document.activeElement !== input) input.focus();
     committing.current = false;
@@ -230,7 +251,9 @@ function RibbonField({
         if (!committing.current) setDraft(value);
       }}
       onBlur={() => {
-        if (!committing.current) setDraft(null);
+        if (committing.current) return;
+        setDraft(null);
+        finish();
       }}
       onChange={(event) => {
         const raw = event.target.value;
@@ -246,9 +269,11 @@ function RibbonField({
           if (type === 'text')
             onCommit(draft === null || draft.trim() === '' ? null : draft.trim());
           setDraft(null);
+          finish();
           onDone();
         } else if (event.key === 'Escape') {
           setDraft(null);
+          finish();
           onDone();
         }
       }}

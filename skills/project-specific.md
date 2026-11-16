@@ -232,6 +232,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 59. `getByRole('option')` also matches `<select>` options
 **Solution**: Use a class or test id for custom listbox items (`.state-chip`).
 
+### 60. "Grow box to fit" is enforced where commands are sent, not in the editor
+**Issue**: Only the on-stage text editor measured and grew a `growShape` box, so restyling a selected (not edited) box from the ribbon left the text overflowing.
+**Solution**: The history proxy in `adopt` (`project-store.ts`) calls `heightToGrowTo` (`stage/grow-box.ts`) for every `object.update`: when the change touches a grow-to-fit box's text, padding, autofit or width, the box is drawn off screen as it will be, measured with `measureGrowHeight`, and the needed height is added to the same command (one undo step). It only grows, like the editor. Skipped in edit-states mode. Also: `RibbonField` gathers the changes typed into it into one undo step (a gesture from the first keystroke to blur/Enter), since each keystroke applies.
+
 ## Ways of Working
 
 ### Git

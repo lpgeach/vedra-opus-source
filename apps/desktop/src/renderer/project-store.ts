@@ -10,13 +10,23 @@ import {
   allSlides,
   createHistory,
   createSlide,
+  findObject,
   findSlide,
   resolveObjectState,
   serializeProject,
 } from '@eloquent/model';
-import type { History, Layer, Project, Scene, SceneObject, Slide } from '@eloquent/model';
+import type {
+  History,
+  Layer,
+  ObjectChanges,
+  Project,
+  Scene,
+  SceneObject,
+  Slide,
+} from '@eloquent/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
+import { heightToGrowTo } from './stage/grow-box';
 import { ui } from './ui-store';
 
 export interface OpenProject {
@@ -119,13 +129,23 @@ function adopt(project: Project, session: SessionInfo): void {
       if (property === 'execute') {
         return (name: string, payload: Record<string, unknown>) => {
           const editing = activeStateEdit();
-          const routed =
+          let routed =
             name === 'object.update' &&
             editing &&
             payload['objectId'] === editing.objectId &&
             payload['stateId'] === undefined
               ? { ...payload, stateId: editing.stateId }
               : payload;
+          // A "grow box to fit" text box grows with its text whoever changed it,
+          // in the same step as the change (see grow-box.ts).
+          if (name === 'object.update' && routed['stateId'] === undefined) {
+            const changes = (routed['changes'] ?? {}) as ObjectChanges;
+            const found = findObject(target.project, String(routed['objectId']));
+            const height = found ? heightToGrowTo(target.project, found.object, changes) : null;
+            if (height !== null) {
+              routed = { ...routed, changes: { ...changes, frame: { ...changes.frame, height } } };
+            }
+          }
           return (target.execute as (n: string, p: unknown) => void)(name, routed);
         };
       }
