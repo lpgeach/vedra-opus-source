@@ -7,6 +7,7 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
+import { cancelFormatPainter, consumeFormatFor, getFormatPainterState } from '../format-painter';
 import {
   assetUrl,
   editor,
@@ -529,13 +530,22 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     }
 
     const hit = objectAt(point);
+    const painter = getFormatPainterState();
     if (hit) {
       const already = selection.includes(hit.id);
-      if (event.shiftKey) {
+      if (painter.armed && !event.shiftKey) {
+        const changes = consumeFormatFor(hit);
+        if (changes) {
+          open.history.execute('object.update', { objectId: hit.id, changes: changes as never });
+          editor.select([hit.id]);
+        }
+      } else if (event.shiftKey) {
         editor.select(already ? selection.filter((id) => id !== hit.id) : [...selection, hit.id]);
       } else if (!already) {
         editor.select([hit.id]);
       }
+    } else if (painter.armed) {
+      cancelFormatPainter();
     }
     drag.current = {
       kind: 'pending',
@@ -758,6 +768,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
 
     if (event.key === 'Escape') {
       if (drag.current) endDrag(true);
+      else if (getFormatPainterState().armed) cancelFormatPainter();
       else editor.select([]);
     } else if (nudge && !command && selected.length > 0) {
       actions.nudge(...nudge);

@@ -1,7 +1,16 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import type {
+  Appearance,
+  ButtonObject,
+  Color,
+  SceneObject,
+  Shadow,
+  ShapeObject,
+  Stroke,
+} from '@eloquent/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import type { PanelName } from '../../shared/settings';
-import { assetUrl, editor, slideNumbers } from '../project-store';
+import { assetUrl, editor, selectedObjects, slideNumbers, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
@@ -228,17 +237,331 @@ export function BottomPanel({ current, size }: Omit<WithProject, 'open'>) {
   );
 }
 
-export function RightPanel({ current, size }: Omit<WithProject, 'open'>) {
-  const label = 'Triggers and layers panel';
+type RightTab = 'format' | 'triggers' | 'layers';
+
+function readColorValue(color: unknown): { kind: 'theme' | 'literal'; value: string } {
+  if (typeof color === 'string') return { kind: 'literal', value: color };
+  if (color && typeof color === 'object' && 'theme' in (color as object)) {
+    return { kind: 'theme', value: String((color as { theme: string }).theme) };
+  }
+  return { kind: 'literal', value: '#000000' };
+}
+
+function NumberField({
+  label,
+  value,
+  onChange,
+  step = 1,
+}: {
+  label: string;
+  value: number | 'mixed';
+  onChange: (v: number) => void;
+  step?: number;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="number"
+        step={step}
+        value={value === 'mixed' ? '' : Number.isFinite(value) ? value : 0}
+        placeholder={value === 'mixed' ? 'Mixed' : undefined}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n)) onChange(n);
+        }}
+      />
+    </label>
+  );
+}
+
+function ColorField({
+  label,
+  color,
+  themeSlots,
+  onChange,
+}: {
+  label: string;
+  color: unknown;
+  themeSlots: readonly string[];
+  onChange: (color: unknown) => void;
+}) {
+  const current = readColorValue(color);
+  return (
+    <div className="field color-field">
+      <span>{label}</span>
+      <select
+        aria-label={`${label} source`}
+        value={current.kind === 'theme' ? `theme:${current.value}` : 'literal'}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v.startsWith('theme:')) onChange({ theme: v.slice('theme:'.length) });
+          else onChange(current.kind === 'literal' ? current.value : '#000000');
+        }}
+      >
+        <option value="literal">Custom</option>
+        {themeSlots.map((slot) => (
+          <option key={slot} value={`theme:${slot}`}>{`Theme: ${slot}`}</option>
+        ))}
+      </select>
+      {current.kind === 'literal' ? (
+        <input
+          aria-label={`${label} colour`}
+          type="color"
+          value={String(current.value).slice(0, 7)}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <span className="muted">{current.value}</span>
+      )}
+    </div>
+  );
+}
+
+function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
+  const { selection } = useEditor();
+  const selected = selectedObjects(current?.slide, selection);
+  if (selected.length === 0) {
+    return <Placeholder>Select an object to format its appearance and position.</Placeholder>;
+  }
+  const { history, project } = open;
+  const themeSlots = Object.keys(project.theme.colors);
+  const first = selected[0]!;
+  const sameType = selected.every((o) => o.type === first.type);
+
+  const updateSelected = (changes: (object: SceneObject) => Record<string, unknown>) => {
+    editor.beginGesture('Format');
+    try {
+      for (const obj of selected) {
+        history.execute('object.update', { objectId: obj.id, changes: changes(obj) as never });
+      }
+    } finally {
+      editor.commitGesture();
+    }
+  };
+  const shared = (read: (o: SceneObject) => number): number | 'mixed' => {
+    const values = selected.map(read);
+    return values.every((v) => v === values[0]) ? values[0]! : 'mixed';
+  };
+  const updateFrame = (
+    patch: Partial<{ x: number; y: number; width: number; height: number; rotation: number }>,
+  ) => {
+    updateSelected(() => ({ frame: patch }));
+  };
+
+  const hasAppearance = selected.every((o) => o.type === 'shape' || o.type === 'button');
+  const appearanceOf = (o: SceneObject): Appearance =>
+    (o as ShapeObject | ButtonObject).props.appearance;
+  const appearance = hasAppearance ? appearanceOf(first) : null;
+
+  const setAppearance = (patch: Partial<Appearance>) => {
+    updateSelected((o) => ({ props: { appearance: { ...appearanceOf(o), ...patch } } }));
+  };
+
+  return (
+    <div className="format-panel" data-testid="format-panel">
+      <p className="muted">
+        {selected.length === 1
+          ? `${first.type} selected`
+          : `${selected.length} objects selected${sameType ? '' : ' (mixed types)'}`}
+      </p>
+      <section>
+        <h3 className="panel-subtitle">Position and size</h3>
+        <div className="field-grid">
+          <NumberField
+            label="X"
+            value={shared((o) => o.frame.x)}
+            onChange={(v) => updateFrame({ x: v })}
+          />
+          <NumberField
+            label="Y"
+            value={shared((o) => o.frame.y)}
+            onChange={(v) => updateFrame({ y: v })}
+          />
+          <NumberField
+            label="W"
+            value={shared((o) => o.frame.width)}
+            onChange={(v) => updateFrame({ width: Math.max(1, Math.round(v)) })}
+          />
+          <NumberField
+            label="H"
+            value={shared((o) => o.frame.height)}
+            onChange={(v) => updateFrame({ height: Math.max(1, Math.round(v)) })}
+          />
+          <NumberField
+            label="Rotation"
+            value={shared((o) => o.frame.rotation)}
+            onChange={(v) => updateFrame({ rotation: v })}
+          />
+        </div>
+      </section>
+      {appearance && (
+        <section>
+          <h3 className="panel-subtitle">Appearance</h3>
+          <label className="field">
+            <span>Opacity</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={appearance.opacity}
+              onChange={(e) => setAppearance({ opacity: Number(e.target.value) })}
+              aria-label="Opacity"
+            />
+          </label>
+          {appearance.fill.kind === 'solid' && (
+            <ColorField
+              label="Fill"
+              color={appearance.fill.color}
+              themeSlots={themeSlots}
+              onChange={(c) => setAppearance({ fill: { kind: 'solid', color: c as Color } })}
+            />
+          )}
+          {appearance.stroke ? (
+            <ColorField
+              label="Stroke"
+              color={appearance.stroke.color}
+              themeSlots={themeSlots}
+              onChange={(c) =>
+                setAppearance({ stroke: { ...(appearance.stroke as Stroke), color: c as Color } })
+              }
+            />
+          ) : (
+            <button
+              type="button"
+              className="ribbon-button small"
+              onClick={() =>
+                setAppearance({ stroke: { color: { theme: 'text' }, width: 1, dash: 'solid' } })
+              }
+            >
+              Add stroke
+            </button>
+          )}
+          {appearance.shadow ? (
+            <>
+              <ColorField
+                label="Shadow"
+                color={appearance.shadow.color}
+                themeSlots={themeSlots}
+                onChange={(c) =>
+                  setAppearance({ shadow: { ...(appearance.shadow as Shadow), color: c as Color } })
+                }
+              />
+              <NumberField
+                label="Shadow blur"
+                value={appearance.shadow.blur}
+                onChange={(v) =>
+                  setAppearance({
+                    shadow: { ...(appearance.shadow as Shadow), blur: Math.max(0, v) },
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="ribbon-button small"
+                onClick={() => setAppearance({ shadow: null })}
+              >
+                Remove shadow
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="ribbon-button small"
+              onClick={() =>
+                setAppearance({
+                  shadow: { color: '#000000', offsetX: 2, offsetY: 2, blur: 4 },
+                })
+              }
+            >
+              Add shadow
+            </button>
+          )}
+        </section>
+      )}
+      {sameType && first.type === 'text' && (
+        <section>
+          <h3 className="panel-subtitle">Text box</h3>
+          <label className="field">
+            <span>Autofit</span>
+            <select
+              value={first.props.autofit}
+              onChange={(e) => updateSelected(() => ({ props: { autofit: e.target.value } }))}
+            >
+              <option value="none">Fixed</option>
+              <option value="shrinkText">Shrink text</option>
+              <option value="growShape">Grow shape</option>
+            </select>
+          </label>
+          <NumberField
+            label="Padding"
+            value={first.props.padding}
+            onChange={(v) =>
+              updateSelected(() => ({ props: { padding: Math.max(0, Math.round(v)) } }))
+            }
+          />
+        </section>
+      )}
+      {sameType && first.type === 'button' && (
+        <section>
+          <h3 className="panel-subtitle">Button</h3>
+          <NumberField
+            label="Corner radius"
+            value={first.props.cornerRadius}
+            onChange={(v) =>
+              updateSelected(() => ({ props: { cornerRadius: Math.max(0, Math.round(v)) } }))
+            }
+          />
+        </section>
+      )}
+      {sameType && first.type === 'image' && (
+        <section>
+          <h3 className="panel-subtitle">Image</h3>
+          <label className="field">
+            <span>Opacity</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={first.props.opacity}
+              onChange={(e) =>
+                updateSelected(() => ({ props: { opacity: Number(e.target.value) } }))
+              }
+              aria-label="Image opacity"
+            />
+          </label>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function RightPanel({ open, current, size }: WithProject) {
+  const label = 'Properties, triggers and layers panel';
+  const [tab, setTab] = useState<RightTab>('triggers');
   const triggers = current?.slide.triggers.length ?? 0;
   return (
     <Panel name="right" label={label} size={size}>
-      <section className="panel-section" data-testid="triggers">
-        <header className="panel-header">
-          <h2 className="panel-title">Triggers</h2>
-          <CollapseButton name="right" label={label} />
-        </header>
-        <div className="panel-body">
+      <header className="panel-header">
+        <Tabs
+          label="Right panel"
+          tabs={[
+            { id: 'format' as const, label: 'Format' },
+            { id: 'triggers' as const, label: 'Triggers' },
+            { id: 'layers' as const, label: 'Layers' },
+          ]}
+          active={tab}
+          onSelect={setTab}
+        />
+        <CollapseButton name="right" label={label} />
+      </header>
+      <div className="panel-body" role="tabpanel" aria-label={tab}>
+        <div hidden={tab !== 'format'}>
+          <FormatPanel open={open} current={current} />
+        </div>
+        <section data-testid="triggers" hidden={tab !== 'triggers'}>
           <Placeholder>
             {triggers === 0
               ? 'No triggers on this slide.'
@@ -246,13 +569,8 @@ export function RightPanel({ current, size }: Omit<WithProject, 'open'>) {
             Triggers make things happen, such as showing a layer when a button is clicked. They will
             be listed and edited here.
           </Placeholder>
-        </div>
-      </section>
-      <section className="panel-section" data-testid="slide-layers">
-        <header className="panel-header">
-          <h2 className="panel-title">Slide Layers</h2>
-        </header>
-        <div className="panel-body">
+        </section>
+        <section data-testid="slide-layers" hidden={tab !== 'layers'}>
           <ul className="layer-list">
             {current &&
               [...current.slide.layers]
@@ -261,8 +579,8 @@ export function RightPanel({ current, size }: Omit<WithProject, 'open'>) {
             {current && <li className="layer-base">{current.slide.baseLayer.name}</li>}
           </ul>
           <Placeholder>Adding and editing layers will happen here.</Placeholder>
-        </div>
-      </section>
+        </section>
+      </div>
     </Panel>
   );
 }

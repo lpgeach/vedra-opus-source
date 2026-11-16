@@ -1081,3 +1081,78 @@ button.link {
   gap: 4px;
   flex-wrap: wrap;
 }
+
+/* P2.5 format panel and dialogs */
+.format-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel-subtitle {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.field input,
+.field select {
+  font: inherit;
+  padding: 4px 6px;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.color-field {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.dialog {
+  background: var(--panel-bg, #fff);
+  color: var(--text, #111);
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  padding: 16px;
+  min-width: 320px;
+  max-width: 520px;
+  max-height: 80vh;
+  overflow: auto;
+}
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.dialog h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dialog-actions button {
+  padding: 6px 12px;
+}
+.ribbon-select,
+.ribbon-input {
+  font: inherit;
+}
