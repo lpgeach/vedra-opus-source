@@ -11,6 +11,7 @@ import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
+import { PublishDialog } from './PublishDialog';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -20,7 +21,7 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: top bar, ribbon, the current view, status bar. */
 export function Editor({ open }: { open: OpenProject }) {
-  const { view, selectedSlideId, masterTargetId, selection } = useEditor();
+  const { view, selectedSlideId, masterTargetId, selection, publishOpen } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
 
@@ -33,6 +34,7 @@ export function Editor({ open }: { open: OpenProject }) {
       ) : (
         <Overview open={open} current={current} />
       )}
+      {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
       <footer className="status-bar">
         <span data-testid="project-status">
           {current?.isMaster
@@ -89,19 +91,24 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
         value={project.title}
         onChange={(event) => history.execute('project.rename', { title: event.target.value })}
       />
-      <div className="segmented" role="group" aria-label="View">
-        <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
-          <Icon name="overview" />
-          <span>Overview</span>
+      <div className="top-bar-right">
+        <button className="top-bar-button" onClick={() => editor.setPublishOpen(true)}>
+          Publish
         </button>
-        <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
-          <Icon name="slide" />
-          <span>Slide View</span>
-        </button>
-        <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
-          <Icon name="slide" />
-          <span>Master View</span>
-        </button>
+        <div className="segmented" role="group" aria-label="View">
+          <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
+            <Icon name="overview" />
+            <span>Overview</span>
+          </button>
+          <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
+            <Icon name="slide" />
+            <span>Slide View</span>
+          </button>
+          <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
+            <Icon name="slide" />
+            <span>Master View</span>
+          </button>
+        </div>
       </div>
     </header>
   );

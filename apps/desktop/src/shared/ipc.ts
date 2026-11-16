@@ -57,6 +57,9 @@ export interface RecentFile {
 }
 
 /** A project left over from a session that did not close cleanly. */
+export type PublishResult =
+  { status: 'done'; folder: string; files: number } | { status: 'cancelled' };
+
 export interface RecoverableProject {
   workspaceId: string;
   title: string;
@@ -90,6 +93,24 @@ export const ipcChannels = {
   'project:recover': { args: workspaceId },
   'project:discardRecovery': { args: workspaceId },
 
+  /** Shows a folder dialog; the path chosen, or null when cancelled. */
+  'publish:chooseFolder': { args: none },
+  /** Publish the project as a web course into a folder of its own inside `folder`. */
+  'publish:web': {
+    args: z.tuple([
+      z.strictObject({
+        workspaceId: z.string().regex(/^[0-9a-f]{32}$/),
+        projectJson: z.string().min(2),
+        folder: z.string().min(1),
+        title: z.string().min(1).max(200),
+      }),
+    ]),
+  },
+  /** Stop a publish in progress. */
+  'publish:cancel': { args: none },
+  /** Open a published course's page in the default browser. */
+  'publish:view': { args: z.tuple([z.string().min(1)]) },
+
   'settings:load': { args: none },
   /** Replace the stored settings. Main also applies the theme to native UI. */
   'settings:save': { args: z.tuple([settingsSchema]) },
@@ -115,6 +136,10 @@ export interface IpcResults {
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
   'project:discardRecovery': void;
+  'publish:chooseFolder': string | null;
+  'publish:web': PublishResult;
+  'publish:cancel': void;
+  'publish:view': void;
   'settings:load': Settings;
   'settings:save': void;
   'clipboard:read': string;
@@ -142,9 +167,12 @@ export interface IpcEvents {
     | 'selectAll'
     | 'overview'
     | 'slideView'
-    | 'newSlide';
+    | 'newSlide'
+    | 'publish';
   /** The OS asked the running app to open a project file. */
   'event:openRequest': string;
+  /** Files written so far by a publish in progress. */
+  'event:publishProgress': { done: number; total: number };
 }
 export type IpcEvent = keyof IpcEvents;
 
@@ -169,6 +197,17 @@ export interface EloquentApi {
     recover(workspaceId: string): Promise<OpenResult>;
     discardRecovery(workspaceId: string): Promise<void>;
   };
+  publish: {
+    chooseFolder(): Promise<string | null>;
+    web(request: {
+      workspaceId: string;
+      projectJson: string;
+      folder: string;
+      title: string;
+    }): Promise<PublishResult>;
+    cancel(): Promise<void>;
+    view(folder: string): Promise<void>;
+  };
   settings: {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
@@ -180,5 +219,8 @@ export interface EloquentApi {
   events: {
     onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;
     onOpenRequest(listener: (path: string) => void): Unsubscribe;
+    onPublishProgress(
+      listener: (progress: IpcEvents['event:publishProgress']) => void,
+    ): Unsubscribe;
   };
 }

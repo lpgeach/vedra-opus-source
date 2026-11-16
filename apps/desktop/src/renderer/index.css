@@ -1293,3 +1293,19 @@ button.link {
 .master-actions button:disabled {
   opacity: 0.45;
 }
+
+/* ---------- Publish ---------- */
+
+.top-bar-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: end;
+}
+
+.top-bar-button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
