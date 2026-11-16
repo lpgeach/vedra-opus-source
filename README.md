@@ -1,79 +1,62 @@
 # Project Eloquent
 
-A lightweight, web-based eLearning authoring tool for creating interactive courses with SCORM/xAPI output.
+A desktop eLearning authoring tool for Linux, macOS and Windows. Authors build slide-based interactive courses — objects, states, triggers, variables, timelines, quizzes — and publish self-contained HTML5 packages that report to an LMS over SCORM, xAPI or cmi5.
 
-## Features
+Eloquent is local-first: no server, no account. A project is a single `.eloquent` file on your disk.
 
-- **Content Editor**: Drag-and-drop interface for creating interactive content
-- **SCORM Support**: Export to SCORM 1.2 and SCORM 2004
-- **xAPI Support**: Export to xAPI (Tin Can API) format
-- **Cross-Platform**: Works on Mac, PC, and Linux
-- **Modern UI**: Clean, intuitive interface
+**Status:** early development. The application shell runs; the editor does not exist yet. See [docs/PLAN.md](docs/PLAN.md) for the full build plan and current progress.
 
-## Tech Stack
+## Quick start
 
-- **Frontend**: React + TypeScript + Vite
-- **Backend**: Node.js + Express + TypeScript
-- **Database**: PostgreSQL (or SQLite for development)
-- **SCORM/xAPI**: Custom implementation
+Requires Node.js 22.12 or newer.
 
-## Project Structure
-
-```
-Project-Eloquent/
-├── frontend/          # React frontend application
-│   ├── src/           # Source code
-│   ├── package.json   # Dependencies
-│   ├── tsconfig.json  # TypeScript config
-│   └── vite.config.ts # Vite config
-├── backend/           # Node.js backend API
-│   ├── src/           # Source code
-│   ├── package.json   # Dependencies
-│   └── tsconfig.json  # TypeScript config
-├── shared/            # Shared types and utilities
-│   ├── types.ts       # TypeScript interfaces
-│   ├── scorm-manifest.ts # SCORM templates
-│   ├── xapi-statements.ts # xAPI templates
-│   └── package.json   # Package config
-├── skills/            # Development skills documentation
-├── docs/              # Project documentation
-├── log.md             # Development log
-└── README.md          # This file
-```
-
-## Getting Started
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-- PostgreSQL (optional, SQLite for development)
-
-### Installation
 ```bash
-# Clone repository
-git clone <repository-url>
-
-# Install frontend dependencies
-cd frontend
 npm install
-
-# Install backend dependencies
-cd ../backend
-npm install
-
-# Start development servers
-# Terminal 1 (frontend)
-cd frontend
-npm run dev
-
-# Terminal 2 (backend)
-cd backend
 npm run dev
 ```
 
-## Development
+## Commands
 
-See `log.md` for development progress and `skills/` for technical documentation.
+| Command             | What it does                                                       |
+| ------------------- | ------------------------------------------------------------------ |
+| `npm run dev`       | Run the app with hot reload                                        |
+| `npm run build`     | Build main, preload and renderer into `apps/desktop/out`           |
+| `npm run typecheck` | Type-check every workspace                                         |
+| `npm run lint`      | ESLint, including the package-boundary rules                       |
+| `npm test`          | Unit tests (Vitest)                                                |
+| `npm run e2e`       | Build, then run end-to-end tests against the real app (Playwright) |
+| `npm run package`   | Build installers for the current OS into `apps/desktop/release`    |
+| `npm run format`    | Format with Prettier                                               |
+
+## Layout
+
+```
+apps/desktop/        Electron app
+  src/main/          Main process: windows, menus, file I/O
+  src/preload/       The typed bridge exposed to the renderer as window.eloquent
+  src/renderer/      React editor UI (sandboxed; no Node access)
+  src/shared/        IPC contract shared by all three
+packages/
+  model/             Project schema, validation, migrations, commands
+  engine/            Headless course runtime (timelines, states, triggers, variables)
+  render/            Object renderers shared by the editor and the player
+  player/            The player that ships inside published courses
+  publish/           Packaging and LMS drivers (SCORM, xAPI, cmi5)
+e2e/                 End-to-end tests
+fixtures/            Sample projects used by tests
+docs/                Build plan, development guide, decision records
+skills/              Notes for agents and contributors
+logs/                Session logs
+```
+
+Packages depend on each other in one direction only: `model ← engine ← render ← player ← publish ← apps/desktop`. Lint enforces it.
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md) — start here if you are an AI agent picking up work
+- [docs/PLAN.md](docs/PLAN.md) — architecture, runtime rules, and the ordered list of work packages
+- [docs/development.md](docs/development.md) — day-to-day development guide
+- [skills/project-specific.md](skills/project-specific.md) — known issues and conventions
 
 ## License
 

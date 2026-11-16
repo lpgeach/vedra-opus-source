@@ -1,0 +1,32 @@
+{
+  "name": "eloquent-desktop",
+  "productName": "Eloquent",
+  "description": "Desktop eLearning authoring tool",
+  "author": "Eloquent contributors",
+  "homepage": "https://github.com/lpgeach/project-eloquent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "package": "electron-vite build && electron-builder --config electron-builder.yml",
+    "package:dir": "electron-vite build && electron-builder --config electron-builder.yml --dir"
+  },
+  "devDependencies": {
+    "@eloquent/model": "^0.1.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "45.3.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.3.8",
+    "zod": "^4.6.7"
+  }
+}

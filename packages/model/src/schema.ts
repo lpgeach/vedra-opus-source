@@ -1,0 +1,515 @@
+/**
+ * The saved shape of a project (project.json), format version 1.
+ *
+ * Rules for changing anything here (docs/PLAN.md §1 rule 4):
+ *   1. bump FORMAT_VERSION,
+ *   2. add a migration in migrations.ts,
+ *   3. add a fixture of the old shape under fixtures/legacy/.
+ *
+ * Objects are strict: unknown keys are an error, so data is never silently
+ * dropped on a load/save round trip.
+ */
+import { z } from 'zod';
+
+export const FORMAT_VERSION = 1;
+
+// ---------------------------------------------------------------- primitives
+
+export const idSchema = z.string().regex(/^[A-Za-z0-9_-]+$/, 'must be a non-empty id');
+export type Id = z.infer<typeof idSchema>;
+
+/** SHA-256 of an asset's bytes, lower-case hex. Assets are stored and referenced by this. */
+export const assetHashSchema = z.string().regex(/^[0-9a-f]{64}$/, 'must be a SHA-256 hex digest');
+export type AssetHash = z.infer<typeof assetHashSchema>;
+
+const finite = z.number().refine(Number.isFinite, 'must be a finite number');
+const nonNegative = finite.min(0);
+const unitInterval = finite.min(0).max(1);
+
+// --------------------------------------------------------------------- theme
+
+export const themeColorSlots = [
+  'background',
+  'text',
+  'accent1',
+  'accent2',
+  'accent3',
+  'accent4',
+  'accent5',
+  'accent6',
+] as const;
+export const themeColorSlotSchema = z.enum(themeColorSlots);
+export type ThemeColorSlot = z.infer<typeof themeColorSlotSchema>;
+
+export const hexColorSchema = z
+  .string()
+  .regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'must be #rrggbb or #rrggbbaa');
+
+/** A literal colour, or a reference to a theme slot that follows theme changes. */
+export const colorSchema = z.union([
+  hexColorSchema,
+  z.strictObject({ theme: themeColorSlotSchema }),
+]);
+export type Color = z.infer<typeof colorSchema>;
+
+export const themeSchema = z.strictObject({
+  colors: z.strictObject(
+    Object.fromEntries(themeColorSlots.map((slot) => [slot, hexColorSchema])) as Record<
+      ThemeColorSlot,
+      typeof hexColorSchema
+    >,
+  ),
+  fonts: z.strictObject({ heading: z.string().min(1), body: z.string().min(1) }),
+});
+export type Theme = z.infer<typeof themeSchema>;
+
+// ----------------------------------------------------------------- rich text
+
+/**
+ * A ProseMirror-style JSON node. The model only guarantees the tree shape; the
+ * set of node and mark types is owned by the text editor and the static
+ * serializer in @eloquent/render (P2.4).
+ */
+export interface RichTextNode {
+  type: string;
+  attrs?: Record<string, unknown> | undefined;
+  text?: string | undefined;
+  marks?: { type: string; attrs?: Record<string, unknown> | undefined }[] | undefined;
+  content?: RichTextNode[] | undefined;
+}
+
+export const richTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
+  z.strictObject({
+    type: z.string().min(1),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+    text: z.string().optional(),
+    marks: z
+      .array(
+        z.strictObject({
+          type: z.string().min(1),
+          attrs: z.record(z.string(), z.unknown()).optional(),
+        }),
+      )
+      .optional(),
+    content: z.array(richTextNodeSchema).optional(),
+  }),
+);
+
+export const richTextSchema = z.strictObject({
+  type: z.literal('doc'),
+  content: z.array(richTextNodeSchema),
+});
+export type RichText = z.infer<typeof richTextSchema>;
+
+// ---------------------------------------------------------------- appearance
+
+export const fillSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('none') }),
+  z.strictObject({ kind: z.literal('solid'), color: colorSchema }),
+  z.strictObject({
+    kind: z.literal('gradient'),
+    angle: finite,
+    stops: z.array(z.strictObject({ offset: unitInterval, color: colorSchema })).min(2),
+  }),
+  z.strictObject({ kind: z.literal('image'), asset: assetHashSchema }),
+]);
+export type Fill = z.infer<typeof fillSchema>;
+
+export const strokeSchema = z.strictObject({
+  color: colorSchema,
+  width: nonNegative,
+  dash: z.enum(['solid', 'dash', 'dot']),
+});
+export type Stroke = z.infer<typeof strokeSchema>;
+
+export const shadowSchema = z.strictObject({
+  color: colorSchema,
+  offsetX: finite,
+  offsetY: finite,
+  blur: nonNegative,
+});
+export type Shadow = z.infer<typeof shadowSchema>;
+
+export const appearanceSchema = z.strictObject({
+  fill: fillSchema,
+  stroke: strokeSchema.nullable(),
+  shadow: shadowSchema.nullable(),
+  opacity: unitInterval,
+});
+export type Appearance = z.infer<typeof appearanceSchema>;
+
+// ------------------------------------------------------------------ geometry
+
+/** Position and size in stage units; rotation in degrees clockwise about the centre. */
+export const frameSchema = z.strictObject({
+  x: finite,
+  y: finite,
+  width: nonNegative,
+  height: nonNegative,
+  rotation: finite,
+});
+export type Frame = z.infer<typeof frameSchema>;
+
+/** When the object is on stage, in seconds on its layer's timeline. */
+export const timingSchema = z.strictObject({
+  start: nonNegative,
+  duration: z.union([finite.positive(), z.literal('untilEnd')]),
+});
+export type Timing = z.infer<typeof timingSchema>;
+
+const pointSchema = z.strictObject({ x: finite, y: finite });
+
+export const shapeGeometrySchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('rect') }),
+  z.strictObject({ kind: z.literal('roundRect'), radius: nonNegative }),
+  z.strictObject({ kind: z.literal('ellipse') }),
+  z.strictObject({ kind: z.literal('triangle') }),
+  z.strictObject({ kind: z.literal('line') }),
+  z.strictObject({ kind: z.literal('arrow') }),
+  // Points are in a 0–1 box that is stretched to the object's frame.
+  z.strictObject({ kind: z.literal('polygon'), points: z.array(pointSchema).min(3) }),
+]);
+export type ShapeGeometry = z.infer<typeof shapeGeometrySchema>;
+
+// -------------------------------------------------------------------- states
+
+/**
+ * State ids with automatic runtime behaviour (docs/PLAN.md §5). Any other id
+ * is a custom state, changed only by triggers.
+ */
+export const builtInStateIds = [
+  'normal',
+  'hover',
+  'down',
+  'selected',
+  'visited',
+  'disabled',
+  'hidden',
+  'dragOver',
+  'dropCorrect',
+  'dropIncorrect',
+] as const;
+export type BuiltInStateId = (typeof builtInStateIds)[number];
+
+/**
+ * A state is `normal` plus these overrides. The `normal` state itself has empty
+ * overrides: its look is the object's own properties.
+ */
+export const objectStateSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  overrides: z.strictObject({
+    frame: frameSchema.partial().optional(),
+    appearance: appearanceSchema.partial().optional(),
+    text: richTextSchema.optional(),
+    asset: assetHashSchema.optional(),
+  }),
+});
+export type ObjectState = z.infer<typeof objectStateSchema>;
+
+// ------------------------------------------------------------------- objects
+
+const objectBase = {
+  id: idSchema,
+  /** Author-facing name shown in the timeline and trigger wizard. */
+  name: z.string().min(1),
+  frame: frameSchema,
+  timing: timingSchema,
+  locked: z.boolean(),
+  hiddenInEditor: z.boolean(),
+  initialState: idSchema,
+  states: z.array(objectStateSchema).min(1),
+  a11y: z.strictObject({
+    altText: z.string(),
+    visibleToAssistiveTech: z.boolean(),
+  }),
+  /** Objects sharing a button set behave like radio buttons for `selected`. */
+  buttonSet: z.string().min(1).nullable(),
+};
+
+export const textObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('text'),
+  props: z.strictObject({
+    text: richTextSchema,
+    autofit: z.enum(['none', 'shrinkText', 'growShape']),
+    padding: nonNegative,
+  }),
+});
+export type TextObject = z.infer<typeof textObjectSchema>;
+
+export const shapeObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('shape'),
+  props: z.strictObject({
+    geometry: shapeGeometrySchema,
+    appearance: appearanceSchema,
+    text: richTextSchema.nullable(),
+  }),
+});
+export type ShapeObject = z.infer<typeof shapeObjectSchema>;
+
+export const imageObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('image'),
+  props: z.strictObject({
+    asset: assetHashSchema,
+    /** Visible region of the source image, as fractions of its size. */
+    crop: z
+      .strictObject({ x: unitInterval, y: unitInterval, width: unitInterval, height: unitInterval })
+      .nullable(),
+    opacity: unitInterval,
+  }),
+});
+export type ImageObject = z.infer<typeof imageObjectSchema>;
+
+export const buttonObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('button'),
+  props: z.strictObject({
+    appearance: appearanceSchema,
+    cornerRadius: nonNegative,
+    text: richTextSchema,
+  }),
+});
+export type ButtonObject = z.infer<typeof buttonObjectSchema>;
+
+type ObjectBase = Omit<TextObject, 'type' | 'props'>;
+export interface GroupObject extends ObjectBase {
+  type: 'group';
+  /** Back-to-front. Children's frames are in stage units, like every other object. */
+  children: SceneObject[];
+}
+export type SceneObject = TextObject | ShapeObject | ImageObject | ButtonObject | GroupObject;
+export type SceneObjectType = SceneObject['type'];
+
+export const groupObjectSchema: z.ZodType<GroupObject> = z.lazy(() =>
+  z.strictObject({
+    ...objectBase,
+    type: z.literal('group'),
+    children: z.array(sceneObjectSchema),
+  }),
+);
+
+export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
+  z.union([
+    textObjectSchema,
+    shapeObjectSchema,
+    imageObjectSchema,
+    buttonObjectSchema,
+    groupObjectSchema,
+  ]),
+);
+
+// ----------------------------------------------------------------- variables
+
+export const variableSchema = z
+  .strictObject({
+    id: idSchema,
+    /** Used in `%Name%` text references; unique per project, ignoring case. */
+    name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be letters, digits and underscores'),
+    type: z.enum(['text', 'number', 'boolean']),
+    default: z.union([z.string(), finite, z.boolean()]),
+  })
+  .refine(
+    (variable) => typeof variable.default === (variable.type === 'text' ? 'string' : variable.type),
+    { path: ['default'], message: 'default value must match the variable type' },
+  );
+export type Variable = z.infer<typeof variableSchema>;
+export type VariableValue = Variable['default'];
+
+// ------------------------------------------------------------------ triggers
+
+/** A value used by an action or a condition: a literal or another variable's current value. */
+export const operandSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('literal'), value: z.union([z.string(), finite, z.boolean()]) }),
+  z.strictObject({ kind: z.literal('variable'), variable: idSchema }),
+]);
+export type Operand = z.infer<typeof operandSchema>;
+
+const pointerEvents = ['click', 'doubleClick', 'rightClick', 'mouseEnter', 'mouseLeave'] as const;
+
+/** The "when" of a trigger. More event types arrive with the features that need them. */
+export const triggerEventSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.enum(pointerEvents), object: idSchema }),
+  z.strictObject({ type: z.literal('keyPress'), key: z.string().min(1) }),
+  z.strictObject({ type: z.enum(['timelineStart', 'timelineEnd']), layer: idSchema }),
+  z.strictObject({ type: z.literal('timelineReaches'), layer: idSchema, time: nonNegative }),
+  z.strictObject({ type: z.literal('cuePoint'), layer: idSchema, cuePoint: idSchema }),
+  z.strictObject({ type: z.literal('stateChange'), object: idSchema, state: idSchema }),
+  z.strictObject({ type: z.literal('variableChange'), variable: idSchema }),
+]);
+export type TriggerEvent = z.infer<typeof triggerEventSchema>;
+
+export const jumpTargetSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('slide'), slide: idSchema }),
+  z.strictObject({ kind: z.literal('next') }),
+  z.strictObject({ kind: z.literal('previous') }),
+]);
+export type JumpTarget = z.infer<typeof jumpTargetSchema>;
+
+/** The "what" of a trigger. */
+export const triggerActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('changeState'), object: idSchema, state: idSchema }),
+  z.strictObject({ type: z.enum(['showLayer', 'hideLayer']), layer: idSchema }),
+  z.strictObject({ type: z.literal('jumpToSlide'), target: jumpTargetSchema }),
+  z.strictObject({
+    type: z.literal('setVariable'),
+    variable: idSchema,
+    operator: z.enum(['assign', 'add', 'subtract', 'multiply', 'divide', 'append']),
+    operand: operandSchema,
+  }),
+  z.strictObject({ type: z.literal('toggleVariable'), variable: idSchema }),
+  z.strictObject({ type: z.enum(['pauseTimeline', 'resumeTimeline']), layer: idSchema }),
+  z.strictObject({ type: z.literal('openUrl'), url: z.string().min(1) }),
+  z.strictObject({ type: z.literal('executeJavaScript'), code: z.string() }),
+]);
+export type TriggerAction = z.infer<typeof triggerActionSchema>;
+
+export const comparisonOperators = ['==', '!=', '<', '<=', '>', '>=', 'contains'] as const;
+
+export const conditionSchema = z.discriminatedUnion('subject', [
+  z.strictObject({
+    subject: z.literal('variable'),
+    variable: idSchema,
+    operator: z.enum(comparisonOperators),
+    value: operandSchema,
+  }),
+  z.strictObject({
+    subject: z.literal('objectState'),
+    object: idSchema,
+    operator: z.enum(['==', '!=']),
+    state: idSchema,
+  }),
+]);
+export type Condition = z.infer<typeof conditionSchema>;
+
+export const triggerSchema = z.strictObject({
+  id: idSchema,
+  /**
+   * Whose trigger this is in the trigger panel, and its scope when ordering
+   * triggers that share an event (object, then layer, then slide).
+   */
+  owner: z.strictObject({ kind: z.enum(['object', 'layer', 'slide']), id: idSchema }),
+  event: triggerEventSchema,
+  action: triggerActionSchema,
+  conditions: z
+    .strictObject({ combine: z.enum(['and', 'or']), items: z.array(conditionSchema).min(1) })
+    .nullable(),
+  /** Runs when the conditions fail. */
+  otherwise: triggerActionSchema.nullable(),
+  enabled: z.boolean(),
+});
+export type Trigger = z.infer<typeof triggerSchema>;
+
+// ------------------------------------------------------------ layers, slides
+
+export const cuePointSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  time: nonNegative,
+});
+export type CuePoint = z.infer<typeof cuePointSchema>;
+
+export const revisitSchema = z.enum(['auto', 'resume', 'reset']);
+
+export const layerSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  /** Array order is z-order, back to front. */
+  objects: z.array(sceneObjectSchema),
+  timeline: z.strictObject({
+    /** Seconds. */
+    duration: finite.positive(),
+    cuePoints: z.array(cuePointSchema),
+  }),
+  /** Only meaningful on overlay layers; the base layer ignores them. */
+  properties: z.strictObject({
+    hideOtherLayers: z.boolean(),
+    hideBaseObjects: z.boolean(),
+    pauseBaseTimeline: z.boolean(),
+    blockBaseClicks: z.boolean(),
+    allowSeek: z.boolean(),
+    onRevisit: revisitSchema,
+  }),
+});
+export type Layer = z.infer<typeof layerSchema>;
+
+export const slideSchema = z.strictObject({
+  id: idSchema,
+  title: z.string(),
+  /** A layout from `project.masters`, or null for a blank slide. */
+  layoutId: idSchema.nullable(),
+  baseLayer: layerSchema,
+  /** Overlay layers, bottom to top. */
+  layers: z.array(layerSchema),
+  notes: richTextSchema,
+  properties: z.strictObject({
+    advance: z.enum(['auto', 'user']),
+    onRevisit: revisitSchema,
+  }),
+  /** Every trigger on this slide, in evaluation order within each owner. */
+  triggers: z.array(triggerSchema),
+});
+export type Slide = z.infer<typeof slideSchema>;
+
+export const sceneSchema = z.strictObject({
+  id: idSchema,
+  title: z.string(),
+  slides: z.array(slideSchema),
+});
+export type Scene = z.infer<typeof sceneSchema>;
+
+// ------------------------------------------------------------------- masters
+
+export const slideLayoutSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  layer: layerSchema,
+});
+export type SlideLayout = z.infer<typeof slideLayoutSchema>;
+
+export const slideMasterSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  /** Drawn beneath every layout of this master. */
+  layer: layerSchema,
+  layouts: z.array(slideLayoutSchema),
+});
+export type SlideMaster = z.infer<typeof slideMasterSchema>;
+
+// -------------------------------------------------------------------- assets
+
+export const assetMetaSchema = z.strictObject({
+  kind: z.enum(['image', 'audio', 'video', 'font', 'file']),
+  /** Name of the file the author imported, for display only. */
+  fileName: z.string().min(1),
+  /** Extension of the stored file `assets/<hash>.<ext>`, without the dot. */
+  ext: z.string().regex(/^[a-z0-9]+$/),
+  mimeType: z.string().min(1),
+  byteLength: nonNegative,
+  width: nonNegative.optional(),
+  height: nonNegative.optional(),
+  /** Seconds, for audio and video. */
+  duration: nonNegative.optional(),
+});
+export type AssetMeta = z.infer<typeof assetMetaSchema>;
+
+// ------------------------------------------------------------------- project
+
+export const projectSchema = z.strictObject({
+  formatVersion: z.literal(FORMAT_VERSION),
+  id: idSchema,
+  title: z.string(),
+  stage: z.strictObject({
+    width: finite.int().min(1),
+    height: finite.int().min(1),
+  }),
+  theme: themeSchema,
+  /** The first slide of the first scene is where the course starts. */
+  scenes: z.array(sceneSchema),
+  masters: z.array(slideMasterSchema),
+  variables: z.array(variableSchema),
+  assets: z.record(assetHashSchema, assetMetaSchema),
+});
+export type Project = z.infer<typeof projectSchema>;

@@ -3,25 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "workspaces": [
-    "frontend",
-    "backend",
-    "shared"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
-    "install:all": "npm install",
-    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
-    "dev:frontend": "npm run dev --workspace=frontend",
-    "dev:backend": "npm run dev --workspace=backend",
-    "dev:https": "concurrently \"npm run dev:frontend:https\" \"npm run dev:backend:https\"",
-    "dev:frontend:https": "npm run dev:https --workspace=frontend",
-    "dev:backend:https": "npm run dev:https --workspace=backend",
-    "build": "npm run build --workspace=frontend && npm run build --workspace=backend",
-    "start": "npm run start --workspace=backend",
-    "lint": "concurrently \"npm run lint --workspace=frontend\" \"npm run lint --workspace=backend\"",
-    "generate:certs": "pwsh -File generate-certs.ps1"
+    "dev": "npm run dev --workspace=eloquent-desktop",
+    "build": "npm run build --workspace=eloquent-desktop",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "e2e": "npm run build && playwright test",
+    "package": "npm run package --workspace=eloquent-desktop"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
   }
 }

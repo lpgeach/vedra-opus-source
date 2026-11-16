@@ -1,0 +1,28 @@
+# Unsigned builds for now; signing, notarisation and auto-update are P11.4.
+appId: app.eloquent.desktop
+productName: Eloquent
+artifactName: ${productName}-${version}-${arch}.${ext}
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+linux:
+  executableName: eloquent
+  # Required by the deb target. Placeholder: replace with a real contact before any public release.
+  maintainer: Eloquent contributors <maintainers@eloquent.invalid>
+  category: Education
+  target:
+    - AppImage
+    - deb
+mac:
+  category: public.app-category.education
+  target:
+    - dmg
+win:
+  executableName: Eloquent
+  target:
+    - nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

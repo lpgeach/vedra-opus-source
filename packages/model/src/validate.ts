@@ -1,0 +1,262 @@
+import { formatPath, ProjectValidationError } from './errors';
+import type { ProjectIssue } from './errors';
+import { migrateToCurrent } from './migrations';
+import { projectSchema } from './schema';
+import type { Layer, Project, SceneObject, Slide, Trigger } from './schema';
+import { allSlides, forEachObject, slideLayers } from './traverse';
+
+type Path = (string | number)[];
+
+/**
+ * Checks the schema cannot express: ids are unique, and everything that refers
+ * to something else by id refers to something that exists.
+ */
+export function findReferenceIssues(project: Project): ProjectIssue[] {
+  const issues: ProjectIssue[] = [];
+  const report = (path: Path, message: string) => issues.push({ path: formatPath(path), message });
+
+  // Ids are unique across the whole project, so a reference never needs a scope.
+  // State ids are the exception: they are names local to their object.
+  const seenIds = new Map<string, string>();
+  const claimId = (id: string, path: Path) => {
+    const first = seenIds.get(id);
+    if (first !== undefined)
+      report([...path, 'id'], `duplicate id "${id}" (first used at ${first})`);
+    else seenIds.set(id, formatPath(path));
+  };
+
+  const checkAsset = (hash: string, path: Path) => {
+    if (!(hash in project.assets))
+      report(path, `asset ${hash.slice(0, 12)}… is not in the project`);
+  };
+
+  const checkObject = (object: SceneObject, path: Path) => {
+    claimId(object.id, path);
+    const stateIds = new Set<string>();
+    object.states.forEach((state, index) => {
+      if (stateIds.has(state.id)) {
+        report([...path, 'states', index, 'id'], `duplicate state "${state.id}"`);
+      }
+      stateIds.add(state.id);
+      if (state.overrides.asset) {
+        checkAsset(state.overrides.asset, [...path, 'states', index, 'overrides', 'asset']);
+      }
+    });
+    if (!stateIds.has('normal')) report([...path, 'states'], 'object has no "normal" state');
+    if (!stateIds.has(object.initialState)) {
+      report([...path, 'initialState'], `object has no state "${object.initialState}"`);
+    }
+    if (object.type === 'image') checkAsset(object.props.asset, [...path, 'props', 'asset']);
+    if (object.type === 'shape' || object.type === 'button') {
+      const { fill } = object.props.appearance;
+      if (fill.kind === 'image') {
+        checkAsset(fill.asset, [...path, 'props', 'appearance', 'fill', 'asset']);
+      }
+    }
+  };
+
+  const checkLayer = (layer: Layer, path: Path) => {
+    claimId(layer.id, path);
+    forEachObject(layer.objects, checkObject, [...path, 'objects']);
+    layer.timeline.cuePoints.forEach((cue, index) => {
+      claimId(cue.id, [...path, 'timeline', 'cuePoints', index]);
+      if (cue.time > layer.timeline.duration) {
+        report(
+          [...path, 'timeline', 'cuePoints', index, 'time'],
+          'cue point is after the end of the timeline',
+        );
+      }
+    });
+  };
+
+  claimId(project.id, []);
+
+  const layoutIds = new Set<string>();
+  project.masters.forEach((master, masterIndex) => {
+    const masterPath: Path = ['masters', masterIndex];
+    claimId(master.id, masterPath);
+    checkLayer(master.layer, [...masterPath, 'layer']);
+    master.layouts.forEach((layout, layoutIndex) => {
+      const layoutPath: Path = [...masterPath, 'layouts', layoutIndex];
+      claimId(layout.id, layoutPath);
+      layoutIds.add(layout.id);
+      checkLayer(layout.layer, [...layoutPath, 'layer']);
+    });
+  });
+
+  const variableIds = new Set<string>();
+  const variableNames = new Map<string, number>();
+  project.variables.forEach((variable, index) => {
+    claimId(variable.id, ['variables', index]);
+    variableIds.add(variable.id);
+    const key = variable.name.toLowerCase();
+    if (variableNames.has(key)) {
+      report(['variables', index, 'name'], `duplicate variable name "${variable.name}"`);
+    }
+    variableNames.set(key, index);
+  });
+
+  project.scenes.forEach((scene, index) => claimId(scene.id, ['scenes', index]));
+  const slides = allSlides(project);
+  const slideIds = new Set(slides.map(({ slide }) => slide.id));
+
+  for (const { slide, path } of slides) {
+    claimId(slide.id, path);
+    if (slide.layoutId !== null && !layoutIds.has(slide.layoutId)) {
+      report([...path, 'layoutId'], `no layout with id "${slide.layoutId}"`);
+    }
+    for (const { layer, path: layerPath } of slideLayers(slide)) {
+      checkLayer(layer, [...path, ...layerPath]);
+    }
+    slide.triggers.forEach((trigger, index) => {
+      const triggerPath: Path = [...path, 'triggers', index];
+      claimId(trigger.id, triggerPath);
+      checkTrigger(trigger, slide, triggerPath, { slideIds, variableIds }, report);
+    });
+  }
+
+  return issues;
+}
+
+/** Triggers may only refer to things on their own slide, plus variables and other slides. */
+function checkTrigger(
+  trigger: Trigger,
+  slide: Slide,
+  path: Path,
+  project: { slideIds: Set<string>; variableIds: Set<string> },
+  report: (path: Path, message: string) => void,
+): void {
+  const layers = new Map<string, Layer>();
+  const objects = new Map<string, SceneObject>();
+  for (const { layer } of slideLayers(slide)) {
+    layers.set(layer.id, layer);
+    forEachObject(layer.objects, (object) => objects.set(object.id, object));
+  }
+
+  const needObject = (id: string, at: Path) => {
+    if (!objects.has(id)) report(at, `no object with id "${id}" on this slide`);
+  };
+  const needLayer = (id: string, at: Path) => {
+    if (!layers.has(id)) report(at, `no layer with id "${id}" on this slide`);
+  };
+  const needVariable = (id: string, at: Path) => {
+    if (!project.variableIds.has(id)) report(at, `no variable with id "${id}"`);
+  };
+  const needState = (objectId: string, stateId: string, at: Path) => {
+    const object = objects.get(objectId);
+    if (object && !object.states.some((state) => state.id === stateId)) {
+      report(at, `object "${object.name}" has no state "${stateId}"`);
+    }
+  };
+
+  const { owner, event } = trigger;
+  const ownerPath: Path = [...path, 'owner', 'id'];
+  if (owner.kind === 'object') needObject(owner.id, ownerPath);
+  else if (owner.kind === 'layer') needLayer(owner.id, ownerPath);
+  else if (owner.id !== slide.id)
+    report(ownerPath, 'a slide-owned trigger must be owned by its own slide');
+
+  const eventPath: Path = [...path, 'event'];
+  switch (event.type) {
+    case 'keyPress':
+      break;
+    case 'timelineStart':
+    case 'timelineEnd':
+    case 'timelineReaches':
+      needLayer(event.layer, [...eventPath, 'layer']);
+      break;
+    case 'cuePoint': {
+      needLayer(event.layer, [...eventPath, 'layer']);
+      const layer = layers.get(event.layer);
+      if (layer && !layer.timeline.cuePoints.some((cue) => cue.id === event.cuePoint)) {
+        report(
+          [...eventPath, 'cuePoint'],
+          `no cue point with id "${event.cuePoint}" on that layer`,
+        );
+      }
+      break;
+    }
+    case 'stateChange':
+      needObject(event.object, [...eventPath, 'object']);
+      needState(event.object, event.state, [...eventPath, 'state']);
+      break;
+    case 'variableChange':
+      needVariable(event.variable, [...eventPath, 'variable']);
+      break;
+    default:
+      needObject(event.object, [...eventPath, 'object']);
+  }
+
+  const checkAction = (action: Trigger['action'], actionPath: Path) => {
+    switch (action.type) {
+      case 'changeState':
+        needObject(action.object, [...actionPath, 'object']);
+        needState(action.object, action.state, [...actionPath, 'state']);
+        break;
+      case 'showLayer':
+      case 'hideLayer':
+      case 'pauseTimeline':
+      case 'resumeTimeline':
+        needLayer(action.layer, [...actionPath, 'layer']);
+        break;
+      case 'jumpToSlide':
+        if (action.target.kind === 'slide' && !project.slideIds.has(action.target.slide)) {
+          report([...actionPath, 'target', 'slide'], `no slide with id "${action.target.slide}"`);
+        }
+        break;
+      case 'setVariable':
+        needVariable(action.variable, [...actionPath, 'variable']);
+        if (action.operand.kind === 'variable') {
+          needVariable(action.operand.variable, [...actionPath, 'operand', 'variable']);
+        }
+        break;
+      case 'toggleVariable':
+        needVariable(action.variable, [...actionPath, 'variable']);
+        break;
+      case 'openUrl':
+      case 'executeJavaScript':
+        break;
+    }
+  };
+  checkAction(trigger.action, [...path, 'action']);
+  if (trigger.otherwise) checkAction(trigger.otherwise, [...path, 'otherwise']);
+
+  trigger.conditions?.items.forEach((condition, index) => {
+    const conditionPath: Path = [...path, 'conditions', 'items', index];
+    if (condition.subject === 'variable') {
+      needVariable(condition.variable, [...conditionPath, 'variable']);
+      if (condition.value.kind === 'variable') {
+        needVariable(condition.value.variable, [...conditionPath, 'value', 'variable']);
+      }
+    } else {
+      needObject(condition.object, [...conditionPath, 'object']);
+      needState(condition.object, condition.state, [...conditionPath, 'state']);
+    }
+  });
+}
+
+/**
+ * Turn the parsed contents of a project.json — of any supported format
+ * version — into a valid current-format Project, or throw
+ * ProjectValidationError listing what is wrong and where.
+ */
+export function parseProject(raw: unknown): Project {
+  const migrated = migrateToCurrent(raw);
+  const result = projectSchema.safeParse(migrated);
+  if (!result.success) {
+    throw new ProjectValidationError(
+      result.error.issues.map((issue) => ({
+        path: formatPath(issue.path),
+        message: issue.message,
+      })),
+    );
+  }
+  const referenceIssues = findReferenceIssues(result.data);
+  if (referenceIssues.length > 0) throw new ProjectValidationError(referenceIssues);
+  return result.data;
+}
+
+/** The text of project.json for a project. */
+export function serializeProject(project: Project): string {
+  return JSON.stringify(project, null, 2);
+}

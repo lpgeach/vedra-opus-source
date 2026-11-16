@@ -1,158 +1,93 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-09-13
+**Last Updated**: 2026-11-14
 **Status**: Active
 
-## Overview
-This document captures project-specific knowledge, lessons learned, and evolving ways of working for Project Eloquent. Update this file as the project progresses.
+Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
-- **Stage**: Initial setup complete
-- **Repository**: https://github.com/lpgeach/project-eloquent.git
-- **Branch**: `master` (main development branch)
+- **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
+- **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
+- **Stage**: Phase 0 complete (CI green on all three systems). Phase 1 under way: schema (P1.1) and fixtures (P1.4) done; commands (P1.2) and the project file (P1.3) are next.
+- **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
 
-### 1. Git Remote Authentication
-**Issue**: GitHub push fails with "Repository not found" when using anonymous HTTPS.
-**Solution**: Include username in remote URL:
-```bash
-git remote set-url origin https://lpgeach@github.com/lpgeach/project-eloquent.git
-```
-**Prevention**: Always set remote with authentication from the start.
+### 1. `ELECTRON_RUN_AS_NODE` breaks Electron in editor terminals
+**Issue**: Terminals inside VS Code (and other Electron-based editors, and agents launched from them) export `ELECTRON_RUN_AS_NODE=1`. With it set, the `electron` binary behaves as plain Node: `electron --version` prints a Node version, and the app fails to start with errors like `app` being undefined.
+**Solution**: Unset it for the command: `env -u ELECTRON_RUN_AS_NODE npm run dev`. `e2e/launch.ts` already strips it, so `npm run e2e` works anywhere.
 
-### 2. Windows Line Endings (CRLF/LF)
-**Issue**: Git warnings about LF being replaced by CRLF on Windows.
-**Status**: Cosmetic only, not blocking. Git handles this correctly.
-**Action**: No immediate fix needed, but consider adding `.gitattributes` if issues arise.
+### 2. TypeScript is held at 6.x
+**Issue**: `typescript-eslint` declares `typescript <6.1`; TypeScript 7 is the npm `latest`.
+**Solution**: Root `package.json` pins `typescript@6`. Upgrade both together when `typescript-eslint` supports 7.
 
-### 3. Missing React Assets
-**Issue**: `App.tsx` references `./assets/react.svg` and `/vite.svg` which don't exist in repo.
-**Status**: Template files not committed. Clean up when building actual UI.
+### 3. electron-builder needs an exact Electron version
+**Issue**: Packaging fails with "Electron version is a range" if `apps/desktop/package.json` has `"electron": "^x.y.z"`.
+**Solution**: Keep Electron pinned to an exact version (no caret). `npm install -D electron@latest -w eloquent-desktop` re-adds a caret — remove it.
 
-### 4. Backend Nodemon Configuration
-**Issue**: Backend `npm run dev` failed because nodemon was trying to run compiled JS instead of TypeScript.
-**Solution**: Created `backend/nodemon.json` to configure ts-node execution.
-**Status**: Resolved.
+### 4. The desktop app's package name must not be scoped
+**Issue**: electron-builder derives the Linux executable name and the `.deb` file path from the package name. With `@eloquent/desktop` the AppImage build rejected the executable name and the deb build tried to write into a non-existent `release/@eloquent/` folder.
+**Solution**: The app package is named `eloquent-desktop` (the library packages stay `@eloquent/*`). `executableName` and `artifactName` are also set explicitly in `electron-builder.yml`.
+
+### 5. Sandboxed preload must be one CommonJS file
+**Issue**: With `sandbox: true`, a preload script cannot be ESM and cannot `require` anything but `electron`.
+**Solution**: The preload build in `electron.vite.config.ts` outputs `index.cjs` with everything inlined. Do not import heavy libraries (including Zod schemas at runtime) into preload; import types only.
+
+### 6. Window-size tests on tiling window managers
+**Issue**: On tiling compositors (Luke's machine runs Hyprland), the window manager ignores `setSize`, so exact-size assertions are meaningless and racy.
+**Solution**: The e2e test detects this and skips the exact round-trip check. It runs for real in CI. Apply the same pattern to any future test that depends on window geometry.
+
+### 7. CI displays are small
+**Issue**: The Windows CI runner's screen is 1024×768. A window created larger than the screen is clamped, so a test that saved 1111×777 got 1024×720 back on relaunch.
+**Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600).
+
+### 8. npm install-script warnings
+**Issue**: npm 11 reports `electron-winstaller` has an install script not covered by `allowScripts`.
+**Status**: Harmless on Linux/macOS. If Windows packaging fails in CI on a missing 7z binary, approve it with `npm install-scripts approve electron-winstaller`.
 
 ## Ways of Working
 
-### Git Workflow
-- **Branch**: Use `master` for main development (no `main` branch)
-- **Commits**: Descriptive messages, one logical change per commit
-- **Push**: Always push after committing to keep remote in sync
-- **Credentials**: Stored in Windows Credential Manager (verified working)
+### Git
+- Main branch is `master`.
+- One work package per branch, named `wp/<id>-<slug>`.
+- Descriptive commit messages, one logical change per commit.
 
-### Session Logs
-- **Location**: `logs/` directory
-- **Naming**: `YYYY-MM-DD-session-N.md`
-- **Content**: Objectives, activities, deliverables, metrics, next steps
-- **Update**: After each significant work session
+### Session logs
+- `logs/YYYY-MM-DD-session-N.md`: objectives, decisions, deliverables, verification results, next steps.
 
-### Documentation
-- **Skills**: `skills/` directory for technical guides
-- **Project docs**: `docs/` directory for project-specific documentation
-- **Session logs**: `logs/` directory for chronological work tracking
-
-### Code Organization
+### Where things go
 ```
-frontend/     → React SPA (Vite)
-backend/      → Express API server
-shared/       → TypeScript types and templates
-skills/       → Technical skill guides
-docs/         → Project documentation
-logs/         → Session logs (dated)
+apps/desktop/  → Electron app (main, preload, renderer, shared IPC contract)
+packages/      → model, engine, render, player, publish
+e2e/           → Playwright tests
+fixtures/      → sample projects for tests
+docs/          → PLAN.md, development.md, adr/
+skills/        → these notes
+logs/          → session logs
 ```
 
-### Development Commands
-- **Install all**: `npm install` (from root)
-- **Run all dev**: `npm run dev` (frontend + backend)
-- **Run frontend only**: `npm run dev:frontend`
-- **Run backend only**: `npm run dev:backend`
-- **Run with HTTPS**: `npm run dev:https`
-- **Generate SSL certs**: `npm run generate:certs`
-
-### HTTPS Development
-- Frontend: Vite runs with `--https` flag
-- Backend: Uses self-signed certificates in `backend/certs/`
-- Generate certs: `npm run generate:certs`
-- Cert files needed: `localhost-key.pem` and `localhost.pem`
-
-## Deployment Strategy
-
-### Vercel (Frontend)
-- **Status**: Ready to deploy
-- **Directory**: `frontend/`
-- **Build**: `npm run build` (outputs to `dist/`)
-- **Config**: Zero config needed
-
-### Backend (Serverless)
-- **Status**: Needs conversion to serverless functions
-- **Target**: Vercel serverless functions in `api/` directory
-- **Database**: Need hosted PostgreSQL (Vercel Postgres, Neon, or Supabase)
+### Commands
+See the table in `README.md`.
 
 ## Technical Decisions
-
-### Frontend Stack
-- **Framework**: React 18.2
-- **Language**: TypeScript 5.2
-- **Build**: Vite 5.0.8
-- **Styling**: Plain CSS (no framework yet)
-
-### Backend Stack
-- **Framework**: Express 4.18.2
-- **Language**: TypeScript 5.3
-- **Runtime**: Node.js 18+
-- **Middleware**: CORS, Helmet, Morgan
-
-### Data Model
-- **Interfaces**: Defined in `shared/types.ts`
-- **SCORM**: Templates in `shared/scorm-manifest.ts`
-- **xAPI**: Templates in `shared/xapi-statements.ts`
-
-## Next Actions
-
-### Immediate (Next Session)
-1. ~~Install dependencies in `frontend/` and `backend/`~~ ✅ Done
-2. ~~Verify frontend runs locally (`npm run dev`)~~ ✅ Done
-3. Deploy frontend to Vercel
-4. Test backend health endpoint
-
-### Short-term (This Week)
-1. Convert backend to Vercel serverless functions
-2. Set up database connection (PostgreSQL)
-3. Create basic course CRUD API
-4. Build course dashboard UI
-
-### Medium-term (Next 2 Weeks)
-1. Implement course editor
-2. Add SCORM package generation
-3. Add xAPI statement tracking
-4. User authentication
+Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (open decisions and their defaults). Decisions made later go in `docs/adr/`.
 
 ## Lessons Learned
 
+### 2026-11-14
+1. **Check installed versions, not memory.** The ecosystem had moved several major versions (Vite 8, ESLint 10, TypeScript 7, electron-vite 6). Read the installed package's types or docs before writing config.
+2. **Test the packaged build, not only the dev build.** The first packaging attempt surfaced three config problems the dev build never would have.
+
 ### 2026-09-13
-1. **Start with authentication**: Always set up git remote with authentication first
-2. **Session logs are valuable**: Worth the time investment for tracking progress
-3. **Skills documentation saves time**: Having technical guides ready speeds up development
-4. **Plan deployment early**: Understanding Vercel constraints shapes architecture decisions
+1. Session logs are worth the time for tracking progress.
+2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
 
-### 2026-09-13 - Initial Creation
-- Created project-specific skill document
-- Established ways of working
-- Documented known issues
-- Set deployment strategy
+### 2026-11-14 - Desktop pivot and Phase 0
+- Wrote `docs/PLAN.md`.
+- Restructured to `apps/` + `packages/`; removed the Express backend, cert scripts and LMS-style shared types.
+- Added the Electron shell (sandboxed renderer, typed and validated IPC, menu skeleton, window-state persistence).
+- Added ESLint with package-boundary rules, Prettier, Vitest, Playwright, a three-OS CI workflow and electron-builder config.
 
-### 2026-09-13 - Monorepo Setup
-- Added root `package.json` with workspaces
-- Configured `concurrently` for parallel dev servers
-- Added HTTPS support for both frontend and backend
-- Created SSL certificate generation scripts
-- Fixed backend nodemon configuration
-- Verified all dev commands work
-
----
-
-*This document should be updated after each significant development session.*
+### 2026-09-13 - Initial creation and monorepo setup
+- Created the original web scaffold, npm workspaces and skill documents.

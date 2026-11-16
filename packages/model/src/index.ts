@@ -1,0 +1,15 @@
+/**
+ * @eloquent/model — project schema, validation, migrations and commands.
+ *
+ * Pure TypeScript: no DOM, React, Node or Electron imports (enforced by lint
+ * and by this package's tsconfig). See docs/PLAN.md sections 4 and 8 (P1).
+ */
+export * from './schema';
+export * from './factory';
+export { createId } from './ids';
+export type { IdPrefix } from './ids';
+export { ProjectValidationError } from './errors';
+export type { ProjectIssue } from './errors';
+export { migrateToCurrent } from './migrations';
+export { findReferenceIssues, parseProject, serializeProject } from './validate';
+export { allSlides, forEachObject, slideLayers } from './traverse';
