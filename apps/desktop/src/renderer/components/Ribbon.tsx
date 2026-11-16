@@ -415,6 +415,15 @@ function HomeTab() {
   return (
     <>
       <TextFormatGroup />
+      <Group label="Preview">
+        <Command icon="slide" label="This Slide" onClick={() => void editor.preview('slide')} />
+        <Command icon="overview" label="This Scene" onClick={() => void editor.preview('scene')} />
+        <Command
+          icon="overview"
+          label="Entire Project"
+          onClick={() => void editor.preview('project')}
+        />
+      </Group>
       <Group label="Slides">
         <Command icon="slidePlus" label="New Slide" onClick={editor.addSlide} />
       </Group>

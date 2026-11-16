@@ -6,6 +6,7 @@ import { buildApplicationMenu } from './menu';
 import { FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
+import { Previews } from './preview';
 import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
 
@@ -30,6 +31,10 @@ function projectFileIn(argv: readonly string[]): string | null {
     .find((arg) => arg.toLowerCase().endsWith(`.${FILE_EXTENSION}`) && existsSync(arg));
   return candidate ? resolve(candidate) : null;
 }
+
+const previews = new Previews(getWindow, (slideId) =>
+  sendToRenderer(mainWindow, 'event:previewEdit', slideId),
+);
 
 let launchPath = projectFileIn(process.argv);
 let quitting = false;
@@ -98,6 +103,8 @@ function createMainWindow(): BrowserWindow {
     });
   });
   window.on('closed', () => {
+    // A preview belongs to the editor window and goes with it.
+    previews.close();
     if (mainWindow === window) mainWindow = undefined;
   });
 
@@ -149,8 +156,10 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
+    previews.handleRequests();
     registerIpcHandlers({
       sessions,
+      previews,
       settings: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
       getWindow,
       get launchPath() {

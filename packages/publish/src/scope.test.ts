@@ -1,0 +1,60 @@
+import {
+  createEmptyProject,
+  createId,
+  createScene,
+  createShapeObject,
+  createSlide,
+  findReferenceIssues,
+} from '@eloquent/model';
+import { describe, expect, it } from 'vitest';
+import { scopeProject } from './index';
+
+function course() {
+  const project = createEmptyProject();
+  const a = createSlide('A');
+  const b = createSlide('B');
+  const c = createSlide('C');
+  const button = createShapeObject({ kind: 'rect' });
+  a.baseLayer.objects.push(button);
+  const jump = (slide: string) => ({
+    id: createId('trigger'),
+    owner: { kind: 'object' as const, id: button.id },
+    event: { type: 'click' as const, object: button.id },
+    action: { type: 'jumpToSlide' as const, target: { kind: 'slide' as const, slide } },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  a.triggers.push(jump(b.id), jump(c.id));
+  project.scenes = [
+    { ...createScene('One'), slides: [a, b] },
+    { ...createScene('Two'), slides: [c] },
+  ];
+  return { project, a, b, c };
+}
+
+describe('scopeProject', () => {
+  it('returns the whole project for project scope or an unknown id', () => {
+    const { project } = course();
+    expect(scopeProject(project, { kind: 'project' })).toBe(project);
+    expect(scopeProject(project, { kind: 'slide', slideId: 'slide_nope' })).toBe(project);
+  });
+
+  it('keeps one scene and drops triggers that jump outside it', () => {
+    const { project, a, b } = course();
+    const scoped = scopeProject(project, { kind: 'scene', sceneId: project.scenes[0]!.id });
+    expect(scoped.scenes).toHaveLength(1);
+    expect(scoped.scenes[0]!.slides.map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(scoped.scenes[0]!.slides[0]!.triggers).toHaveLength(1);
+    expect(findReferenceIssues(scoped)).toEqual([]);
+  });
+
+  it('keeps one slide, valid on its own, and leaves the original untouched', () => {
+    const { project, a } = course();
+    const scoped = scopeProject(project, { kind: 'slide', slideId: a.id });
+    expect(scoped.scenes.flatMap((s) => s.slides).map((s) => s.id)).toEqual([a.id]);
+    expect(scoped.scenes[0]!.slides[0]!.triggers).toEqual([]);
+    expect(findReferenceIssues(scoped)).toEqual([]);
+    expect(a.triggers).toHaveLength(2);
+  });
+});

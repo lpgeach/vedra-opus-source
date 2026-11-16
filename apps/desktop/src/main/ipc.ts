@@ -8,6 +8,8 @@ import type { IpcArgs, IpcChannel, IpcEvent, IpcEvents, IpcResults } from '../sh
 import { findPlayerDir, publishToFolder } from './publish';
 import { workspaceDir } from './project/workspace';
 import type { ProjectSessions } from './project/session';
+import type { Previews } from './preview';
+import { readFile } from 'node:fs/promises';
 import type { SettingsStore } from './settings';
 
 type Handlers = {
@@ -17,6 +19,7 @@ type Handlers = {
 export interface IpcContext {
   sessions: ProjectSessions;
   settings: SettingsStore;
+  previews: Previews;
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
   launchPath: string | null;
@@ -25,6 +28,11 @@ export interface IpcContext {
 export function registerIpcHandlers(context: IpcContext): void {
   const { sessions, settings } = context;
   let publishing: { aborted: boolean } | null = null;
+  const locatePlayer = () =>
+    findPlayerDir([
+      join(import.meta.dirname, '../player'),
+      resolve(import.meta.dirname, '../../../../packages/player/dist'),
+    ]);
   const handlers: Handlers = {
     'app:getInfo': () => ({
       name: app.getName(),
@@ -63,10 +71,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       const signal = { aborted: false };
       publishing = signal;
       try {
-        const playerDir = findPlayerDir([
-          join(import.meta.dirname, '../player'),
-          resolve(import.meta.dirname, '../../../../packages/player/dist'),
-        ]);
+        const playerDir = locatePlayer();
         return await publishToFolder({
           project: parseProject(JSON.parse(projectJson)),
           workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
@@ -80,6 +85,19 @@ export function registerIpcHandlers(context: IpcContext): void {
       } finally {
         publishing = null;
       }
+    },
+    'preview:open': async ({ workspaceId, projectJson, scope }) => {
+      const playerDir = locatePlayer();
+      const [js, css] = await Promise.all([
+        readFile(join(playerDir, 'player.js'), 'utf8'),
+        readFile(join(playerDir, 'player.css'), 'utf8'),
+      ]);
+      await context.previews.open({
+        project: parseProject(JSON.parse(projectJson)),
+        workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
+        scope,
+        player: { js, css },
+      });
     },
     'publish:cancel': () => {
       if (publishing) publishing.aborted = true;

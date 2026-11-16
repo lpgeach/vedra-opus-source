@@ -65,7 +65,7 @@ export function indexHtml(title: string): string {
 <script src="content/data.js"></script>
 <script src="player/player.js"></script>
 <script>
-EloquentPlayer.mountPlayer(document.getElementById('course'), window.ELOQUENT_COURSE, {
+window.ELOQUENT_PLAYER = EloquentPlayer.mountPlayer(document.getElementById('course'), window.ELOQUENT_COURSE, {
   assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
 });
 </script>

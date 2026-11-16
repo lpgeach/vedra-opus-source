@@ -42,6 +42,9 @@ const api: EloquentApi = {
     cancel: () => invoke('publish:cancel'),
     view: (folder) => invoke('publish:view', folder),
   },
+  preview: {
+    open: (request) => invoke('preview:open', request),
+  },
   settings: {
     load: () => invoke('settings:load'),
     save: (settings) => invoke('settings:save', settings),
@@ -53,6 +56,7 @@ const api: EloquentApi = {
   events: {
     onMenuCommand: (listener) => on('event:menuCommand', listener),
     onOpenRequest: (listener) => on('event:openRequest', listener),
+    onPreviewEdit: (listener) => on('event:previewEdit', listener),
     onPublishProgress: (listener) => on('event:publishProgress', listener),
   },
 };

@@ -7,5 +7,7 @@
  */
 export { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './web';
 export type { PublishData, WebPublishOptions, WebPublishReport } from './web';
+export { scopeProject } from './scope';
+export type { PreviewScope } from './scope';
 export { xapiActivityTypes, xapiVerbs } from './xapi-vocabulary';
 export type { XapiVerb } from './xapi-vocabulary';

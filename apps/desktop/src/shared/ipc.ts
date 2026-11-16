@@ -106,6 +106,20 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /** Play the project, one scene or one slide in the preview window. */
+  'preview:open': {
+    args: z.tuple([
+      z.strictObject({
+        workspaceId: z.string().regex(/^[0-9a-f]{32}$/),
+        projectJson: z.string().min(2),
+        scope: z.discriminatedUnion('kind', [
+          z.strictObject({ kind: z.literal('project') }),
+          z.strictObject({ kind: z.literal('scene'), sceneId: z.string().min(1) }),
+          z.strictObject({ kind: z.literal('slide'), slideId: z.string().min(1) }),
+        ]),
+      }),
+    ]),
+  },
   /** Stop a publish in progress. */
   'publish:cancel': { args: none },
   /** Open a published course's page in the default browser. */
@@ -138,6 +152,7 @@ export interface IpcResults {
   'project:discardRecovery': void;
   'publish:chooseFolder': string | null;
   'publish:web': PublishResult;
+  'preview:open': void;
   'publish:cancel': void;
   'publish:view': void;
   'settings:load': Settings;
@@ -168,9 +183,12 @@ export interface IpcEvents {
     | 'overview'
     | 'slideView'
     | 'newSlide'
-    | 'publish';
+    | 'publish'
+    | 'preview';
   /** The OS asked the running app to open a project file. */
   'event:openRequest': string;
+  /** The author chose Edit in the preview window: show this slide. */
+  'event:previewEdit': string;
   /** Files written so far by a publish in progress. */
   'event:publishProgress': { done: number; total: number };
 }
@@ -208,6 +226,16 @@ export interface EloquentApi {
     cancel(): Promise<void>;
     view(folder: string): Promise<void>;
   };
+  preview: {
+    open(request: {
+      workspaceId: string;
+      projectJson: string;
+      scope:
+        | { kind: 'project' }
+        | { kind: 'scene'; sceneId: string }
+        | { kind: 'slide'; slideId: string };
+    }): Promise<void>;
+  };
   settings: {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
@@ -219,6 +247,7 @@ export interface EloquentApi {
   events: {
     onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;
     onOpenRequest(listener: (path: string) => void): Unsubscribe;
+    onPreviewEdit(listener: (slideId: string) => void): Unsubscribe;
     onPublishProgress(
       listener: (progress: IpcEvents['event:publishProgress']) => void,
     ): Unsubscribe;
