@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). P3.1 merged as PR #11. **Unmerged work**: `wp/p3.2-player` holds P3.2 (`packages/player`). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player) and P3.5 (web publish) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). P3.1 and P3.2 merged (PRs #11, #12). **Unmerged work**: `wp/p3.5-web-publish` holds P3.5. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -189,6 +189,12 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 46. Player bundle and its browser tests
 **How**: `npm run test:player` builds `packages/player/dist` (git-ignored) and plays the `two-slides` fixture from a plain page in three engines (WebKit cannot launch locally, pitfall #19). Tests use `autoStart: false` and `clock: () => 0` so time moves only with `player.tick(ms)`; mounting with the real clock makes small manual times look like the clock running backwards. Vite library mode leaves `process.env.NODE_ENV` in the bundle, so `vite.config.ts` defines it; without that the script throws at load and `window.EloquentPlayer` is undefined. A Playwright `page.evaluate` that fails with "undefined" there means the bundle threw: print `pageerror`.
 
+### 47. A new top-bar control must go in a wrapper
+**Issue**: `.top-bar` is a 3-column grid. A fourth direct child wraps to a new row, makes the bar taller and shortens the workspace, which broke the panel-size and drag tests. Put new controls inside `.top-bar-right`.
+
+### 48. Publishing, folders and the app bridge
+**How**: `publishToFolder` (main) builds in a hidden staging folder and renames it into `<parent>/<slug>`; it refuses a same-named folder that has no `content/data.js`. The Playwright e2e plays the published folder in a separate headless Chromium (`chromium.launch()`), over HTTP and from `file://`. `window.eloquent`'s key list is asserted in `e2e/shell.spec.ts`: adding a bridge group means updating it on purpose. `npm run build` now builds the player first; `apps/desktop/out/player` must exist for Publish to work.
+
 ## Ways of Working
 
 ### Git
@@ -227,6 +233,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Web publish (P3.5)
+- `publishWeb` in `@eloquent/publish`; Publish dialog and menu item; safe staging and replacement; the player bundle ships in the app. The published course plays over HTTP and from `file://`.
 
 ### 2026-11-16 - Player (P3.2)
 - `packages/player`: `mountPlayer`, frame loop, stage scaling, input forwarding, Previous/Next frame, single-file IIFE bundle plus CSS, three-engine browser tests.

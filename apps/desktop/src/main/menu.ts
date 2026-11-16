@@ -28,7 +28,12 @@ export function buildApplicationMenu(
           click: () => onCommand('saveAs'),
         },
         { type: 'separator' },
-        { label: 'Publish…', accelerator: 'F10', enabled: false },
+        {
+          id: 'file.publish',
+          label: 'Publish to Web…',
+          accelerator: 'F10',
+          click: () => onCommand('publish'),
+        },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

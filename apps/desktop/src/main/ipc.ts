@@ -1,7 +1,12 @@
-import { app, clipboard, ipcMain } from 'electron';
+import { app, clipboard, dialog, ipcMain, shell } from 'electron';
+import { join, resolve } from 'node:path';
+import { parseProject } from '@eloquent/model';
+import { pathToFileURL } from 'node:url';
 import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../shared/ipc';
 import type { IpcArgs, IpcChannel, IpcEvent, IpcEvents, IpcResults } from '../shared/ipc';
+import { findPlayerDir, publishToFolder } from './publish';
+import { workspaceDir } from './project/workspace';
 import type { ProjectSessions } from './project/session';
 import type { SettingsStore } from './settings';
 
@@ -19,6 +24,7 @@ export interface IpcContext {
 
 export function registerIpcHandlers(context: IpcContext): void {
   const { sessions, settings } = context;
+  let publishing: { aborted: boolean } | null = null;
   const handlers: Handlers = {
     'app:getInfo': () => ({
       name: app.getName(),
@@ -38,6 +44,49 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:listRecoverable': () => sessions.listRecoverable(),
     'project:recover': (workspaceId) => sessions.recover(workspaceId),
     'project:discardRecovery': (workspaceId) => sessions.discardRecovery(workspaceId),
+
+    'publish:chooseFolder': async () => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Choose where to publish the course',
+        properties: ['openDirectory', 'createDirectory'] as Array<
+          'openDirectory' | 'createDirectory'
+        >,
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
+    'publish:web': async ({ workspaceId, projectJson, folder, title }) => {
+      if (publishing) throw new Error('A course is already being published.');
+      const signal = { aborted: false };
+      publishing = signal;
+      try {
+        const playerDir = findPlayerDir([
+          join(import.meta.dirname, '../player'),
+          resolve(import.meta.dirname, '../../../../packages/player/dist'),
+        ]);
+        return await publishToFolder({
+          project: parseProject(JSON.parse(projectJson)),
+          workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
+          parentFolder: folder,
+          title,
+          playerDir,
+          signal,
+          onProgress: (done, total) =>
+            sendToRenderer(context.getWindow(), 'event:publishProgress', { done, total }),
+        });
+      } finally {
+        publishing = null;
+      }
+    },
+    'publish:cancel': () => {
+      if (publishing) publishing.aborted = true;
+    },
+    'publish:view': async (folder) => {
+      await shell.openExternal(pathToFileURL(join(folder, 'index.html')).href);
+    },
 
     'settings:load': () => settings.current,
     'settings:save': (next) => settings.save(next),

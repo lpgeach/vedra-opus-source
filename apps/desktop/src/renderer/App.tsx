@@ -67,6 +67,8 @@ export function App() {
           return editor.setView('slide');
         case 'newSlide':
           return editor.addSlide();
+        case 'publish':
+          return editor.setPublishOpen(true);
       }
     });
     const stopOpen = events.onOpenRequest((path) => void editor.openPath(path));

@@ -39,6 +39,8 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  /** Whether the Publish dialog is showing. */
+  publishOpen: boolean;
   /** In Master View, the id of the master or layout being edited. */
   masterTargetId: string | null;
   /**
@@ -58,6 +60,7 @@ let state: EditorState = {
   view: 'slide',
   selectedSlideId: null,
   masterTargetId: null,
+  publishOpen: false,
   selection: [],
   editingTextId: null,
   zoom: 'fit',
@@ -158,6 +161,8 @@ export const editor = {
       ...(changesLayer ? { selection: [] } : {}),
     });
   },
+
+  setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
 
   /** Edit a master or one of its layouts; with no id, the one last edited or the first. */
   openMaster: (targetId?: string) => {

@@ -1,0 +1,104 @@
+import { createEmptyProject, createTextObject, parseProject } from '@eloquent/model';
+import type { Project } from '@eloquent/model';
+import { describe, expect, it } from 'vitest';
+import { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './index';
+
+const HASH = 'a'.repeat(64);
+
+function projectWithAsset(): Project {
+  const project = createEmptyProject('A <b>&"course"</b>');
+  project.assets[HASH] = {
+    kind: 'image',
+    fileName: 'x.png',
+    ext: 'png',
+    mimeType: 'image/png',
+    byteLength: 3,
+  };
+  return project;
+}
+
+function collect(project: Project, extra: Partial<Parameters<typeof publishWeb>[1]> = {}) {
+  const written = new Map<string, string | Uint8Array>();
+  const progress: Array<[number, number]> = [];
+  const run = publishWeb(project, {
+    player: { js: 'PLAYER_JS', css: 'PLAYER_CSS' },
+    readAsset: async () => new Uint8Array([1, 2, 3]),
+    write: async (path, data) => void written.set(path, data),
+    onProgress: (done, total) => progress.push([done, total]),
+    ...extra,
+  });
+  return { run, written, progress };
+}
+
+describe('publishWeb', () => {
+  it('writes the page, the player, the data and every asset', async () => {
+    const { run, written, progress } = collect(projectWithAsset());
+    const report = await run;
+    expect(report.files.sort()).toEqual(
+      [
+        'content/assets/' + HASH + '.png',
+        'content/data.js',
+        'index.html',
+        'player/player.css',
+        'player/player.js',
+      ].sort(),
+    );
+    expect(written.get('player/player.js')).toBe('PLAYER_JS');
+    expect(written.get('content/assets/' + HASH + '.png')).toEqual(new Uint8Array([1, 2, 3]));
+    expect(progress.at(-1)).toEqual([5, 5]);
+    expect(progress.map(([d]) => d)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('assigns the project to a global that parses back to the same project', async () => {
+    const project = projectWithAsset();
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(
+      createTextObject('</script><script>alert(1)</script>    '),
+    );
+    const script = courseDataScript(project);
+    expect(script.startsWith('window.ELOQUENT_COURSE = ')).toBe(true);
+    // Nothing inside can end the script early or break an older parser.
+    expect(script).not.toContain('</');
+    expect(script).not.toContain(' ');
+    expect(script).not.toContain(' ');
+    const evaluated = new Function('window', `${script}; return window.ELOQUENT_COURSE;`)({});
+    expect(parseProject(evaluated)).toEqual(project);
+  });
+
+  it('uses the given title, escaped, for the page and the course', async () => {
+    const { run, written } = collect(projectWithAsset(), { title: '  Safety <101>  ' });
+    await run;
+    expect(written.get('index.html')).toContain('<title>Safety &lt;101&gt;</title>');
+    expect(written.get('content/data.js')).toContain('"title": "Safety \\u003c101>"');
+    expect(indexHtml('x')).toContain('content/assets/');
+  });
+
+  it('refuses asset names that could escape the folder', async () => {
+    for (const bad of ['../../etc/passwd', 'a'.repeat(63) + '/']) {
+      const project = projectWithAsset();
+      project.assets[bad] = project.assets[HASH]!;
+      delete project.assets[HASH];
+      const { run, written } = collect(project);
+      await expect(run).rejects.toThrow(/unusable name/);
+      expect(written.size).toBe(0);
+    }
+    const project = projectWithAsset();
+    project.assets[HASH]!.ext = '../x';
+    await expect(collect(project).run).rejects.toThrow(/unusable name/);
+  });
+
+  it('stops between files when cancelled', async () => {
+    const controller = { aborted: false };
+    const written: string[] = [];
+    const run = publishWeb(projectWithAsset(), {
+      player: { js: 'j', css: 'c' },
+      readAsset: async () => new Uint8Array(),
+      write: async (path) => {
+        written.push(path);
+        if (written.length === 2) controller.aborted = true;
+      },
+      signal: controller,
+    });
+    await expect(run).rejects.toBeInstanceOf(PublishCancelled);
+    expect(written).toEqual(['player/player.js', 'player/player.css']);
+  });
+});

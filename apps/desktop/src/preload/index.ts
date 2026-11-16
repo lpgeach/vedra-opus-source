@@ -36,6 +36,12 @@ const api: EloquentApi = {
     recover: (workspaceId) => invoke('project:recover', workspaceId),
     discardRecovery: (workspaceId) => invoke('project:discardRecovery', workspaceId),
   },
+  publish: {
+    chooseFolder: () => invoke('publish:chooseFolder'),
+    web: (request) => invoke('publish:web', request),
+    cancel: () => invoke('publish:cancel'),
+    view: (folder) => invoke('publish:view', folder),
+  },
   settings: {
     load: () => invoke('settings:load'),
     save: (settings) => invoke('settings:save', settings),
@@ -47,6 +53,7 @@ const api: EloquentApi = {
   events: {
     onMenuCommand: (listener) => on('event:menuCommand', listener),
     onOpenRequest: (listener) => on('event:openRequest', listener),
+    onPublishProgress: (listener) => on('event:publishProgress', listener),
   },
 };
 
