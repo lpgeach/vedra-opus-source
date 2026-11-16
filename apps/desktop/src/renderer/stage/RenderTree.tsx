@@ -20,8 +20,13 @@ function attributeName(name: string): string {
   return camel(name);
 }
 
-export function toReact(node: RenderChild, key?: string | number): ReactNode {
+export function toReact(
+  node: RenderChild,
+  key?: string | number,
+  options?: { hideText?: boolean },
+): ReactNode {
   if (typeof node === 'string') return node;
+  if (options?.hideText && node.attrs['class']?.includes('elo-text')) return null;
   const props: Record<string, unknown> = { key };
   for (const [name, value] of Object.entries(node.attrs)) props[attributeName(name)] = value;
   const style: Record<string, string> = {};
@@ -30,7 +35,7 @@ export function toReact(node: RenderChild, key?: string | number): ReactNode {
   return createElement(
     node.tag,
     props,
-    ...node.children.map((child, index) => toReact(child, index)),
+    ...node.children.map((child, index) => toReact(child, index, options)),
   );
 }
 
@@ -42,9 +47,15 @@ export function toReact(node: RenderChild, key?: string | number): ReactNode {
 export const ObjectView = memo(function ObjectView({
   object,
   context,
+  editingText,
 }: {
   object: SceneObject;
   context: RenderContext;
+  editingText?: boolean;
 }) {
-  return toReact(renderObject(object, context));
+  return toReact(
+    renderObject(object, context),
+    undefined,
+    editingText ? { hideText: true } : undefined,
+  );
 });

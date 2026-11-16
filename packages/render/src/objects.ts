@@ -281,8 +281,10 @@ function renderButton(object: ButtonObject, context: RenderContext): RenderNode 
 }
 
 function renderText(object: TextObject, context: RenderContext): RenderNode {
-  const { text, padding } = object.props;
-  return wrapper(object, {}, [renderTextBlock(text, context, { padding, align: 'start' })]);
+  const { text, padding, autofit } = object.props;
+  return wrapper(object, {}, [
+    renderTextBlock(text, context, { padding, align: 'start', autofit }),
+  ]);
 }
 
 /**

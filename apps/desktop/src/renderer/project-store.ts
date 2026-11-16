@@ -44,6 +44,8 @@ export interface EditorState {
    * id these can go stale; read them through `selectedObjects`.
    */
   selection: readonly string[];
+  /** The object whose text is being edited in place on the stage, if any. */
+  editingTextId: string | null;
   zoom: Zoom;
   /** A message for the author about the last thing that went wrong, if any. */
   error: string | null;
@@ -54,6 +56,7 @@ let state: EditorState = {
   view: 'slide',
   selectedSlideId: null,
   selection: [],
+  editingTextId: null,
   zoom: 'fit',
   error: null,
 };
@@ -98,6 +101,7 @@ function adopt(project: Project, session: SessionInfo): void {
     view: 'slide',
     selectedSlideId: null,
     selection: [],
+    editingTextId: null,
     zoom: 'fit',
     error: null,
   });
@@ -141,10 +145,17 @@ export const editor = {
     return imported;
   },
 
-  setView: (view: EditorView) => setState({ view }),
+  setView: (view: EditorView) =>
+    setState(
+      view === state.view
+        ? {}
+        : { view, editingTextId: view === 'slide' ? state.editingTextId : null },
+    ),
 
   selectSlide: (slideId: string) => {
-    if (slideId !== state.selectedSlideId) setState({ selectedSlideId: slideId, selection: [] });
+    if (slideId !== state.selectedSlideId) {
+      setState({ selectedSlideId: slideId, selection: [], editingTextId: null });
+    }
   },
 
   /** Open a slide for editing, from wherever the author is. */
@@ -158,7 +169,19 @@ export const editor = {
     const same =
       objectIds.length === state.selection.length &&
       objectIds.every((id, index) => id === state.selection[index]);
-    if (!same) setState({ selection: [...objectIds] });
+    if (!same) {
+      const editingTextId =
+        state.editingTextId && objectIds.includes(state.editingTextId) ? state.editingTextId : null;
+      setState({ selection: [...objectIds], editingTextId });
+    }
+  },
+
+  startEditingText(objectId: string): void {
+    setState({ editingTextId: objectId, selection: [objectId] });
+  },
+
+  stopEditingText(): void {
+    if (state.editingTextId !== null) setState({ editingTextId: null });
   },
 
   setZoom(zoom: Zoom): void {
