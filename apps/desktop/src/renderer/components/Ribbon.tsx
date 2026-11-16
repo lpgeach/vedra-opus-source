@@ -4,7 +4,7 @@ import {
   shapePresetLabel,
   shapePresetNames,
 } from '@eloquent/model';
-import type { ShapeGeometry } from '@eloquent/model';
+import type { RichText, ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -16,10 +16,17 @@ import {
   pickFormat,
   useFormatPainter,
 } from '../format-painter';
-import { currentSlide, editor, getEditorState, useEditor } from '../project-store';
+import { currentSlide, editedSlide, editor, getEditorState, useEditor } from '../project-store';
+import type { RibbonTab } from '../project-store';
+import { forgetWholeText, wholeTextEditor } from '../stage/whole-text';
+import type { Editor as TextEditorInstance } from '@tiptap/core';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
-import { getActiveTextEditor, subscribeActiveTextEditor } from '../stage/text-editor-state';
+import {
+  getActiveTextEditor,
+  getTextEditorVersion,
+  subscribeActiveTextEditor,
+} from '../stage/text-editor-state';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { Tabs } from './Tabs';
@@ -31,8 +38,8 @@ const RIBBON_TABS = [
   { id: 'transitions', label: 'Transitions' },
   { id: 'animations', label: 'Animations' },
   { id: 'view', label: 'View' },
-] as const;
-type RibbonTab = (typeof RIBBON_TABS)[number]['id'];
+] as const satisfies readonly { id: RibbonTab; label: string }[];
+const TEXT_TAB = { id: 'text', label: 'Text Format' } as const;
 
 const PANEL_BUTTONS: Record<PanelName, { label: string; icon: IconName }> = {
   left: { label: 'Left Panel', icon: 'panelLeft' },
@@ -48,15 +55,20 @@ const THEME_BUTTONS: Record<ThemeChoice, { label: string; icon: IconName }> = {
 
 /** The tabbed command area under the top bar. */
 export function Ribbon() {
-  const [tab, setTab] = useState<RibbonTab>('home');
+  const { ribbonTab, ribbonReturnTab } = useEditor();
+  // The Text Format tab exists only while something with text is selected or
+  // edited; when that ends, the ribbon goes back to the tab it came from.
+  const hasText = currentTextObject() !== null;
+  const tab = ribbonTab === 'text' && !hasText ? ribbonReturnTab : ribbonTab;
+  const tabs = hasText ? [...RIBBON_TABS, TEXT_TAB] : RIBBON_TABS;
   return (
     <div className="ribbon" data-testid="ribbon">
       <Tabs
         label="Ribbon"
         className="ribbon-tabs"
-        tabs={RIBBON_TABS}
+        tabs={tabs}
         active={tab}
-        onSelect={setTab}
+        onSelect={editor.setRibbonTab}
       />
       <div className="ribbon-commands" role="tabpanel" aria-label={tab}>
         {tab === 'home' && <HomeTab />}
@@ -65,6 +77,7 @@ export function Ribbon() {
         {tab === 'transitions' && <TransitionsTab />}
         {tab === 'animations' && <AnimationsTab />}
         {tab === 'view' && <ViewTab />}
+        {tab === 'text' && <TextTab />}
       </div>
     </div>
   );
@@ -106,247 +119,359 @@ function Command({ icon, label, onClick, onDoubleClick, pressed }: CommandProps)
 }
 
 function useActiveTextEditor() {
+  // Re-render on every change inside the editor, not only when it opens or closes.
+  useSyncExternalStore(subscribeActiveTextEditor, getTextEditorVersion, () => 0);
   return useSyncExternalStore(subscribeActiveTextEditor, getActiveTextEditor, () => null);
 }
 
+/** The selected (or edited) object, when it is one that carries text. */
 function currentTextObject() {
-  const { open, editingTextId, selection } = getEditorState();
+  const { open, view, selectedSlideId, masterTargetId, editingTextId, selection } =
+    getEditorState();
   if (!open) return null;
   const id = editingTextId ?? (selection.length === 1 ? selection[0] : null);
   if (!id) return null;
-  const slide = open.history.project.scenes
-    .flatMap((s) => s.slides)
-    .find((sl) => sl.baseLayer.objects.some((o) => o.id === id));
-  if (!slide) return null;
-  const obj = slide.baseLayer.objects.find((o) => o.id === id);
+  const current = editedSlide(open.history.project, view, selectedSlideId, masterTargetId);
+  const obj = current?.slide.baseLayer.objects.find((o) => o.id === id);
   if (!obj) return null;
-  if (obj.type === 'text' || obj.type === 'shape' || obj.type === 'button') return obj;
+  if (obj.type === 'text' || obj.type === 'button') return obj;
+  if (obj.type === 'shape' && obj.props.text) return obj;
   return null;
 }
 
-function TextFormatGroup() {
+type Chain = ReturnType<TextEditorInstance['chain']>;
+
+/**
+ * What the text tools act on: the text being edited on the stage (its current
+ * selection), or, when a box is only selected, all of its text.
+ */
+function useTextTarget() {
   const active = useActiveTextEditor();
   void useEditor();
   const obj = currentTextObject();
-  if (!active && !obj) return null;
-  const canFormat = !!active;
-  const ed = active;
-  const chain = () => ed?.chain().focus();
-  const textStyle = ed?.getAttributes('textStyle') ?? {};
-  const para = ed?.getAttributes('paragraph') ?? {};
-  const fontFamily = (textStyle['fontFamily'] as string) || '';
-  const fontSize = String(textStyle['fontSize'] ?? '').replace(/px$/, '') || '';
-  const color = (textStyle['color'] as string) || '#000000';
-  const align = (para['textAlign'] as string) || 'left';
-  const lineHeight = String(para['lineHeight'] ?? textStyle['lineHeight'] ?? '') || '';
-  const spaceBefore = para['spaceBefore'] ?? '';
-  const spaceAfter = para['spaceAfter'] ?? '';
-  const isTextBox = obj?.type === 'text';
-  const autofit = obj?.type === 'text' ? obj.props.autofit : null;
-  const applyAutofit = (value: 'none' | 'shrinkText' | 'growShape') => {
-    if (!obj || obj.type !== 'text') return;
+  const doc = obj ? (obj.props.text as RichText) : null;
+  const ed = active ?? (doc ? wholeTextEditor(doc) : null);
+  /**
+   * `refocus` puts the caret back in the text afterwards. Fields the author
+   * types into pass false, or each keystroke would take focus away from them.
+   */
+  const apply = (run: (chain: Chain) => Chain, refocus = true) => {
+    if (active) {
+      run(refocus ? active.chain().focus() : active.chain()).run();
+      return;
+    }
     const open = getEditorState().open;
-    if (!open) return;
+    if (!obj || !doc || !open) return;
+    const whole = wholeTextEditor(doc);
+    run(whole.chain().selectAll()).run();
     open.history.execute('object.update', {
       objectId: obj.id,
-      changes: { props: { autofit: value } },
+      changes: { props: { text: whole.getJSON() } },
     });
+    forgetWholeText();
   };
-  const setLink = () => {
-    if (!ed) return;
-    const prev = (ed.getAttributes('link')['href'] as string) || 'https://';
-    const url = window.prompt('Link URL (empty to remove):', prev);
-    if (url === null) return;
-    if (url.trim() === '') chain()?.unsetLink().run();
-    else chain()?.setLink({ href: url.trim() }).run();
+  return { ed, obj, editing: !!active, apply, refocus: () => active?.commands.focus() };
+}
+
+/**
+ * A ribbon field the author types into. It shows what they are typing while it
+ * has focus and the text's own value otherwise; Enter or Escape returns to the text.
+ */
+function RibbonField({
+  label,
+  value,
+  onCommit,
+  onDone,
+  type = 'number',
+  min,
+  max,
+  placeholder,
+  list,
+}: {
+  label: string;
+  value: string;
+  /** Called with each usable value as it is typed; null means "cleared". */
+  onCommit: (value: string | null) => void;
+  onDone: () => void;
+  type?: 'number' | 'text';
+  min?: number;
+  max?: number;
+  placeholder?: string;
+  list?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // Applying a change can make the text editor take focus back. While that is
+  // put right, the blur and focus it causes must not reset what is being typed.
+  const committing = useRef(false);
+  const commit = (input: HTMLInputElement, next: string | null) => {
+    committing.current = true;
+    onCommit(next);
+    if (document.activeElement !== input) input.focus();
+    committing.current = false;
+  };
+  const usable = (text: string) => {
+    if (type === 'text') return true;
+    const n = Number(text);
+    return Number.isFinite(n) && (min === undefined || n >= min) && (max === undefined || n <= max);
   };
   return (
-    <Group label="Text">
-      <div className="format-row" style={{ maxWidth: 620 }}>
-        <select
-          className="ribbon-select"
-          aria-label="Font"
-          disabled={!canFormat}
-          value={fontFamily}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (!v) chain()?.unsetFontFamily().run();
-            else chain()?.setFontFamily(v).run();
-          }}
-        >
-          <option value="">Font</option>
-          <option value="Inter">Inter</option>
-          <option value="body">Theme Body</option>
-          <option value="heading">Theme Heading</option>
-          <option value="Arial">Arial</option>
-          <option value="Georgia">Georgia</option>
-          <option value="Times New Roman">Times New Roman</option>
-        </select>
-        <input
-          className="ribbon-input"
-          type="number"
-          min={8}
-          max={200}
-          aria-label="Font size"
-          placeholder="Size"
-          disabled={!canFormat}
-          value={fontSize}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (!v) chain()?.setMark('textStyle', { fontSize: null }).removeEmptyTextStyle().run();
-            else
-              chain()
-                ?.setMark('textStyle', { fontSize: v + 'px' })
-                .run();
-          }}
+    <input
+      className={`ribbon-input ${type === 'number' ? 'ribbon-number' : ''}`}
+      // A real number input does not take the typing caret while text is
+      // selected in the editor (Chromium), so keystrokes went nowhere. A text
+      // input does; it is limited to digits and a decimal point below.
+      type="text"
+      inputMode={type === 'number' ? 'decimal' : undefined}
+      list={list}
+      aria-label={label}
+      placeholder={placeholder}
+      value={draft ?? value}
+      onFocus={() => {
+        if (!committing.current) setDraft(value);
+      }}
+      onBlur={() => {
+        if (!committing.current) setDraft(null);
+      }}
+      onChange={(event) => {
+        const raw = event.target.value;
+        const text = type === 'number' ? raw.replace(/[^0-9.]/g, '') : raw;
+        setDraft(text);
+        if (type === 'text') return;
+        if (text === '') commit(event.currentTarget, null);
+        else if (usable(text)) commit(event.currentTarget, text);
+      }}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+          if (type === 'text')
+            onCommit(draft === null || draft.trim() === '' ? null : draft.trim());
+          setDraft(null);
+          onDone();
+        } else if (event.key === 'Escape') {
+          setDraft(null);
+          onDone();
+        }
+      }}
+    />
+  );
+}
+
+const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 96];
+const DEFAULT_FONT_SIZE = 18;
+
+/** The contextual Text Format tab: shown while an object with text is selected or edited. */
+function TextTab() {
+  const { ed, obj, editing, apply, refocus } = useTextTarget();
+  if (!ed || !obj) return null;
+  const textStyle = ed.getAttributes('textStyle');
+  const para = ed.getAttributes('paragraph');
+  const fontFamily = (textStyle['fontFamily'] as string) || '';
+  const fontSize = String(textStyle['fontSize'] ?? '').replace(/px$/, '');
+  const color = (textStyle['color'] as string) || '#000000';
+  const align = (para['textAlign'] as string) || 'left';
+  const lineHeight = String(para['lineHeight'] ?? '');
+  const spaceBefore = String(para['spaceBefore'] ?? '');
+  const spaceAfter = String(para['spaceAfter'] ?? '');
+  const href = (ed.getAttributes('link')['href'] as string) || '';
+
+  const setSize = (size: number | null, focus: boolean) =>
+    apply(
+      (chain) =>
+        size === null
+          ? chain.setMark('textStyle', { fontSize: null }).removeEmptyTextStyle()
+          : chain.setMark('textStyle', { fontSize: `${size}px` }),
+      focus,
+    );
+  const stepSize = (by: number) =>
+    setSize(Math.min(400, Math.max(6, (Number(fontSize) || DEFAULT_FONT_SIZE) + by)), true);
+  const toggle = (label: string, name: string, run: (chain: Chain) => Chain, face: ReactNode) => (
+    <button
+      className="ribbon-button small"
+      aria-label={label}
+      title={label}
+      aria-pressed={ed.isActive(name)}
+      onClick={() => apply(run)}
+    >
+      {face}
+    </button>
+  );
+
+  return (
+    <>
+      <Group label={editing ? 'Font (selected text)' : 'Font (whole box)'}>
+        <div className="format-row">
+          <select
+            className="ribbon-select"
+            aria-label="Font"
+            value={fontFamily}
+            onChange={(e) => {
+              const v = e.target.value;
+              apply((chain) => (v ? chain.setFontFamily(v) : chain.unsetFontFamily()));
+            }}
+          >
+            <option value="">Default font</option>
+            <option value="body">Theme Body</option>
+            <option value="heading">Theme Heading</option>
+            <option value="Inter">Inter</option>
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+          </select>
+          <RibbonField
+            label="Font size"
+            value={fontSize}
+            placeholder={String(DEFAULT_FONT_SIZE)}
+            min={6}
+            max={400}
+            list="ribbon-font-sizes"
+            onCommit={(v) => setSize(v === null ? null : Number(v), false)}
+            onDone={refocus}
+          />
+          <datalist id="ribbon-font-sizes">
+            {FONT_SIZES.map((size) => (
+              <option key={size} value={size} />
+            ))}
+          </datalist>
+          <button
+            className="ribbon-button small"
+            aria-label="Smaller text"
+            title="Smaller text"
+            onClick={() => stepSize(-2)}
+          >
+            A−
+          </button>
+          <button
+            className="ribbon-button small"
+            aria-label="Larger text"
+            title="Larger text"
+            onClick={() => stepSize(2)}
+          >
+            A+
+          </button>
+        </div>
+        <div className="format-row">
+          {toggle('Bold', 'bold', (c) => c.toggleBold(), <b>B</b>)}
+          {toggle('Italic', 'italic', (c) => c.toggleItalic(), <i>I</i>)}
+          {toggle('Underline', 'underline', (c) => c.toggleUnderline(), <u>U</u>)}
+          <input
+            className="ribbon-input"
+            type="color"
+            aria-label="Text colour"
+            value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#000000'}
+            onChange={(e) => apply((chain) => chain.setColor(e.target.value), false)}
+          />
+        </div>
+      </Group>
+      <Group label="Paragraph">
+        <div className="format-row">
+          <select
+            className="ribbon-select"
+            aria-label="Align"
+            value={align}
+            onChange={(e) => apply((chain) => chain.setTextAlign(e.target.value))}
+          >
+            <option value="left">Left</option>
+            <option value="center">Centre</option>
+            <option value="right">Right</option>
+            <option value="justify">Justify</option>
+          </select>
+          {toggle('Bulleted list', 'bulletList', (c) => c.toggleBulletList(), '•')}
+          {toggle('Numbered list', 'orderedList', (c) => c.toggleOrderedList(), '1.')}
+        </div>
+        <div className="format-row">
+          <label className="ribbon-field">
+            Line
+            <RibbonField
+              label="Line height"
+              value={lineHeight}
+              placeholder="1.3"
+              min={0.5}
+              max={4}
+              onCommit={(v) =>
+                apply((c) => c.updateAttributes('paragraph', { lineHeight: v }), false)
+              }
+              onDone={refocus}
+            />
+          </label>
+          <label className="ribbon-field">
+            Before
+            <RibbonField
+              label="Space before"
+              value={spaceBefore}
+              placeholder="0"
+              min={0}
+              max={200}
+              onCommit={(v) =>
+                apply(
+                  (c) =>
+                    c.updateAttributes('paragraph', { spaceBefore: v === null ? null : Number(v) }),
+                  false,
+                )
+              }
+              onDone={refocus}
+            />
+          </label>
+          <label className="ribbon-field">
+            After
+            <RibbonField
+              label="Space after"
+              value={spaceAfter}
+              placeholder="0"
+              min={0}
+              max={200}
+              onCommit={(v) =>
+                apply(
+                  (c) =>
+                    c.updateAttributes('paragraph', { spaceAfter: v === null ? null : Number(v) }),
+                  false,
+                )
+              }
+              onDone={refocus}
+            />
+          </label>
+        </div>
+      </Group>
+      <Group label="Link">
+        <RibbonField
+          label="Link address"
+          type="text"
+          value={href}
+          placeholder="https://… then Enter"
+          onCommit={(v) =>
+            apply(
+              (c) =>
+                v === null
+                  ? c.extendMarkRange('link').unsetLink()
+                  : c.extendMarkRange('link').setLink({ href: v }),
+              false,
+            )
+          }
+          onDone={refocus}
         />
-        <button
-          className="ribbon-button small"
-          aria-label="Bold"
-          aria-pressed={ed?.isActive('bold') || false}
-          disabled={!canFormat}
-          onClick={() => chain()?.toggleBold().run()}
-        >
-          <b>B</b>
-        </button>
-        <button
-          className="ribbon-button small"
-          aria-label="Italic"
-          aria-pressed={ed?.isActive('italic') || false}
-          disabled={!canFormat}
-          onClick={() => chain()?.toggleItalic().run()}
-        >
-          <i>I</i>
-        </button>
-        <button
-          className="ribbon-button small"
-          aria-label="Underline"
-          aria-pressed={ed?.isActive('underline') || false}
-          disabled={!canFormat}
-          onClick={() => chain()?.toggleUnderline().run()}
-        >
-          <u>U</u>
-        </button>
-        <input
-          className="ribbon-input"
-          type="color"
-          aria-label="Text colour"
-          disabled={!canFormat}
-          value={/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : '#000000'}
-          onChange={(e) => chain()?.setColor(e.target.value).run()}
-        />
-        <select
-          className="ribbon-select"
-          aria-label="Align"
-          disabled={!canFormat}
-          value={align}
-          onChange={(e) => chain()?.setTextAlign(e.target.value).run()}
-        >
-          <option value="left">Left</option>
-          <option value="center">Center</option>
-          <option value="right">Right</option>
-          <option value="justify">Justify</option>
-        </select>
-        <button
-          className="ribbon-button small"
-          aria-label="Bulleted list"
-          aria-pressed={ed?.isActive('bulletList') || false}
-          disabled={!canFormat}
-          onClick={() => chain()?.toggleBulletList().run()}
-        >
-          •
-        </button>
-        <button
-          className="ribbon-button small"
-          aria-label="Numbered list"
-          aria-pressed={ed?.isActive('orderedList') || false}
-          disabled={!canFormat}
-          onClick={() => chain()?.toggleOrderedList().run()}
-        >
-          1.
-        </button>
-        <button
-          className="ribbon-button small"
-          aria-label="Link"
-          aria-pressed={ed?.isActive('link') || false}
-          disabled={!canFormat}
-          onClick={setLink}
-        >
-          Link
-        </button>
-        <label className="ribbon-field">
-          LH{' '}
-          <input
-            className="ribbon-input"
-            type="number"
-            step="0.1"
-            min={0.5}
-            max={4}
-            aria-label="Line height"
-            disabled={!canFormat}
-            value={lineHeight}
-            onChange={(e) =>
-              chain()
-                ?.updateAttributes('paragraph', { lineHeight: e.target.value || null })
-                .run()
-            }
-          />
-        </label>
-        <label className="ribbon-field">
-          Before{' '}
-          <input
-            className="ribbon-input"
-            type="number"
-            min={0}
-            max={200}
-            aria-label="Space before"
-            disabled={!canFormat}
-            value={String(spaceBefore)}
-            onChange={(e) =>
-              chain()
-                ?.updateAttributes('paragraph', {
-                  spaceBefore: e.target.value === '' ? null : Number(e.target.value),
-                })
-                .run()
-            }
-          />
-        </label>
-        <label className="ribbon-field">
-          After{' '}
-          <input
-            className="ribbon-input"
-            type="number"
-            min={0}
-            max={200}
-            aria-label="Space after"
-            disabled={!canFormat}
-            value={String(spaceAfter)}
-            onChange={(e) =>
-              chain()
-                ?.updateAttributes('paragraph', {
-                  spaceAfter: e.target.value === '' ? null : Number(e.target.value),
-                })
-                .run()
-            }
-          />
-        </label>
-        {isTextBox && (
+      </Group>
+      {obj.type === 'text' && (
+        <Group label="Text Box">
           <label className="ribbon-field">
             Autofit
             <select
               className="ribbon-select"
               aria-label="Autofit"
-              value={autofit || 'none'}
-              onChange={(e) => applyAutofit(e.target.value as 'none' | 'shrinkText' | 'growShape')}
+              value={obj.props.autofit}
+              onChange={(e) =>
+                getEditorState().open?.history.execute('object.update', {
+                  objectId: obj.id,
+                  changes: { props: { autofit: e.target.value } },
+                })
+              }
             >
               <option value="none">Fixed</option>
               <option value="shrinkText">Shrink text</option>
               <option value="growShape">Grow shape</option>
             </select>
           </label>
-        )}
-      </div>
-    </Group>
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -414,7 +539,6 @@ function HomeTab() {
   };
   return (
     <>
-      <TextFormatGroup />
       <Group label="Preview">
         <Command icon="slide" label="This Slide" onClick={() => void editor.preview('slide')} />
         <Command icon="overview" label="This Scene" onClick={() => void editor.preview('scene')} />

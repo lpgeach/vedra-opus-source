@@ -1,3 +1,9 @@
+import Color from '@tiptap/extension-color';
+import FontFamily from '@tiptap/extension-font-family';
+import Link from '@tiptap/extension-link';
+import TextAlign from '@tiptap/extension-text-align';
+import Underline from '@tiptap/extension-underline';
+import StarterKit from '@tiptap/starter-kit';
 import { TextStyle } from '@tiptap/extension-text-style';
 import Paragraph from '@tiptap/extension-paragraph';
 
@@ -58,3 +64,27 @@ export const ParagraphExtended = Paragraph.extend({
     };
   },
 });
+
+/**
+ * Every extension rich text uses. The on-stage editor and the hidden editor
+ * that formats a whole box (`whole-text.ts`) must agree, so both take it from here.
+ */
+export function richTextExtensions() {
+  return [
+    StarterKit.configure({
+      paragraph: false,
+      heading: false,
+      code: false,
+      codeBlock: false,
+      blockquote: false,
+      horizontalRule: false,
+    }),
+    ParagraphExtended,
+    Underline,
+    TextStyleExtended,
+    Color,
+    FontFamily,
+    Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
+    TextAlign.configure({ types: ['paragraph'] }),
+  ];
+}

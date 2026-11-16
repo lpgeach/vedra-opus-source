@@ -24,6 +24,10 @@ export interface OpenProject {
   session: SessionInfo;
 }
 
+/** The ribbon's tabs. `text` is contextual: it exists only while something with text is selected. */
+export type RibbonTab =
+  'home' | 'insert' | 'design' | 'transitions' | 'animations' | 'view' | 'text';
+
 export type EditorView = 'slide' | 'overview' | 'master';
 
 /** How large the stage is drawn: to fit its area, or a fixed scale (1 = 100%). */
@@ -39,6 +43,9 @@ export interface EditorState {
    * it), so read the slide being edited through `currentSlide`, not this.
    */
   selectedSlideId: string | null;
+  ribbonTab: RibbonTab;
+  /** The tab to go back to when the contextual Text Format tab goes away. */
+  ribbonReturnTab: Exclude<RibbonTab, 'text'>;
   /** The timeline playhead, in seconds. */
   playhead: number;
   /**
@@ -68,6 +75,8 @@ let state: EditorState = {
   view: 'slide',
   selectedSlideId: null,
   masterTargetId: null,
+  ribbonTab: 'home',
+  ribbonReturnTab: 'home',
   playhead: 0,
   timelinePreview: false,
   publishOpen: false,
@@ -241,8 +250,18 @@ export const editor = {
     }
   },
 
+  /** Editing text brings the text tools forward. */
   startEditingText(objectId: string): void {
-    setState({ editingTextId: objectId, selection: [objectId] });
+    setState({
+      editingTextId: objectId,
+      selection: [objectId],
+      ribbonTab: 'text',
+      ribbonReturnTab: state.ribbonTab === 'text' ? state.ribbonReturnTab : state.ribbonTab,
+    });
+  },
+
+  setRibbonTab(tab: RibbonTab): void {
+    setState(tab === 'text' ? { ribbonTab: tab } : { ribbonTab: tab, ribbonReturnTab: tab });
   },
 
   stopEditingText(): void {
