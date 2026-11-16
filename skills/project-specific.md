@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Unmerged work**: `wp/p2.5-format-theme` (from `master`, which already has P2.4) holds P2.5: Format panel, theme dialog (`project.updateTheme`), format painter, Stage Size dialog (`project.setStageSize` with `mode: 'keep' | 'scale'`). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) done. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). **Unmerged work**: `wp/p2.6-overview` holds P2.6: Overview with thumbnails, slide/scene add, rename, duplicate, delete, drag between scenes, starting scene (first scene). Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -166,6 +166,14 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 39. Theme fonts in text are the names `heading` and `body`
 **How**: A text mark with `fontFamily: 'heading'` or `'body'` resolves through `context.theme.fonts` in `@eloquent/render` (`text.ts`), the same for editor and static output. Theme colours are `{ theme: slot }` objects. No schema change was needed for P2.5.
 
+### 40. The model package has no `structuredClone`
+**Issue**: `@eloquent/model` compiles without DOM or Node typings, so `structuredClone` is a type error there.
+**Solution**: Project data is plain JSON, so clone with `JSON.parse(JSON.stringify(x))` (see `clone.ts`). The renderer may use `structuredClone`.
+
+### 41. Overview cards are not `<button>` elements
+**Issue**: A card holds its own action buttons (Rename, Duplicate, Delete) and a draggable list item, and buttons cannot nest. Cards are `div role="button"`.
+**Solution**: Select cards in tests with `.overview-card`, not by counting `getByRole('button')`. `window.prompt` does not work in Electron, so renames are inline inputs.
+
 ## Ways of Working
 
 ### Git
@@ -204,6 +212,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - Overview (P2.6)
+- Rendered slide thumbnails (Overview and slide list), slide and scene management, drag between scenes, starting scene. `cloneSlide`/`cloneScene` in the model.
 
 ### 2026-11-16 - Format and theme (P2.5)
 - Format panel (position, size, opacity, fill/stroke/shadow with theme or literal colours), theme colours and fonts dialog, format painter, Stage Size dialog with scale or keep.

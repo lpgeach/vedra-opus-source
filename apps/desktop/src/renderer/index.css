@@ -978,6 +978,7 @@ button.link {
 
 .overview-card-preview {
   width: 100%;
+  background: #ffffff;
   border: 1px solid var(--border);
   border-radius: 2px;
 }
@@ -986,6 +987,93 @@ button.link {
   display: flex;
   gap: 8px;
   align-items: baseline;
+}
+
+.overview-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.overview-scene[data-drop-target='true'] {
+  border-color: var(--accent);
+}
+
+.overview-scene-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.overview-scene-header .overview-scene-title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.overview-start {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.overview-actions button,
+.overview-add button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.overview-actions button:disabled {
+  opacity: 0.45;
+}
+
+.overview-slides > li[data-drop-before='true'] {
+  box-shadow: -4px 0 0 var(--accent);
+}
+
+.overview-card {
+  cursor: pointer;
+}
+
+.overview-rename {
+  min-width: 0;
+  flex: 1;
+}
+
+.overview-add {
+  display: flex;
+  align-items: center;
+}
+
+.slide-thumbnail {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.slide-thumbnail-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  transform-origin: 0 0;
 }
 
 /* ---------- Status bar ---------- */

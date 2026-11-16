@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { createRenderContext } from '@eloquent/render';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
   Appearance,
   ButtonObject,
@@ -16,6 +17,7 @@ import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
 import type { IconName } from './icons';
+import { SlideThumbnail } from './SlideThumbnail';
 import { Tabs } from './Tabs';
 
 const TAB_LABELS = {
@@ -127,6 +129,15 @@ export function LeftPanel({ open, current, size }: WithProject) {
 
 function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   const numbers = slideNumbers(open.project);
+  const { theme, stage, assets } = open.project;
+  const context = useMemo(
+    () =>
+      createRenderContext(
+        { theme, stage, assets },
+        { assetUrl: (hash) => assetUrl(open.session, hash), idPrefix: 'list-' },
+      ),
+    [theme, stage, assets, open.session],
+  );
   return (
     <nav className="slide-list" data-testid="slide-list" aria-label="Scenes and slides">
       {open.project.scenes.map((scene) => (
@@ -144,7 +155,7 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                     onClick={() => editor.selectSlide(slide.id)}
                   >
                     <span className="slide-number">{numbers.get(slide.id)}</span>
-                    <span className="slide-thumb" aria-hidden="true" />
+                    <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
                     <span className="slide-name">{slide.title}</span>
                   </button>
                 </li>
