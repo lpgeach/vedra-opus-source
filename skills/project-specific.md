@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). Next is Phase 4, starting with P4.1 States. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). P3.4 merged as PR #16. **Unmerged work**: `wp/p3.3-timeline`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States) done; next is P4.2 (check the plan). `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.1-states`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -222,6 +222,16 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 56. Text Format tab is icon buttons in two rows
 **How**: `IconButton` and `IconPopover` in `Ribbon.tsx`; icons are our own drawings in `icons.tsx` (never copied from another product). Each group stacks two `.format-row`s inside `.format-rows`. Every icon button has an `aria-label` and `title`, which tests select by. Whole-box formatting selects with `wholeRange` (a text selection), not `selectAll`: with an all-document selection TipTap could turn a list on but not off. To look at the UI without a window, a test can save `locator.screenshot()` and the image can be read back.
 
+### 57. Edit-states mode is routed in one place
+**How**: `editor.editState(objectId, stateId)` sets `stateEdit`. `editedSlide()` then returns the slide with that object resolved in that state, and the history proxy in `adopt` adds `stateId` to every `object.update` for it. Do not add state handling at call sites. Read the mode through `activeStateEdit()` (it also checks the object is still the selection). Because the store's `history` is a Proxy, methods are bound to the real history.
+
+### 58. Redrawing an element under the pointer
+**Issue**: The player redraws an object when its state changes. Replacing the node a press landed on means the browser fires no `click`; and after a redraw `event.target` is detached, so `closest('[data-object-id]')` on it finds nothing.
+**Solution**: Keep the object's own element and replace only its children; recognise a click as press and release on the same object id; pass the id along instead of re-reading it from the event. After a click the pointer is still over the object, so it shows hover, not selected, until the pointer leaves: tests must move the pointer away.
+
+### 59. `getByRole('option')` also matches `<select>` options
+**Solution**: Use a class or test id for custom listbox items (`.state-chip`).
+
 ## Ways of Working
 
 ### Git
@@ -260,6 +270,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-16 - States (P4.1)
+- Engine state machine with pointer input and button sets; states drawn and interactive in the player, preview and published courses; States panel and edit-states mode; state commands.
 
 ### 2026-11-16 - Text Format tab
 - Contextual ribbon tab for text, opening automatically on edit; font size typing fixed; whole-box formatting; inline link field; A−/A+ size steps.

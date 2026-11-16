@@ -15,6 +15,7 @@ export type { ProjectIssue } from './errors';
 export { migrateToCurrent } from './migrations';
 export { findReferenceIssues, parseProject, serializeProject } from './validate';
 export { allSlides, forEachObject, slideLayers } from './traverse';
+export { BUILT_IN_STATE_NAMES, isEmptyState, resolveObjectState } from './states';
 export { cloneScene, cloneSlide, cloneSlides } from './clone';
 export * from './find';
 export { CommandError } from './commands/types';

@@ -26,6 +26,7 @@ import { ui, useSettings } from '../ui-store';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
+import { StatesPanel } from './StatesPanel';
 import { Tabs } from './Tabs';
 import { Timeline } from './Timeline';
 
@@ -386,11 +387,12 @@ export function BottomPanel({ open, current, size }: WithProject) {
           ) : (
             <Placeholder>Add a slide to see its timeline.</Placeholder>
           ))}
-        {bottomTab === 'states' && (
-          <Placeholder>
-            The states of the selected object will appear here, such as Normal, Hover and Selected.
-          </Placeholder>
-        )}
+        {bottomTab === 'states' &&
+          (current ? (
+            <StatesPanel open={open} current={current} />
+          ) : (
+            <Placeholder>Add a slide to work with states.</Placeholder>
+          ))}
         {bottomTab === 'notes' && (
           <Placeholder>Notes for {title} will be written here.</Placeholder>
         )}

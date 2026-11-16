@@ -27,9 +27,16 @@ interface SlideRuntime {
   base: LayerRuntime;
   overlays: LayerRuntime[];
   objectStates: Map<string, string>;
+  /** Selected (`s`) and visited (`v`) marks per object, in the order applied. Only objects that differ from their start. */
+  marks: Map<string, Mark[]>;
+  /** Objects under the pointer, and objects being pressed. Never saved. */
+  hover: Set<string>;
+  down: Set<string>;
   /** Overlay ids shown at some point since this entry (for `resume` layers). */
   everShown: Set<string>;
 }
+
+type Mark = 's' | 'v';
 
 /** Whether `object` is on stage with the playhead at `t`. `untilEnd` lasts to the timeline's end, inclusive. */
 export function isOnStage(object: SceneObject, t: number): boolean {
@@ -129,6 +136,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const o: Record<string, string> = {};
     for (const [id, state] of rt.objectStates) o[id] = state;
     if (Object.keys(o).length > 0) result.o = o;
+    const f: Record<string, string> = {};
+    for (const [id, marks] of rt.marks) f[id] = marks.join('');
+    if (Object.keys(f).length > 0) result.f = f;
     const l = rt.overlays.filter((layer) => layer.shown).map((layer) => layer.layer.id);
     if (l.length > 0) result.l = l;
     const t: Record<string, number> = {};
@@ -162,7 +172,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (mode === 'resume') return true;
     if (mode === 'reset') return false;
     const interactive = interactiveObjectIds(slide);
-    return Object.keys(memory.o ?? {}).some((id) => interactive.has(id));
+    return [...Object.keys(memory.o ?? {}), ...Object.keys(memory.f ?? {})].some((id) =>
+      interactive.has(id),
+    );
   };
 
   const leaveSlide = () => {
@@ -180,6 +192,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       base: newLayer(slide.baseLayer, true),
       overlays: slide.layers.map((layer) => newLayer(layer, false)),
       objectStates: new Map(),
+      marks: new Map(),
+      hover: new Set(),
+      down: new Set(),
       everShown: new Set(),
     };
     current = rt;
@@ -190,6 +205,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (resume && memory) {
       for (const [id, state] of Object.entries(memory.o ?? {})) {
         if (known.has(id)) rt.objectStates.set(id, state);
+      }
+      for (const [id, marks] of Object.entries(memory.f ?? {})) {
+        if (known.has(id)) {
+          rt.marks.set(
+            id,
+            [...marks].filter((m): m is Mark => m === 's' || m === 'v'),
+          );
+        }
       }
       for (const layer of layersOf(rt)) {
         const at = memory.t?.[layer.layer.id];
@@ -273,6 +296,80 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     emit({ type: 'layerHide', slideId: rt.slide.id, layerId: layer.layer.id });
   };
 
+  // ------------------------------------------------------------------ states
+
+  const objectsOf = (rt: SlideRuntime) => layersOf(rt).flatMap((layer) => layer.layer.objects);
+  const has = (object: SceneObject, stateId: string) =>
+    object.states.some((state) => state.id === stateId);
+
+  /** An object that starts selected or visited starts with that mark, on top of normal. */
+  const startMarks = (object: SceneObject): Mark[] =>
+    object.initialState === 'selected' ? ['s'] : object.initialState === 'visited' ? ['v'] : [];
+  const marksOf = (rt: SlideRuntime, object: SceneObject) =>
+    rt.marks.get(object.id) ?? startMarks(object);
+  const setMarks = (rt: SlideRuntime, object: SceneObject, marks: Mark[]) => {
+    if (marks.join('') === startMarks(object).join('')) rt.marks.delete(object.id);
+    else rt.marks.set(object.id, marks);
+  };
+  /** The state last set on the object itself, under any marks. */
+  const explicitOf = (rt: SlideRuntime, object: SceneObject) =>
+    rt.objectStates.get(object.id) ??
+    (startMarks(object).length > 0 ? 'normal' : object.initialState);
+
+  const shownState = (rt: SlideRuntime, object: SceneObject): string => {
+    const explicit = explicitOf(rt, object);
+    if (explicit === 'disabled' || explicit === 'hidden') return explicit;
+    if (rt.down.has(object.id) && has(object, 'down')) return 'down';
+    if (rt.hover.has(object.id) && has(object, 'hover')) return 'hover';
+    const marks = marksOf(rt, object);
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const stateId = marks[i] === 's' ? 'selected' : 'visited';
+      if (has(object, stateId)) return stateId;
+    }
+    return explicit;
+  };
+
+  /** Make a change to states and announce every object whose drawn state it altered. */
+  const changeStates = (rt: SlideRuntime, change: () => void): boolean => {
+    const objects = objectsOf(rt);
+    const before = objects.map((object) => shownState(rt, object));
+    change();
+    let changed = false;
+    objects.forEach((object, index) => {
+      const state = shownState(rt, object);
+      if (state === before[index]) return;
+      changed = true;
+      emit({ type: 'objectStateChange', slideId: rt.slide.id, objectId: object.id, state });
+    });
+    return changed;
+  };
+
+  const mark = (rt: SlideRuntime, object: SceneObject, which: Mark, on: boolean) => {
+    const rest = marksOf(rt, object).filter((each) => each !== which);
+    setMarks(rt, object, on ? [...rest, which] : rest);
+  };
+
+  /** Select an object; in a button set, that deselects the others. */
+  const select = (rt: SlideRuntime, object: SceneObject) => {
+    if (object.buttonSet !== null) {
+      for (const other of objectsOf(rt)) {
+        if (other !== object && other.buttonSet === object.buttonSet) mark(rt, other, 's', false);
+      }
+    }
+    mark(rt, object, 's', true);
+  };
+
+  const acceptsInput = (rt: SlideRuntime, object: SceneObject): boolean => {
+    const layer = layersOf(rt).find((each) => each.layer.objects.includes(object));
+    if (!layer || !layer.shown || !layer.onStage.has(object.id)) return false;
+    const explicit = explicitOf(rt, object);
+    if (explicit === 'disabled' || explicit === 'hidden') return false;
+    if (layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.blockBaseClicks)) {
+      return false;
+    }
+    return true;
+  };
+
   // ------------------------------------------------------------------ restore
 
   const restore = options.restore;
@@ -308,7 +405,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       ended: layer.ended,
       blocksBase: !layer.isBase && layer.layer.properties.blockBaseClicks,
       objects: layer.layer.objects.map((object) => {
-        const state = rt.objectStates.get(object.id) ?? object.initialState;
+        const state = shownState(rt, object);
         const onStage = layer.onStage.has(object.id);
         return {
           id: object.id,
@@ -388,20 +485,59 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       flush();
     },
 
-    setObjectState(objectId, stateId) {
+    pointer(kind, objectId) {
       const rt = current;
-      if (!rt) return false;
-      const object = layersOf(rt)
-        .flatMap((l) => l.layer.objects)
-        .find((o) => o.id === objectId);
-      if (!object || !object.states.some((s) => s.id === stateId)) return false;
-      const before = rt.objectStates.get(objectId) ?? object.initialState;
-      if (before === stateId) return false;
-      if (stateId === object.initialState) rt.objectStates.delete(objectId);
-      else rt.objectStates.set(objectId, stateId);
-      emit({ type: 'objectStateChange', slideId: rt.slide.id, objectId, state: stateId });
+      const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+      if (!rt || !object || !acceptsInput(rt, object)) return false;
+      changeStates(rt, () => {
+        if (kind === 'enter') rt.hover.add(objectId);
+        else if (kind === 'leave') {
+          rt.hover.delete(objectId);
+          rt.down.delete(objectId);
+        } else if (kind === 'down') rt.down.add(objectId);
+        else if (kind === 'up') rt.down.delete(objectId);
+        else {
+          if (has(object, 'selected')) {
+            const selected = marksOf(rt, object).includes('s');
+            // In a button set a click always selects; alone, it toggles.
+            if (object.buttonSet !== null || !selected) select(rt, object);
+            else mark(rt, object, 's', false);
+          }
+          // Visited is applied by the first click and then stays.
+          if (has(object, 'visited') && !marksOf(rt, object).includes('v'))
+            mark(rt, object, 'v', true);
+        }
+      });
       flush();
       return true;
+    },
+
+    setObjectState(objectId, stateId) {
+      const rt = current;
+      const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+      if (!rt || !object || !has(object, stateId)) return false;
+      const changed = changeStates(rt, () => {
+        const explicit = (value: string) => {
+          if (value === object.initialState && startMarks(object).length === 0) {
+            rt.objectStates.delete(objectId);
+          } else rt.objectStates.set(objectId, value);
+        };
+        if (stateId === 'selected') select(rt, object);
+        else if (stateId === 'visited') mark(rt, object, 'v', true);
+        else if (stateId === 'normal') {
+          // Back to normal clears selected and visited as well.
+          setMarks(rt, object, []);
+          explicit('normal');
+        } else {
+          explicit(stateId);
+          if (stateId === 'disabled' || stateId === 'hidden') {
+            rt.hover.delete(objectId);
+            rt.down.delete(objectId);
+          }
+        }
+      });
+      flush();
+      return changed;
     },
 
     getVariable: (name) => {

@@ -1,3 +1,4 @@
+import { createButtonObject, createEmptyProject } from '@eloquent/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ function makePage(): string {
   return pathToFileURL(join(dir, 'index.html')).href;
 }
 
-async function mount(page: Page, autoStart: boolean): Promise<string[]> {
+async function mount(page: Page, autoStart: boolean, data: unknown = project): Promise<string[]> {
   const failed: string[] = [];
   page.on('requestfailed', (request) => failed.push(request.url()));
   page.on('pageerror', (error) => failed.push(error.message));
@@ -48,7 +49,7 @@ async function mount(page: Page, autoStart: boolean): Promise<string[]> {
         onInput: (input: unknown) => (w['inputs'] as unknown[]).push(input),
       });
     },
-    { data: project, auto: autoStart },
+    { data, auto: autoStart },
   );
   return failed;
 }
@@ -142,5 +143,49 @@ test('runs on its own clock with the frame loop', async ({ page }) => {
   await expect
     .poll(async () => (await visibleTypes(page)).includes('shape'), { timeout: 5000 })
     .toBe(true);
+  expect(failed).toEqual([]);
+});
+
+test('built-in states respond to the pointer: hover, down, selected in a button set', async ({
+  page,
+}) => {
+  const course = createEmptyProject('States');
+  const make = (name: string, x: number) => {
+    const button = createButtonObject(name, { x, y: 100, width: 200, height: 80 });
+    button.timing = { start: 0, duration: 'untilEnd' };
+    button.buttonSet = 'choices';
+    button.states.push(
+      { id: 'hover', name: 'Hover', overrides: { appearance: { opacity: 0.5 } } },
+      { id: 'down', name: 'Down', overrides: { appearance: { opacity: 0.25 } } },
+      { id: 'selected', name: 'Selected', overrides: { frame: { y: 300 } } },
+    );
+    return button;
+  };
+  const [one, two] = [make('One', 100), make('Two', 500)];
+  course.scenes[0]!.slides[0]!.baseLayer.objects.push(one, two);
+
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  const el = (id: string) => page.locator(`[data-object-id="${id}"]`);
+  const look = (id: string) =>
+    el(id).evaluate((e: HTMLElement) => ({ opacity: e.style.opacity || '1', top: e.style.top }));
+
+  expect(await look(one.id)).toEqual({ opacity: '1', top: '100px' });
+  await el(one.id).hover();
+  expect(await look(one.id)).toEqual({ opacity: '0.5', top: '100px' });
+  await page.mouse.down();
+  expect((await look(one.id)).opacity).toBe('0.25');
+  await page.mouse.up();
+  // The press and release made a click, but the pointer is still over it: hover wins.
+  expect(await look(one.id)).toEqual({ opacity: '0.5', top: '100px' });
+  await page.mouse.move(5, 5);
+  // Pointer gone: it shows selected, which moves it down.
+  expect(await look(one.id)).toEqual({ opacity: '1', top: '300px' });
+
+  await el(two.id).click();
+  await page.mouse.move(5, 5);
+  // One of a set: selecting the second put the first back.
+  expect(await look(one.id)).toEqual({ opacity: '1', top: '100px' });
+  expect(await look(two.id)).toEqual({ opacity: '1', top: '300px' });
   expect(failed).toEqual([]);
 });
