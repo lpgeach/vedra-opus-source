@@ -28,6 +28,7 @@ import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
 import { StatesPanel } from './StatesPanel';
 import { NumericInput } from './NumericInput';
+import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
@@ -726,14 +727,7 @@ export function RightPanel({ open, current, size }: WithProject) {
           <TriggersPanel open={open} current={current} />
         </section>
         <section data-testid="slide-layers" hidden={tab !== 'layers'}>
-          <ul className="layer-list">
-            {current &&
-              [...current.slide.layers]
-                .reverse()
-                .map((layer) => <li key={layer.id}>{layer.name}</li>)}
-            {current && <li className="layer-base">{current.slide.baseLayer.name}</li>}
-          </ul>
-          <Placeholder>Adding and editing layers will happen here.</Placeholder>
+          <LayersPanel open={open} current={current} />
         </section>
       </div>
     </Panel>

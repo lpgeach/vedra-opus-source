@@ -5,6 +5,7 @@ import type {
   CuePoint,
   Frame,
   GroupObject,
+  Layer,
   ObjectState,
   Project,
   Scene,
@@ -119,6 +120,15 @@ export interface CommandMap {
   };
   /** Also removes triggers that read or set it. `%Name%` left in text then shows as written. */
   'variable.remove': { variableId: string };
+
+  /** Adds an overlay layer; `triggers` (for a duplicate) are added to the slide with it. */
+  'layer.add': { slideId: string; layer: Layer; index?: number; triggers?: Trigger[] };
+  /** Overlay layers only. Also removes the triggers that belong to it or refer to it or its objects. */
+  'layer.remove': { layerId: string };
+  'layer.rename': { layerId: string; name: string };
+  /** Overlay layers only: position among the slide's overlays, bottom to top. */
+  'layer.move': { layerId: string; index: number };
+  'layer.setProperties': { layerId: string; properties: Partial<Layer['properties']> };
 
   /** Seconds. Cue points beyond the new end move back to it. */
   'layer.setDuration': { layerId: string; duration: number };

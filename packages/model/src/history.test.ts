@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   allLayers,
   CommandError,
+  cloneLayer,
   createButtonObject,
   createEmptyProject,
   createHistory,
   createId,
+  createLayer,
   createScene,
   createSlide,
   createShapeObject,
@@ -19,6 +21,7 @@ import {
   resolveObjectState,
   variableUsage,
   findObject,
+  findReferenceIssues,
   findSlide,
   normalState,
   parseProject,
@@ -769,6 +772,101 @@ describe('trigger commands', () => {
         changes: { event: { type: 'nope' } as never },
       }),
     ).toThrow(CommandError);
+  });
+});
+
+describe('overlay layer commands', () => {
+  function withLayer() {
+    const { history } = setup();
+    const slide = history.project.scenes[0]!.slides[0]!;
+    const layer = createLayer('Popup');
+    const close = createButtonObject('Close');
+    layer.objects.push(close);
+    history.execute('layer.add', { slideId: slide.id, layer });
+    const opener = createButtonObject('Open');
+    history.execute('object.add', { layerId: slide.baseLayer.id, object: opener });
+    const base = { conditions: null, otherwise: null, enabled: true };
+    const show = {
+      ...base,
+      id: createId('trigger'),
+      owner: { kind: 'object' as const, id: opener.id },
+      event: { type: 'click' as const, object: opener.id },
+      action: { type: 'showLayer' as const, layer: layer.id },
+    };
+    const hide = {
+      ...base,
+      id: createId('trigger'),
+      owner: { kind: 'object' as const, id: close.id },
+      event: { type: 'click' as const, object: close.id },
+      action: { type: 'hideLayer' as const, layer: layer.id },
+    };
+    history.execute('trigger.add', { slideId: slide.id, trigger: show });
+    history.execute('trigger.add', { slideId: slide.id, trigger: hide });
+    const current = () => history.project.scenes[0]!.slides[0]!;
+    return { history, layer, close, current };
+  }
+
+  it('adds, renames, reorders and sets properties of layers, each undoable', () => {
+    const { history, layer, current } = withLayer();
+    const second = createLayer('Second');
+    history.execute('layer.add', { slideId: current().id, layer: second, index: 0 });
+    expect(current().layers.map((l) => l.name)).toEqual(['Second', 'Popup']);
+    history.execute('layer.move', { layerId: second.id, index: 1 });
+    expect(current().layers.map((l) => l.name)).toEqual(['Popup', 'Second']);
+    history.execute('layer.rename', { layerId: layer.id, name: 'Feedback' });
+    history.execute('layer.setProperties', {
+      layerId: layer.id,
+      properties: { hideBaseObjects: true, onRevisit: 'resume' },
+    });
+    expect(current().layers[0]).toMatchObject({
+      name: 'Feedback',
+      properties: { hideBaseObjects: true, onRevisit: 'resume', hideOtherLayers: true },
+    });
+    history.undo();
+    expect(current().layers[0]!.properties.hideBaseObjects).toBe(false);
+    expect(() => history.execute('layer.rename', { layerId: layer.id, name: ' ' })).toThrow(
+      CommandError,
+    );
+    expect(() =>
+      history.execute('layer.move', { layerId: current().baseLayer.id, index: 0 }),
+    ).toThrow(/overlay/);
+    expect(() =>
+      history.execute('layer.setProperties', {
+        layerId: layer.id,
+        properties: { onRevisit: 'sometimes' as never },
+      }),
+    ).toThrow(CommandError);
+  });
+
+  it('removing a layer removes its triggers and the triggers that showed it; undo restores them', () => {
+    const { history, layer, current } = withLayer();
+    expect(current().triggers).toHaveLength(2);
+    history.execute('layer.remove', { layerId: layer.id });
+    expect(current().layers).toEqual([]);
+    expect(current().triggers).toEqual([]);
+    history.undo();
+    expect(current().triggers).toHaveLength(2);
+    expect(() => history.execute('layer.remove', { layerId: current().baseLayer.id })).toThrow(
+      /overlay/,
+    );
+  });
+
+  it('duplicates a layer with fresh ids and its own triggers', () => {
+    const { history, layer, close, current } = withLayer();
+    const copy = cloneLayer(current(), layer.id);
+    history.execute('layer.add', {
+      slideId: current().id,
+      layer: copy.layer,
+      triggers: copy.triggers,
+    });
+    const [, duplicate] = current().layers;
+    expect(duplicate!.name).toBe('Popup copy');
+    expect(duplicate!.objects[0]!.id).not.toBe(close.id);
+    // The close button's trigger came along, about the copied button and the copied layer.
+    expect(copy.triggers).toHaveLength(1);
+    expect(copy.triggers[0]!.event).toEqual({ type: 'click', object: duplicate!.objects[0]!.id });
+    expect(copy.triggers[0]!.action).toEqual({ type: 'hideLayer', layer: duplicate!.id });
+    expect(findReferenceIssues(history.project)).toEqual([]);
   });
 });
 

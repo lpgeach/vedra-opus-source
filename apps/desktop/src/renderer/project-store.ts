@@ -61,6 +61,10 @@ export interface EditorState {
    * Read it through `activeStateEdit`, which also checks the object is still selected.
    */
   stateEdit: { objectId: string; stateId: string } | null;
+  /** The overlay layer being edited on the current slide, or null for the base layer. */
+  editingLayerId: string | null;
+  /** Layers not drawn beneath the one being edited (the eye in the Layers panel). Not saved. */
+  layersHiddenInEditor: readonly string[];
   ribbonTab: RibbonTab;
   /** The tab to go back to when the contextual Text Format tab goes away. */
   ribbonReturnTab: Exclude<RibbonTab, 'text'>;
@@ -96,6 +100,8 @@ let state: EditorState = {
   selectedSlideId: null,
   masterTargetId: null,
   stateEdit: null,
+  editingLayerId: null,
+  layersHiddenInEditor: [],
   ribbonTab: 'home',
   ribbonReturnTab: 'home',
   playhead: 0,
@@ -285,6 +291,7 @@ export const editor = {
       setState({
         selectedSlideId: slideId,
         stateEdit: null,
+        editingLayerId: null,
         selection: [],
         editingTextId: null,
         playhead: 0,
@@ -314,6 +321,22 @@ export const editor = {
           : null;
       setState({ selection: [...objectIds], editingTextId, stateEdit });
     }
+  },
+
+  /** Edit one of the current slide's layers on the stage (null for the base layer). */
+  editLayer(layerId: string | null): void {
+    if (layerId === state.editingLayerId) return;
+    setState({ editingLayerId: layerId, selection: [], stateEdit: null, editingTextId: null });
+  },
+
+  /** Show or hide a layer beneath the one being edited. */
+  toggleLayerInEditor(layerId: string): void {
+    const hidden = state.layersHiddenInEditor;
+    setState({
+      layersHiddenInEditor: hidden.includes(layerId)
+        ? hidden.filter((id) => id !== layerId)
+        : [...hidden, layerId],
+    });
   },
 
   /** Show and edit one state of an object on the stage; `normal` (or null) leaves the mode. */
@@ -410,6 +433,13 @@ export interface CurrentSlide {
   underlay?: Layer[];
   /** True when `slide` stands in for a master or layout being edited. */
   isMaster?: boolean;
+  /**
+   * When an overlay layer is being edited: `slide.baseLayer` is that layer, and
+   * these are drawn beneath it (after what the slide inherits), dimmed and not
+   * selectable. `layerId` is the layer being edited.
+   */
+  alsoBeneath?: Layer[];
+  layerId?: string;
   scene: Scene;
   /** Position within its scene. */
   index: number;
@@ -482,13 +512,46 @@ export function editedSlide(
   return { ...current, slide: inEditedState(current.slide, editing.objectId, editing.stateId) };
 }
 
+const layerViews = new WeakMap<Slide, { key: string; view: CurrentSlide }>();
+
+/**
+ * The current slide as the stage edits it when an overlay layer is chosen: a
+ * stand-in whose `baseLayer` is that layer, with the base layer and the
+ * overlays below it (those not hidden in the editor) drawn beneath. Commands
+ * find objects and layers by id, so editing the stand-in edits the real layer.
+ */
+function onLayer(current: CurrentSlide): CurrentSlide {
+  const { editingLayerId, layersHiddenInEditor } = state;
+  const index = current.slide.layers.findIndex((layer) => layer.id === editingLayerId);
+  const layer = current.slide.layers[index];
+  if (!layer) return current;
+  const key = `${layer.id}/${layersHiddenInEditor.join(',')}`;
+  const known = layerViews.get(current.slide);
+  if (known?.key === key)
+    return { ...current, ...known.view, number: current.number, total: current.total };
+  const beneath = [current.slide.baseLayer, ...current.slide.layers.slice(0, index)].filter(
+    (each) => !layersHiddenInEditor.includes(each.id),
+  );
+  const view: CurrentSlide = {
+    ...current,
+    slide: { ...current.slide, baseLayer: layer },
+    alsoBeneath: beneath,
+    layerId: layer.id,
+  };
+  layerViews.set(current.slide, { key, view });
+  return view;
+}
+
 function editedSlideAsStored(
   project: Project,
   view: EditorView,
   selectedSlideId: string | null,
   masterTargetId: string | null,
 ): CurrentSlide | undefined {
-  if (view !== 'master') return currentSlide(project, selectedSlideId);
+  if (view !== 'master') {
+    const current = currentSlide(project, selectedSlideId);
+    return current && state.editingLayerId ? onLayer(current) : current;
+  }
   const target = masterTargetId ? findMasterTarget(project, masterTargetId) : undefined;
   if (!target) return undefined;
   const stand = { ...createSlide(target.name), id: masterTargetId!, baseLayer: target.layer };
