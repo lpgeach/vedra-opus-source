@@ -52,7 +52,7 @@ export interface MediaOptions {
   tools: MediaTools;
   /** How far a conversion is, from 0 to 1, by the name of the file being converted. */
   onProgress?: (fileName: string, fraction: number) => void;
-  /** Refuse H.264 and AAC (on Linux: docs/licences.md). */
+  /** Read only royalty-free formats (on Linux: docs/licences.md). */
   refusePatented?: boolean;
 }
 
@@ -111,7 +111,7 @@ async function importMedia(
         throw new MediaConversionError(
           fileName,
           error.message,
-          `"${fileName}" ${error.message}, which Eloquent cannot import on Linux. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV or Opus, first.`,
+          `"${fileName}" ${error.message}, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
         );
       }
       throw new MediaConversionError(

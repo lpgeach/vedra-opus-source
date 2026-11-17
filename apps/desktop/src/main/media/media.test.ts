@@ -102,29 +102,34 @@ describe('what the pipeline does with each kind of file', () => {
     expect(planFor(file('matroska,webm', 'h264', 'opus'))).toMatchObject({ action: 'convert' });
   });
 
-  it('on Linux, refuses H.264 video and AAC sound, and nothing else', () => {
+  it('on Linux, reads only royalty-free formats and names whatever it refuses', () => {
     const refuse = { refusePatented: true };
-    expect(() => planFor(file('mov,mp4,m4a,3gp,3g2,mj2', 'h264', 'opus'), refuse)).toThrow(
-      'uses H.264',
-    );
-    expect(() => planFor(file('mov,mp4,m4a,3gp,3g2,mj2', null, 'aac'), refuse)).toThrow('uses AAC');
-    expect(() => planFor(file('mov,mp4,m4a,3gp,3g2,mj2', 'h264', 'aac'), refuse)).toThrow(
-      'uses H.264 and AAC',
-    );
-    expect(() => planFor(file('mov,mp4,m4a,3gp,3g2,mj2', 'h264', 'aac'), refuse)).toThrow(
-      PatentedFormatError,
-    );
-    // Other formats still come in, converted where they need to be.
-    expect(planFor(file('mov,mp4,m4a,3gp,3g2,mj2', 'vp9', 'opus'), refuse)).toMatchObject({
-      action: 'convert',
-      ext: 'webm',
-    });
-    expect(planFor(file('wav', null, 'pcm_s16le'), refuse)).toMatchObject({ ext: 'mp3' });
+    const mp4 = 'mov,mp4,m4a,3gp,3g2,mj2';
+    // Anything that needs a patent licence, the well-known and the unknown.
+    for (const [video, audio, named] of [
+      ['h264', 'opus', 'uses H.264'],
+      ['hevc', null, 'uses H.265 (HEVC)'],
+      ['mpeg4', null, 'uses MPEG-4 Part 2'],
+      ['prores', null, 'uses ProRes'],
+      [null, 'aac', 'uses AAC'],
+      [null, 'ac3', 'uses Dolby Digital (AC-3)'],
+      [null, 'alac', 'uses Apple Lossless'],
+      ['h264', 'aac', 'uses H.264 and AAC'],
+      ['somenewcodec', null, 'uses SOMENEWCODEC'],
+    ] as const) {
+      expect(() => planFor(file(mp4, video, audio), refuse)).toThrow(named);
+      expect(() => planFor(file(mp4, video, audio), refuse)).toThrow(PatentedFormatError);
+    }
+    // The royalty-free ones come in, converted where they need to be.
+    for (const video of ['vp8', 'vp9', 'av1', 'theora']) {
+      expect(planFor(file(mp4, video, 'opus'), refuse)).toMatchObject({ ext: 'webm' });
+    }
+    for (const audio of ['opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_f32le']) {
+      expect(planFor(file('wav', null, audio), refuse)).toMatchObject({ ext: 'mp3' });
+    }
     expect(planFor(file('mp3', null, 'mp3'), refuse)).toEqual({ action: 'keep' });
-    // Elsewhere (Windows and macOS for now) H.264 and AAC are converted.
-    expect(planFor(file('mov,mp4,m4a,3gp,3g2,mj2', 'h264', 'aac'))).toMatchObject({
-      action: 'convert',
-    });
+    // Elsewhere (Windows and macOS for now) the others are converted.
+    expect(planFor(file(mp4, 'h264', 'aac'))).toMatchObject({ action: 'convert' });
   });
 
   it('takes the poster a second in, or a tenth of the way through a short video', () => {
@@ -258,12 +263,12 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.meta.duration).toBeCloseTo(2, 0);
   });
 
-  it('on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in other formats', async () => {
+  it('on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats', async () => {
     const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
     const workspace = join(temp, 'ws-linux');
     const linux = { tools: tools!, refusePatented: true };
     await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
-      '"camera.mp4" uses H.264 and AAC, which Eloquent cannot import on Linux. Convert it to WebM',
+      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM',
     );
     const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
     const imported = await importAsset(workspace, vp9, linux);

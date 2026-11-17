@@ -18,12 +18,43 @@ export type MediaPlan =
     };
 
 /**
- * Formats whose decoding is under patent licence. On Linux, where the system
- * has no licensed decoder of its own, Eloquent does not read them at all
- * (Luke, 2026-11-17; docs/licences.md). On Windows and macOS the operating
- * system's decoders are to read them (with our own ffmpeg build, December).
+ * Formats Eloquent reads on Linux: only those known to be royalty-free. Linux
+ * has no licensed decoder of its own, so anything that needs a patent licence
+ * to decode is refused there (Luke, 2026-11-17; docs/licences.md). An allow-list,
+ * so a format nobody thought of is refused rather than let through. On Windows
+ * and macOS the operating system's decoders are to read the rest (with our own
+ * ffmpeg build, December).
  */
-export const PATENTED = { video: { h264: 'H.264' }, audio: { aac: 'AAC' } } as const;
+export const ROYALTY_FREE = {
+  video: new Set(['vp8', 'vp9', 'av1', 'theora']),
+  audio: new Set(['opus', 'vorbis', 'flac', 'mp3']),
+} as const;
+/** PCM in all its sample formats (WAV and the like) is free too. */
+const isPcm = (codec: string) => codec.startsWith('pcm_');
+
+/** The names authors know formats by; anything else is shown as ffmpeg names it. */
+const FORMAT_NAMES: Record<string, string> = {
+  h264: 'H.264',
+  hevc: 'H.265 (HEVC)',
+  vvc: 'H.266 (VVC)',
+  mpeg2video: 'MPEG-2 video',
+  mpeg4: 'MPEG-4 Part 2',
+  mpeg1video: 'MPEG-1 video',
+  prores: 'ProRes',
+  wmv1: 'Windows Media Video',
+  wmv2: 'Windows Media Video',
+  wmv3: 'Windows Media Video',
+  vc1: 'VC-1',
+  aac: 'AAC',
+  ac3: 'Dolby Digital (AC-3)',
+  eac3: 'Dolby Digital Plus (E-AC-3)',
+  dts: 'DTS',
+  alac: 'Apple Lossless',
+  amr_nb: 'AMR',
+  amr_wb: 'AMR-WB',
+  wmav2: 'Windows Media Audio',
+};
+const formatName = (codec: string) => FORMAT_NAMES[codec] ?? codec.toUpperCase();
 
 /** A file in a format Eloquent will not read here. `message` is safe to show the author. */
 export class PatentedFormatError extends Error {
@@ -34,7 +65,7 @@ export class PatentedFormatError extends Error {
 }
 
 export interface PlanOptions {
-  /** Refuse H.264 video and AAC sound (Linux). */
+  /** Read only royalty-free formats (Linux). */
   refusePatented?: boolean;
 }
 
@@ -44,9 +75,13 @@ const WEBM_AUDIO = new Set(['opus', 'vorbis']);
 /** What to do with a file ffprobe described. Throws for a file with neither sound nor picture. */
 export function planFor(info: Probe, options: PlanOptions = {}): MediaPlan {
   if (options.refusePatented) {
-    const video = info.video && PATENTED.video[info.video.codec as keyof typeof PATENTED.video];
-    const audio = info.audio && PATENTED.audio[info.audio.codec as keyof typeof PATENTED.audio];
-    if (video || audio) throw new PatentedFormatError([video, audio].filter(Boolean).join(' and '));
+    const refused = [
+      info.video && !ROYALTY_FREE.video.has(info.video.codec) ? formatName(info.video.codec) : null,
+      info.audio && !ROYALTY_FREE.audio.has(info.audio.codec) && !isPcm(info.audio.codec)
+        ? formatName(info.audio.codec)
+        : null,
+    ].filter((name): name is string => name !== null);
+    if (refused.length > 0) throw new PatentedFormatError(refused.join(' and '));
   }
   if (info.video) {
     const webm = info.container.split(',').includes('webm');
