@@ -230,9 +230,9 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
         {fields.reporting && (
           <>
             <label className="field">
-              <span>Reporting</span>
+              <span>Tell the LMS the course is</span>
               <select
-                aria-label="Reporting"
+                aria-label="Tell the LMS the course is"
                 value={reporting}
                 disabled={working}
                 onChange={(event) => setReporting(event.target.value as Tracking['reporting'])}

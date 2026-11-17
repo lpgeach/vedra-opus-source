@@ -26,6 +26,8 @@ npm run dev
 | `npm test`            | Unit tests (Vitest)                                                |
 | `npm run e2e`         | Build, then run end-to-end tests against the real app (Playwright) |
 | `npm run test:visual` | Compare how objects are drawn in Chromium, Firefox and WebKit      |
+| `npm run test:player` | The course player in Chromium, Firefox and WebKit                  |
+| `npm run test:lms`    | Published SCORM, xAPI and cmi5 packages against in-repo mock LMSs  |
 | `npm run package`     | Build installers for the current OS into `apps/desktop/release`    |
 | `npm run format`      | Format with Prettier                                               |
 
@@ -41,8 +43,8 @@ packages/
   model/             Project schema, validation, migrations, commands
   engine/            Headless course runtime (timelines, states, triggers, variables)
   render/            Object renderers shared by the editor and the player
-  player/            The player that ships inside published courses
-  publish/           Packaging and LMS drivers (SCORM, xAPI, cmi5)
+  player/            The player that ships inside published courses, and its LMS drivers
+  publish/           Packaging: web, SCORM, xAPI and cmi5 packages, manifests
 e2e/                 End-to-end tests
 fixtures/            Sample projects used by tests
 docs/                Build plan, development guide, decision records

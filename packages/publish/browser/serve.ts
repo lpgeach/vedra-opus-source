@@ -2,6 +2,7 @@ import { parseProject } from '@eloquent/model';
 import type { Project } from '@eloquent/model';
 import type { Page } from '@playwright/test';
 import {
+  cpSync,
   createReadStream,
   existsSync,
   mkdirSync,
@@ -46,6 +47,46 @@ export const mockLmsPage = (api: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>Mock LMS</title></head>
 <body style="margin:0"><script>${MOCK_LMS_COMMON}${api}</script></body></html>`;
 
+/**
+ * A stand-in SCORM 2004 LMS's API for `mockLmsPage`: `API_1484_11` behaving
+ * as 2004's does. Calls before `Initialize` or after `Terminate` fail with
+ * 122/132/142, and `cmi.location` over 1,000 characters is refused.
+ */
+export const SCORM2004_API = `
+window.lms.state = 'not initialized';
+var lastError = '0';
+function ok(name, args) { lastError = '0'; return record(name, args, 'true'); }
+function fail(name, args, code) { lastError = code; return record(name, args, 'false'); }
+window.API_1484_11 = {
+  Initialize: function (a) {
+    if (window.lms.state !== 'not initialized') return fail('Initialize', [a], '103');
+    window.lms.state = 'running'; return ok('Initialize', [a]);
+  },
+  Terminate: function (a) {
+    if (window.lms.state !== 'running') return fail('Terminate', [a], '112');
+    window.lms.state = 'terminated'; window.lms.finished = true; return ok('Terminate', [a]);
+  },
+  GetValue: function (e) {
+    if (window.lms.state !== 'running') { lastError = '122'; return record('GetValue', [e], ''); }
+    lastError = '0'; var v = window.lms.store[e]; return record('GetValue', [e], v === undefined ? '' : v);
+  },
+  SetValue: function (e, v) {
+    if (window.lms.state !== 'running') return fail('SetValue', [e, v], '132');
+    if (e === 'cmi.location' && String(v).length > 1000) return fail('SetValue', [e, v], '405');
+    window.lms.store[e] = String(v); return ok('SetValue', [e, v]);
+  },
+  Commit: function (a) {
+    if (window.lms.state !== 'running') return fail('Commit', [a], '142');
+    return ok('Commit', [a]);
+  },
+  GetLastError: function () { return lastError; },
+  GetErrorString: function (c) { return 'error ' + c; },
+  GetDiagnostic: function () { return ''; }
+};
+var reopen = window.openCourse;
+window.openCourse = function (store) { reopen(store); window.lms.state = 'not initialized'; };
+`;
+
 type Publisher = (
   project: Project,
   options: Pick<WebPublishOptions, 'player' | 'readAsset' | 'write'>,
@@ -72,6 +113,18 @@ export async function servePackage(publisher: Publisher, lmsPage: string) {
       writeFileSync(file, data);
     },
   });
+  return serveWork(work, lmsPage);
+}
+
+/** Serve an already-published course at `course/`, beside the mock LMS page at `lms.html`. */
+export async function serveFolder(courseFolder: string, lmsPage: string) {
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-lms-'));
+  cpSync(courseFolder, join(work, 'course'), { recursive: true });
+  return serveWork(work, lmsPage);
+}
+
+async function serveWork(work: string, lmsPage: string) {
+  const course = join(work, 'course');
   writeFileSync(join(work, 'lms.html'), lmsPage);
   const server = createServer((request, response) => {
     const path = decodeURIComponent((request.url ?? '/').split('?')[0]!);

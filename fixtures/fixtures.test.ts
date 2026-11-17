@@ -1,4 +1,9 @@
-import { FORMAT_VERSION, parseProject, serializeProject } from '@eloquent/model';
+import {
+  defaultPublishSettings,
+  FORMAT_VERSION,
+  parseProject,
+  serializeProject,
+} from '@eloquent/model';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,6 +47,13 @@ describe.each(dirsIn('legacy'))('fixtures/legacy/$name', ({ dir }) => {
     expect(raw.formatVersion).toBeLessThan(FORMAT_VERSION);
     expect(parseProject(raw).formatVersion).toBe(FORMAT_VERSION);
   });
+});
+
+it('gives a v4 project the default publish settings, and keeps its tracking', () => {
+  const raw = readJson(join(root, 'legacy/v4-two-slides')) as { tracking: unknown };
+  const project = parseProject(raw);
+  expect(project.publish).toEqual(defaultPublishSettings());
+  expect(project.tracking).toEqual(raw.tracking);
 });
 
 it('migrates the v0 stage size fields into `stage`', () => {

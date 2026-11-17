@@ -44,7 +44,7 @@ jobs:
             test-results
 
   visual:
-    name: Visual (Chromium, Firefox, WebKit)
+    name: Browsers (Chromium, Firefox, WebKit)
     # One system is enough: the point is that three browser engines agree with
     # one set of reference images, and those were made on Linux.
     runs-on: ubuntu-latest
@@ -57,6 +57,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:visual
+      # The player and published LMS packages in each engine (P3.2, Phase 5).
+      - run: npm run test:player
+      - run: npm run test:lms
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
