@@ -8,4 +8,10 @@
  * `window.EloquentPlayer`.
  */
 export { mountPlayer } from './player';
+export { startCourse } from './lms/start';
+export type { StartOptions } from './lms/start';
+export type { LmsDriver, LmsInteraction } from './lms/driver';
+export { findScorm12Api, scorm12Driver, scorm12Time } from './lms/scorm12';
+export type { Scorm12Api } from './lms/scorm12';
+export { decodeSession, encodeSession } from './lms/suspend';
 export type { Player, PlayerInput, PlayerOptions } from './player';
