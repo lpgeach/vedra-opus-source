@@ -14,6 +14,7 @@ import type {
   Shadow,
   ShapeObject,
   Stroke,
+  VideoObject,
 } from '@eloquent/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import type { PanelName } from '../../shared/settings';
@@ -360,17 +361,21 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
                 Insert
               </button>
             )}
-            {meta.kind === 'audio' && (
+            {(meta.kind === 'audio' || meta.kind === 'video') && (
               <button
                 className="media-insert"
                 aria-label={`Insert ${meta.fileName}`}
-                title="Put this sound on the slide"
+                title={
+                  meta.kind === 'audio'
+                    ? 'Put this sound on the slide'
+                    : 'Put this video on the slide'
+                }
                 onClick={() =>
-                  void stage
-                    .insertAudio(hash)
-                    .catch((error: unknown) =>
-                      editor.showError(error instanceof Error ? error.message : String(error)),
-                    )
+                  void (
+                    meta.kind === 'audio' ? stage.insertAudio(hash) : stage.insertVideo(hash)
+                  ).catch((error: unknown) =>
+                    editor.showError(error instanceof Error ? error.message : String(error)),
+                  )
                 }
               >
                 Insert
@@ -811,7 +816,110 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           <p className="muted">Length {first.props.length.toFixed(2)} s</p>
         </section>
       )}
+      {sameType && first.type === 'video' && selected.length === 1 && (
+        <VideoProperties open={open} video={first} update={updateSelected} />
+      )}
     </div>
+  );
+}
+
+/** A video's playing options: volume, how it starts, controls, trim and poster. */
+function VideoProperties({
+  open,
+  video,
+  update,
+}: {
+  open: OpenProject;
+  video: VideoObject;
+  update: (changes: (object: SceneObject) => Record<string, unknown>) => void;
+}) {
+  const { props } = video;
+  const pictures = Object.entries(open.project.assets).filter(([, meta]) => meta.kind === 'image');
+  const setProps = (patch: Partial<VideoObject['props']>) => update(() => ({ props: patch }));
+  /** Trim, and the time on the timeline follows the length played. */
+  const setTrim = (trimStart: number, trimEnd: number) => {
+    const start = Math.max(0, Math.min(trimStart, props.length - 0.1));
+    const end = Math.min(props.length, Math.max(trimEnd, start + 0.1));
+    const played = Math.round((end - start) * 100) / 100;
+    update(() => ({
+      props: { trimStart: start, trimEnd: end },
+      timing: { start: video.timing.start, duration: played },
+    }));
+  };
+  return (
+    <section>
+      <h3 className="panel-subtitle">Video</h3>
+      <label className="field">
+        <span>Volume {Math.round(props.volume * 100)}%</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={props.volume}
+          onChange={(e) => setProps({ volume: Number(e.target.value) })}
+          aria-label="Volume"
+        />
+      </label>
+      <label className="field">
+        <span>Starts</span>
+        <select
+          aria-label="Video starts"
+          value={props.startOn}
+          onChange={(e) => setProps({ startOn: e.target.value as VideoObject['props']['startOn'] })}
+        >
+          <option value="timeline">With the timeline</option>
+          <option value="click">When clicked</option>
+          <option value="trigger">When a trigger plays it</option>
+        </select>
+      </label>
+      <label className="field-check">
+        <input
+          type="checkbox"
+          checked={props.controls}
+          onChange={(e) => setProps({ controls: e.target.checked })}
+        />
+        Show controls
+      </label>
+      <label className="field-check">
+        <input
+          type="checkbox"
+          checked={props.pictureInPicture}
+          onChange={(e) => setProps({ pictureInPicture: e.target.checked })}
+        />
+        Allow picture-in-picture
+      </label>
+      <div className="field-grid">
+        <NumberField
+          label="Trim start (s)"
+          value={props.trimStart}
+          onChange={(value) => setTrim(value, props.trimEnd)}
+        />
+        <NumberField
+          label="Trim end (s)"
+          value={props.trimEnd}
+          onChange={(value) => setTrim(props.trimStart, value)}
+        />
+      </div>
+      <label className="field">
+        <span>Poster</span>
+        <select
+          aria-label="Poster"
+          value={props.poster ?? ''}
+          onChange={(e) => setProps({ poster: e.target.value || null })}
+        >
+          <option value="">First frame</option>
+          {pictures.map(([hash, meta]) => (
+            <option key={hash} value={hash}>
+              {meta.fileName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">
+        Length {props.length.toFixed(2)} s · plays {(props.trimEnd - props.trimStart).toFixed(2)} s
+      </p>
+    </section>
   );
 }
 

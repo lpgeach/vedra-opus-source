@@ -68,15 +68,15 @@ export interface LayerView {
   /** Overlay property: clicks on the base layer must be ignored while this layer is shown. */
   blocksBase: boolean;
   objects: ObjectView[];
-  /** The layer's audio objects, inside groups too: what a player should be playing. */
+  /** The layer's audio and video objects, inside groups too: what a player should be playing. */
   media: MediaView[];
 }
 
-/** What one audio object should be doing now (docs/briefs/P6.1-audio.md). */
+/** What one audio or video object should be doing now (docs/briefs/P6.1-audio.md). */
 export interface MediaView {
   id: string;
   playing: boolean;
-  /** Seconds into the sound. */
+  /** Seconds into what it plays (for a video, from its trim start). */
   time: number;
   /** 0–1. */
   volume: number;
@@ -147,6 +147,12 @@ export interface Engine {
    * playing on its own keeps its place. Anything else is ignored.
    */
   mediaTime(objectId: string, seconds: number): void;
+  /**
+   * The learner played or paused a video (or moved it) with the browser's own
+   * controls, to `seconds` into what it plays. It then plays on its own, or
+   * waits, from there.
+   */
+  mediaControl(objectId: string, playing: boolean, seconds: number): void;
   showLayer(layerId: string): void;
   hideLayer(layerId: string): void;
   /**

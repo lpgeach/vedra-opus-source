@@ -32,6 +32,12 @@ export interface RenderContext {
    * sound.
    */
   mediaMarkers: boolean;
+  /**
+   * Video plays here (a course): it gets the browser's controls when it asks
+   * for them and takes the pointer. Elsewhere (the editor, thumbnails) a video
+   * is a still picture of itself.
+   */
+  liveMedia: boolean;
 }
 
 export interface RenderContextOptions {
@@ -40,6 +46,8 @@ export interface RenderContextOptions {
   variables?: RenderContext['variables'];
   /** Default false. */
   mediaMarkers?: boolean;
+  /** Default false. */
+  liveMedia?: boolean;
 }
 
 export function createRenderContext(
@@ -55,6 +63,7 @@ export function createRenderContext(
     assetUrl: (hash) => (Object.hasOwn(project.assets, hash) ? options.assetUrl(hash) : undefined),
     idPrefix: (options.idPrefix ?? '').replace(/[^A-Za-z0-9_-]/g, '-'),
     mediaMarkers: options.mediaMarkers ?? false,
+    liveMedia: options.liveMedia ?? false,
     ...(options.variables ? { variables: options.variables } : {}),
   };
 }

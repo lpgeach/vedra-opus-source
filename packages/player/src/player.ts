@@ -172,6 +172,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
     idPrefix: 'play-',
+    // Video plays here: in its own element, with its controls if it has them.
+    liveMedia: true,
     // `%Name%` in text shows the variable's value as the engine has it now.
     variables: (name) => {
       const value = engine.getVariable(name);
@@ -216,7 +218,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   viewport.append(unblock);
   /** Layers the Play button paused, to set going again. */
   let heldLayers: string[] = [];
-  const sound = createSoundboard(project, root, assetUrl, {
+  const sound = createSoundboard(project, root, stage, assetUrl, {
+    // The next frame draws it; drawing here would run the board inside itself.
+    onControl: (id, playing, seconds) => engine.mediaControl(id, playing, seconds),
     onBlocked: () => {
       if (!unblock.hidden) return;
       const view = engine.getView();
@@ -316,6 +320,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     for (const name of fresh.getAttributeNames()) {
       element.setAttribute(name, fresh.getAttribute(name)!);
     }
+    // A playing video keeps its element: replacing it would start it again.
+    if (object.type === 'video' && element.querySelector('video')) return;
     element.replaceChildren(...fresh.childNodes);
     // Hidden parts of a group hide only themselves.
     for (const [id, part] of Object.entries(parts ?? {})) {

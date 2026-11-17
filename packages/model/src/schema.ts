@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 6;
+export const FORMAT_VERSION = 7;
 
 // ---------------------------------------------------------------- primitives
 
@@ -298,6 +298,41 @@ export const audioObjectSchema = z.strictObject({
 });
 export type AudioObject = z.infer<typeof audioObjectSchema>;
 
+/**
+ * A video on a slide, played from `trimStart` to `trimEnd` of its file
+ * (docs/briefs/P6.2-video.md).
+ */
+export const videoObjectSchema = z
+  .strictObject({
+    ...objectBase,
+    type: z.literal('video'),
+    props: z.strictObject({
+      /** An asset of kind `video`. */
+      asset: assetHashSchema,
+      /** Seconds of the whole file, measured when it was inserted. */
+      length: finite.positive(),
+      trimStart: nonNegative,
+      trimEnd: finite.positive(),
+      volume: unitInterval,
+      /** With the timeline, when the learner clicks it, or only when a trigger plays it. */
+      startOn: z.enum(['timeline', 'click', 'trigger']),
+      /** The browser's own controls, in a course. */
+      controls: z.boolean(),
+      pictureInPicture: z.boolean(),
+      /** An image asset shown before it plays; null shows the first frame. */
+      poster: assetHashSchema.nullable(),
+    }),
+  })
+  .refine(
+    (video) =>
+      video.props.trimStart < video.props.trimEnd && video.props.trimEnd <= video.props.length,
+    {
+      message: 'trim must be within the video, with the start before the end',
+      path: ['props', 'trimEnd'],
+    },
+  );
+export type VideoObject = z.infer<typeof videoObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -305,7 +340,7 @@ export interface GroupObject extends ObjectBase {
   children: SceneObject[];
 }
 export type SceneObject =
-  TextObject | ShapeObject | ImageObject | ButtonObject | AudioObject | GroupObject;
+  TextObject | ShapeObject | ImageObject | ButtonObject | AudioObject | VideoObject | GroupObject;
 export type SceneObjectType = SceneObject['type'];
 
 export const groupObjectSchema: z.ZodType<GroupObject> = z.lazy(() =>
@@ -323,6 +358,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     imageObjectSchema,
     buttonObjectSchema,
     audioObjectSchema,
+    videoObjectSchema,
     groupObjectSchema,
   ]),
 );
@@ -364,7 +400,7 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('cuePoint'), layer: idSchema, cuePoint: idSchema }),
   z.strictObject({ type: z.literal('stateChange'), object: idSchema, state: idSchema }),
   z.strictObject({ type: z.literal('variableChange'), variable: idSchema }),
-  /** An audio object played to its end. */
+  /** An audio or video object played to its end. */
   z.strictObject({ type: z.literal('mediaCompletes'), object: idSchema }),
 ]);
 export type TriggerEvent = z.infer<typeof triggerEventSchema>;
@@ -393,7 +429,7 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('executeJavaScript'), code: z.string() }),
   /** Mark the course complete, whatever the completion rule says. */
   z.strictObject({ type: z.literal('completeCourse') }),
-  /** Play, pause or stop an audio object (docs/briefs/P6.1-audio.md). */
+  /** Play, pause or stop an audio or video object (docs/briefs/P6.1-audio.md). */
   z.strictObject({ type: z.enum(['playMedia', 'pauseMedia', 'stopMedia']), object: idSchema }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;

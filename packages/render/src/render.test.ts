@@ -9,6 +9,7 @@ import {
   createSlide,
   createSlideMaster,
   createTextObject,
+  createVideoObject,
   shapePreset,
 } from '@eloquent/model';
 import type { Appearance, Project, SceneObject } from '@eloquent/model';
@@ -488,6 +489,58 @@ describe('audio', () => {
     expect(plain).toContain('data-object-type="audio"');
     expect(plain).not.toContain('<svg');
     expect(plain).toContain('pointer-events:none');
+  });
+});
+
+describe('video', () => {
+  const FILM = 'b'.repeat(64);
+  const PICTURE = 'c'.repeat(64);
+  const project = createEmptyProject();
+  project.assets[FILM] = {
+    kind: 'video',
+    fileName: 'f.webm',
+    ext: 'webm',
+    mimeType: 'video/webm',
+    byteLength: 1,
+  };
+  project.assets[PICTURE] = {
+    kind: 'image',
+    fileName: 'p.png',
+    ext: 'png',
+    mimeType: 'image/png',
+    byteLength: 1,
+  };
+  const url = (hash: string) => `media/${hash.slice(0, 4)}`;
+
+  it('is a still of itself in the editor: its poster or the frame at its trim start, no controls', () => {
+    const video = createVideoObject(FILM, 8);
+    video.props.trimStart = 1.5;
+    video.props.controls = true;
+    const still = toMarkup(renderObject(video, createRenderContext(project, { assetUrl: url })));
+    expect(still).toContain('src="media/bbbb#t=1.5"');
+    expect(still).toContain('preload="metadata"');
+    expect(still).toContain('disablepictureinpicture=""');
+    expect(still).toContain(`data-media-id="${video.id}"`);
+    expect(still).not.toContain('controls');
+    expect(still).not.toContain('poster=');
+    expect(still).toContain('pointer-events:none');
+    video.props.poster = PICTURE;
+    expect(
+      toMarkup(renderObject(video, createRenderContext(project, { assetUrl: url }))),
+    ).toContain('poster="media/cccc"');
+  });
+
+  it('in a course, gets its controls when it asks and may allow picture-in-picture', () => {
+    const video = createVideoObject(FILM, 8);
+    const live = createRenderContext(project, { assetUrl: url, liveMedia: true });
+    expect(toMarkup(renderObject(video, live))).not.toContain('controls');
+    video.props.controls = true;
+    video.props.pictureInPicture = true;
+    const markup = toMarkup(renderObject(video, live));
+    expect(markup).toContain('controls=""');
+    expect(markup).toContain('preload="auto"');
+    expect(markup).not.toContain('disablepictureinpicture');
+    expect(markup).not.toContain('pointer-events:none');
   });
 });
 

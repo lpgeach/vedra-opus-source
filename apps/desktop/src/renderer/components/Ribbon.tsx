@@ -901,6 +901,17 @@ function InsertTab() {
           }
         />
         <Command
+          icon="video"
+          label="Video…"
+          onClick={() =>
+            void stage
+              .insertVideoFromFile()
+              .catch((error: unknown) =>
+                editor.showError(error instanceof Error ? error.message : String(error)),
+              )
+          }
+        />
+        <Command
           icon="microphone"
           label="Record Audio…"
           onClick={() => editor.setRecordingOpen(true)}

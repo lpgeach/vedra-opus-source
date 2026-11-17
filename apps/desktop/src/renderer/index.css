@@ -1288,6 +1288,14 @@ button.link {
 .publish-output input {
   width: auto;
 }
+/* A checkbox with its label beside it. */
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 4px 0;
+}
 .field-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

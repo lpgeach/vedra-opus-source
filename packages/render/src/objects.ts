@@ -17,6 +17,7 @@ import type {
   Slide,
   Stroke,
   TextObject,
+  VideoObject,
 } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
@@ -335,6 +336,46 @@ function renderAudio(object: AudioObject, context: RenderContext): RenderNode {
   ]);
 }
 
+/**
+ * A video fills its frame, letterboxed on black. Before it plays it shows its
+ * poster, or (no poster) the frame at its trim start: the address ends in a
+ * media fragment and only the metadata is loaded. In a course it is the very
+ * element that plays.
+ */
+function renderVideo(object: VideoObject, context: RenderContext): RenderNode {
+  const { asset, trimStart, poster, controls, pictureInPicture } = object.props;
+  const url = context.assetUrl(asset);
+  const posterUrl = poster ? context.assetUrl(poster) : undefined;
+  const live = context.liveMedia;
+  if (!url) {
+    return wrapper(object, { background: MISSING.fill }, []);
+  }
+  return wrapper(object, { background: '#000', overflow: 'hidden' }, [
+    h('video', {
+      attrs: {
+        src: `${url}#t=${num(trimStart)}`,
+        poster: posterUrl,
+        preload: live ? 'auto' : 'metadata',
+        muted: '',
+        playsinline: '',
+        disablepictureinpicture: pictureInPicture ? undefined : '',
+        controls: live && controls ? '' : undefined,
+        'data-media-id': object.id,
+        'aria-label': object.a11y.altText || object.name,
+      },
+      style: {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        width: '100%',
+        height: '100%',
+        'object-fit': 'contain',
+        'pointer-events': live ? undefined : 'none',
+      },
+    }),
+  ]);
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
@@ -361,6 +402,8 @@ export function renderObject(object: SceneObject, context: RenderContext): Rende
       return renderText(object, context);
     case 'audio':
       return renderAudio(object, context);
+    case 'video':
+      return renderVideo(object, context);
     case 'group':
       return renderGroup(object, context);
   }

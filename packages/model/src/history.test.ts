@@ -7,6 +7,7 @@ import {
   createButtonObject,
   createAudioObject,
   createEmptyProject,
+  createVideoObject,
   defaultPublishSettings,
   createHistory,
   createId,
@@ -1512,6 +1513,7 @@ const stepArbitrary = fc.record({
     'publishSettings',
     'tracking',
     'audioAdd',
+    'videoAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1752,6 +1754,38 @@ function runStep(history: History, step: Step): void {
             owner: { kind: 'slide', id: slide.id },
             event: { type: 'mediaCompletes', object: audio.id },
             action: { type: 'playMedia', object: audio.id },
+            conditions: null,
+            otherwise: null,
+            enabled: true,
+          },
+        });
+      }
+      return;
+    case 'videoAdd':
+      if (slide) {
+        const hash = 'e'.repeat(64);
+        history.execute('asset.add', {
+          hash,
+          meta: {
+            kind: 'video',
+            fileName: 'v.mp4',
+            ext: 'mp4',
+            mimeType: 'video/mp4',
+            byteLength: 1,
+          },
+        });
+        const length = (step.number % 50) / 5 + 1;
+        const video = createVideoObject(hash, length);
+        video.props.startOn = (['timeline', 'click', 'trigger'] as const)[step.number % 3]!;
+        video.props.trimStart = length / 4;
+        history.execute('object.add', { layerId: slide.baseLayer.id, object: video });
+        history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'object', id: video.id },
+            event: { type: 'click', object: video.id },
+            action: { type: 'pauseMedia', object: video.id },
             conditions: null,
             otherwise: null,
             enabled: true,
