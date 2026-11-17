@@ -14,6 +14,7 @@ import type {
   SlideLayout,
   SlideMaster,
   Timing,
+  Tracking,
   Trigger,
   Variable,
 } from '../schema';
@@ -68,6 +69,8 @@ export interface CommandMap {
     height: number;
     mode?: 'keep' | 'scale';
   };
+  /** How the course reports to an LMS; parts left out stay as they are. */
+  'project.setTracking': { tracking: Partial<Tracking> };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;

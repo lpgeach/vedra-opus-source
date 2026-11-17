@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -1118,5 +1118,13 @@
       "default": false
     }
   ],
-  "assets": {}
+  "assets": {},
+  "tracking": {
+    "completion": {
+      "kind": "slidesViewed",
+      "count": null
+    },
+    "reporting": "completed-incomplete",
+    "resume": "prompt"
+  }
 }

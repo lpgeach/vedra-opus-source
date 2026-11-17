@@ -49,6 +49,15 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     }
     return copy;
   },
+  // v4 added how the course reports to an LMS, with the defaults a new project gets.
+  3: (doc) => ({
+    ...doc,
+    tracking: doc['tracking'] ?? {
+      completion: { kind: 'slidesViewed', count: null },
+      reporting: 'completed-incomplete',
+      resume: 'prompt',
+    },
+  }),
   // v3 added the player buttons each slide shows; every existing slide showed both.
   2: (doc) => {
     const copy = structuredCloneJson(doc);

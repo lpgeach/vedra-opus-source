@@ -927,6 +927,30 @@ describe('slide properties and links', () => {
   });
 });
 
+describe('tracking settings', () => {
+  it('sets completion, reporting and resume, undoably, and refuses nonsense', () => {
+    const { history } = setup();
+    history.execute('project.setTracking', {
+      tracking: { completion: { kind: 'slidesViewed', count: 4 }, reporting: 'passed-failed' },
+    });
+    expect(history.project.tracking).toEqual({
+      completion: { kind: 'slidesViewed', count: 4 },
+      reporting: 'passed-failed',
+      resume: 'prompt',
+    });
+    history.undo();
+    expect(history.project.tracking.reporting).toBe('completed-incomplete');
+    expect(() =>
+      history.execute('project.setTracking', {
+        tracking: { completion: { kind: 'slidesViewed', count: 0 } },
+      }),
+    ).toThrow(CommandError);
+    expect(() =>
+      history.execute('project.setTracking', { tracking: { resume: 'maybe' as never } }),
+    ).toThrow(CommandError);
+  });
+});
+
 describe('asset commands', () => {
   const meta = {
     kind: 'image' as const,

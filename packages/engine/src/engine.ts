@@ -23,6 +23,7 @@ import {
   operandValue,
 } from './triggers';
 import type { ConditionWorld } from './triggers';
+import type { TrackingState } from './tracking';
 import type {
   Engine,
   EngineEvent,
@@ -83,6 +84,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   let lastNow: number | null = null;
   /** Seconds the course has been running, over the whole session. */
   let elapsed = 0;
+  /** Once complete, always complete. */
+  let completed = false;
   let current: SlideRuntime | null = null;
 
   // ----------------------------------------------------------------- events
@@ -270,7 +273,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       scriptHidden: new Set(),
     };
     current = rt;
+    const firstVisit = !visited.has(slide.id);
     visited.add(slide.id);
+    if (firstVisit) checkCompletion();
     const initial = initialStates(slide);
     const known = new Set(initial.keys());
 
@@ -639,6 +644,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
+      case 'completeCourse':
+        complete();
+        return false;
       case 'executeJavaScript': {
         // The host runs it (the player); the engine only offers the API.
         if (!options.runScript) return false;
@@ -654,6 +662,25 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return current !== rt;
       }
     }
+  };
+
+  // ---------------------------------------------------------------- tracking
+
+  const tracking = (): TrackingState => ({
+    complete: completed,
+    success: 'unknown',
+    progress: order.length === 0 ? 0 : visited.size / order.length,
+  });
+  const complete = () => {
+    if (completed) return;
+    completed = true;
+    emit({ type: 'trackingChange', tracking: tracking() });
+  };
+  /** Completion by slides viewed: checked whenever a slide is seen for the first time. */
+  const checkCompletion = () => {
+    const rule = project.tracking.completion;
+    if (rule.kind !== 'slidesViewed' || order.length === 0) return;
+    if (visited.size >= Math.min(rule.count ?? order.length, order.length)) complete();
   };
 
   /** What a script may touch, bound to the slide its trigger is on. */
@@ -757,6 +784,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (variable && typeof value === typeof variable.default) values.set(id, value);
     }
     if (typeof restore.e === 'number' && restore.e > 0) elapsed = restore.e;
+    if (restore.c === 1) completed = true;
     for (const id of restore.vis ?? []) if (slideIndex.has(id)) visited.add(id);
     for (const [id, memory] of Object.entries(restore.sv ?? {})) {
       if (slideIndex.has(id)) saved.set(id, memory);
@@ -945,6 +973,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     getView,
+    getTracking: tracking,
 
     on(listener) {
       listeners.add(listener);
@@ -962,6 +991,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (Object.keys(x).length > 0) state.x = x;
       if (visited.size > 0) state.vis = [...visited];
       if (elapsed > 0) state.e = Math.round(elapsed * 10) / 10;
+      if (completed) state.c = 1;
       const sv: Record<string, SavedSlide> = {};
       for (const [id, memory] of saved) {
         if (id !== current?.slide.id && Object.keys(memory).length > 0) sv[id] = memory;

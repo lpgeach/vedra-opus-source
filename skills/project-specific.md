@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) and P4.6 (JavaScript trigger) done: Phase 4 is complete (milestone M2). Next is Phase 5 (check `docs/PLAN.md` section 8). `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `check/phase-4` (the Phase 4 review and its fixes). Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) and P4.6 (JavaScript trigger) done: Phase 4 is complete (milestone M2), and reviewed (session 27). Phase 5: P5.1 (tracking model) done; next is P5.2 SCORM 1.2. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p5.1-tracking`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -174,7 +174,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: A card holds its own action buttons (Rename, Duplicate, Delete) and a draggable list item, and buttons cannot nest. Cards are `div role="button"`.
 **Solution**: Select cards in tests with `.overview-card`, not by counting `getByRole('button')`. `window.prompt` does not work in Electron, so renames are inline inputs.
 
-### 42. Format versions: 2 added text placeholders, 3 added slide controls
+### 42. Format versions: 2 added text placeholders, 3 added slide controls, 4 added tracking
 **How**: `FORMAT_VERSION` is 2: text boxes carry `props.placeholder` (`'title' | 'content' | null`). Migration 1→2 fills null; `fixtures/legacy/v1-two-slides` is the frozen v1 shape. Hand-written text objects in tests need `placeholder: null` (use `createTextObject`).
 
 ### 43. Master View edits a stand-in slide
@@ -266,7 +266,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Solution**: A component that measures its surroundings renders its own marker element and measures `marker.current.parentElement`. Drawings like this are checked by screenshot, not only by counting elements: the first arrow drawn crossed the scene's buttons.
 
 ### 70. Memory on Luke's machine is tight
-**How**: With his editor and apps open, about 1 GB is free. A command running Prettier, typecheck and lint together was killed (exit 137). Run formatting, typecheck and the test suites as separate commands.
+**How**: With his editor and apps open, about 1 GB is free. Commands running Prettier, typecheck and lint together, or typecheck followed by both browsers' player tests, were killed (exit 137) in sessions 25 and 28. Run formatting, typecheck, lint and each test suite (and each browser) as separate commands, and check `git status` after any kill.
 
 ### 71. Course JavaScript
 **How**: The engine only calls `options.runScript`; the player supplies it. Never give the editor's engines a runner. The script API is public and stable (`docs/player-api.md`): extend it, do not change it. Preview's CSP allows `'unsafe-eval'` for this.
@@ -279,6 +279,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 74. After an interrupted session, look for work you do not remember
 **How**: A session that ends mid-command may have continued further than your notes. Before redoing anything, run `git diff --stat` and read new or changed tests and functions; in session 27 a duplicate fix for the same bug made triggers fire twice.
+
+### 75. Tracking (P5.1)
+**How**: `project.tracking` (format 4) holds the completion rule, reporting pair and resume choice. The engine's `getTracking()` and `trackingChange` event give completion; `reportStatus(reporting, tracking)` (engine) is the one place statuses are mapped for every LMS standard: drivers must use it, not their own mapping. Success is `unknown` until quizzes (P7). The player handles resume: with `prompt` it shows its own question before creating an engine, so `player.engine` is `null` until the learner answers.
 
 ## Mistakes I keep making (read before editing)
 
@@ -333,6 +336,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Tracking model (P5.1)
+- Format version 4 (`tracking`, Complete the course action); completion and status mapping in the engine; resume always/never/prompt in the player; Tracking dialog.
 
 ### 2026-11-17 - Phase 4 review
 - Objects inside groups take input and run their triggers; 0 s timeline events fire; every Phase 4 command in the undo/redo property test; an end-to-end course survives save and reopen.

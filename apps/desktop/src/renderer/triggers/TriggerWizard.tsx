@@ -27,6 +27,7 @@ const ACTIONS: [ActionType, string][] = [
   ['resumeTimeline', 'Resume timeline of'],
   ['openUrl', 'Open web page'],
   ['executeJavaScript', 'Run JavaScript'],
+  ['completeCourse', 'Complete the course'],
 ];
 const EVENTS: [EventType, string][] = [
   ['click', 'the learner clicks'],
@@ -137,6 +138,8 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
       return { type, url: 'https://' };
     case 'executeJavaScript':
       return { type, code: SCRIPT_START };
+    case 'completeCourse':
+      return { type };
   }
 }
 
@@ -386,6 +389,8 @@ function ActionFields({
           }}
         />
       );
+    case 'completeCourse':
+      return <span className="muted">(reported to the LMS as the course’s completion)</span>;
     case 'executeJavaScript':
       return (
         <div className="trigger-script">

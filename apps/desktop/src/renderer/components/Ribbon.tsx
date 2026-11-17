@@ -32,6 +32,7 @@ import {
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { Tabs } from './Tabs';
+import { TrackingDialog } from './TrackingDialog';
 
 const RIBBON_TABS = [
   { id: 'home', label: 'Home' },
@@ -906,6 +907,7 @@ function DesignTab() {
   const { open } = useEditor();
   const [showTheme, setShowTheme] = useState(false);
   const [showStage, setShowStage] = useState(false);
+  const [showTracking, setShowTracking] = useState(false);
   return (
     <>
       <Group label="Theme">
@@ -923,8 +925,18 @@ function DesignTab() {
           onClick={open ? () => setShowStage(true) : undefined}
         />
       </Group>
+      <Group label="Course">
+        <Command
+          icon="tracking"
+          label="Tracking"
+          onClick={open ? () => setShowTracking(true) : undefined}
+        />
+      </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
+      {showTracking && open && (
+        <TrackingDialog open={open} onClose={() => setShowTracking(false)} />
+      )}
     </>
   );
 }

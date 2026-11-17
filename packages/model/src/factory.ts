@@ -20,6 +20,7 @@ import type {
   SlideMaster,
   TextObject,
   Theme,
+  Tracking,
 } from './schema';
 
 export const DEFAULT_STAGE = { width: 1280, height: 720 } as const;
@@ -83,6 +84,15 @@ export function createScene(title = 'Untitled Scene'): Scene {
 }
 
 /** A new project: one scene containing one blank slide. */
+/** Complete once every slide has been seen; report completed or incomplete; ask before resuming. */
+export function defaultTracking(): Tracking {
+  return {
+    completion: { kind: 'slidesViewed', count: null },
+    reporting: 'completed-incomplete',
+    resume: 'prompt',
+  };
+}
+
 export function createEmptyProject(title = 'Untitled Project'): Project {
   return {
     formatVersion: FORMAT_VERSION,
@@ -94,6 +104,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     masters: [],
     variables: [],
     assets: {},
+    tracking: defaultTracking(),
   };
 }
 

@@ -2010,3 +2010,13 @@ button.link {
   margin: 0;
   font-size: 11px;
 }
+
+.tracking-count {
+  width: 56px;
+  margin: 0 4px;
+}
+
+fieldset p.muted {
+  margin: 4px 0 0;
+  font-size: 11px;
+}

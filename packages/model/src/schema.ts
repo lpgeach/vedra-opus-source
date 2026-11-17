@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 // ---------------------------------------------------------------- primitives
 
@@ -368,6 +368,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['pauseTimeline', 'resumeTimeline']), layer: idSchema }),
   z.strictObject({ type: z.literal('openUrl'), url: z.string().min(1) }),
   z.strictObject({ type: z.literal('executeJavaScript'), code: z.string() }),
+  /** Mark the course complete, whatever the completion rule says. */
+  z.strictObject({ type: z.literal('completeCourse') }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 
@@ -504,6 +506,29 @@ export type AssetMeta = z.infer<typeof assetMetaSchema>;
 
 // ------------------------------------------------------------------- project
 
+// ------------------------------------------------------------------ tracking
+
+/** How the course reports to an LMS (docs/briefs/P5.1-tracking-model.md). */
+export const trackingSchema = z.strictObject({
+  /** When the course counts as complete. A "complete course" action completes it in any case. */
+  completion: z.discriminatedUnion('kind', [
+    /** After this many slides have been seen, or every slide when null. */
+    z.strictObject({ kind: z.literal('slidesViewed'), count: finite.int().min(1).nullable() }),
+    /** Only when a trigger completes it. */
+    z.strictObject({ kind: z.literal('trigger') }),
+  ]),
+  /** The pair of statuses the LMS is given: once complete, then before (or on failing). */
+  reporting: z.enum([
+    'completed-incomplete',
+    'passed-incomplete',
+    'passed-failed',
+    'completed-failed',
+  ]),
+  /** What a returning learner gets: their place back, a fresh start, or the choice. */
+  resume: z.enum(['always', 'never', 'prompt']),
+});
+export type Tracking = z.infer<typeof trackingSchema>;
+
 export const projectSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
   id: idSchema,
@@ -518,5 +543,6 @@ export const projectSchema = z.strictObject({
   masters: z.array(slideMasterSchema),
   variables: z.array(variableSchema),
   assets: z.record(assetHashSchema, assetMetaSchema),
+  tracking: trackingSchema,
 });
 export type Project = z.infer<typeof projectSchema>;

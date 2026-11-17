@@ -53,7 +53,8 @@ const TOOLBAR = `
     b.type = 'button';
     b.textContent = text;
     b.addEventListener('click', function () {
-      var view = window.ELOQUENT_PLAYER.engine.getView();
+      var engine = window.ELOQUENT_PLAYER.engine;
+      var view = engine ? engine.getView() : { slideId: null };
       location.href = '/__action/' + action + '?slide=' + encodeURIComponent(view.slideId || '');
     });
     bar.appendChild(b);

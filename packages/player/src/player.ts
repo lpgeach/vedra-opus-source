@@ -1,5 +1,12 @@
 import { createEngine } from '@eloquent/engine';
-import type { Engine, EngineView, ObjectView, ScriptApi, SessionState } from '@eloquent/engine';
+import type {
+  Engine,
+  EngineView,
+  ObjectView,
+  ScriptApi,
+  SessionState,
+  TrackingState,
+} from '@eloquent/engine';
 
 type Parts = NonNullable<ObjectView['parts']>;
 import { resolveObjectState, variableValueText } from '@eloquent/model';
@@ -37,10 +44,13 @@ export interface PlayerOptions {
   onSlideChange?: (state: SessionState) => void;
   /** Something the author should know, such as a trigger loop that was stopped. Default: the console. */
   onWarning?: (message: string) => void;
+  /** Completion changed: LMS drivers report and commit on this. */
+  onTrackingChange?: (tracking: TrackingState) => void;
 }
 
 export interface Player {
-  readonly engine: Engine;
+  /** Null only while the learner is being asked whether to resume. */
+  readonly engine: Engine | null;
   /** The player's root element. */
   readonly element: HTMLElement;
   /** Advance time to `nowMs` (default: the clock) and draw. The frame loop calls this. */
@@ -78,11 +88,64 @@ function el<K extends keyof HTMLElementTagNameMap>(
  * render package draws it, and a small frame gives previous and next. The stage
  * is scaled to fit whatever room it has.
  */
+/**
+ * Plays a project inside `container`. With a saved session, the course's
+ * resume setting decides: `always` continues it, `never` starts over, and
+ * `prompt` asks the learner first (nothing plays until they answer).
+ */
 export function mountPlayer(
   container: HTMLElement,
   project: Project,
   options: PlayerOptions = {},
 ): Player {
+  const { resume } = project.tracking;
+  if (!options.restore || resume === 'always') return mountCourse(container, project, options);
+  const { restore: _saved, ...fresh } = options;
+  if (resume === 'never') return mountCourse(container, project, fresh);
+
+  const document = container.ownerDocument;
+  const ask = document.createElement('div');
+  ask.className = 'elo-player elo-resume';
+  ask.setAttribute('role', 'dialog');
+  ask.setAttribute('aria-label', 'Continue where you left off?');
+  const question = document.createElement('p');
+  question.textContent = 'Continue where you left off?';
+  const yes = document.createElement('button');
+  yes.type = 'button';
+  yes.textContent = 'Continue';
+  const no = document.createElement('button');
+  no.type = 'button';
+  no.textContent = 'Start over';
+  const choices = document.createElement('div');
+  choices.className = 'elo-resume-choices';
+  choices.append(yes, no);
+  ask.append(question, choices);
+  container.append(ask);
+
+  let inner: Player | null = null;
+  const start = (withSession: boolean) => {
+    ask.remove();
+    inner = mountCourse(container, project, withSession ? options : fresh);
+  };
+  yes.addEventListener('click', () => start(true));
+  no.addEventListener('click', () => start(false));
+  yes.focus();
+  return {
+    get engine() {
+      return inner?.engine ?? null;
+    },
+    get element() {
+      return inner?.element ?? ask;
+    },
+    tick: (nowMs) => inner?.tick(nowMs),
+    destroy: () => {
+      ask.remove();
+      inner?.destroy();
+    },
+  };
+}
+
+function mountCourse(container: HTMLElement, project: Project, options: PlayerOptions): Player {
   const document = container.ownerDocument;
   const window = document.defaultView!;
   /**
@@ -327,6 +390,7 @@ export function mountPlayer(
     if (event.type === 'variableChange') variablesChanged = true;
     if (event.type === 'openUrl') openUrl(event.url);
     if (event.type === 'warning') options.onWarning?.(event.message);
+    if (event.type === 'trackingChange') options.onTrackingChange?.(event.tracking);
     if (event.type === 'slideEnter') {
       dirty = true;
       options.onSlideChange?.(engine.getState());
