@@ -281,3 +281,43 @@ test('a slide can hide the player’s buttons, and their keys follow', async ({ 
   await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
   expect(failed).toEqual([]);
 });
+
+test('a Run JavaScript trigger runs in the player with the player API', async ({ page }) => {
+  const course = createEmptyProject('Script');
+  const slide = course.scenes[0]!.slides[0]!;
+  const button = createButtonObject('Go', { x: 100, y: 100, width: 200, height: 80 }, 'Go');
+  const badge = createButtonObject('Badge', { x: 500, y: 100, width: 200, height: 80 }, 'Badge');
+  for (const object of [button, badge]) object.timing = { start: 0, duration: 'untilEnd' };
+  slide.baseLayer.objects.push(button, badge);
+  course.variables.push({ id: 'var_count0000000000', name: 'Count', type: 'number', default: 0 });
+  slide.triggers.push({
+    id: 'trigger_script000000',
+    owner: { kind: 'object', id: button.id },
+    event: { type: 'click', object: button.id },
+    action: {
+      type: 'executeJavaScript',
+      code: "player.setVar('Count', player.getVar('Count') + 1); if (player.getVar('Count') >= 2) player.object('Badge').hide();",
+    },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  const badgeShown = () =>
+    page
+      .locator(`[data-object-id="${badge.id}"]`)
+      .evaluate((e: HTMLElement) => e.style.display !== 'none');
+  const go = page.locator(`[data-object-id="${button.id}"]`);
+  await go.click();
+  expect(await badgeShown()).toBe(true);
+  await go.click();
+  await expect.poll(badgeShown).toBe(false);
+  const count = await page.evaluate(() =>
+    (
+      window as unknown as { player: { engine: { getVariable(n: string): unknown } } }
+    ).player.engine.getVariable('Count'),
+  );
+  expect(count).toBe(2);
+  expect(failed).toEqual([]);
+});

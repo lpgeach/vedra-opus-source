@@ -1982,3 +1982,23 @@ button.link {
   outline: 2px dashed var(--danger-fg);
   outline-offset: 2px;
 }
+
+.trigger-script {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trigger-script textarea {
+  width: 100%;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.trigger-script p {
+  margin: 0;
+  font-size: 11px;
+}

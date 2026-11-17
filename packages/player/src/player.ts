@@ -1,5 +1,5 @@
 import { createEngine } from '@eloquent/engine';
-import type { Engine, EngineView, SessionState } from '@eloquent/engine';
+import type { Engine, EngineView, ScriptApi, SessionState } from '@eloquent/engine';
 import { resolveObjectState, variableValueText } from '@eloquent/model';
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
@@ -99,7 +99,19 @@ export function mountPlayer(
 ): Player {
   const document = container.ownerDocument;
   const window = document.defaultView!;
-  const engine = createEngine(project, options.restore ? { restore: options.restore } : {});
+  /**
+   * The course's own "execute JavaScript" triggers. The code gets one argument,
+   * `player`, with the API in docs/player-api.md. It runs in the page, like any
+   * script the course's author could have put there.
+   */
+  const runScript = (code: string, api: ScriptApi) => {
+    const run = new window.Function('player', code) as (player: ScriptApi) => void;
+    run(api);
+  };
+  const engine = createEngine(project, {
+    ...(options.restore ? { restore: options.restore } : {}),
+    runScript,
+  });
   const clock = options.clock ?? (() => window.performance.now());
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
   const context: RenderContext = createRenderContext(project, {

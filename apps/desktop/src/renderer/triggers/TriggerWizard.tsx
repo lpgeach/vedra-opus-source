@@ -26,6 +26,7 @@ const ACTIONS: [ActionType, string][] = [
   ['pauseTimeline', 'Pause timeline of'],
   ['resumeTimeline', 'Resume timeline of'],
   ['openUrl', 'Open web page'],
+  ['executeJavaScript', 'Run JavaScript'],
 ];
 const EVENTS: [EventType, string][] = [
   ['click', 'the learner clicks'],
@@ -41,6 +42,11 @@ const EVENTS: [EventType, string][] = [
   ['stateChange', 'an object changes state:'],
   ['variableChange', 'a variable changes:'],
 ];
+/** What a new script starts as: a reminder of what it can reach. */
+const SCRIPT_START = `// player.getVar('Name'), player.setVar('Name', value)
+// player.object('Object name'): .state, .visible, .setState(id), .show(), .hide()
+`;
+
 const SET_OPERATORS = [
   ['assign', 'to'],
   ['add', 'adding'],
@@ -130,7 +136,7 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'openUrl':
       return { type, url: 'https://' };
     case 'executeJavaScript':
-      return null;
+      return { type, code: SCRIPT_START };
   }
 }
 
@@ -381,7 +387,34 @@ function ActionFields({
         />
       );
     case 'executeJavaScript':
-      return <span className="muted">(edited with the JavaScript editor)</span>;
+      return (
+        <div className="trigger-script">
+          <textarea
+            aria-label={`${label} code`}
+            spellCheck={false}
+            rows={7}
+            defaultValue={action.code}
+            onKeyDown={(e) => {
+              // Tab indents rather than leaving the box; Escape still closes the dialog.
+              e.stopPropagation();
+              if (e.key === 'Escape') e.currentTarget.blur();
+              if (e.key === 'Tab') {
+                e.preventDefault();
+                const box = e.currentTarget;
+                const at = box.selectionStart;
+                box.setRangeText('  ', at, box.selectionEnd, 'end');
+              }
+            }}
+            onBlur={(e) => onChange({ ...action, code: e.target.value })}
+          />
+          <p className="muted">
+            Runs in the course only, never in the editor. It gets <code>player</code>:{' '}
+            <code>player.getVar(name)</code>, <code>player.setVar(name, value)</code> and{' '}
+            <code>player.object(name)</code> (<code>.state</code>, <code>.visible</code>,{' '}
+            <code>.setState(id)</code>, <code>.show()</code>, <code>.hide()</code>).
+          </p>
+        </div>
+      );
   }
 }
 

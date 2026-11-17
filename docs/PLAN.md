@@ -348,7 +348,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
 - [x] **P4.4 Slide layers.** _(needs P4.3)_ Layers panel: add, duplicate, rename, reorder, delete, per-layer visibility in the editor; each layer has its own timeline; layer properties per section 5.
       _Done when:_ fixture `states-and-triggers` (tabs interaction built from layers) plays identically in preview and web publish.
 - [x] **P4.5 Slide properties and Overview links.** _(needs P4.3)_ Advance, revisit behaviour, per-slide player controls; Overview draws arrows from jump triggers and flags unreachable slides.
-- [ ] **P4.6 JavaScript trigger.** _(needs P4.3)_ "Execute JavaScript" action with a documented, stable player API: `getVar`, `setVar`, `object(name)` with state and visibility access. Runs only in the player, never in the editor process.
+- [x] **P4.6 JavaScript trigger.** _(needs P4.3)_ "Execute JavaScript" action with a documented, stable player API: `getVar`, `setVar`, `object(name)` with state and visibility access. Runs only in the player, never in the editor process.
 
 ### Phase 5 — LMS publishing and tracking → **M3**
 
