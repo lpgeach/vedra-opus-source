@@ -6,6 +6,7 @@
  * docs/briefs/P3.1-engine-core.md.
  */
 export { createEngine, isOnStage } from './engine';
+export { MAX_CASCADE_DEPTH } from './triggers';
 export type {
   Engine,
   EngineEvent,
@@ -13,6 +14,7 @@ export type {
   EngineOptions,
   EngineView,
   LayerView,
+  ObjectInput,
   ObjectView,
   PointerKind,
   SavedSlide,

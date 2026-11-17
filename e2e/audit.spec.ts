@@ -103,6 +103,12 @@ for (const theme of ['Dark', 'Light'] as const) {
       await follows('.menu-panel');
       await page.keyboard.press('Escape');
 
+      await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+      await page.getByRole('button', { name: 'New trigger' }).click();
+      await follows('[data-testid="trigger-wizard"]');
+      await follows('[data-testid="trigger-wizard"] select');
+      await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Cancel' }).click();
+
       await page.getByTestId('panel-bottom').getByRole('tab', { name: 'Timeline' }).click();
       await follows('.timeline-toolbar input');
       await page.getByRole('button', { name: 'Master View', exact: true }).click();

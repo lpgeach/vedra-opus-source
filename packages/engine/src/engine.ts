@@ -1,6 +1,23 @@
 import { allSlides, BUILT_IN_VARIABLES, isBuiltInVariableName } from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
-import type { Layer, Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
+import type {
+  Layer,
+  Project,
+  SceneObject,
+  Slide,
+  Trigger,
+  TriggerAction,
+  VariableValue,
+} from '@eloquent/model';
+import {
+  conditionsPass,
+  inEvaluationOrder,
+  listensFor,
+  MAX_CASCADE_DEPTH,
+  nextValue,
+  operandValue,
+} from './triggers';
+import type { ConditionWorld } from './triggers';
 import type {
   Engine,
   EngineEvent,
@@ -62,14 +79,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // ----------------------------------------------------------------- events
 
-  const emit = (event: EngineEvent) => pending.push(event);
+  /**
+   * Every event goes to two queues: the triggers', worked through first and
+   * breadth-first (events raised by a trigger's action wait their turn, one
+   * level deeper), and the listeners', told afterwards in order.
+   */
+  const triggerQueue: { event: EngineEvent; depth: number }[] = [];
+  /** How deep the cascade being run is, or -1 when no trigger is running. */
+  let runningDepth = -1;
+  const emit = (event: EngineEvent) => {
+    pending.push(event);
+    triggerQueue.push({ event, depth: runningDepth + 1 });
+  };
   const flush = () => {
     if (flushing) return;
     flushing = true;
     try {
+      runTriggers();
       while (pending.length > 0) {
         const event = pending.shift()!;
         for (const listener of [...listeners]) listener(event);
+        // A listener may have made changes of its own: their triggers run before the next event is told.
+        runTriggers();
       }
     } finally {
       flushing = false;
@@ -113,6 +144,17 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       for (const cue of layer.layer.timeline.cuePoints) {
         if (cue.time > from && cue.time <= layer.playhead) {
           emit({ type: 'cuePoint', slideId, layerId, cuePointId: cue.id });
+        }
+      }
+      // Times triggers wait for on this layer ("when the timeline reaches 2 s").
+      const times = new Set<number>();
+      for (const trigger of rt.slide.triggers) {
+        const { event } = trigger;
+        if (event.type === 'timelineReaches' && event.layer === layerId) times.add(event.time);
+      }
+      for (const time of [...times].sort((a, b) => a - b)) {
+        if (time > from && time <= layer.playhead) {
+          emit({ type: 'timelineReaches', slideId, layerId, time });
         }
       }
     }
@@ -311,6 +353,26 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     emit({ type: 'layerHide', slideId: rt.slide.id, layerId: layer.layer.id });
   };
 
+  /** Show an overlay layer, applying its properties. Does not tell listeners (see `flush`). */
+  const showOverlay = (rt: SlideRuntime, layer: LayerRuntime) => {
+    if (layer.isBase || layer.shown) return;
+    if (layer.layer.properties.hideOtherLayers) {
+      for (const other of rt.overlays) if (other !== layer) hideOverlay(rt, other);
+    }
+    const layerId = layer.layer.id;
+    const resumes = layer.layer.properties.onRevisit === 'resume' && rt.everShown.has(layerId);
+    if (!resumes) {
+      layer.playhead = 0;
+      layer.ended = false;
+      layer.onStage = new Set();
+    }
+    layer.shown = true;
+    rt.everShown.add(layerId);
+    emit({ type: 'layerShow', slideId: rt.slide.id, layerId });
+    if (!resumes) emit({ type: 'timelineStart', slideId: rt.slide.id, layerId });
+    settle(rt, layer, layer.playhead, true);
+  };
+
   // ------------------------------------------------------------------ states
 
   const objectsOf = (rt: SlideRuntime) => layersOf(rt).flatMap((layer) => layer.layer.objects);
@@ -385,6 +447,41 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return true;
   };
 
+  /** Change an object's state per section 5. Does not tell listeners. */
+  const applyState = (rt: SlideRuntime, object: SceneObject, stateId: string): boolean => {
+    if (!has(object, stateId)) return false;
+    const objectId = object.id;
+    return changeStates(rt, () => {
+      const explicit = (value: string) => {
+        if (value === object.initialState && startMarks(object).length === 0) {
+          rt.objectStates.delete(objectId);
+        } else rt.objectStates.set(objectId, value);
+      };
+      if (stateId === 'selected') select(rt, object);
+      else if (stateId === 'visited') mark(rt, object, 'v', true);
+      else if (stateId === 'normal') {
+        // Back to normal clears selected and visited as well.
+        setMarks(rt, object, []);
+        explicit('normal');
+      } else {
+        explicit(stateId);
+        if (stateId === 'disabled' || stateId === 'hidden') {
+          rt.hover.delete(objectId);
+          rt.down.delete(objectId);
+        }
+      }
+    });
+  };
+
+  /** Give a project variable a value of its own type. Does not tell listeners. */
+  const assignVariable = (variableId: string, value: VariableValue) => {
+    const variable = project.variables.find((each) => each.id === variableId);
+    if (!variable || typeof value !== typeof variable.default) return;
+    if (values.get(variableId) === value) return;
+    values.set(variableId, value);
+    emit({ type: 'variableChange', variableId, name: variable.name, value });
+  };
+
   // --------------------------------------------------------------- variables
 
   const builtIn = (name: BuiltInVariableName): number => {
@@ -403,6 +500,124 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
   const builtInNamed = (name: string) =>
     BUILT_IN_VARIABLES.find((each) => each.name.toLowerCase() === name.toLowerCase())?.name;
+
+  // ---------------------------------------------------------------- triggers
+
+  const world = (rt: SlideRuntime): ConditionWorld => ({
+    variable: (id) => values.get(id),
+    objectState: (id) => {
+      const object = objectsOf(rt).find((each) => each.id === id);
+      return object ? shownState(rt, object) : undefined;
+    },
+  });
+
+  /** A trigger counts only while what owns it is on the slide's shown layers. */
+  const isActive = (rt: SlideRuntime, trigger: Trigger): boolean => {
+    if (!trigger.enabled) return false;
+    const { owner } = trigger;
+    if (owner.kind === 'slide') return owner.id === rt.slide.id;
+    if (owner.kind === 'layer') return layersOf(rt).some((l) => l.shown && l.layer.id === owner.id);
+    return layersOf(rt).some((l) => l.shown && l.layer.objects.some((o) => o.id === owner.id));
+  };
+
+  /** Carry out one action. Returns true when it moved to another slide. */
+  const perform = (rt: SlideRuntime, action: TriggerAction): boolean => {
+    switch (action.type) {
+      case 'changeState': {
+        const object = objectsOf(rt).find((each) => each.id === action.object);
+        if (object) applyState(rt, object, action.state);
+        return false;
+      }
+      case 'showLayer':
+      case 'hideLayer': {
+        const layer = rt.overlays.find((each) => each.layer.id === action.layer);
+        if (layer) {
+          if (action.type === 'showLayer') showOverlay(rt, layer);
+          else hideOverlay(rt, layer);
+        }
+        return false;
+      }
+      case 'jumpToSlide': {
+        const { target } = action;
+        const here = slideIndex.get(rt.slide.id) ?? -1;
+        const slide =
+          target.kind === 'slide'
+            ? order[slideIndex.get(target.slide) ?? -1]
+            : order[here + (target.kind === 'next' ? 1 : -1)];
+        if (!slide) return false;
+        goTo(slide);
+        return true;
+      }
+      case 'setVariable': {
+        const variable = project.variables.find((each) => each.id === action.variable);
+        const operand = operandValue(action.operand, world(rt));
+        if (!variable || operand === undefined) return false;
+        const value = nextValue(variable, values.get(variable.id)!, action.operator, operand);
+        if (value !== undefined) assignVariable(variable.id, value);
+        return false;
+      }
+      case 'toggleVariable': {
+        const value = values.get(action.variable);
+        if (typeof value === 'boolean') assignVariable(action.variable, !value);
+        return false;
+      }
+      case 'pauseTimeline':
+      case 'resumeTimeline': {
+        const layer = layersOf(rt).find((each) => each.layer.id === action.layer);
+        if (layer) layer.paused = action.type === 'pauseTimeline';
+        return false;
+      }
+      case 'openUrl':
+        emit({ type: 'openUrl', url: action.url });
+        return false;
+      case 'executeJavaScript':
+        // Runs only in the player, with its own API (P4.6).
+        return false;
+    }
+  };
+
+  let warnedAboutLoop = false;
+  /** Work through the trigger queue, breadth-first (plan section 5). */
+  const runTriggers = () => {
+    if (runningDepth >= 0) return;
+    try {
+      while (triggerQueue.length > 0) {
+        const { event, depth } = triggerQueue.shift()!;
+        const rt = current;
+        if (!rt) continue;
+        if (depth > MAX_CASCADE_DEPTH) {
+          if (!warnedAboutLoop) {
+            warnedAboutLoop = true;
+            pending.push({
+              type: 'warning',
+              message:
+                'Triggers kept setting each other off, so the engine stopped them. Check for triggers that change what other triggers are waiting for.',
+            });
+          }
+          continue;
+        }
+        runningDepth = depth;
+        const waking = inEvaluationOrder(
+          rt.slide.triggers.filter((trigger) => listensFor(trigger.event, event)),
+        );
+        for (const trigger of waking) {
+          // An earlier trigger may have moved on, or hidden this one's owner.
+          if (current !== rt || !isActive(rt, trigger)) {
+            if (current !== rt) break;
+            continue;
+          }
+          const action = conditionsPass(trigger.conditions, world(rt))
+            ? trigger.action
+            : trigger.otherwise;
+          // A jump ends this event's triggers.
+          if (action && perform(rt, action)) break;
+        }
+        runningDepth = -1;
+      }
+    } finally {
+      runningDepth = -1;
+    }
+  };
 
   // ------------------------------------------------------------------ restore
 
@@ -494,23 +709,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     showLayer(layerId) {
-      const layer = requireLayer(layerId);
-      const rt = current!;
-      if (layer.isBase || layer.shown) return;
-      if (layer.layer.properties.hideOtherLayers) {
-        for (const other of rt.overlays) if (other !== layer) hideOverlay(rt, other);
-      }
-      const resumes = layer.layer.properties.onRevisit === 'resume' && rt.everShown.has(layerId);
-      if (!resumes) {
-        layer.playhead = 0;
-        layer.ended = false;
-        layer.onStage = new Set();
-      }
-      layer.shown = true;
-      rt.everShown.add(layerId);
-      emit({ type: 'layerShow', slideId: rt.slide.id, layerId });
-      if (!resumes) emit({ type: 'timelineStart', slideId: rt.slide.id, layerId });
-      settle(rt, layer, layer.playhead, true);
+      showOverlay(current!, requireLayer(layerId));
       flush();
     },
 
@@ -525,6 +724,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       const rt = current;
       const object = rt && objectsOf(rt).find((each) => each.id === objectId);
       if (!rt || !object || !acceptsInput(rt, object)) return false;
+      const input = (
+        {
+          enter: 'mouseEnter',
+          leave: 'mouseLeave',
+          click: 'click',
+          doubleClick: 'doubleClick',
+          rightClick: 'rightClick',
+        } as const
+      )[kind as 'enter'];
       changeStates(rt, () => {
         if (kind === 'enter') rt.hover.add(objectId);
         else if (kind === 'leave') {
@@ -532,6 +740,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           rt.down.delete(objectId);
         } else if (kind === 'down') rt.down.add(objectId);
         else if (kind === 'up') rt.down.delete(objectId);
+        else if (kind === 'doubleClick' || kind === 'rightClick') return;
         else {
           if (has(object, 'selected')) {
             const selected = marksOf(rt, object).includes('s');
@@ -544,34 +753,22 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             mark(rt, object, 'v', true);
         }
       });
+      // The automatic states first, then the triggers: a click trigger sees the object already selected.
+      if (input) emit({ type: 'objectInput', slideId: rt.slide.id, objectId, input });
       flush();
       return true;
+    },
+
+    key(key) {
+      emit({ type: 'keyPress', key });
+      flush();
     },
 
     setObjectState(objectId, stateId) {
       const rt = current;
       const object = rt && objectsOf(rt).find((each) => each.id === objectId);
-      if (!rt || !object || !has(object, stateId)) return false;
-      const changed = changeStates(rt, () => {
-        const explicit = (value: string) => {
-          if (value === object.initialState && startMarks(object).length === 0) {
-            rt.objectStates.delete(objectId);
-          } else rt.objectStates.set(objectId, value);
-        };
-        if (stateId === 'selected') select(rt, object);
-        else if (stateId === 'visited') mark(rt, object, 'v', true);
-        else if (stateId === 'normal') {
-          // Back to normal clears selected and visited as well.
-          setMarks(rt, object, []);
-          explicit('normal');
-        } else {
-          explicit(stateId);
-          if (stateId === 'disabled' || stateId === 'hidden') {
-            rt.hover.delete(objectId);
-            rt.down.delete(objectId);
-          }
-        }
-      });
+      if (!rt || !object) return false;
+      const changed = applyState(rt, object, stateId);
       flush();
       return changed;
     },
@@ -590,9 +787,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (typeof value !== typeof variable.default) {
         throw new Error(`Variable "${variable.name}" holds ${variable.type} values`);
       }
-      if (values.get(variable.id) === value) return;
-      values.set(variable.id, value);
-      emit({ type: 'variableChange', variableId: variable.id, name: variable.name, value });
+      assignVariable(variable.id, value);
       flush();
     },
 

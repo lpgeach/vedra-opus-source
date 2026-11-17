@@ -703,6 +703,75 @@ describe('variable commands', () => {
   });
 });
 
+describe('trigger commands', () => {
+  function withObjects() {
+    const { history } = setup();
+    const [first, second] = [history.project.scenes[0]!.slides[0]!, createSlide('Other')];
+    history.execute('slide.add', { sceneId: history.project.scenes[0]!.id, slide: second });
+    const button = createButtonObject('Go');
+    const elsewhere = createButtonObject('Elsewhere');
+    history.execute('object.add', { layerId: first.baseLayer.id, object: button });
+    history.execute('object.add', { layerId: second.baseLayer.id, object: elsewhere });
+    const make = (objectId: string) => ({
+      id: createId('trigger'),
+      owner: { kind: 'object' as const, id: objectId },
+      event: { type: 'click' as const, object: objectId },
+      action: {
+        type: 'jumpToSlide' as const,
+        target: { kind: 'slide' as const, slide: second.id },
+      },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    const triggers = () => history.project.scenes[0]!.slides[0]!.triggers;
+    return { history, first, second, button, elsewhere, make, triggers };
+  }
+
+  it('adds, updates, reorders and removes triggers, each undoable', () => {
+    const { history, first, button, make, triggers } = withObjects();
+    const [a, b] = [make(button.id), make(button.id)];
+    history.execute('trigger.add', { slideId: first.id, trigger: a });
+    history.execute('trigger.add', { slideId: first.id, trigger: b });
+    expect(triggers().map((t) => t.id)).toEqual([a.id, b.id]);
+    history.execute('trigger.move', { triggerId: b.id, index: 0 });
+    expect(triggers().map((t) => t.id)).toEqual([b.id, a.id]);
+    history.execute('trigger.update', { triggerId: a.id, changes: { enabled: false } });
+    expect(triggers()[1]!.enabled).toBe(false);
+    history.execute('trigger.remove', { triggerId: b.id });
+    expect(triggers().map((t) => t.id)).toEqual([a.id]);
+    history.undo();
+    history.undo();
+    expect(triggers()[1]!.enabled).toBe(true);
+    expect(() => history.execute('trigger.remove', { triggerId: 'trigger_nope' })).toThrow(
+      CommandError,
+    );
+  });
+
+  it('refuses a trigger that refers to an object on another slide, and a malformed one', () => {
+    const { history, first, elsewhere, button, make, triggers } = withObjects();
+    expect(() =>
+      history.execute('trigger.add', { slideId: first.id, trigger: make(elsewhere.id) }),
+    ).toThrow(/cannot be saved/);
+    expect(triggers()).toEqual([]);
+    const ok = make(button.id);
+    history.execute('trigger.add', { slideId: first.id, trigger: ok });
+    expect(() =>
+      history.execute('trigger.update', {
+        triggerId: ok.id,
+        changes: { action: { type: 'changeState', object: elsewhere.id, state: 'normal' } },
+      }),
+    ).toThrow(/cannot be saved/);
+    expect(triggers()[0]!.action.type).toBe('jumpToSlide');
+    expect(() =>
+      history.execute('trigger.update', {
+        triggerId: ok.id,
+        changes: { event: { type: 'nope' } as never },
+      }),
+    ).toThrow(CommandError);
+  });
+});
+
 describe('asset commands', () => {
   const meta = {
     kind: 'image' as const,

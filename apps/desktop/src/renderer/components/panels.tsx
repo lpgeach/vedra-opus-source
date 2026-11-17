@@ -29,6 +29,7 @@ import { SlideThumbnail } from './SlideThumbnail';
 import { StatesPanel } from './StatesPanel';
 import { NumericInput } from './NumericInput';
 import { Tabs } from './Tabs';
+import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
 
 const TAB_LABELS = {
@@ -702,7 +703,6 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
 export function RightPanel({ open, current, size }: WithProject) {
   const label = 'Properties, triggers and layers panel';
   const [tab, setTab] = useState<RightTab>('triggers');
-  const triggers = current?.slide.triggers.length ?? 0;
   return (
     <Panel name="right" label={label} size={size}>
       <header className="panel-header">
@@ -723,18 +723,7 @@ export function RightPanel({ open, current, size }: WithProject) {
           <FormatPanel open={open} current={current} />
         </div>
         <section data-testid="triggers" hidden={tab !== 'triggers'}>
-          <Placeholder>
-            {triggers === 0
-              ? 'No triggers on this slide.'
-              : `${triggers} trigger${triggers === 1 ? '' : 's'} on this slide.`}{' '}
-            Triggers make things happen, such as showing a layer when a button is clicked. They will
-            be listed and edited here.
-          </Placeholder>
-          <div className="panel-actions">
-            <button onClick={() => editor.setVariablesOpen(true)}>
-              Variables ({open.project.variables.length})
-            </button>
-          </div>
+          <TriggersPanel open={open} current={current} />
         </section>
         <section data-testid="slide-layers" hidden={tab !== 'layers'}>
           <ul className="layer-list">

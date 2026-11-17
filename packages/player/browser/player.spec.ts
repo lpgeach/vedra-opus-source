@@ -214,3 +214,44 @@ test('text showing a variable updates when the variable changes', async ({ page 
   await expect(text).toContainText('Score: 12.5 on slide 1 of 1');
   expect(failed).toEqual([]);
 });
+
+test('triggers run in the player: click to reveal, and a key press', async ({ page }) => {
+  const course = createEmptyProject('Reveal');
+  const slide = course.scenes[0]!.slides[0]!;
+  const button = createButtonObject('Show', { x: 100, y: 100, width: 200, height: 80 });
+  const secret = createButtonObject('Secret', { x: 500, y: 100, width: 200, height: 80 });
+  for (const object of [button, secret]) object.timing = { start: 0, duration: 'untilEnd' };
+  secret.states.push({ id: 'hidden', name: 'Hidden', overrides: {} });
+  secret.initialState = 'hidden';
+  slide.baseLayer.objects.push(button, secret);
+  const base = { conditions: null, otherwise: null, enabled: true };
+  slide.triggers.push(
+    {
+      ...base,
+      id: 'trigger_reveal000000',
+      owner: { kind: 'object', id: button.id },
+      event: { type: 'click', object: button.id },
+      action: { type: 'changeState', object: secret.id, state: 'normal' },
+    },
+    {
+      ...base,
+      id: 'trigger_hide00000000',
+      owner: { kind: 'slide', id: slide.id },
+      event: { type: 'keyPress', key: 'h' },
+      action: { type: 'changeState', object: secret.id, state: 'hidden' },
+    },
+  );
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  const shown = () =>
+    page
+      .locator(`[data-object-id="${secret.id}"]`)
+      .evaluate((e: HTMLElement) => e.style.display !== 'none');
+  expect(await shown()).toBe(false);
+  await page.locator(`[data-object-id="${button.id}"]`).click();
+  await expect.poll(shown).toBe(true);
+  await page.locator('.elo-player').focus();
+  await page.keyboard.press('h');
+  await expect.poll(shown).toBe(false);
+  expect(failed).toEqual([]);
+});
