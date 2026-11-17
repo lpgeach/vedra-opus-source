@@ -27,6 +27,7 @@ import { Icon } from './icons';
 import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
 import { StatesPanel } from './StatesPanel';
+import { NumericInput } from './NumericInput';
 import { Tabs } from './Tabs';
 import { Timeline } from './Timeline';
 
@@ -415,24 +416,20 @@ function NumberField({
   label,
   value,
   onChange,
-  step = 1,
 }: {
   label: string;
   value: number | 'mixed';
   onChange: (v: number) => void;
-  step?: number;
 }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input
-        type="number"
-        step={step}
-        value={value === 'mixed' ? '' : Number.isFinite(value) ? value : 0}
+      <NumericInput
+        value={value === 'mixed' ? '' : String(Number.isFinite(value) ? value : 0)}
         placeholder={value === 'mixed' ? 'Mixed' : undefined}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n)) onChange(n);
+        undoLabel={`Change ${label}`}
+        onValue={(n) => {
+          if (n !== null) onChange(n);
         }}
       />
     </label>

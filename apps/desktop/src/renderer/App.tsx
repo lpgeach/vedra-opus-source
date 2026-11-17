@@ -71,6 +71,14 @@ export function App() {
           return editor.setPublishOpen(true);
         case 'preview':
           return void editor.preview('project');
+        case 'insertTextBox':
+          return stage.insertTextBox();
+        case 'insertShape':
+          return stage.insertShape({ kind: 'rect' }, 'Rectangle');
+        case 'insertPicture':
+          return void stage.insertPictureFromFile();
+        case 'insertButton':
+          return stage.insertButton();
       }
     });
     const stopOpen = events.onOpenRequest((path) => void editor.openPath(path));

@@ -26,6 +26,7 @@ import {
   getActiveTextEditor,
   getTextEditorVersion,
   subscribeActiveTextEditor,
+  whenTextEditorOpens,
 } from '../stage/text-editor-state';
 import { Icon } from './icons';
 import type { IconName } from './icons';
@@ -134,12 +135,23 @@ function currentTextObject() {
   const current = editedSlide(open.history.project, view, selectedSlideId, masterTargetId);
   const obj = current?.slide.baseLayer.objects.find((o) => o.id === id);
   if (!obj) return null;
-  if (obj.type === 'text' || obj.type === 'button') return obj;
-  if (obj.type === 'shape' && obj.props.text) return obj;
+  // Every shape can hold text (an empty one gets text when formatted or typed into).
+  if (obj.type === 'text' || obj.type === 'button' || obj.type === 'shape') return obj;
   return null;
 }
 
 type Chain = ReturnType<TextEditorInstance['chain']>;
+
+/** True when a document holds at least one character. */
+function hasAnyText(doc: RichText): boolean {
+  const visit = (node: { text?: string; content?: unknown[] }): boolean =>
+    (typeof node.text === 'string' && node.text.length > 0) ||
+    (node.content ?? []).some((child) => visit(child as { text?: string; content?: unknown[] }));
+  return visit(doc as { content?: unknown[] });
+}
+
+/** What a shape that has never had text starts from. */
+const EMPTY_TEXT: RichText = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 /**
  * What the text tools act on: the text being edited on the stage (its current
@@ -149,7 +161,7 @@ function useTextTarget() {
   const active = useActiveTextEditor();
   void useEditor();
   const obj = currentTextObject();
-  const doc = obj ? (obj.props.text as RichText) : null;
+  const doc = obj ? ((obj.props.text as RichText | null) ?? EMPTY_TEXT) : null;
   const ed = active ?? (doc ? wholeTextEditor(doc) : null);
   /**
    * `refocus` puts the caret back in the text afterwards. Fields the author
@@ -162,6 +174,19 @@ function useTextTarget() {
     }
     const open = getEditorState().open;
     if (!obj || !doc || !open) return;
+    if (!hasAnyText(doc)) {
+      // Nothing to format yet: start typing in it, with the formatting ready for
+      // what is typed (as office apps do). A shape gets an empty paragraph first.
+      if (obj.type === 'shape' && !obj.props.text) {
+        open.history.execute('object.update', {
+          objectId: obj.id,
+          changes: { props: { text: EMPTY_TEXT } },
+        });
+      }
+      whenTextEditorOpens((ed) => run(ed.chain().focus()).run());
+      editor.startEditingText(obj.id);
+      return;
+    }
     const whole = wholeTextEditor(doc);
     run(whole.chain().setTextSelection(wholeRange(whole))).run();
     open.history.execute('object.update', {
@@ -926,8 +951,12 @@ function StageSizeDialog({
   onClose: () => void;
 }) {
   const stage = open.history.project.stage;
-  const [width, setWidth] = useState(stage.width);
-  const [height, setHeight] = useState(stage.height);
+  // Kept as typed: forcing a number on every keystroke turned an emptied field into "1".
+  const [width, setWidth] = useState(String(stage.width));
+  const [height, setHeight] = useState(String(stage.height));
+  const size = (text: string) => Math.round(Number(text));
+  const valid = (text: string) =>
+    /^\d+$/.test(text.trim()) && size(text) >= 1 && size(text) <= 10000;
   const [mode, setMode] = useState<'keep' | 'scale'>('scale');
   return (
     <div className="dialog-backdrop" role="presentation">
@@ -936,21 +965,21 @@ function StageSizeDialog({
         <label className="field">
           <span>Width</span>
           <input
-            type="number"
-            min={1}
+            inputMode="numeric"
             aria-label="Stage width"
+            aria-invalid={!valid(width)}
             value={width}
-            onChange={(e) => setWidth(Number(e.target.value) || 1)}
+            onChange={(e) => setWidth(e.target.value.replace(/[^0-9]/g, ''))}
           />
         </label>
         <label className="field">
           <span>Height</span>
           <input
-            type="number"
-            min={1}
+            inputMode="numeric"
             aria-label="Stage height"
+            aria-invalid={!valid(height)}
             value={height}
-            onChange={(e) => setHeight(Number(e.target.value) || 1)}
+            onChange={(e) => setHeight(e.target.value.replace(/[^0-9]/g, ''))}
           />
         </label>
         <fieldset>
@@ -980,10 +1009,11 @@ function StageSizeDialog({
           </button>
           <button
             type="button"
+            disabled={!valid(width) || !valid(height)}
             onClick={() => {
               open.history.execute('project.setStageSize', {
-                width: Math.max(1, Math.round(width)),
-                height: Math.max(1, Math.round(height)),
+                width: size(width),
+                height: size(height),
                 mode,
               });
               onClose();

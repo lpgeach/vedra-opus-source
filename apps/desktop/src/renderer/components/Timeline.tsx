@@ -3,6 +3,7 @@ import type { SceneObject, Timing } from '@eloquent/model';
 import { useEffect, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { editor, useEditor } from '../project-store';
+import { NumericInput } from './NumericInput';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
 const ZOOM_STEPS = [20, 40, 80, 160, 320];
@@ -196,15 +197,13 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
         </span>
         <label>
           Length
-          <input
-            type="number"
-            min={0.1}
-            step={0.5}
+          <NumericInput
             aria-label="Timeline length in seconds"
-            value={duration}
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (Number.isFinite(value) && value > 0) {
+            min={0.1}
+            undoLabel="Change timeline length"
+            value={String(duration)}
+            onValue={(value) => {
+              if (value !== null && value > 0) {
                 history.execute('layer.setDuration', { layerId: layer.id, duration: value });
               }
             }}
