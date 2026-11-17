@@ -58,6 +58,6 @@ export async function publishXapi(
     lms: { standard: 'xapi', activityId },
   });
   if (options.signal?.aborted) throw new PublishCancelled();
-  await options.write('tincan.xml', tincanXml(title, activityId));
+  await options.write('tincan.xml', tincanXml(title, activityId, options.description));
   return { files: [...report.files, 'tincan.xml'], activityId };
 }

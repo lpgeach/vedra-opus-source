@@ -7,6 +7,7 @@ import { FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
 import { Previews } from './preview';
+import { PublishFolders } from './publish-folders';
 import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
 
@@ -161,6 +162,7 @@ if (!app.requestSingleInstanceLock()) {
       sessions,
       previews,
       settings: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
+      publishFolders: new PublishFolders(join(app.getPath('userData'), 'publish-folders.json')),
       getWindow,
       get launchPath() {
         // Handed over once; a reload must not reopen it over the author's work.

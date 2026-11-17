@@ -1,5 +1,11 @@
 import type { Draft } from 'immer';
-import { assetHashSchema, assetMetaSchema, themeSchema, trackingSchema } from '../schema';
+import {
+  assetHashSchema,
+  assetMetaSchema,
+  publishSettingsSchema,
+  themeSchema,
+  trackingSchema,
+} from '../schema';
 import type { Project, SceneObject } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -44,6 +50,7 @@ export const projectCommands: Pick<
   | 'project.setStageSize'
   | 'project.updateTheme'
   | 'project.setTracking'
+  | 'project.setPublishSettings'
   | 'asset.add'
 > = {
   'project.rename': (draft, { title }) => {
@@ -92,6 +99,11 @@ export const projectCommands: Pick<
   'project.setTracking': (draft, { tracking }) => {
     Object.assign(draft.tracking, tracking);
     assertValid(trackingSchema, draft.tracking, 'tracking');
+  },
+
+  'project.setPublishSettings': (draft, { settings }) => {
+    Object.assign(draft.publish, settings);
+    assertValid(publishSettingsSchema, draft.publish, 'publish settings');
   },
 
   'asset.add': (draft, { hash, meta }) => {

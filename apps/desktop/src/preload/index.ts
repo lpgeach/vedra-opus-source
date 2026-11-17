@@ -38,9 +38,10 @@ const api: EloquentApi = {
   },
   publish: {
     chooseFolder: () => invoke('publish:chooseFolder'),
-    web: (request) => invoke('publish:web', request),
+    run: (request) => invoke('publish:run', request),
+    lastFolder: (projectId) => invoke('publish:lastFolder', projectId),
     cancel: () => invoke('publish:cancel'),
-    view: (folder) => invoke('publish:view', folder),
+    view: (published) => invoke('publish:view', published),
   },
   preview: {
     open: (request) => invoke('preview:open', request),

@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI) and P5.5 (cmi5) done. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Next is P5.6, the Publish UI.
-- **Saved format**: version 4 (2 added text placeholders, 3 per-slide player buttons, 4 tracking).
-- **Merged**: everything through P5.4 (PRs #8 to #34, all with CI not run). **Unmerged work**: `wp/p5.5-cmi5` until its PR is merged. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks). Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Next is Phase 6 (P6.1 Audio).
+- **Saved format**: version 5 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings).
+- **Merged**: everything through P5.5 (PRs #8 to #35, all with CI not run). **Unmerged work**: `wp/p5.6-publish-ui` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -195,7 +195,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: `.top-bar` is a 3-column grid. A fourth direct child wraps to a new row, makes the bar taller and shortens the workspace, which broke the panel-size and drag tests. Put new controls inside `.top-bar-right`.
 
 ### 48. Publishing, folders and the app bridge
-**How**: `publishToFolder` (main) builds in a hidden staging folder and renames it into `<parent>/<slug>`; it refuses a same-named folder that has no `content/data.js`. The Playwright e2e plays the published folder in a separate headless Chromium (`chromium.launch()`), over HTTP and from `file://`. `window.eloquent`'s key list is asserted in `e2e/shell.spec.ts`: adding a bridge group means updating it on purpose. `npm run build` now builds the player first; `apps/desktop/out/player` must exist for Publish to work.
+**How**: `publishProject` (main; `publishToFolder` before P5.6) builds in a hidden staging folder and renames it into `<parent>/<slug>`; it refuses a same-named folder that has no `content/data.js`. The Playwright e2e plays the published folder in a separate headless Chromium (`chromium.launch()`), over HTTP and from `file://`. `window.eloquent`'s key list is asserted in `e2e/shell.spec.ts`: adding a bridge group means updating it on purpose. `npm run build` now builds the player first; `apps/desktop/out/player` must exist for Publish to work.
 
 ### 49. StrictMode and effect cleanups (typing did nothing under `npm run dev`)
 **Issue**: In development React StrictMode mounts, unmounts and remounts each component. `TextEditor`'s unmount cleanup committed the edit and set `committed`, so in `npm run dev` the editor closed the moment it opened and text could not be changed. The built app (and `npm run e2e`) does not double-mount, so every test passed.
@@ -314,6 +314,10 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **How**: `lrsDriver` in `lms/xapi.ts` does the transport for both standards. `cmi5Profile` (`lms/cmi5.ts`) trades the one-use fetch URL for a token (kept in `sessionStorage`, so a reload works), reads `LMS.LaunchData`, and returns the session rules: context template, categories, launch mode, `moveOn`, return URL. Add a standard rule to the profile's session, not as a branch inside the driver's transport.
 **Testing**: `mock-lrs.ts` also plays the cmi5 LMS: `fetchUrl()` hands out one-use URLs, and `putState()` leaves `LMS.LaunchData`. State keys compare agents by content, because the course re-serialises the actor. After a reload with saved progress the resume question appears; tests must answer it.
 
+### 84. Publishing: the settings live in the project, the folder on the computer
+**How**: `project.publish` (format 5) holds the target, edition, title, identifier, version, description and zip choice. The dialog saves them with `project.setPublishSettings` when Publish is pressed, and `publish:run` reads them from the project it is sent, so there is one source of truth. The output folder is kept by main in `publish-folders.json` (`PublishFolders`), never in `settings.json`, because the renderer saves that file whole and would overwrite it.
+**Zip output** builds into the staging folder first, then streams those files into a zip with `yazl.addFile`, so large media never sits in memory. `publishCourse` in the publish package is the one entry point for every target; `checkPublishSettings` gives the dialog its per-field reasons.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -370,6 +374,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Publish UI (P5.6); Phase 5 complete
+- Publish dialog for every target, with identifier, version, description, reporting, folder or zip output; settings kept in the project (format 5), folder remembered per computer (#84).
 
 ### 2026-11-17 - cmi5 (P5.5)
 - cmi5 profile on the shared LRS driver: fetch-URL token, `LMS.LaunchData`, context template and categories, launch modes, `moveOn`, return URL through the new `CoursePlayer.exit()`. `publishCmi5` with `cmi5.xml`. Mock cmi5 LMS browser tests (#83).

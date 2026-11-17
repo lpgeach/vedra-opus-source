@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
 
-const REPORTING: [Tracking['reporting'], string][] = [
+export const REPORTING: [Tracking['reporting'], string][] = [
   ['completed-incomplete', 'Completed, or incomplete'],
   ['passed-incomplete', 'Passed, or incomplete'],
   ['passed-failed', 'Passed, or failed'],

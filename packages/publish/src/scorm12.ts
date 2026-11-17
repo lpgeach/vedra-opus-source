@@ -5,7 +5,8 @@ import { encodeSession } from '@eloquent/player/suspend';
 import { SCORM12_SCHEMAS } from './scorm12-schemas';
 import { PublishCancelled, publishWeb } from './web';
 import type { PublishData, WebPublishOptions } from './web';
-import { escapeXml, xmlId } from './xml';
+import { escapeXml, manifestHeader } from './xml';
+import type { ManifestOptions } from './xml';
 
 /** The schema files a SCORM 1.2 package carries at its root, beside the manifest. */
 export const SCORM12_SCHEMA_FILES = Object.keys(SCORM12_SCHEMAS);
@@ -15,8 +16,13 @@ export const SCORM12_SCHEMA_FILES = Object.keys(SCORM12_SCHEMAS);
  * file. The schema files it names in `xsi:schemaLocation` sit beside it
  * (written by `publishScorm12`); they belong to the package, not the SCO.
  */
-export function scorm12Manifest(project: Project, title: string, files: readonly string[]): string {
-  const id = xmlId(project.id);
+export function scorm12Manifest(
+  project: Project,
+  title: string,
+  files: readonly string[],
+  options: ManifestOptions = {},
+): string {
+  const { id, version } = manifestHeader(project.id, options);
   const name = escapeXml(title);
   const list = files
     .filter(
@@ -28,7 +34,7 @@ export function scorm12Manifest(project: Project, title: string, files: readonly
     .map((file) => `      <file href="${escapeXml(file)}"/>`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
-<manifest identifier="${id}" version="1.0"
+<manifest identifier="${id}" version="${version}"
   xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
   xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -113,11 +119,13 @@ export interface Scorm12PublishReport {
  */
 export async function publishScorm12(
   project: Project,
-  options: Omit<WebPublishOptions, 'lms'>,
+  options: Omit<WebPublishOptions, 'lms'> & ManifestOptions,
 ): Promise<Scorm12PublishReport> {
   const title = (options.title ?? project.title).trim() || 'Course';
+  // Checked before anything is written.
+  manifestHeader(project.id, options);
   const report = await publishWeb(project, { ...options, title, lms: { standard: 'scorm12' } });
-  const manifest: PublishData = scorm12Manifest(project, title, report.files);
+  const manifest: PublishData = scorm12Manifest(project, title, report.files, options);
   await options.write('imsmanifest.xml', manifest);
   for (const name of SCORM12_SCHEMA_FILES) {
     if (options.signal?.aborted) throw new PublishCancelled();

@@ -14,6 +14,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import yauzl from 'yauzl';
 import { packTwoSlides } from './fixture';
 import { answerDialogs, launchApp } from './launch';
 
@@ -124,5 +125,100 @@ test('cancelling the dialog or an unusable folder leaves the author in control',
     await expect(dialog).toHaveCount(0);
   } finally {
     await app.close();
+  }
+});
+
+/** The names and text of a zip's entries. */
+function zipEntries(file: string): Promise<Map<string, string>> {
+  return new Promise((done, fail) => {
+    yauzl.open(file, { lazyEntries: true }, (error, zip) => {
+      if (error) return fail(error);
+      const entries = new Map<string, string>();
+      zip.on('entry', (entry: yauzl.Entry) => {
+        zip.openReadStream(entry, (err, stream) => {
+          if (err) return fail(err);
+          const chunks: Buffer[] = [];
+          stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+          stream.on('end', () => {
+            entries.set(entry.fileName, Buffer.concat(chunks).toString('utf8'));
+            zip.readEntry();
+          });
+        });
+      });
+      zip.on('end', () => done(entries));
+      zip.on('error', fail);
+      zip.readEntry();
+    });
+  });
+}
+
+test('publishes a SCORM 1.2 zip, refuses a bad identifier, and remembers the settings', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
+  const out = join(work, 'out');
+  mkdirSync(out);
+  const projectFile = await packTwoSlides(work);
+  const first = await launchApp({ args: [projectFile] });
+  try {
+    const { app, page } = first;
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByLabel('Publish to').selectOption({ label: 'SCORM 1.2' });
+    // An LMS takes a zip, so the output switches to one.
+    await expect(dialog.getByRole('radio', { name: 'Zip file' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await expect(page.getByTestId('publish-folder')).toHaveText(out);
+
+    const identifier = dialog.getByLabel('Identifier');
+    await identifier.fill('1 course');
+    await expect(dialog.getByRole('alert')).toContainText('Start with a letter');
+    await expect(dialog.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
+    await identifier.fill('two-slides-course');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await dialog.getByLabel('Version').fill('2.0');
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toContainText(
+      `Published 10 files into ${join(out, 'two-slides.zip')}`,
+    );
+    await expect(dialog.getByRole('button', { name: 'Show zip file' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    // The settings are part of the project now: save it.
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  expect(readdirSync(out)).toEqual(['two-slides.zip']);
+  const entries = await zipEntries(join(out, 'two-slides.zip'));
+  expect([...entries.keys()]).toEqual(
+    expect.arrayContaining([
+      'imsmanifest.xml',
+      'index.html',
+      'content/data.js',
+      'imscp_rootv1p1p2.xsd',
+    ]),
+  );
+  expect(entries.get('imsmanifest.xml')).toContain(
+    '<manifest identifier="two-slides-course" version="2.0"',
+  );
+  expect(entries.get('index.html')).toContain("lms: 'scorm12'");
+
+  // A fresh start, same computer: the dialog opens as it was left, folder included.
+  const second = await launchApp({ args: [projectFile], userDataDir: first.userDataDir });
+  try {
+    const { page } = second;
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await expect(dialog.getByLabel('Publish to')).toHaveValue('scorm12');
+    await expect(dialog.getByLabel('Identifier')).toHaveValue('two-slides-course');
+    await expect(dialog.getByLabel('Version')).toHaveValue('2.0');
+    await expect(dialog.getByRole('radio', { name: 'Zip file' })).toBeChecked();
+    await expect(page.getByTestId('publish-folder')).toHaveText(out);
+    await expect(dialog.getByRole('button', { name: 'Publish', exact: true })).toBeEnabled();
+  } finally {
+    await second.app.close();
   }
 });

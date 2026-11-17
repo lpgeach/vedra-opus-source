@@ -10,6 +10,7 @@ import type {
   Layer,
   ObjectState,
   Project,
+  PublishSettings,
   RichText,
   Scene,
   SceneObject,
@@ -93,6 +94,19 @@ export function defaultTracking(): Tracking {
   };
 }
 
+/** Publish settings before the author has published: a web course in a folder. */
+export function defaultPublishSettings(): PublishSettings {
+  return {
+    target: 'web',
+    scorm2004Edition: 4,
+    title: '',
+    identifier: '',
+    version: '1.0',
+    description: '',
+    zip: false,
+  };
+}
+
 export function createEmptyProject(title = 'Untitled Project'): Project {
   return {
     formatVersion: FORMAT_VERSION,
@@ -105,6 +119,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     variables: [],
     assets: {},
     tracking: defaultTracking(),
+    publish: defaultPublishSettings(),
   };
 }
 

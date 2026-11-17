@@ -6,6 +6,10 @@
  * Nothing here touches a disk: output goes through the caller's `write`.
  */
 export { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './web';
+export { checkPublishSettings, defaultIdentifier, publishCourse, settingsFields } from './course';
+export type { CoursePublishReport, SettingsProblems } from './course';
+export { isXmlName } from './xml';
+export type { ManifestOptions } from './xml';
 export type {
   LmsTarget,
   PublishData,

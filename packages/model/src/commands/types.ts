@@ -8,6 +8,7 @@ import type {
   Layer,
   ObjectState,
   Project,
+  PublishSettings,
   Scene,
   SceneObject,
   Slide,
@@ -71,6 +72,8 @@ export interface CommandMap {
   };
   /** How the course reports to an LMS; parts left out stay as they are. */
   'project.setTracking': { tracking: Partial<Tracking> };
+  /** How the course is published; parts left out stay as they are. */
+  'project.setPublishSettings': { settings: Partial<PublishSettings> };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;

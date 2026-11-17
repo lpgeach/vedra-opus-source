@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url';
 import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../shared/ipc';
 import type { IpcArgs, IpcChannel, IpcEvent, IpcEvents, IpcResults } from '../shared/ipc';
-import { findPlayerDir, publishToFolder } from './publish';
+import { findPlayerDir, publishProject } from './publish';
+import type { PublishFolders } from './publish-folders';
 import { workspaceDir } from './project/workspace';
 import type { ProjectSessions } from './project/session';
 import type { Previews } from './preview';
@@ -19,6 +20,7 @@ type Handlers = {
 export interface IpcContext {
   sessions: ProjectSessions;
   settings: SettingsStore;
+  publishFolders: PublishFolders;
   previews: Previews;
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
@@ -66,22 +68,25 @@ export function registerIpcHandlers(context: IpcContext): void {
         : await dialog.showOpenDialog(options);
       return result.canceled ? null : (result.filePaths[0] ?? null);
     },
-    'publish:web': async ({ workspaceId, projectJson, folder, title }) => {
+    'publish:run': async ({ workspaceId, projectJson, folder }) => {
       if (publishing) throw new Error('A course is already being published.');
       const signal = { aborted: false };
       publishing = signal;
       try {
         const playerDir = locatePlayer();
-        return await publishToFolder({
-          project: parseProject(JSON.parse(projectJson)),
+        const project = parseProject(JSON.parse(projectJson));
+        const result = await publishProject({
+          project,
           workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
           parentFolder: folder,
-          title,
+          settings: project.publish,
           playerDir,
           signal,
           onProgress: (done, total) =>
             sendToRenderer(context.getWindow(), 'event:publishProgress', { done, total }),
         });
+        if (result.status === 'done') context.publishFolders.remember(project.id, folder);
+        return result;
       } finally {
         publishing = null;
       }
@@ -102,8 +107,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     'publish:cancel': () => {
       if (publishing) publishing.aborted = true;
     },
-    'publish:view': async (folder) => {
-      await shell.openExternal(pathToFileURL(join(folder, 'index.html')).href);
+    'publish:lastFolder': (projectId) => context.publishFolders.get(projectId),
+    'publish:view': async ({ path, kind }) => {
+      if (kind === 'zip') shell.showItemInFolder(path);
+      else await shell.openExternal(pathToFileURL(join(path, 'index.html')).href);
     },
 
     'settings:load': () => settings.current,
