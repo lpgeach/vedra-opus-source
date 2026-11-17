@@ -184,7 +184,11 @@ export interface IpcEvents {
     | 'slideView'
     | 'newSlide'
     | 'publish'
-    | 'preview';
+    | 'preview'
+    | 'insertTextBox'
+    | 'insertShape'
+    | 'insertPicture'
+    | 'insertButton';
   /** The OS asked the running app to open a project file. */
   'event:openRequest': string;
   /** The author chose Edit in the preview window: show this slide. */

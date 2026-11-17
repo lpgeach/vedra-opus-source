@@ -236,6 +236,16 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: Only the on-stage text editor measured and grew a `growShape` box, so restyling a selected (not edited) box from the ribbon left the text overflowing.
 **Solution**: The history proxy in `adopt` (`project-store.ts`) calls `heightToGrowTo` (`stage/grow-box.ts`) for every `object.update`: when the change touches a grow-to-fit box's text, padding, autofit or width, the box is drawn off screen as it will be, measured with `measureGrowHeight`, and the needed height is added to the same command (one undo step). The box is made exactly as tall as the text needs, so it grows and shrinks (Luke, 2026-11-16: "it should shrink as well"); the box is measured drawn one unit tall so the text's own height is read, with a floor of one line. The on-stage editor still grows its overlay live while typing, and the commit is then fitted by this rule. Choosing grow mode fits the box at once. Skipped in edit-states mode. In the e2e window (zoom about 19%) a one-line box is a few pixels tall and its handles cover its centre: double-click a quarter of the way along. Also: `RibbonField` gathers the changes typed into it into one undo step (a gesture from the first keystroke to blur/Enter), since each keystroke applies.
 
+### 61. Theme colours: every control takes them from the tokens
+**Issue**: Dialogs used undefined variables (`--panel-bg`, `--text`) with white fallbacks, and inputs and dropdowns had no colours at all, so they kept the browser's light look in dark mode (Luke, 2026-11-16: the theme menu for fonts and colours ignored dark mode).
+**Solution**: `index.css` styles every `input`, `select` and `textarea` from `--surface`, `--fg` and `--border`, and dialogs use the same tokens. Only use variables defined in `:root`; check with a grep of `var(--` against the definitions. `e2e/audit.spec.ts` checks the background behind each dialog, field and menu in both themes (walking up past transparent elements). To review visually, a throwaway spec can take `page.screenshot()` of each screen and `montage` (ImageMagick) puts them on one sheet.
+
+### 62. Number fields are `NumericInput`; gestures nest
+**How**: `components/NumericInput.tsx` is the one number field (text input, typed value kept while focused, one undo step per entry). `type="number"` is not used anywhere (pitfall #55). `editor.beginGesture` inside an open gesture now joins it instead of throwing (counter in `project-store.ts`).
+
+### 63. Formatting an empty text box starts typing in it
+**How**: With no text in the box, a Text Format command opens the editor and applies itself once the editor is open (`whenTextEditorOpens` in `text-editor-state.ts`), so what is typed has that format. It is applied once to each editor that opens for that edit, because in dev React and TipTap open and discard an editor first; `stopEditingText` forgets it.
+
 ## Ways of Working
 
 ### Git

@@ -27,6 +27,7 @@ import type {
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
 import { heightToGrowTo } from './stage/grow-box';
+import { forgetPendingTextFormat } from './stage/text-editor-state';
 import { ui } from './ui-store';
 
 export interface OpenProject {
@@ -106,6 +107,8 @@ let state: EditorState = {
 const listeners = new Set<() => void>();
 let stopWatchingHistory: (() => void) | undefined;
 let sendAfterGesture: (() => void) | undefined;
+/** Gestures begun while one was already open; each commit closes one of them first. */
+let nestedGestures = 0;
 
 function setState(next: Partial<EditorState>): void {
   state = { ...state, ...next };
@@ -120,6 +123,7 @@ function setSession(session: SessionInfo): void {
 
 function adopt(project: Project, session: SessionInfo): void {
   stopWatchingHistory?.();
+  nestedGestures = 0;
   const real = createHistory(project, { validate: import.meta.env.DEV });
   // Everything in the editor changes objects with `object.update`. In
   // edit-states mode those changes belong to the state being edited, so the
@@ -332,6 +336,7 @@ export const editor = {
   },
 
   stopEditingText(): void {
+    forgetPendingTextFormat();
     if (state.editingTextId !== null) setState({ editingTextId: null });
   },
 
@@ -345,10 +350,22 @@ export const editor = {
    * `cancelGesture`.
    */
   beginGesture(label: string): void {
-    state.open?.history.beginGesture(label);
+    const history = state.open?.history;
+    if (!history) return;
+    // A gesture inside another (a panel's change while a field gathers its
+    // keystrokes) joins the outer one instead of failing.
+    if (history.inGesture) {
+      nestedGestures += 1;
+      return;
+    }
+    history.beginGesture(label);
   },
 
   commitGesture(): void {
+    if (nestedGestures > 0) {
+      nestedGestures -= 1;
+      return;
+    }
     const history = state.open?.history;
     if (!history?.inGesture) return;
     history.commitGesture();
@@ -357,6 +374,7 @@ export const editor = {
 
   /** Abandon a gesture, putting the document back as it was when it began. */
   cancelGesture(): void {
+    nestedGestures = 0;
     const history = state.open?.history;
     if (history?.inGesture) history.cancelGesture();
   },

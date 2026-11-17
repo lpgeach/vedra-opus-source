@@ -82,9 +82,51 @@ ul {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
+}
+
+/*
+ * Every text box and dropdown takes its colours from the theme. Without this
+ * they keep the browser's own look, which is what made some panels and dialogs
+ * ignore dark and light mode. Tick boxes, sliders and colour wells keep theirs.
+ */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+select,
+textarea {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-muted);
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+fieldset {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+fieldset label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 0;
 }
 
 button {
@@ -1019,7 +1061,7 @@ button.link {
   padding: 0 6px;
   border-radius: 8px;
   background: var(--accent);
-  color: var(--accent-text, #fff);
+  color: var(--accent-fg);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1179,6 +1221,7 @@ button.link {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 8px 12px;
 }
 .panel-subtitle {
   font-size: 12px;
@@ -1192,14 +1235,35 @@ button.link {
   font-size: 12px;
   margin: 4px 0;
 }
+.field {
+  /* A grid or flex child is as wide as its content unless told it may shrink. */
+  min-width: 0;
+}
 .field input,
 .field select {
   font: inherit;
+  /* Fill the column and no more, so a narrow panel never scrolls sideways. */
+  width: 100%;
+  min-width: 0;
   padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.field input[type='color'] {
+  width: 48px;
+  height: 26px;
+  padding: 2px;
+}
+.field input[type='range'] {
+  padding: 0;
+  border: none;
+  background: none;
 }
 .field-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px;
 }
 .color-field {
@@ -1217,9 +1281,10 @@ button.link {
   z-index: 100;
 }
 .dialog {
-  background: var(--panel-bg, #fff);
-  color: var(--text, #111);
-  border: 1px solid var(--border, #ccc);
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   border-radius: 8px;
   padding: 16px;
   min-width: 320px;
