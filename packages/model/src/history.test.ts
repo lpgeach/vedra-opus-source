@@ -6,6 +6,7 @@ import {
   cloneLayer,
   createButtonObject,
   createEmptyProject,
+  defaultPublishSettings,
   createHistory,
   createId,
   createLayer,
@@ -951,6 +952,36 @@ describe('tracking settings', () => {
   });
 });
 
+describe('publish settings', () => {
+  it('remembers the target and its settings, undoably, and refuses nonsense', () => {
+    const { history } = setup();
+    expect(history.project.publish).toEqual(defaultPublishSettings());
+    history.execute('project.setPublishSettings', {
+      settings: { target: 'scorm2004', scorm2004Edition: 2, identifier: 'course-1', zip: true },
+    });
+    expect(history.project.publish).toEqual({
+      ...defaultPublishSettings(),
+      target: 'scorm2004',
+      scorm2004Edition: 2,
+      identifier: 'course-1',
+      zip: true,
+    });
+    history.undo();
+    expect(history.project.publish).toEqual(defaultPublishSettings());
+    for (const settings of [
+      { target: 'aicc' as never },
+      { scorm2004Edition: 1 as never },
+      { version: 'x'.repeat(21) },
+      { zip: 'yes' as never },
+    ]) {
+      expect(() => history.execute('project.setPublishSettings', { settings })).toThrow(
+        CommandError,
+      );
+    }
+    expect(history.project.publish).toEqual(defaultPublishSettings());
+  });
+});
+
 describe('asset commands', () => {
   const meta = {
     kind: 'image' as const,
@@ -1425,6 +1456,7 @@ const stepArbitrary = fc.record({
     'layerRemove',
     'layerMove',
     'slideProperties',
+    'publishSettings',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1641,6 +1673,16 @@ function runStep(history: History, step: Step): void {
         });
       return;
     }
+    case 'publishSettings':
+      history.execute('project.setPublishSettings', {
+        settings: {
+          target: (['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5'] as const)[step.number % 5],
+          scorm2004Edition: ([2, 3, 4] as const)[step.number % 3],
+          identifier: step.text,
+          zip: step.number % 2 === 0,
+        },
+      });
+      return;
     case 'slideProperties':
       if (slide) {
         history.execute('slide.setProperties', {

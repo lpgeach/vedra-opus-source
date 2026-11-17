@@ -3,7 +3,8 @@ import { worstCaseSuspendLength } from './scorm12';
 import { SCORM2004_SCHEMAS } from './scorm2004-schemas';
 import { PublishCancelled, publishWeb } from './web';
 import type { Scorm2004Edition, WebPublishOptions } from './web';
-import { escapeXml, xmlId } from './xml';
+import { escapeXml, manifestHeader } from './xml';
+import type { ManifestOptions } from './xml';
 
 const NS = {
   imscp: 'http://www.imsglobal.org/xsd/imscp_v1p1',
@@ -47,8 +48,9 @@ export function scorm2004Manifest(
   title: string,
   files: readonly string[],
   edition: Scorm2004Edition = 4,
+  options: ManifestOptions = {},
 ): string {
-  const id = xmlId(project.id);
+  const { id, version } = manifestHeader(project.id, options);
   const name = escapeXml(title);
   const schemas = scorm2004SchemaFiles(edition);
   const list = files
@@ -64,7 +66,7 @@ export function scorm2004Manifest(
   xsi:schemaLocation="${NS.imscp} imscp_v1p1.xsd ${NS.adlcp} adlcp_v1p3.xsd ${NS.adlseq} adlseq_v1p3.xsd ${NS.adlnav} adlnav_v1p3.xsd ${NS.imsss} imsss_v1p0.xsd"`
       : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<manifest identifier="${id}" version="1.0"
+<manifest identifier="${id}" version="${version}"
   xmlns="${NS.imscp}"
   xmlns:adlcp="${NS.adlcp}"
   xmlns:adlseq="${NS.adlseq}"
@@ -104,7 +106,7 @@ ${list}
 `;
 }
 
-export interface Scorm2004PublishOptions extends Omit<WebPublishOptions, 'lms'> {
+export interface Scorm2004PublishOptions extends Omit<WebPublishOptions, 'lms'>, ManifestOptions {
   /** Default: the 4th edition. */
   edition?: Scorm2004Edition;
 }
@@ -133,7 +135,10 @@ export async function publishScorm2004(
     lms: { standard: 'scorm2004', edition },
   });
   if (options.signal?.aborted) throw new PublishCancelled();
-  await options.write('imsmanifest.xml', scorm2004Manifest(project, title, report.files, edition));
+  await options.write(
+    'imsmanifest.xml',
+    scorm2004Manifest(project, title, report.files, edition, options),
+  );
   const schemas = scorm2004SchemaFiles(edition);
   for (const [name, text] of Object.entries(schemas)) {
     if (options.signal?.aborted) throw new PublishCancelled();

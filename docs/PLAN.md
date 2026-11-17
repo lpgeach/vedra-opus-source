@@ -365,7 +365,8 @@ All drivers implement one interface so the engine is unaware of the LMS: `init()
       _Outstanding:_ a check against a real LRS (Luke, later). See `docs/briefs/P5.4-xapi.md` and `logs/2026-11-17-session-32.md`.
 - [x] **P5.5 cmi5.** _(needs P5.4)_ `cmi5.xml`, fetch-URL auth token exchange, required statement order and context, `moveOn` criteria, return URL.
       _Outstanding:_ a check against a real cmi5 LMS (Luke, later). See `docs/briefs/P5.5-cmi5.md` and `logs/2026-11-17-session-33.md`.
-- [ ] **P5.6 Publish UI.** _(needs P5.2)_ Targets: Web, LMS (choose standard and edition), with identifier, version, description, reporting options, zip output, and a remembered configuration per project.
+- [x] **P5.6 Publish UI.** _(needs P5.2)_ Targets: Web, LMS (choose standard and edition), with identifier, version, description, reporting options, zip output, and a remembered configuration per project.
+      Done in session 34: `docs/briefs/P5.6-publish-ui.md`. Saved format 5 keeps the settings with the project; the output folder is remembered per computer.
 
 AICC is deliberately omitted unless a customer needs it.
 

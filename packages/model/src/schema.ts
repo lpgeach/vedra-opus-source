@@ -1,5 +1,5 @@
 /**
- * The saved shape of a project (project.json), format version 1.
+ * The saved shape of a project (project.json); FORMAT_VERSION below.
  *
  * Rules for changing anything here (docs/PLAN.md §1 rule 4):
  *   1. bump FORMAT_VERSION,
@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 // ---------------------------------------------------------------- primitives
 
@@ -529,6 +529,26 @@ export const trackingSchema = z.strictObject({
 });
 export type Tracking = z.infer<typeof trackingSchema>;
 
+/**
+ * How the author last published the course, kept with it so the Publish
+ * dialog opens as they left it (P5.6). The output folder is not here: it is
+ * a path on one computer, so the app keeps it on that computer.
+ */
+export const publishSettingsSchema = z.strictObject({
+  target: z.enum(['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
+  scorm2004Edition: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  /** Empty: the project's title. */
+  title: z.string().max(200),
+  /** Empty: the target's default (manifest identifier, activity or course IRI). */
+  identifier: z.string().max(2000),
+  /** The SCORM manifest's version. */
+  version: z.string().max(20),
+  description: z.string().max(2000),
+  /** A zip file rather than a folder. */
+  zip: z.boolean(),
+});
+export type PublishSettings = z.infer<typeof publishSettingsSchema>;
+
 export const projectSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
   id: idSchema,
@@ -544,5 +564,6 @@ export const projectSchema = z.strictObject({
   variables: z.array(variableSchema),
   assets: z.record(assetHashSchema, assetMetaSchema),
   tracking: trackingSchema,
+  publish: publishSettingsSchema,
 });
 export type Project = z.infer<typeof projectSchema>;

@@ -58,7 +58,16 @@ export interface RecentFile {
 
 /** A project left over from a session that did not close cleanly. */
 export type PublishResult =
-  { status: 'done'; folder: string; files: number } | { status: 'cancelled' };
+  | {
+      status: 'done';
+      /** A course folder, or a zip file. */
+      kind: 'folder' | 'zip';
+      path: string;
+      files: number;
+      /** Things the author should know, such as resume detail that may not fit. */
+      warnings: string[];
+    }
+  | { status: 'cancelled' };
 
 export interface RecoverableProject {
   workspaceId: string;
@@ -95,15 +104,27 @@ export const ipcChannels = {
 
   /** Shows a folder dialog; the path chosen, or null when cancelled. */
   'publish:chooseFolder': { args: none },
-  /** Publish the project as a web course into a folder of its own inside `folder`. */
-  'publish:web': {
+  /**
+   * Publish the project for the target its publish settings name, into a
+   * folder or zip of its own inside `folder`. Main remembers `folder` for
+   * this project after a successful publish.
+   */
+  'publish:run': {
     args: z.tuple([
       z.strictObject({
         workspaceId: z.string().regex(/^[0-9a-f]{32}$/),
         projectJson: z.string().min(2),
         folder: z.string().min(1),
-        title: z.string().min(1).max(200),
       }),
+    ]),
+  },
+  /** Where this project was last published on this computer, if anywhere. */
+  'publish:lastFolder': {
+    args: z.tuple([
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_-]+$/)
+        .max(200),
     ]),
   },
   /** Play the project, one scene or one slide in the preview window. */
@@ -122,8 +143,10 @@ export const ipcChannels = {
   },
   /** Stop a publish in progress. */
   'publish:cancel': { args: none },
-  /** Open a published course's page in the default browser. */
-  'publish:view': { args: z.tuple([z.string().min(1)]) },
+  /** A published folder: open its page in the default browser. A zip: show it in the file manager. */
+  'publish:view': {
+    args: z.tuple([z.strictObject({ path: z.string().min(1), kind: z.enum(['folder', 'zip']) })]),
+  },
 
   'settings:load': { args: none },
   /** Replace the stored settings. Main also applies the theme to native UI. */
@@ -151,7 +174,8 @@ export interface IpcResults {
   'project:recover': OpenResult;
   'project:discardRecovery': void;
   'publish:chooseFolder': string | null;
-  'publish:web': PublishResult;
+  'publish:run': PublishResult;
+  'publish:lastFolder': string | null;
   'preview:open': void;
   'publish:cancel': void;
   'publish:view': void;
@@ -221,14 +245,14 @@ export interface EloquentApi {
   };
   publish: {
     chooseFolder(): Promise<string | null>;
-    web(request: {
+    run(request: {
       workspaceId: string;
       projectJson: string;
       folder: string;
-      title: string;
     }): Promise<PublishResult>;
+    lastFolder(projectId: string): Promise<string | null>;
     cancel(): Promise<void>;
-    view(folder: string): Promise<void>;
+    view(published: { path: string; kind: 'folder' | 'zip' }): Promise<void>;
   };
   preview: {
     open(request: {

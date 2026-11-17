@@ -50,6 +50,19 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     return copy;
   },
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
+  // v5 added the remembered publish settings; nothing had been remembered before.
+  4: (doc) => ({
+    ...doc,
+    publish: doc['publish'] ?? {
+      target: 'web',
+      scorm2004Edition: 4,
+      title: '',
+      identifier: '',
+      version: '1.0',
+      description: '',
+      zip: false,
+    },
+  }),
   3: (doc) => ({
     ...doc,
     tracking: doc['tracking'] ?? {

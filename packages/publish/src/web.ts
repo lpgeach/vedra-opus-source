@@ -18,6 +18,8 @@ export interface WebPublishOptions {
   signal?: { readonly aborted: boolean };
   /** The LMS standard the course reports to; leave out for a plain web course. */
   lms?: LmsTarget;
+  /** What the course is about: the page's description, and the package's where it has one. */
+  description?: string;
 }
 
 /** SCORM 2004 editions: the 2nd keeps less suspend data and its manifest differs. */
@@ -84,7 +86,7 @@ export function courseDataScript(project: Project): string {
 }
 
 /** The page that loads the player and the data and starts the course. */
-export function indexHtml(title: string, lms?: LmsTarget): string {
+export function indexHtml(title: string, lms?: LmsTarget, description = ''): string {
   const connect = connectOptions(lms);
   return `<!doctype html>
 <html lang="en">
@@ -92,7 +94,7 @@ export function indexHtml(title: string, lms?: LmsTarget): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="player/player.css">
+${description.trim() ? `<meta name="description" content="${escapeHtml(description.trim())}">\n` : ''}<link rel="stylesheet" href="player/player.css">
 <style>html,body{margin:0;height:100%;background:#1c2024}#course{width:100%;height:100%}</style>
 </head>
 <body>
@@ -145,6 +147,6 @@ export async function publishWeb(
     if (options.signal?.aborted) throw new PublishCancelled();
     await put(`content/assets/${hash}.${meta.ext}`, await options.readAsset(hash, meta));
   }
-  await put('index.html', indexHtml(title, options.lms));
+  await put('index.html', indexHtml(title, options.lms, options.description));
   return { files };
 }

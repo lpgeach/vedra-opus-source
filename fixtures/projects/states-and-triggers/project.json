@@ -1,5 +1,5 @@
 {
-  "formatVersion": 4,
+  "formatVersion": 5,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -1126,5 +1126,14 @@
     },
     "reporting": "completed-incomplete",
     "resume": "prompt"
+  },
+  "publish": {
+    "target": "web",
+    "scorm2004Edition": 4,
+    "title": "",
+    "identifier": "",
+    "version": "1.0",
+    "description": "",
+    "zip": false
   }
 }

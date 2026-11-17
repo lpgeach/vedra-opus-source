@@ -73,6 +73,9 @@ export async function publishCmi5(
     lms: { standard: 'cmi5', activityId: auId },
   });
   if (options.signal?.aborted) throw new PublishCancelled();
-  await options.write('cmi5.xml', cmi5Xml({ title, courseId, auId, moveOn }));
+  await options.write(
+    'cmi5.xml',
+    cmi5Xml({ title, courseId, auId, moveOn, description: options.description ?? '' }),
+  );
   return { files: [...report.files, 'cmi5.xml'], courseId, auId, moveOn };
 }

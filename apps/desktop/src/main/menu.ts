@@ -30,7 +30,7 @@ export function buildApplicationMenu(
         { type: 'separator' },
         {
           id: 'file.publish',
-          label: 'Publish to Web…',
+          label: 'Publish…',
           accelerator: 'F10',
           click: () => onCommand('publish'),
         },
