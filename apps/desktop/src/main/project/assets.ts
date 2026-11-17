@@ -4,7 +4,7 @@ import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import type { MediaTools } from '../media/ffmpeg';
-import { extractPoster, normalise, posterTime } from '../media/normalise';
+import { extractPoster, normalise, PatentedFormatError, posterTime } from '../media/normalise';
 import { assetPath } from './paths';
 
 /** File types an author may import, by extension. Anything else is refused. */
@@ -52,12 +52,14 @@ export interface MediaOptions {
   tools: MediaTools;
   /** How far a conversion is, from 0 to 1, by the name of the file being converted. */
   onProgress?: (fileName: string, fraction: number) => void;
+  /** Refuse H.264 and AAC (on Linux: docs/licences.md). */
+  refusePatented?: boolean;
 }
 
 /** ffmpeg could not make sense of the file. `message` is safe to show the author. */
 export class MediaConversionError extends Error {
-  constructor(fileName: string, reason: string) {
-    super(`"${fileName}" could not be converted (${reason}).`);
+  constructor(fileName: string, reason: string, message?: string) {
+    super(message ?? `"${fileName}" could not be converted (${reason}).`);
     this.name = 'MediaConversionError';
   }
 }
@@ -95,10 +97,23 @@ async function importMedia(
   try {
     let result;
     try {
-      result = await normalise(media.tools, source, ext, mimeType, work, (fraction) =>
-        media.onProgress?.(fileName, fraction),
+      result = await normalise(
+        media.tools,
+        source,
+        ext,
+        mimeType,
+        work,
+        (fraction) => media.onProgress?.(fileName, fraction),
+        media.refusePatented ? { refusePatented: true } : {},
       );
     } catch (error) {
+      if (error instanceof PatentedFormatError) {
+        throw new MediaConversionError(
+          fileName,
+          error.message,
+          `"${fileName}" ${error.message}, which Eloquent cannot import on Linux. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV or Opus, first.`,
+        );
+      }
       throw new MediaConversionError(
         fileName,
         error instanceof Error ? error.message : String(error),

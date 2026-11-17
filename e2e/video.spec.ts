@@ -142,7 +142,8 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
   test.setTimeout(120_000);
   const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
   const mp4 = join(work, 'clip.mp4');
-  // An H.264/AAC file such as a camera or editor makes (ffmpeg's own test picture and tone).
+  // An mp4 that is not WebM but in formats Eloquent reads everywhere (VP9, Opus); on
+  // Windows and macOS H.264/AAC is converted too, on Linux it is refused (next test).
   const made = spawnSync(vendorFfmpeg(), [
     '-hide_banner',
     '-loglevel',
@@ -157,9 +158,9 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
     '-i',
     'sine=frequency=440:duration=3',
     '-c:v',
-    'libopenh264',
+    'libvpx-vp9',
     '-c:a',
-    'aac',
+    'libopus',
     mp4,
   ]);
   expect(made.status).toBe(0);
@@ -208,5 +209,47 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
       .toBeGreaterThan(0.5);
   } finally {
     await browser.close();
+  }
+});
+
+test('on Linux, an H.264/AAC file is refused, saying how to bring it in', async () => {
+  test.skip(process.platform !== 'linux', 'Only Linux refuses H.264 and AAC (docs/licences.md)');
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
+  const camera = join(work, 'camera.mp4');
+  const made = spawnSync(vendorFfmpeg(), [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=size=320x180:rate=30:duration=2',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=2',
+    '-c:v',
+    'libopenh264',
+    '-c:a',
+    'aac',
+    camera,
+  ]);
+  expect(made.status).toBe(0);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { open: [[camera]], message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Video…', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      '"camera.mp4" uses H.264 and AAC, which Eloquent cannot import on Linux. Convert it to WebM',
+    );
+    await expect(page.getByTestId('timeline-row')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Media', exact: true }).click();
+    await expect(page.getByTestId('assets')).not.toContainText('camera');
+  } finally {
+    await app.close();
   }
 });

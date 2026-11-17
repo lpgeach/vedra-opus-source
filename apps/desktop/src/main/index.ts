@@ -172,6 +172,8 @@ if (!app.requestSingleInstanceLock()) {
     if (tools) {
       sessions.media = {
         tools,
+        // Linux has no licensed H.264/AAC decoder of its own: those imports are refused there.
+        refusePatented: process.platform === 'linux',
         onProgress: (fileName, fraction) =>
           sendToRenderer(getWindow(), 'event:mediaProgress', { fileName, fraction }),
       };

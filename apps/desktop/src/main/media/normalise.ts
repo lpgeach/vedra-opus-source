@@ -17,11 +17,37 @@ export type MediaPlan =
       args: string[];
     };
 
+/**
+ * Formats whose decoding is under patent licence. On Linux, where the system
+ * has no licensed decoder of its own, Eloquent does not read them at all
+ * (Luke, 2026-11-17; docs/licences.md). On Windows and macOS the operating
+ * system's decoders are to read them (with our own ffmpeg build, December).
+ */
+export const PATENTED = { video: { h264: 'H.264' }, audio: { aac: 'AAC' } } as const;
+
+/** A file in a format Eloquent will not read here. `message` is safe to show the author. */
+export class PatentedFormatError extends Error {
+  constructor(readonly format: string) {
+    super(`uses ${format}`);
+    this.name = 'PatentedFormatError';
+  }
+}
+
+export interface PlanOptions {
+  /** Refuse H.264 video and AAC sound (Linux). */
+  refusePatented?: boolean;
+}
+
 const WEBM_VIDEO = new Set(['vp8', 'vp9']);
 const WEBM_AUDIO = new Set(['opus', 'vorbis']);
 
 /** What to do with a file ffprobe described. Throws for a file with neither sound nor picture. */
-export function planFor(info: Probe): MediaPlan {
+export function planFor(info: Probe, options: PlanOptions = {}): MediaPlan {
+  if (options.refusePatented) {
+    const video = info.video && PATENTED.video[info.video.codec as keyof typeof PATENTED.video];
+    const audio = info.audio && PATENTED.audio[info.audio.codec as keyof typeof PATENTED.audio];
+    if (video || audio) throw new PatentedFormatError([video, audio].filter(Boolean).join(' and '));
+  }
   if (info.video) {
     const webm = info.container.split(',').includes('webm');
     if (
@@ -104,9 +130,10 @@ export async function normalise(
   mimeType: string,
   workDir: string,
   onProgress?: (fraction: number) => void,
+  options: PlanOptions = {},
 ): Promise<Normalised> {
   const before = await probe(tools, input);
-  const plan = planFor(before);
+  const plan = planFor(before, options);
   if (plan.action === 'keep') {
     return {
       path: input,
