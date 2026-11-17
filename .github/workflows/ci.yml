@@ -25,6 +25,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The media pipeline's ffmpeg (none for macOS yet: the script says so and exits).
+      - run: npm run fetch:ffmpeg
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
@@ -56,6 +58,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run fetch:ffmpeg
       - run: npm run test:visual
       # The player and published LMS packages in each engine (P3.2, Phase 5).
       - run: npm run test:player

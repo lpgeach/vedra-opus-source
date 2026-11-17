@@ -20,6 +20,8 @@ npm run dev
 
 `npm install` at the root installs every workspace. Add a dependency to a specific workspace with `npm install -D <pkg> -w @eloquent/<name>`.
 
+Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` (Linux and Windows; there is no macOS build yet). Without it, imported media are kept as they are, and the pipeline's tests fail on Linux and Windows. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
+
 ## Everyday commands
 
 ```bash

@@ -1,8 +1,10 @@
 import type { AssetMeta } from '@eloquent/model';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, open, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname } from 'node:path';
+import { copyFile, mkdir, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
+import type { MediaTools } from '../media/ffmpeg';
+import { extractPoster, normalise, posterTime } from '../media/normalise';
 import { assetPath } from './paths';
 
 /** File types an author may import, by extension. Anything else is refused. */
@@ -41,6 +43,106 @@ export class UnsupportedAssetError extends Error {
 export interface ImportedAsset {
   hash: string;
   meta: AssetMeta;
+  /** For a video that went through the media pipeline: a frame of it, stored as a picture. */
+  poster?: ImportedAsset;
+}
+
+/** The media pipeline, when ffmpeg is available (docs/briefs/P6.3-media-pipeline.md). */
+export interface MediaOptions {
+  tools: MediaTools;
+  /** How far a conversion is, from 0 to 1, by the name of the file being converted. */
+  onProgress?: (fileName: string, fraction: number) => void;
+}
+
+/** ffmpeg could not make sense of the file. `message` is safe to show the author. */
+export class MediaConversionError extends Error {
+  constructor(fileName: string, reason: string) {
+    super(`"${fileName}" could not be converted (${reason}).`);
+    this.name = 'MediaConversionError';
+  }
+}
+
+/** Store a file under its SHA-256 in the workspace's assets; storing the same bytes again does nothing. */
+async function storeFile(workspaceDir: string, file: string, ext: string) {
+  const [hash, { size }] = await Promise.all([sha256(file), stat(file)]);
+  const target = assetPath(workspaceDir, hash, ext);
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    // Fails if the file is already there, which is exactly the "already imported" case.
+    await copyFile(file, target, 1 /* COPYFILE_EXCL */);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  return { hash, size };
+}
+
+/**
+ * Run a sound or video through the pipeline and store what comes out, with
+ * its length (and picture size), and for a video a poster frame as well.
+ * `fileName` is the author's name for it; the extension follows the result.
+ */
+async function importMedia(
+  workspaceDir: string,
+  source: string,
+  fileName: string,
+  ext: string,
+  mimeType: string,
+  media: MediaOptions,
+): Promise<ImportedAsset> {
+  await mkdir(workspaceDir, { recursive: true });
+  // In the workspace, not /tmp: a long video would not fit a small temporary folder.
+  const work = await mkdtemp(join(workspaceDir, '.media-'));
+  try {
+    let result;
+    try {
+      result = await normalise(media.tools, source, ext, mimeType, work, (fraction) =>
+        media.onProgress?.(fileName, fraction),
+      );
+    } catch (error) {
+      throw new MediaConversionError(
+        fileName,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    const stored = await storeFile(workspaceDir, result.path, result.ext);
+    const base = fileName.replace(/\.[^.]+$/, '') || 'media';
+    const meta: AssetMeta = {
+      kind: result.kind,
+      fileName: result.changed ? `${base}.${result.ext}` : fileName,
+      ext: result.ext,
+      mimeType: result.mimeType,
+      byteLength: stored.size,
+      ...(result.info.duration ? { duration: result.info.duration } : {}),
+      ...(result.kind === 'video' && result.info.video
+        ? { width: result.info.video.width, height: result.info.video.height }
+        : {}),
+    };
+    const asset: ImportedAsset = { hash: stored.hash, meta };
+    if (result.kind === 'video') {
+      const png = join(work, 'poster.png');
+      try {
+        await extractPoster(media.tools, result.path, posterTime(result.info.duration), png);
+        const poster = await storeFile(workspaceDir, png, 'png');
+        const size = readImageSize(await readHeader(png, 64));
+        asset.poster = {
+          hash: poster.hash,
+          meta: {
+            kind: 'image',
+            fileName: `${base} poster.png`,
+            ext: 'png',
+            mimeType: 'image/png',
+            byteLength: poster.size,
+            ...(size ?? {}),
+          },
+        };
+      } catch {
+        // No poster: the video shows its first frame instead.
+      }
+    }
+    return asset;
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
 }
 
 function sha256(filePath: string): Promise<string> {
@@ -110,9 +212,23 @@ export async function storeRecording(
   workspaceDir: string,
   bytes: Uint8Array,
   takenAt: Date,
+  media?: MediaOptions,
 ): Promise<ImportedAsset> {
   if (bytes.byteLength === 0) throw new Error('The recording is empty.');
   if (bytes.byteLength > MAX_RECORDING_BYTES) throw new Error('The recording is too long to keep.');
+  const name = `Recording ${takenAt.toTimeString().slice(0, 8)}.webm`;
+  if (media) {
+    // Through the pipeline: an MP3 with a proper length, which every browser can seek in.
+    await mkdir(workspaceDir, { recursive: true });
+    const work = await mkdtemp(join(workspaceDir, '.recording-'));
+    try {
+      const take = join(work, 'take.webm');
+      await writeFile(take, bytes);
+      return await importMedia(workspaceDir, take, name, 'webm', 'audio/webm', media);
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  }
   const hash = createHash('sha256').update(bytes).digest('hex');
   const target = assetPath(workspaceDir, hash, 'webm');
   await mkdir(dirname(target), { recursive: true });
@@ -121,12 +237,11 @@ export async function storeRecording(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
-  const time = takenAt.toTimeString().slice(0, 8);
   return {
     hash,
     meta: {
       kind: 'audio',
-      fileName: `Recording ${time}.webm`,
+      fileName: name,
       ext: 'webm',
       mimeType: 'audio/webm',
       byteLength: bytes.byteLength,
@@ -141,11 +256,15 @@ export async function storeRecording(
 export async function importAsset(
   workspaceDir: string,
   sourcePath: string,
+  media?: MediaOptions,
 ): Promise<ImportedAsset> {
   const fileName = basename(sourcePath);
   const ext = extname(fileName).slice(1).toLowerCase();
   const type = ASSET_TYPES[ext];
   if (!type) throw new UnsupportedAssetError(fileName);
+  if (media && (type.kind === 'audio' || type.kind === 'video')) {
+    return importMedia(workspaceDir, sourcePath, fileName, ext, type.mimeType, media);
+  }
 
   const [hash, { size }] = await Promise.all([sha256(sourcePath), stat(sourcePath)]);
   const target = assetPath(workspaceDir, hash, ext);

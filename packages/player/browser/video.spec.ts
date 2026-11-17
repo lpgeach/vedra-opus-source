@@ -14,12 +14,14 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { makeWebm } from '../../../fixtures/make-media';
+import { makeSeekableWebm, makeWebm } from '../../../fixtures/make-media';
 
 const dist = join(import.meta.dirname, '../dist');
 let film: Buffer;
+let seekable: Buffer;
 test.beforeAll(async () => {
   film = await makeWebm(4);
+  seekable = await makeSeekableWebm(4);
 });
 
 const trigger = (owner: Trigger['owner'], event: TriggerEvent, action: TriggerAction): Trigger => ({
@@ -33,15 +35,16 @@ const trigger = (owner: Trigger['owner'], event: TriggerEvent, action: TriggerAc
 });
 
 /** One slide with the 4 s test video on it; `build` sets it up. */
-function course(build: (s: { project: Project; video: VideoObject }) => void) {
-  const hash = createHash('sha256').update(film).digest('hex');
+function course(build: (s: { project: Project; video: VideoObject }) => void, file = () => film) {
+  const bytes = file();
+  const hash = createHash('sha256').update(bytes).digest('hex');
   const project = createEmptyProject('Film');
   project.assets[hash] = {
     kind: 'video',
     fileName: 'film.webm',
     ext: 'webm',
     mimeType: 'video/webm',
-    byteLength: film.length,
+    byteLength: bytes.length,
   };
   const slide = createSlide('One');
   slide.baseLayer.timeline.duration = 8;
@@ -59,7 +62,7 @@ function course(build: (s: { project: Project; video: VideoObject }) => void) {
   build({ project, video });
   const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-video-'));
   mkdirSync(join(dir, 'assets'));
-  writeFileSync(join(dir, 'assets', `${hash}.webm`), film);
+  writeFileSync(join(dir, 'assets', `${hash}.webm`), bytes);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -146,6 +149,28 @@ test('a trimmed video starts at its trim start, and its slide completes it at it
   // Firefox cannot play on after a seek in a WebM without cues, which is what this
   // recorded test file is: there the slide must still go on (the engine's stall
   // limit), rather than wait for the video for ever. P6.3 will normalise such files.
+});
+
+test('a video as the media pipeline leaves it plays from its trim start to its trim end, in every browser', async ({
+  page,
+}) => {
+  const { url, project, video } = course(
+    ({ video }) => {
+      video.props.trimStart = 1;
+      video.props.trimEnd = 2.5;
+      video.timing = { start: 0, duration: 1.5 };
+    },
+    () => seekable,
+  );
+  await mount(page, url, project);
+  // It plays on from the seek to its trim start (Firefox stuck here on the recorded file).
+  await expect
+    .poll(async () => (await probe(page, video.id)).time, { timeout: 5000 })
+    .toBeGreaterThan(1.4);
+  await expect.poll(async () => (await probe(page, video.id)).done, { timeout: 8000 }).toBe(true);
+  const after = await probe(page, video.id);
+  expect(after.time).toBeGreaterThan(2.2);
+  expect(after.time).toBeLessThan(2.9);
 });
 
 test('a video set to start on a click plays and pauses when clicked', async ({ page }) => {

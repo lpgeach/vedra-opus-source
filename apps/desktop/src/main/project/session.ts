@@ -20,9 +20,11 @@ import type {
 import {
   importAsset,
   IMPORTABLE_EXTENSIONS,
+  MediaConversionError,
   storeRecording,
   UnsupportedAssetError,
 } from './assets';
+import type { MediaOptions } from './assets';
 import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
 import { FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
@@ -248,10 +250,10 @@ export class ProjectSessions {
 
     for (const filePath of result.filePaths) {
       try {
-        outcome.imported.push(await importAsset(session.workspace.dir, filePath));
+        outcome.imported.push(await importAsset(session.workspace.dir, filePath, this.media));
       } catch (error) {
         outcome.rejected.push(
-          error instanceof UnsupportedAssetError
+          error instanceof UnsupportedAssetError || error instanceof MediaConversionError
             ? error.message
             : `"${basename(filePath)}" could not be read.`,
         );
@@ -263,8 +265,14 @@ export class ProjectSessions {
   /** A narration recorded in the editor, kept with the project's media. */
   storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset> {
     const session = this.requireSession();
-    return storeRecording(session.workspace.dir, bytes, new Date());
+    return storeRecording(session.workspace.dir, bytes, new Date(), this.media);
   }
+
+  /**
+   * The media pipeline (P6.3), once main has found ffmpeg. Left unset where
+   * there is none (macOS for now): media are then stored as imported.
+   */
+  media: MediaOptions | undefined;
 
   // ------------------------------------------------------------ closing
 

@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, session, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
+import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { buildApplicationMenu } from './menu';
 import { restrictPermissions } from './permissions';
 import { FILE_EXTENSION } from './project/paths';
@@ -161,6 +162,22 @@ if (!app.requestSingleInstanceLock()) {
       session.fromPartition(PREVIEW_PARTITION),
       (contents) => contents === mainWindow?.webContents,
     );
+    // The media pipeline (P6.3): ffmpeg beside the app when packaged, or the repository's
+    // vendor folder (npm run fetch:ffmpeg) in development. None on macOS yet.
+    const tools = findMediaTools([
+      process.env['ELOQUENT_FFMPEG_DIR'],
+      app.isPackaged ? join(process.resourcesPath, 'ffmpeg') : undefined,
+      vendorFolder(resolve(import.meta.dirname, '../../../..')),
+    ]);
+    if (tools) {
+      sessions.media = {
+        tools,
+        onProgress: (fileName, fraction) =>
+          sendToRenderer(getWindow(), 'event:mediaProgress', { fileName, fraction }),
+      };
+    } else {
+      console.warn('ffmpeg was not found: imported media are kept as they are.');
+    }
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
     previews.handleRequests();

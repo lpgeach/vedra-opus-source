@@ -21,6 +21,10 @@ linux:
   target:
     - AppImage
     - deb
+  # The media pipeline's ffmpeg (npm run fetch:ffmpeg; docs/licences.md).
+  extraResources:
+    - from: ../../vendor/ffmpeg/linux-${arch}
+      to: ffmpeg
 mac:
   category: public.app-category.education
   # Asked when the author records narration (Insert → Record Audio…).
@@ -32,6 +36,9 @@ win:
   executableName: Eloquent
   target:
     - nsis
+  extraResources:
+    - from: ../../vendor/ffmpeg/win-${arch}
+      to: ffmpeg
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

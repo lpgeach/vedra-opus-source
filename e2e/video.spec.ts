@@ -4,7 +4,8 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { makeWebm, wav } from '../fixtures/make-media';
+import { spawnSync } from 'node:child_process';
+import { makeWebm, vendorFfmpeg, wav } from '../fixtures/make-media';
 import { answerDialogs, launchApp } from './launch';
 
 const ribbon = (page: Page, name: string) =>
@@ -132,6 +133,79 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
     await expect
       .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
       .toBeGreaterThan(1.1);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays when published', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
+  const mp4 = join(work, 'clip.mp4');
+  // An H.264/AAC file such as a camera or editor makes (ffmpeg's own test picture and tone).
+  const made = spawnSync(vendorFfmpeg(), [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=size=320x180:rate=30:duration=3',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=3',
+    '-c:v',
+    'libopenh264',
+    '-c:a',
+    'aac',
+    mp4,
+  ]);
+  expect(made.status).toBe(0);
+  const out = join(work, 'out');
+  mkdirSync(out);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { open: [[mp4], [out]], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Video…', exact: true }).click();
+    await expect(row(page, 'clip').getByTestId('timeline-bar')).toBeVisible();
+    await page.getByRole('tab', { name: 'Media', exact: true }).click();
+    const media = page.getByTestId('assets');
+    await expect(media).toContainText('clip.webm');
+    await expect(media).toContainText('clip poster.png');
+    await expect(media).not.toContainText('clip.mp4');
+    await selectRow(page, 'clip');
+    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await expect(page.getByLabel('Poster', { exact: true }).locator('option:checked')).toHaveText(
+      'clip poster.png',
+    );
+
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+  const course = join(out, 'untitled-project');
+  const assets = readdirSync(join(course, 'content', 'assets'));
+  expect(assets.some((name) => name.endsWith('.webm'))).toBe(true);
+  expect(assets.some((name) => name.endsWith('.mp4'))).toBe(false);
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(join(course, 'index.html')).href);
+    const video = page.locator('video[data-media-id]');
+    await expect(video).toHaveAttribute('poster', /content\/assets\/.+\.png$/);
+    // Starts with the timeline: it plays at once.
+    await expect
+      .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
+      .toBeGreaterThan(0.5);
   } finally {
     await browser.close();
   }

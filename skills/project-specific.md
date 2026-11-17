@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. Next is P6.3, the media pipeline: it bundles ffmpeg, so **ask Luke first** (plan section 10).
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. Next is P6.4 Closed captions.
 - **Saved format**: version 7 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video).
-- **Merged**: everything through P6.1 (PRs #8 to #38, all with CI not run). **Unmerged work**: `wp/p6.2-video` until its PR is merged. Check `gh pr list` before branching.
+- **Merged**: everything through P6.2 (PRs #8 to #39, all with CI not run). **Unmerged work**: `wp/p6.3-media-pipeline` until its PR is merged. Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -336,6 +336,12 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **Stalls**: a time master that reports without moving on holds its timeline for at most `MAX_STALL` (2 s). Firefox cannot play on after a seek in a WebM without cues, which is what Chromium records, our own narration recordings included. Without the limit, such a file froze the course. P6.3 will normalise media.
 **Test media**: `fixtures/make-media.ts` makes a WAV, and a WebM recorded in Chromium (canvas and tone), per test run. Nothing binary is kept in the repo for this.
 
+### 89. The media pipeline: ffmpeg in main, found at start-up
+**How**: `main/media/ffmpeg.ts` finds `bin/ffmpeg` and `bin/ffprobe` in this order: `ELOQUENT_FFMPEG_DIR`, then `resources/ffmpeg` when packaged, then `vendor/ffmpeg/<os>-<arch>` (`npm run fetch:ffmpeg`). It runs them as child processes. `normalise.ts` decides: MP3 is kept; other sound becomes MP3; WebM VP8/VP9 is remuxed (giving it a seek index and duration); other video becomes VP9/Opus WebM. A video also gets a PNG poster frame. `importAsset` and `storeRecording` take the pipeline as an option, and `ProjectSessions.media` is set when ffmpeg was found. Imports report progress with `event:mediaProgress`.
+**Formats**: Luke's choice, WebM and MP3, not H.264/AAC (memory: media-pipeline-decisions). The prebuilt build contains more (OpenH264, AAC) than we use; see `docs/licences.md` before any release.
+**Testing**: the integration tests in `main/media/media.test.ts` make their own inputs with ffmpeg's `lavfi` sources. When ffmpeg writes to a pipe it leaves no seek index and no length, exactly like a browser recording. They require ffmpeg on Linux and Windows, and are skipped only on macOS. `fixtures/make-media.ts` has `vendorFfmpeg()` and `makeSeekableWebm()`. The packaged app was checked with `electron-builder --linux dir` plus the audio e2e spec run through `ELOQUENT_E2E_EXECUTABLE`.
+**Watch**: `cpSync(..., { dereference: true })` on a symlink to a file failed in Node 26 (EISDIR); use `copyFileSync`, which follows links.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -403,6 +409,12 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Media pipeline (P6.3)
+- Pinned LGPL ffmpeg fetched into `vendor/` and packaged for Linux and Windows. Imports and recordings normalised to WebM (VP9, Opus) and MP3, with seek indexes, lengths and poster frames. `docs/licences.md` (#89).
+
+### 2026-11-17 - Video (P6.2)
+- Video objects (format 7), trim, poster, controls, start on click; the learner's controls detected by state; timeline grows to fit media; stall limit for time masters (#88).
 
 ### 2026-11-17 - Audio (P6.1)
 - Audio objects (format 6), the engine's media states and time master, player soundboard with blocked-autoplay Play button, Insert → Audio… and Record Audio…, waveform in the timeline, audio properties, media triggers, permission handlers (#85–#87).

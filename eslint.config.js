@@ -99,6 +99,7 @@ export default tseslint.config(
       '**/*.config.{js,ts}',
       'e2e/**/*.ts',
       'fixtures/**/*.ts',
+      'scripts/**/*.mjs',
     ],
     languageOptions: { globals: globals.node },
   },
