@@ -62,4 +62,5 @@ Say what you ran and what happened. "Tests pass" means you ran them and saw them
 | How the project model package works          | `skills/model-package.md`          |
 | Branching and commits                        | `skills/git-workflow.md`           |
 | SCORM / xAPI background (Phase 5)            | `skills/scorm-xapi.md`             |
+| The JavaScript API courses can use           | `docs/player-api.md`               |
 | History of past sessions                     | `logs/`                            |

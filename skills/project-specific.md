@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) done; next is P4.6 JavaScript trigger. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.5-slide-properties`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) and P4.6 (JavaScript trigger) done: Phase 4 is complete (milestone M2). Next is Phase 5 (check `docs/PLAN.md` section 8). `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.6-javascript`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -268,6 +268,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 70. Memory on Luke's machine is tight
 **How**: With his editor and apps open, about 1 GB is free. A command running Prettier, typecheck and lint together was killed (exit 137). Run formatting, typecheck and the test suites as separate commands.
 
+### 71. Course JavaScript
+**How**: The engine only calls `options.runScript`; the player supplies it. Never give the editor's engines a runner. The script API is public and stable (`docs/player-api.md`): extend it, do not change it. Preview's CSP allows `'unsafe-eval'` for this.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -320,6 +323,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - JavaScript trigger (P4.6); Phase 4 complete
+- Run JavaScript action with a stable player API, run by the player at its place among the triggers.
 
 ### 2026-11-17 - Slide properties and Overview links (P4.5)
 - Format version 3 (per-slide player buttons); slide properties in the Format panel; Overview arrows for jumps and unreachable-slide flags.

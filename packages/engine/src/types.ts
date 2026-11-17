@@ -83,6 +83,8 @@ export interface SavedSlide {
   l?: string[];
   /** Selected / visited marks per object, in the order applied: `s`, `v`, `sv`, `vs` or empty. */
   f?: Record<string, string>;
+  /** Objects a script hid. */
+  h?: string[];
   /** Playheads (seconds) that are not zero. */
   t?: Record<string, number>;
 }
@@ -139,4 +141,37 @@ export interface Engine {
 export interface EngineOptions {
   /** A saved session to continue; the current slide is resumed. */
   restore?: SessionState;
+  /**
+   * Runs the code of an "execute JavaScript" action, at its place among the
+   * triggers. The engine never runs code itself: the player supplies this, and
+   * an engine without it (as in the editor) skips such actions. Anything it
+   * throws becomes a `warning` event.
+   */
+  runScript?: (code: string, api: ScriptApi) => void;
+}
+
+/**
+ * What a course's JavaScript can reach (documented in docs/player-api.md).
+ * Keep it stable: published courses depend on it.
+ */
+export interface ScriptApi {
+  /** A variable's value by name (ignoring case), built-in ones included; undefined if there is none. */
+  getVar(name: string): VariableValue | undefined;
+  /** Throws for an unknown or built-in variable, or a value of the wrong type. */
+  setVar(name: string, value: VariableValue): void;
+  /** An object on the current slide by its name, or null. */
+  object(name: string): ScriptObject | null;
+}
+
+export interface ScriptObject {
+  readonly name: string;
+  /** The state it is drawn in. */
+  readonly state: string;
+  /** Whether the learner can see it now. */
+  readonly visible: boolean;
+  /** Change its state as a trigger would; false if it has no such state. */
+  setState(stateId: string): boolean;
+  /** Show or hide it, whatever its state. Hidden objects take no input. */
+  show(): void;
+  hide(): void;
 }

@@ -21,9 +21,14 @@ const TEXT_TYPES: Record<string, string> = {
   css: 'text/css; charset=utf-8',
 };
 
-/** Only what the course itself needs: its own files and inline script and style. */
+/**
+ * Only what the course itself needs: its own files, inline script and style,
+ * and running the author's "execute JavaScript" triggers (hence 'unsafe-eval').
+ * The window has no bridge to the editor or the OS, so that code reaches
+ * nothing outside the course, and it cannot fetch anything.
+ */
 const CSP =
-  "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'none'; form-action 'none'";
+  "default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'";
 
 /**
  * The bar above the previewed course. Its buttons navigate to action

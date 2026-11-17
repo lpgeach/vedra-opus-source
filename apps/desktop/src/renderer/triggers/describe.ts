@@ -94,8 +94,16 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Resume the timeline of ${names.layer(action.layer)}`;
     case 'openUrl':
       return `Open ${action.url}`;
-    case 'executeJavaScript':
-      return 'Run JavaScript';
+    case 'executeJavaScript': {
+      // The first line that is not a comment says what it does, as far as anything can.
+      const line = action.code
+        .split('\n')
+        .map((each) => each.trim())
+        .find((each) => each !== '' && !each.startsWith('//'));
+      return line
+        ? `Run JavaScript (${line.length > 40 ? `${line.slice(0, 40)}…` : line})`
+        : 'Run JavaScript';
+    }
   }
   return 'Do nothing';
 }

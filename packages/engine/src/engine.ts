@@ -26,6 +26,7 @@ import type {
   EngineView,
   LayerView,
   SavedSlide,
+  ScriptApi,
   SessionState,
 } from './types';
 
@@ -52,6 +53,8 @@ interface SlideRuntime {
   down: Set<string>;
   /** Overlay ids shown at some point since this entry (for `resume` layers). */
   everShown: Set<string>;
+  /** Objects a script hid, whatever their state. */
+  scriptHidden: Set<string>;
 }
 
 type Mark = 's' | 'v';
@@ -184,6 +187,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const f: Record<string, string> = {};
     for (const [id, marks] of rt.marks) f[id] = marks.join('');
     if (Object.keys(f).length > 0) result.f = f;
+    if (rt.scriptHidden.size > 0) result.h = [...rt.scriptHidden];
     const l = rt.overlays.filter((layer) => layer.shown).map((layer) => layer.layer.id);
     if (l.length > 0) result.l = l;
     const t: Record<string, number> = {};
@@ -241,6 +245,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       hover: new Set(),
       down: new Set(),
       everShown: new Set(),
+      scriptHidden: new Set(),
     };
     current = rt;
     visited.add(slide.id);
@@ -259,6 +264,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           );
         }
       }
+      for (const id of memory.h ?? []) if (known.has(id)) rt.scriptHidden.add(id);
       for (const layer of layersOf(rt)) {
         const at = memory.t?.[layer.layer.id];
         if (at !== undefined) layer.playhead = Math.min(at, layer.layer.timeline.duration);
@@ -441,6 +447,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (!layer || !layer.shown || !layer.onStage.has(object.id)) return false;
     const explicit = explicitOf(rt, object);
     if (explicit === 'disabled' || explicit === 'hidden') return false;
+    if (rt.scriptHidden.has(object.id)) return false;
     if (layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.blockBaseClicks)) {
       return false;
     }
@@ -570,11 +577,71 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
-      case 'executeJavaScript':
-        // Runs only in the player, with its own API (P4.6).
-        return false;
+      case 'executeJavaScript': {
+        // The host runs it (the player); the engine only offers the API.
+        if (!options.runScript) return false;
+        try {
+          options.runScript(action.code, scriptApi(rt));
+        } catch (error) {
+          emit({
+            type: 'warning',
+            message: `A trigger's JavaScript failed: ${error instanceof Error ? error.message : String(error)}`,
+          });
+        }
+        // A script may have moved to another slide (it cannot today, but stay safe).
+        return current !== rt;
+      }
     }
   };
+
+  /** What a script may touch, bound to the slide its trigger is on. */
+  const scriptApi = (rt: SlideRuntime): ScriptApi => ({
+    getVar: (name) => {
+      const provided = builtInNamed(name);
+      if (provided) return builtIn(provided);
+      const variable = variableByName.get(name.toLowerCase());
+      return variable ? values.get(variable.id) : undefined;
+    },
+    setVar: (name, value) => {
+      if (isBuiltInVariableName(name)) throw new Error(`"${name}" is built in and cannot be set`);
+      const variable = variableByName.get(String(name).toLowerCase());
+      if (!variable) throw new Error(`No variable named "${name}"`);
+      if (typeof value !== typeof variable.default) {
+        throw new Error(`Variable "${variable.name}" holds ${variable.type} values`);
+      }
+      assignVariable(variable.id, value);
+    },
+    object: (name) => {
+      const object = objectsOf(rt).find((each) => each.name === name);
+      if (!object) return null;
+      const view = () => {
+        const layer = layersOf(rt).find((each) => each.layer.objects.includes(object))!;
+        return viewLayer(rt, layer).objects.find((each) => each.id === object.id)!;
+      };
+      return {
+        name: object.name,
+        get state() {
+          return shownState(rt, object);
+        },
+        get visible() {
+          return (
+            current === rt &&
+            view().visible &&
+            layersOf(rt).some((l) => l.shown && l.layer.objects.includes(object))
+          );
+        },
+        setState: (stateId) => current === rt && applyState(rt, object, stateId),
+        show: () => {
+          rt.scriptHidden.delete(object.id);
+        },
+        hide: () => {
+          rt.scriptHidden.add(object.id);
+          rt.hover.delete(object.id);
+          rt.down.delete(object.id);
+        },
+      };
+    },
+  });
 
   let warnedAboutLoop = false;
   /** Work through the trigger queue, breadth-first (plan section 5). */
@@ -661,7 +728,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           id: object.id,
           onStage,
           state,
-          visible: onStage && state !== 'hidden' && !baseHidden,
+          visible: onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id),
         };
       }),
     };

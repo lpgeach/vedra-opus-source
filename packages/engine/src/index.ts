@@ -18,5 +18,7 @@ export type {
   ObjectView,
   PointerKind,
   SavedSlide,
+  ScriptApi,
+  ScriptObject,
   SessionState,
 } from './types';
