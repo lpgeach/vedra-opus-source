@@ -1,4 +1,4 @@
-/** ADL verb and activity-type IRIs used by the xAPI and cmi5 drivers (P5.4, P5.5). */
+/** ADL verb and activity-type IRIs used by the xAPI and cmi5 drivers (P5.4, P5.5) and their packages. */
 
 export interface XapiVerb {
   id: string;
@@ -27,4 +27,6 @@ export const xapiActivityTypes = {
   lesson: 'http://adlnet.gov/expapi/activities/lesson',
   assessment: 'http://adlnet.gov/expapi/activities/assessment',
   interaction: 'http://adlnet.gov/expapi/activities/cmi.interaction',
+  /** From the xAPI registry; ADL defines no slide type. */
+  slide: 'http://id.tincanapi.com/activitytype/slide',
 } as const;

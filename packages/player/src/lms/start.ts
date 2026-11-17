@@ -1,5 +1,6 @@
 import { reportStatus } from '@eloquent/engine';
 import type { Engine } from '@eloquent/engine';
+import { allSlides } from '@eloquent/model';
 import type { Project } from '@eloquent/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
@@ -8,23 +9,36 @@ import { scorm12Driver } from './scorm12';
 import { scorm2004Driver } from './scorm2004';
 import type { Scorm2004Edition } from './scorm2004';
 import { decodeSession, encodeSession } from './suspend';
+import { xapiDriver } from './xapi';
 
 /** The LMS standards a course can report to. */
-export type LmsStandard = 'scorm12' | 'scorm2004';
+export type LmsStandard = 'scorm12' | 'scorm2004' | 'xapi';
 
 export interface StartOptions extends Omit<PlayerOptions, 'restore'> {
   /** Which LMS standard to report to; leave out for a course on a web page. */
   lms?: LmsStandard;
   /** For SCORM 2004: the edition published, which sets how much the LMS keeps. Default 4. */
   edition?: Scorm2004Edition;
+  /** For xAPI: the course's activity IRI when the launch gives none. Default `urn:eloquent:course:<project id>`. */
+  activityId?: string;
 }
 
-function driverFor(window: Window, options: StartOptions, warn: (m: string) => void) {
+function driverFor(
+  window: Window,
+  project: Project,
+  options: StartOptions,
+  warn: (m: string) => void,
+): LmsDriver | null {
   switch (options.lms) {
     case 'scorm12':
       return scorm12Driver(window, warn);
     case 'scorm2004':
       return scorm2004Driver(window, warn, options.edition ?? 4);
+    case 'xapi':
+      return xapiDriver(window, warn, {
+        activityId: options.activityId ?? `urn:eloquent:course:${encodeURIComponent(project.id)}`,
+        title: project.title,
+      });
     default:
       return null;
   }
@@ -34,22 +48,29 @@ function driverFor(window: Window, options: StartOptions, warn: (m: string) => v
  * Start a published course: connect to its LMS (if any), continue the saved
  * session according to the course's resume setting, and keep the LMS told:
  * on every slide change, when completion changes, and when the page closes.
+ * With an LMS that keeps saved data on a server (xAPI), "Loading…" shows
+ * until it has answered.
  */
 export function startCourse(
   container: HTMLElement,
   project: Project,
   options: StartOptions = {},
 ): Player {
-  const window = container.ownerDocument.defaultView!;
+  const document = container.ownerDocument;
+  const window = document.defaultView!;
   const warn =
     options.onWarning ?? ((message: string) => window.console.warn(`[Eloquent] ${message}`));
-  const driver: LmsDriver | null = driverFor(window, options, warn);
+  const driver = driverFor(window, project, options, warn);
   const connected = driver?.init() ?? false;
-  const restore =
-    connected && driver!.isResuming() ? decodeSession(project, driver!.getSuspendData()) : null;
   const started = window.performance.now();
+  const slides = new Map(
+    allSlides(project).map(({ slide }, index) => [slide.id, { slide, index }]),
+  );
   let player: Player | null = null;
   let lastDropped = '';
+  let destroyed = false;
+  /** The LMS has been told the learner left; nothing more is reported. */
+  let finished = false;
 
   const save = (engine: Engine | null | undefined, commit: boolean) => {
     if (!connected || !driver || !engine) return;
@@ -63,30 +84,61 @@ export function startCourse(
     driver.setStatus(reportStatus(project.tracking.reporting, engine.getTracking()));
     if (commit) driver.commit();
   };
+  const entered = (engine: Engine | null | undefined) => {
+    const id = engine?.getView().slideId;
+    const found = id ? slides.get(id) : undefined;
+    if (connected && found) {
+      driver?.slideEntered?.({ id: found.slide.id, title: found.slide.title, index: found.index });
+    }
+  };
 
-  player = mountPlayer(container, project, {
-    ...options,
-    onWarning: warn,
-    ...(restore ? { restore } : {}),
-    // Where the learner starts, once they are playing (after any resume question).
-    onStart: (engine) => {
-      save(engine, true);
-      options.onStart?.(engine);
-    },
-    onSlideChange: (state) => {
-      save(player?.engine, true);
-      options.onSlideChange?.(state);
-    },
-    onTrackingChange: (tracking) => {
-      if (connected && driver) {
-        driver.setStatus(reportStatus(project.tracking.reporting, tracking));
-        driver.commit();
-      }
-      options.onTrackingChange?.(tracking);
-    },
-  });
+  const mount = () => {
+    if (destroyed) return;
+    loading?.remove();
+    const restore =
+      connected && driver!.isResuming() ? decodeSession(project, driver!.getSuspendData()) : null;
+    player = mountPlayer(container, project, {
+      ...options,
+      onWarning: warn,
+      ...(restore ? { restore } : {}),
+      // Where the learner starts, once they are playing (after any resume question).
+      onStart: (engine) => {
+        entered(engine);
+        save(engine, true);
+        options.onStart?.(engine);
+      },
+      onSlideChange: (state) => {
+        entered(player?.engine);
+        save(player?.engine, true);
+        options.onSlideChange?.(state);
+      },
+      onTrackingChange: (tracking) => {
+        if (connected && driver) {
+          // After the slide change that caused it, which the engine reports
+          // second: the LMS hears "saw slide 2", then "completed".
+          window.queueMicrotask(() => {
+            if (finished) return;
+            driver.setStatus(reportStatus(project.tracking.reporting, tracking));
+            driver.commit();
+          });
+        }
+        options.onTrackingChange?.(tracking);
+      },
+    });
+  };
 
-  let finished = false;
+  let loading: HTMLElement | null = null;
+  if (connected && driver?.ready) {
+    loading = document.createElement('div');
+    loading.className = 'elo-player elo-loading';
+    loading.setAttribute('role', 'status');
+    loading.textContent = 'Loading…';
+    container.append(loading);
+    void driver.ready().then(mount);
+  } else {
+    mount();
+  }
+
   const finish = () => {
     if (finished || !connected || !driver) return;
     finished = true;
@@ -97,20 +149,21 @@ export function startCourse(
   window.addEventListener('pagehide', finish);
   window.addEventListener('beforeunload', finish);
 
-  const destroy = player.destroy;
   return {
     get engine() {
-      return player!.engine;
+      return player?.engine ?? null;
     },
     get element() {
-      return player!.element;
+      return player?.element ?? loading ?? container;
     },
-    tick: (nowMs) => player!.tick(nowMs),
+    tick: (nowMs) => player?.tick(nowMs),
     destroy: () => {
+      destroyed = true;
       finish();
       window.removeEventListener('pagehide', finish);
       window.removeEventListener('beforeunload', finish);
-      destroy();
+      loading?.remove();
+      player?.destroy();
     },
   };
 }

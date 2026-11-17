@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./suspend": "./src/lms/suspend.ts"
+    "./suspend": "./src/lms/suspend.ts",
+    "./xapi-vocabulary": "./src/lms/xapi-vocabulary.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

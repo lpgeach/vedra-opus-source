@@ -360,8 +360,9 @@ All drivers implement one interface so the engine is unaware of the LMS: `init()
       _Outstanding:_ the SCORM Cloud check (Luke, later). The schema files were added in session 30. See `logs/2026-11-17-session-29.md` and `-30.md`.
 - [x] **P5.3 SCORM 2004.** _(needs P5.2)_ 3rd and 4th editions (2nd as a manifest variant). `API_1484_11`, `cmi.completion_status`, `cmi.success_status`, `cmi.score.scaled`, `cmi.location`, `cmi.suspend_data`, `cmi.exit = suspend`, interactions. Simple single-SCO sequencing only.
       _Outstanding:_ the 3rd edition's schema files. IMS requires anyone distributing them to register first, so this needs Luke's decision; until then 3rd-edition packages ship without them. The SCORM Cloud check (Luke, later). See `docs/briefs/P5.3-scorm-2004.md` and `logs/2026-11-17-session-31.md`.
-- [ ] **P5.4 xAPI.** _(needs P5.1)_ `tincan.xml` package; launch parameters (`endpoint`, `auth`, `actor`, `registration`, `activity_id`); statements for initialized, experienced (per slide), answered, passed/failed, completed, terminated; resume via the State API; statement queue with retry.
+- [x] **P5.4 xAPI.** _(needs P5.1)_ `tincan.xml` package; launch parameters (`endpoint`, `auth`, `actor`, `registration`, `activity_id`); statements for initialized, experienced (per slide), answered, passed/failed, completed, terminated; resume via the State API; statement queue with retry.
       _Done when:_ tests run against a mock LRS and validate statement shape.
+      _Outstanding:_ a check against a real LRS (Luke, later). See `docs/briefs/P5.4-xapi.md` and `logs/2026-11-17-session-32.md`.
 - [ ] **P5.5 cmi5.** _(needs P5.4)_ `cmi5.xml`, fetch-URL auth token exchange, required statement order and context, `moveOn` criteria, return URL.
 - [ ] **P5.6 Publish UI.** _(needs P5.2)_ Targets: Web, LMS (choose standard and edition), with identifier, version, description, reporting options, zip output, and a remembered configuration per project.
 

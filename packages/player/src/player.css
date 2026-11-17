@@ -74,7 +74,8 @@
   outline-offset: 2px;
 }
 
-.elo-resume {
+.elo-resume,
+.elo-loading {
   align-items: center;
   justify-content: center;
   gap: 16px;
