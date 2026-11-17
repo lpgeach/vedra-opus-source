@@ -27,7 +27,8 @@ export type Scorm2004Edition = 2 | 3 | 4;
 export type LmsTarget =
   | { standard: 'scorm12' }
   | { standard: 'scorm2004'; edition: Scorm2004Edition }
-  | { standard: 'xapi'; activityId: string };
+  | { standard: 'xapi'; activityId: string }
+  | { standard: 'cmi5'; activityId: string };
 
 /** A string as a script literal that cannot end the script element it sits in. */
 const scriptString = (text: string) =>
@@ -46,7 +47,8 @@ function connectOptions(lms: LmsTarget | undefined): string {
     case 'scorm2004':
       return `lms: 'scorm2004',\n  edition: ${Number(lms.edition)},\n  `;
     case 'xapi':
-      return `lms: 'xapi',\n  activityId: ${scriptString(lms.activityId)},\n  `;
+    case 'cmi5':
+      return `lms: '${lms.standard}',\n  activityId: ${scriptString(lms.activityId)},\n  `;
   }
 }
 

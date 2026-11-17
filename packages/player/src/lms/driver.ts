@@ -32,6 +32,8 @@ export interface LmsDriver {
   ready?(): Promise<void>;
   /** A slide was entered (the first included), for standards that record it. */
   slideEntered?(slide: { id: string; title: string; index: number }): void;
+  /** Where to send the learner once they exit, if the LMS said (cmi5's return URL). */
+  exitUrl?(): string | null;
 }
 
 /** One answered question (P7). */

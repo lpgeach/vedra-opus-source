@@ -130,6 +130,30 @@ export async function startMockLrs(auth: string) {
   const log: string[] = [];
   let failNext = 0;
   let preflights = 0;
+  /** cmi5 fetch URLs handed out, and whether each has been used. */
+  const fetchUsed = new Map<string, boolean>();
+  let fetches = 0;
+  /** The token a cmi5 fetch URL trades for: the auth this LRS expects, without "Basic ". */
+  const token = auth.replace(/^Basic /, '');
+
+  /** A state document's key; the agent compared by content, not by its JSON text. */
+  const stateKey = (q: {
+    activityId: string;
+    agent: string;
+    stateId: string;
+    registration?: string;
+  }) => {
+    let agent = q.agent;
+    try {
+      const parsed = JSON.parse(q.agent) as Json;
+      agent = JSON.stringify(
+        Object.fromEntries(Object.entries(parsed).sort(([a], [b]) => a.localeCompare(b))),
+      );
+    } catch {
+      // Left as given; the request is refused below anyway.
+    }
+    return [q.activityId, agent, q.stateId, q.registration ?? ''].join('|');
+  };
 
   const reply = (
     request: IncomingMessage,
@@ -160,6 +184,24 @@ export async function startMockLrs(auth: string) {
     }
     const text = await body(request);
     log.push(`${request.method} ${url.pathname}`);
+    // cmi5: the launch's fetch URL, answered once, with no Authorization.
+    if (url.pathname.startsWith('/fetch/') && request.method === 'POST') {
+      fetches++;
+      if (!fetchUsed.has(url.pathname)) {
+        problems.push(`unknown fetch URL ${url.pathname}`);
+        return reply(request, response, 404);
+      }
+      if (fetchUsed.get(url.pathname)) {
+        return reply(
+          request,
+          response,
+          200,
+          JSON.stringify({ 'error-code': '1', 'error-text': 'Already used' }),
+        );
+      }
+      fetchUsed.set(url.pathname, true);
+      return reply(request, response, 200, JSON.stringify({ 'auth-token': token }));
+    }
     if (request.headers.authorization !== auth) {
       problems.push(`${request.method} ${url.pathname}: wrong Authorization`);
       return reply(request, response, 401);
@@ -207,9 +249,13 @@ export async function startMockLrs(auth: string) {
         );
         return reply(request, response, 400);
       }
-      const key = ['activityId', 'agent', 'stateId', 'registration']
-        .map((k) => url.searchParams.get(k) ?? '')
-        .join('|');
+      const registration = url.searchParams.get('registration');
+      const key = stateKey({
+        activityId,
+        agent: url.searchParams.get('agent') ?? '',
+        stateId,
+        ...(registration ? { registration } : {}),
+      });
       if (request.method === 'GET') {
         const saved = state.get(key);
         return saved === undefined
@@ -237,12 +283,35 @@ export async function startMockLrs(auth: string) {
     failStatements(count: number) {
       failNext = count;
     },
+    /** A one-use cmi5 fetch URL. */
+    fetchUrl() {
+      const path = `/fetch/${fetchUsed.size + 1}`;
+      fetchUsed.set(path, false);
+      return `http://127.0.0.1:${(server.address() as { port: number }).port}${path}`;
+    },
+    get fetches() {
+      return fetches;
+    },
+    /** Leave a state document, as an LMS leaves cmi5's LMS.LaunchData. */
+    putState(
+      q: { activityId: string; agent: object; stateId: string; registration?: string },
+      doc: object,
+    ) {
+      state.set(stateKey({ ...q, agent: JSON.stringify(q.agent) }), JSON.stringify(doc));
+    },
+    /** A state document saved under this id, parsed. */
+    stateDocument(stateId: string): Json | undefined {
+      for (const [key, text] of state)
+        if (key.split('|')[2] === stateId) return JSON.parse(text) as Json;
+      return undefined;
+    },
     reset() {
       statements.length = 0;
       problems.length = 0;
       log.length = 0;
       state.clear();
       failNext = 0;
+      fetches = 0;
     },
     close: () => new Promise<void>((done) => server.close(() => done())),
   };

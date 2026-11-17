@@ -10,6 +10,7 @@ export const defaultActivityId = (project: Project) =>
 
 /** An IRI as xAPI wants an activity id: a scheme, then no spaces. */
 const IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]+$/;
+export const isIri = (text: string) => IRI.test(text);
 
 /**
  * `tincan.xml`: tells the LMS the course's activity id, name and the file to
@@ -45,7 +46,7 @@ export async function publishXapi(
   options: XapiPublishOptions,
 ): Promise<XapiPublishReport> {
   const activityId = options.activityId?.trim() || defaultActivityId(project);
-  if (!IRI.test(activityId)) {
+  if (!isIri(activityId)) {
     throw new Error(
       `The activity id must be an IRI, such as https://example.com/courses/safety (got "${activityId}").`,
     );

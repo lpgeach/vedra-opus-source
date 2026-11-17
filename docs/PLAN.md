@@ -363,7 +363,8 @@ All drivers implement one interface so the engine is unaware of the LMS: `init()
 - [x] **P5.4 xAPI.** _(needs P5.1)_ `tincan.xml` package; launch parameters (`endpoint`, `auth`, `actor`, `registration`, `activity_id`); statements for initialized, experienced (per slide), answered, passed/failed, completed, terminated; resume via the State API; statement queue with retry.
       _Done when:_ tests run against a mock LRS and validate statement shape.
       _Outstanding:_ a check against a real LRS (Luke, later). See `docs/briefs/P5.4-xapi.md` and `logs/2026-11-17-session-32.md`.
-- [ ] **P5.5 cmi5.** _(needs P5.4)_ `cmi5.xml`, fetch-URL auth token exchange, required statement order and context, `moveOn` criteria, return URL.
+- [x] **P5.5 cmi5.** _(needs P5.4)_ `cmi5.xml`, fetch-URL auth token exchange, required statement order and context, `moveOn` criteria, return URL.
+      _Outstanding:_ a check against a real cmi5 LMS (Luke, later). See `docs/briefs/P5.5-cmi5.md` and `logs/2026-11-17-session-33.md`.
 - [ ] **P5.6 Publish UI.** _(needs P5.2)_ Targets: Web, LMS (choose standard and edition), with identifier, version, description, reporting options, zip output, and a remembered configuration per project.
 
 AICC is deliberately omitted unless a customer needs it.
