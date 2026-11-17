@@ -1,118 +1,47 @@
-# SCORM/xAPI Implementation Skill
+# SCORM, xAPI and cmi5 in Eloquent
 
-## Overview
-This skill covers implementing SCORM and xAPI standards for eLearning content.
+How published courses talk to an LMS, and what to know before changing it. The design decisions are in the briefs: `docs/briefs/P5.1-tracking-model.md` through `P5.6-publish-ui.md`. Read the one for the standard you are touching.
 
-## SCORM (Shareable Content Object Reference Model)
+## The standards, briefly
 
-### SCORM 1.2 vs 2004
-- **SCORM 1.2**: Older, simpler, widely supported
-- **SCORM 2004**: Newer, supports sequencing, better data model
+| Standard   | The course talks to                                                           | Saved progress                                | Package file                   |
+| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------ |
+| SCORM 1.2  | `window.API` on a parent or opener frame: `LMSInitialize`, `LMSSetValue`, …   | `cmi.suspend_data`, at most 4,096 characters  | `imsmanifest.xml` + 4 XSDs     |
+| SCORM 2004 | `window.API_1484_11`: `Initialize`, `SetValue`, …                             | `cmi.suspend_data`, 4,000 (2nd) / 64,000      | `imsmanifest.xml` (+ XSDs)     |
+| xAPI       | An LRS over HTTP: statements, and the State API; details in the launch URL    | A State API document                          | `tincan.xml`                   |
+| cmi5       | An LRS, after trading a one-use fetch URL for a token; `LMS.LaunchData` rules | A State API document                          | `cmi5.xml`                     |
 
-### Key Concepts
-1. **Manifest File (imsmanifest.xml)**
-   - Defines course structure
-   - Contains metadata
-   - Lists resources and organizations
+## Where the code is
 
-2. **SCORM API**
-   - `LMSInitialize()` - Initialize communication
-   - `LMSGetValue()` - Get data model values
-   - `LMSSetValue()` - Set data model values
-   - `LMSCommit()` - Save data
-   - `LMSFinish()` - End communication
+- **`packages/engine/src/tracking.ts`**: what the course knows: complete, success, progress. `reportStatus` maps that to each standard's words for the course's reporting pair.
+- **`packages/player/src/lms/`**: everything that runs in the learner's browser.
+  - `driver.ts` holds the one `LmsDriver` interface.
+  - `scorm12.ts` and `scorm2004.ts` are the SCORM drivers.
+  - `xapi.ts` holds `lrsDriver`, the transport shared by xAPI and cmi5, plus the xAPI profile. `cmi5.ts` is the cmi5 profile.
+  - `suspend.ts` is the suspend-data codec.
+  - `start.ts` has `startCourse`, which connects a course to its LMS, resumes it, saves it and finishes it.
+- **`packages/publish/src/`**: building packages.
+  - `publishCourse` (`course.ts`) picks the target.
+  - `scorm12.ts`, `scorm2004.ts`, `xapi.ts` and `cmi5.ts` write the manifests.
+  - `*-schemas.ts` hold the bundled XSDs, with their sources and hashes.
+- **Tests:**
+  - Unit tests sit beside each file.
+  - `packages/publish/browser/` runs published packages in mock LMSs and a mock LRS (`npm run test:lms`).
+  - `e2e/phase5-course.spec.ts` goes from the app to the LMS.
 
-3. **Data Model Elements**
-   - `cmi.core.lesson_status` - Completion status
-   - `cmi.core.score.raw` - Score
-   - `cmi.core.session_time` - Time spent
-   - `cmi.suspend_data` - Bookmark data
+## Rules that cost time to learn
 
-## xAPI (Experience API / Tin Can API)
+- **Completion never goes backwards.** Every driver refuses to report a lower status than the LMS already holds (pitfall #81).
+- **Save after the resume question,** in `onStart`, not straight after mounting (#81).
+- **Report status after the slide change that caused it** (a microtask, #82).
+- **Never send a malformed value.** A bad `registration` makes an LRS refuse every statement, so the driver drops it with a warning instead.
+- **Retry only what can succeed.** Network errors, 429 and 5xx are retried with backoff; any other 4xx is dropped with a warning. Statement ids are fixed, so a retry is safe.
+- **Leaving the page:** the last requests use `fetch(…, { keepalive: true })`, and browsers allow about 64 KB in flight for those. That is why the xAPI suspend limit is 32,000.
+- **Third-party files carry licences.** Read a file's header before bundling it. The SCORM 2004 3rd-edition schemas need IMS registration to distribute, so they are not shipped (#80).
+- **Checking a manifest:** `xmllint` with a wrapper schema (#79, #80). The 2001 IMS metadata schema does not compile in libxml2.
 
-### Key Concepts
-1. **Statements**
-   - Actor + Verb + Object + Result
-   - JSON-LD format
-   - RESTful API
+## What is not done yet
 
-2. **Verbs**
-   - `completed`, `passed`, `failed`
-   - `experienced`, `attempted`
-   - Custom verbs
-
-3. **Activity Types**
-   - Course, module, lesson
-   - Interactive content
-   - Assessments
-
-4. **State API**
-   - Store learner progress
-   - Resume functionality
-
-## Implementation
-
-### SCORM Package Generator
-```javascript
-// Example SCORM manifest structure
-const manifest = {
-  organizations: {
-    organization: {
-      title: "Course Title",
-      item: {
-        identifier: "item1",
-        identifierref: "resource1",
-        title: "Lesson 1"
-      }
-    }
-  },
-  resources: {
-    resource: {
-      identifier: "resource1",
-      type: "webcontent",
-      scormtype: "sco",
-      href: "index.html"
-    }
-  }
-};
-```
-
-### xAPI Statement Builder
-```javascript
-// Example xAPI statement
-const statement = {
-  actor: {
-    mbox: "mailto:learner@example.com",
-    name: "John Doe"
-  },
-  verb: {
-    id: "http://adlnet.gov/expapi/verbs/completed",
-    display: { "en-US": "completed" }
-  },
-  object: {
-    id: "http://example.com/activity/course1",
-    definition: {
-      name: { "en-US": "Course 1" },
-      type: "http://adlnet.gov/expapi/activities/course"
-    }
-  },
-  result: {
-    score: { scaled: 0.9, raw: 90, min: 0, max: 100 },
-    success: true,
-    completion: true
-  }
-};
-```
-
-## Tools
-- `scorm-builder` - npm package for SCORM packaging
-- `xapi-statement` - npm package for xAPI statements
-- `ADL xAPI Statement Viewer` - for testing
-- SCORM Cloud - for testing SCORM packages
-
-## Best Practices
-1. Test with multiple LMS platforms
-2. Implement proper error handling
-3. Use localStorage for offline support
-4. Validate manifest files
-5. Follow accessibility guidelines (WCAG)
+- Quizzes (P7) will drive score, interactions, `passed` and `failed`, and cmi5's `masteryScore`.
+- The "exit course" trigger (P8.6) will call `CoursePlayer.exit()`.
+- Real LMS and LRS checks: Luke does those (SCORM Cloud and others). Never upload a package yourself.

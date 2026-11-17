@@ -1457,6 +1457,7 @@ const stepArbitrary = fc.record({
     'layerMove',
     'slideProperties',
     'publishSettings',
+    'tracking',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1673,6 +1674,25 @@ function runStep(history: History, step: Step): void {
         });
       return;
     }
+    case 'tracking':
+      history.execute('project.setTracking', {
+        tracking: {
+          completion:
+            step.number % 3 === 0
+              ? { kind: 'trigger' }
+              : { kind: 'slidesViewed', count: step.number % 3 === 1 ? null : step.number },
+          reporting: (
+            [
+              'completed-incomplete',
+              'passed-incomplete',
+              'passed-failed',
+              'completed-failed',
+            ] as const
+          )[step.number % 4],
+          resume: (['always', 'never', 'prompt'] as const)[step.number % 3],
+        },
+      });
+      return;
     case 'publishSettings':
       history.execute('project.setPublishSettings', {
         settings: {

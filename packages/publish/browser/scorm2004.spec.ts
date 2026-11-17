@@ -6,51 +6,14 @@ import {
   closeCourse,
   mockLmsPage,
   openCourse as open,
+  SCORM2004_API,
   servePackage,
   sets as setsBy,
   store,
 } from './serve';
 import type { Call } from './serve';
 
-/**
- * A stand-in SCORM 2004 LMS: it puts `API_1484_11` on its own window and
- * behaves like 2004's: calls before `Initialize` or after `Terminate` fail
- * with error 132/142/143, and `cmi.location` over 1,000 characters is refused.
- */
-const MOCK_LMS = mockLmsPage(`
-window.lms.state = 'not initialized';
-var lastError = '0';
-function ok(name, args) { lastError = '0'; return record(name, args, 'true'); }
-function fail(name, args, code) { lastError = code; return record(name, args, 'false'); }
-window.API_1484_11 = {
-  Initialize: function (a) {
-    if (window.lms.state !== 'not initialized') return fail('Initialize', [a], '103');
-    window.lms.state = 'running'; return ok('Initialize', [a]);
-  },
-  Terminate: function (a) {
-    if (window.lms.state !== 'running') return fail('Terminate', [a], '112');
-    window.lms.state = 'terminated'; window.lms.finished = true; return ok('Terminate', [a]);
-  },
-  GetValue: function (e) {
-    if (window.lms.state !== 'running') { lastError = '122'; return record('GetValue', [e], ''); }
-    lastError = '0'; var v = window.lms.store[e]; return record('GetValue', [e], v === undefined ? '' : v);
-  },
-  SetValue: function (e, v) {
-    if (window.lms.state !== 'running') return fail('SetValue', [e, v], '132');
-    if (e === 'cmi.location' && String(v).length > 1000) return fail('SetValue', [e, v], '405');
-    window.lms.store[e] = String(v); return ok('SetValue', [e, v]);
-  },
-  Commit: function (a) {
-    if (window.lms.state !== 'running') return fail('Commit', [a], '142');
-    return ok('Commit', [a]);
-  },
-  GetLastError: function () { return lastError; },
-  GetErrorString: function (c) { return 'error ' + c; },
-  GetDiagnostic: function () { return ''; }
-};
-var reopen = window.openCourse;
-window.openCourse = function (store) { reopen(store); window.lms.state = 'not initialized'; };
-`);
+const MOCK_LMS = mockLmsPage(SCORM2004_API);
 
 let served: Awaited<ReturnType<typeof servePackage>>;
 let base = '';

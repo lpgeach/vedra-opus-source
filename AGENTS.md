@@ -6,7 +6,7 @@ Eloquent is an Electron desktop eLearning authoring tool (Linux, macOS, Windows)
 
 1. Read `skills/project-specific.md` — current state and known pitfalls. Short; read all of it.
 2. Read the most recent file in `logs/`. It says what the last session did, what is unfinished, and what to do next. **If a work package is part-done, the log's "Where this stopped" section is your starting point, and you continue on that package's existing branch.**
-3. Otherwise, open `docs/PLAN.md` section 8 and find the first work package with an unticked box whose dependencies are ticked. That is your task. Read sections 1, 3, 4 and 5 of the plan the first time you work here.
+3. Otherwise, open `docs/PLAN.md` section 8 and find the first work package with an unticked box whose dependencies are ticked. That is your task. **If that package starts a new phase and the previous phase has not been reviewed yet (no `logs/*` "review of Phase n"), review that phase first**, as `skills/project-specific.md` ("End of a phase") describes. Read sections 1, 3, 4 and 5 of the plan the first time you work here.
 4. Check `docs/briefs/` for a brief named after your work package (for example `P1.2-commands-and-undo.md`). If one exists, follow it; it resolves design questions the plan leaves open. If none exists, write one before the code.
 5. Run `git status` and `git branch --show-current`, and `gh pr list` to see which branches are still waiting to be merged.
 6. Run the checks before changing anything, so you know the starting point is green:

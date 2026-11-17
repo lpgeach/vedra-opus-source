@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks). Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Next is Phase 6 (P6.1 Audio).
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Next is Phase 6 (P6.1 Audio).
 - **Saved format**: version 5 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings).
-- **Merged**: everything through P5.5 (PRs #8 to #35, all with CI not run). **Unmerged work**: `wp/p5.6-publish-ui` until its PR is merged. Check `gh pr list` before branching.
+- **Merged**: everything through P5.6 (PRs #8 to #36, all with CI not run). **Unmerged work**: `check/phase-5` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -160,7 +160,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 37. Local e2e runs leave temp folders, and /tmp is a small tmpfs
 **Issue**: Each `npm run e2e` leaves about 49 `/tmp/eloquent-e2e-*` profile folders. After a day of runs there were 1,310 of them (2.4 GB) on Luke's 3.9 GB tmpfs `/tmp`, which hit its quota; every Bash call then failed with EDQUOT and a long chained command was killed (exit 137).
-**Solution**: Clear them between sessions (`rm -rf /tmp/eloquent-e2e-* /tmp/playwright_*profile*` when no test is running). Luke approved this on 2026-11-16. A real fix would be `e2e/launch.ts` removing its profile dir on close.
+**Solution** (fixed in the Phase 5 review, session 35): every Playwright config has a global setup and teardown (`e2e/temp-dir.ts`). It points `TMPDIR`, `TMP` and `TEMP` at one folder per run, and removes that folder at the end. Tests and the apps they launch inherit it. A full run used to leave about 1.3 GB, and twice that filled `/tmp` mid-review, failing 8 tests. If a run is killed before teardown, `/tmp/eloquent-test-run-*` may be left: remove it when no test is running. New tests must make temporary folders with `os.tmpdir()`, never a hard-coded `/tmp`.
 
 ### 38. Format edits go through the store's gesture helpers
 **How**: The Format panel changes several objects in one undo step with `editor.beginGesture` / `editor.commitGesture` (see #27); calling the history's own methods skips autosave. `object.update` merges `props` one level deep, so a change to `appearance` replaces the whole appearance: merge it per object (as `FormatPanel` does) or a multi-selection gets the first object's values.
@@ -346,6 +346,16 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 ### Session logs
 - `logs/YYYY-MM-DD-session-N.md`: objectives, decisions, deliverables, verification results, next steps.
 
+### End of a phase: review the whole phase before starting the next
+Luke's standing rule (2026-11-17): when the last work package of a phase is merged, the next phase does not start until the whole phase has been checked. Do it on a branch `check/phase-<n>`, as its own session with its own log ("Session N: review of Phase n"). The method, first used for Phase 4 (session 27):
+1. **Against the plan and briefs.** Re-read the phase in `docs/PLAN.md` section 8 and every brief of the phase. For each package, check the code does what its "Done when" and brief say, and that its tests prove it. Watch for things the packages built separately but never checked *together*, such as a feature added in one package that a later one quietly bypasses.
+2. **Rules.** Check the engine and players against plan section 5 where the phase touched them, and the model's invariants (`skills/model-package.md`).
+3. **Undo and redo.** Every command the phase added is in the random undo/redo property test in `history.test.ts`.
+4. **End to end, through the UI only.** One e2e test that builds a course using the phase's features as an author would. It saves the course, reopens it in a fresh app, checks everything survived, then plays it in preview and as a published course. Name it `e2e/phase<n>-*.spec.ts`.
+5. **Looks.** Screenshots of the phase's panels and dialogs in both themes, kept off Luke's desktop (pitfall #6a).
+6. **Full checks.** Format, typecheck, lint and unit tests; e2e with the built renderer *and* the dev renderer; every browser suite the phase touched (player, LMS, visual), in Chromium and Firefox, each browser run separately.
+7. **Report.** Fix what is wrong on the same branch, with tests. In the log, list what was found and fixed, what was checked and how, and what is still unverified (other operating systems, CI, external services). Then tick nothing new in the plan; the review is not a work package. Merge, then start the next phase.
+
 ### Where things go
 ```
 apps/desktop/  → Electron app (main, preload, renderer, shared IPC contract)
@@ -374,6 +384,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Phase 5 review
+- Review method written down as a standing rule ("End of a phase"). Phase 5 end-to-end test; CI now runs the player and LMS browser suites; e2e temp folders cleaned per run (#37); Publish dialog layout fixes; `scorm-xapi.md` rewritten.
 
 ### 2026-11-17 - Publish UI (P5.6); Phase 5 complete
 - Publish dialog for every target, with identifier, version, description, reporting, folder or zip output; settings kept in the project (format 5), folder remembered per computer (#84).

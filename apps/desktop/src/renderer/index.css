@@ -1336,6 +1336,19 @@ button.link {
 .dialog-actions button {
   padding: 6px 12px;
 }
+/* One width whatever the target, so the dialog does not jump as fields come and go. */
+.publish-dialog {
+  width: min(480px, 92vw);
+}
+/* The fields can outgrow a small window; Publish and Cancel stay in view. */
+.publish-dialog .dialog-actions {
+  position: sticky;
+  bottom: -16px;
+  margin: 12px -16px -16px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
 .ribbon-select,
 .ribbon-input {
   font: inherit;
