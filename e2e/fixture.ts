@@ -1,19 +1,23 @@
-import { createWriteStream, readdirSync } from 'node:fs';
+import { createWriteStream, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
 
-const fixture = join(import.meta.dirname, '../fixtures/projects/two-slides');
-
-/** The two-slides fixture as an `.eloquent` file in `dir`, so the app can open it. */
-export async function packTwoSlides(dir: string): Promise<string> {
-  const target = join(dir, 'two-slides.eloquent');
+/** A fixture project as an `.eloquent` file in `dir`, so the app can open it. */
+export async function packFixture(dir: string, name: string): Promise<string> {
+  const fixture = join(import.meta.dirname, '../fixtures/projects', name);
+  const target = join(dir, `${name}.eloquent`);
   const zip = new ZipFile();
   zip.addFile(join(fixture, 'project.json'), 'project.json');
-  for (const name of readdirSync(join(fixture, 'assets'))) {
-    zip.addFile(join(fixture, 'assets', name), `assets/${name}`);
+  if (existsSync(join(fixture, 'assets'))) {
+    for (const asset of readdirSync(join(fixture, 'assets'))) {
+      zip.addFile(join(fixture, 'assets', asset), `assets/${asset}`);
+    }
   }
   zip.end();
   await pipeline(zip.outputStream, createWriteStream(target));
   return target;
 }
+
+/** The two-slides fixture as an `.eloquent` file in `dir`. */
+export const packTwoSlides = (dir: string): Promise<string> => packFixture(dir, 'two-slides');

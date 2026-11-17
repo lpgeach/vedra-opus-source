@@ -26,7 +26,7 @@ export {
   variableValueText,
 } from './variables';
 export type { BuiltInVariableName, VariableUsage } from './variables';
-export { cloneScene, cloneSlide, cloneSlides } from './clone';
+export { cloneLayer, cloneScene, cloneSlide, cloneSlides } from './clone';
 export * from './find';
 export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';

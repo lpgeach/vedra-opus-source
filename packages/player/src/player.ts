@@ -183,6 +183,8 @@ export function mountPlayer(
       for (const object of layer.objects) {
         const element = toDom(renderObject(object, context), document) as HTMLElement;
         container.append(element);
+        // Which state it is drawn in, for scripts, styling and tests.
+        element.dataset['state'] = 'normal';
         result.objects.set(object.id, element);
         result.drawn.set(object.id, {
           object,
@@ -242,7 +244,10 @@ export function mountPlayer(
       variablesChanged = false;
       for (const [id, drawn] of dom.drawn) {
         const element = dom.objects.get(id);
-        if (element && drawn.refersToVariables) redraw(element, drawn.object, drawn.state);
+        if (element && drawn.refersToVariables) {
+          redraw(element, drawn.object, drawn.state);
+          element.dataset['state'] = drawn.state;
+        }
       }
     }
     const sig = signature(view);
@@ -260,6 +265,7 @@ export function mountPlayer(
         if (drawn && drawn.state !== object.state) {
           redraw(element, drawn.object, object.state);
           drawn.state = object.state;
+          element.dataset['state'] = object.state;
         }
         element.style.display = object.visible ? '' : 'none';
       }

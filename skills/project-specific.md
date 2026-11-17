@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) done; next is P4.4 Slide layers. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.3-triggers`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) done; next is P4.5 Slide properties and Overview links. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.4-layers`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -255,6 +255,12 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 66. Triggers in the editor
 **How**: `apps/desktop/src/renderer/triggers/`: `describe.ts` (sentences, owner from event), `TriggerWizard.tsx`, `TriggersPanel.tsx`. The panel's paste is "Paste trigger" because the ribbon already has "Paste" (pitfall #17).
 
+### 67. Editing an overlay layer is a stand-in slide too
+**How**: With `editingLayerId` set, `editedSlide()` returns `{ ...slide, baseLayer: <the overlay> }` plus `alsoBeneath` and `layerId`. Code that needs the stored slide (its `layers`, its `triggers` list for building choices) must look it up with `findSlide(project, current.slide.id)`, or it sees the overlay twice. `selectSlide` resets the layer being edited.
+
+### 68. Golden runs
+**How**: A fixture may have `golden.json` (script and expectations, `fixtures/golden.ts` for the types). Add the fixture's name to the loops in `fixtures/golden.test.ts` and `e2e/golden.spec.ts`. The engine run sends enter, down, up, click, leave for each click, and the e2e moves the pointer away after each click, so hover never differs between them. Write expectations from the design, not by copying the engine's output, or the test proves nothing.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -307,6 +313,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Slide layers (P4.4)
+- Layers panel and layer editing on the stage; layer commands; the first golden run (`states-and-triggers`) agreeing across engine, preview and published course.
 
 ### 2026-11-17 - Triggers (P4.3)
 - Engine trigger evaluation per section 5 with breadth-first cascades and a loop cap; trigger commands; Triggers panel and sentence wizard; click-to-reveal plays in preview.

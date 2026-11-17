@@ -1,4 +1,4 @@
-import { createId } from '@eloquent/model';
+import { createId, findSlide } from '@eloquent/model';
 import type { Slide, Trigger } from '@eloquent/model';
 import { useState } from 'react';
 import { editor, useEditor } from '../project-store';
@@ -51,7 +51,8 @@ export function TriggersPanel({
   if (!current || current.isMaster) {
     return <p className="placeholder">Triggers are added on slides, in Slide View.</p>;
   }
-  const { slide } = current;
+  // The slide as stored, not the stand-in the stage uses while a layer is edited.
+  const slide = findSlide(open.project, current.slide.id)?.slide ?? current.slide;
   const { history } = open;
   const names = namesFor(open.project, slide);
   const list = groups(slide, names);

@@ -1,9 +1,9 @@
-import { allLayers, triggerReferencesAny } from '../find';
-import { cuePointSchema } from '../schema';
+import { allLayers, idsInLayer, triggerReferencesAny } from '../find';
+import { cuePointSchema, layerSchema, triggerSchema } from '../schema';
 import type { Project } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
-import { assertIdsAreNew, assertValid } from './util';
+import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireSlide } from './util';
 
 function requireLayer(project: Project, layerId: string) {
   const found = allLayers(project).find(({ layer }) => layer.id === layerId);
@@ -25,10 +25,61 @@ function assertTime(time: number, duration: number): void {
   }
 }
 
+/** An overlay layer and the slide it is on. The base layer is not one of these. */
+function requireOverlay(project: Project, layerId: string) {
+  const { layer, slide } = requireLayer(project, layerId);
+  const index = slide ? slide.layers.indexOf(layer) : -1;
+  if (!slide || index < 0) throw new CommandError("Only a slide's overlay layers can do this");
+  return { layer, slide, index };
+}
+
 export const layerCommands: Pick<
   CommandHandlers,
-  'layer.setDuration' | 'cuePoint.add' | 'cuePoint.update' | 'cuePoint.remove'
+  | 'layer.setDuration'
+  | 'cuePoint.add'
+  | 'cuePoint.update'
+  | 'cuePoint.remove'
+  | 'layer.add'
+  | 'layer.remove'
+  | 'layer.rename'
+  | 'layer.move'
+  | 'layer.setProperties'
 > = {
+  'layer.add': (draft, { slideId, layer, index, triggers = [] }) => {
+    const { slide } = requireSlide(draft, slideId);
+    assertValid(layerSchema, layer, 'layer');
+    for (const trigger of triggers) assertValid(triggerSchema, trigger, 'trigger');
+    assertIdsAreNew(draft, [...idsInLayer(layer), ...triggers.map((trigger) => trigger.id)]);
+    slide.layers.splice(insertionIndex(index, slide.layers.length), 0, layer);
+    slide.triggers.push(...triggers);
+  },
+
+  'layer.remove': (draft, { layerId }) => {
+    const { layer, slide, index } = requireOverlay(draft, layerId);
+    const gone = new Set(idsInLayer(layer));
+    slide.layers.splice(index, 1);
+    // Triggers it owned, and triggers elsewhere that show it or use its objects, go with it.
+    slide.triggers = slide.triggers.filter(
+      (trigger) => !gone.has(trigger.owner.id) && !triggerReferencesAny(trigger, gone),
+    );
+  },
+
+  'layer.rename': (draft, { layerId, name }) => {
+    if (name.trim().length === 0) throw new CommandError('A layer name cannot be empty');
+    requireLayer(draft, layerId).layer.name = name;
+  },
+
+  'layer.move': (draft, { layerId, index }) => {
+    const { slide, index: from } = requireOverlay(draft, layerId);
+    moveWithin(slide.layers, from, index);
+  },
+
+  'layer.setProperties': (draft, { layerId, properties }) => {
+    const { layer } = requireOverlay(draft, layerId);
+    Object.assign(layer.properties, properties);
+    assertValid(layerSchema, layer, `layer "${layer.name}"`);
+  },
+
   'layer.setDuration': (draft, { layerId, duration }) => {
     const { layer } = requireLayer(draft, layerId);
     if (!Number.isFinite(duration) || duration <= 0) {

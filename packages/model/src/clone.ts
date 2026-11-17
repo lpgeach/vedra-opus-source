@@ -1,6 +1,6 @@
 import { createId } from './ids';
 import type { IdPrefix } from './ids';
-import type { Scene, Slide } from './schema';
+import type { Layer, Scene, Slide, Trigger } from './schema';
 import { forEachObject, slideLayers } from './traverse';
 
 /** Replace every string equal to a key of `ids`, anywhere inside `value`. */
@@ -58,4 +58,35 @@ export function cloneScene(scene: Scene, titleSuffix = ' copy'): Scene {
     title: scene.title + titleSuffix,
     slides: cloneSlides(scene.slides),
   };
+}
+
+/**
+ * A copy of one of a slide's overlay layers, with new ids for the layer, its
+ * objects and cue points, and copies of the triggers that belong to it or its
+ * objects (pointing at the copies). The slide is not changed.
+ */
+export function cloneLayer(
+  slide: Slide,
+  layerId: string,
+  name?: string,
+): { layer: Layer; triggers: Trigger[] } {
+  const source = slide.layers.find((layer) => layer.id === layerId);
+  if (!source) throw new Error(`No overlay layer "${layerId}" on slide "${slide.id}"`);
+  const ids = new Map<string, string>();
+  const fresh = (old: string, prefix: IdPrefix) => {
+    const id = createId(prefix);
+    ids.set(old, id);
+    return id;
+  };
+  const layer = JSON.parse(JSON.stringify(source)) as Layer;
+  layer.id = fresh(layer.id, 'layer');
+  layer.name = name ?? `${source.name} copy`;
+  for (const cue of layer.timeline.cuePoints) cue.id = fresh(cue.id, 'cue');
+  forEachObject(layer.objects, (object) => {
+    object.id = fresh(object.id, 'obj');
+  });
+  const triggers = slide.triggers
+    .filter((trigger) => ids.has(trigger.owner.id))
+    .map((trigger) => ({ ...(remap(trigger, ids) as Trigger), id: createId('trigger') }));
+  return { layer, triggers };
 }

@@ -1866,3 +1866,73 @@ button.link {
   border-left: 3px solid var(--accent);
   background: var(--active);
 }
+
+/* ---------- Layers ---------- */
+
+.stage-underlay[data-dim='true'] {
+  opacity: 0.45;
+}
+
+.layers-panel {
+  font-size: 12px;
+}
+
+.layers-panel .layer-list {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.layer-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 4px;
+  border-radius: 4px;
+}
+
+.layer-row[aria-current='true'] {
+  background: var(--active);
+}
+
+.layer-name,
+.layer-eye {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+.layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.layer-tools button {
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.layer-tools button:disabled {
+  opacity: 0.35;
+}
+
+.layer-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+}
+
+.layer-properties label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

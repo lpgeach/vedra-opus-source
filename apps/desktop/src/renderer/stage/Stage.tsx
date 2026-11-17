@@ -114,9 +114,9 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const shownAtPlayhead = useMemo(
     () =>
       timelinePreview && slideForPreview
-        ? visibleAt(open.project, slideForPreview.id, playhead)
+        ? visibleAt(open.project, slideForPreview.id, playhead, current?.layerId)
         : null,
-    [timelinePreview, slideForPreview, open.project, playhead],
+    [timelinePreview, slideForPreview, open.project, playhead, current?.layerId],
   );
   const { view } = useSettings();
   const { project, session } = open;
@@ -223,13 +223,17 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   // What the slide inherits (or, in Master View, what the layout sits on):
   // drawn beneath the objects and never selectable.
   const underlayFirst = current?.underlay?.[0];
+  const beneath = current?.alsoBeneath;
   const underlay = useMemo(() => {
     if (!current) return [];
     if (current.underlay) return current.underlay.map((layer) => renderLayer(layer, context));
-    return renderInheritedLayers(current.slide, context);
+    return [
+      ...renderInheritedLayers(current.slide, context),
+      ...(beneath ?? []).map((layer) => renderLayer(layer, context)),
+    ];
     // `current` is rebuilt on every render; these are what actually change what is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [context, current?.slide.layoutId, current?.isMaster, underlayFirst]);
+  }, [context, current?.slide.layoutId, current?.isMaster, underlayFirst, beneath]);
 
   const objects = useMemo(
     () => current?.slide.baseLayer.objects ?? [],
@@ -891,7 +895,12 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 }}
               >
                 {underlay.length > 0 && (
-                  <div className="stage-underlay" data-testid="stage-underlay" aria-hidden="true">
+                  <div
+                    className="stage-underlay"
+                    data-testid="stage-underlay"
+                    data-dim={beneath ? 'true' : undefined}
+                    aria-hidden="true"
+                  >
                     {underlay.map((node, index) => toReact(node, index))}
                   </div>
                 )}
