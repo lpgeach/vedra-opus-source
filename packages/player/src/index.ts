@@ -21,5 +21,16 @@ export {
   scorm2004Time,
 } from './lms/scorm2004';
 export type { Scorm2004Api, Scorm2004Edition } from './lms/scorm2004';
+export {
+  deliveryOutcome,
+  parseActor,
+  parseLaunch,
+  readState,
+  retryDelay,
+  statusChange,
+  uuid,
+  xapiDriver,
+} from './lms/xapi';
+export type { XapiAgent, XapiLaunch } from './lms/xapi';
 export { decodeSession, encodeSession } from './lms/suspend';
 export type { Player, PlayerInput, PlayerOptions } from './player';

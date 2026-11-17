@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2) and P5.3 (SCORM 2004, 2nd to 4th editions) done. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the SCORM Cloud checks (Luke, later). Next is P5.4 xAPI.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions) and P5.4 (xAPI) done. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud and a real LRS (Luke, later). Next is P5.5 cmi5.
 - **Saved format**: version 4 (2 added text placeholders, 3 per-slide player buttons, 4 tracking).
-- **Merged**: everything through P5.2 and its schema files (PRs #8 to #32, all with CI not run). **Unmerged work**: `wp/p5.3-scorm2004` until its PR is merged. Check `gh pr list` before branching.
+- **Merged**: everything through P5.3 (PRs #8 to #33, all with CI not run). **Unmerged work**: `wp/p5.4-xapi` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -305,6 +305,11 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 81. LMS saves happen in `onStart`, and completion never goes backwards
 **How**: `startCourse` saves the starting point in the player's `onStart`, which fires once the course is actually playing: at once, or after the learner answers the resume question. Saving right after `mountPlayer` returns does nothing while the question is showing, because the engine is null. Both drivers remember the finished status the LMS held at start-up, and any written since, and never write a lower one. A learner who starts over, is given a new attempt, or takes a course whose resume setting is "never" keeps the completion they earned.
 
+### 82. xAPI: saved state arrives late, statements go out in order of cause
+**How**: The xAPI driver's `ready()` loads the State API document before the course mounts (`startCourse` shows "Loading…" meanwhile). If the LRS errors or takes more than 8 s, the course starts fresh and **never writes state that session**, so a slow LRS cannot wipe saved progress.
+The engine reports a tracking change *before* the slide change that caused it. `startCourse` therefore reports status in a microtask, so the LRS sees "experienced slide 2" before "completed".
+**Testing**: the mock LRS (`packages/publish/browser/mock-lrs.ts`) runs on a second port, so requests are cross-origin and preflighted, as with a real LRS. It validates every statement. The last requests on leaving use `fetch` with `keepalive`; that works through a preflight in both Chromium and Firefox here. The driver's unit tests use a fake `setTimeout`. Its state-load timeout is a timer too, so tests must look at *pending* timers, not all of them.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -360,6 +365,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - xAPI (P5.4)
+- xAPI driver: launch parsing (the older actor form too), statements with fixed ids and timestamps, a queue with retry and backoff, State API resume, `keepalive` on leaving. `publishXapi` with `tincan.xml`. Mock LRS browser tests (#82).
 
 ### 2026-11-17 - SCORM 2004 (P5.3)
 - SCORM 2004 driver (`API_1484_11`, ISO durations, scaled score, URN interaction ids), discovery shared with 1.2, `publishScorm2004` for the 2nd, 3rd and 4th editions with single-SCO sequencing. Schema files for the 2nd and 4th editions (#80). Fixed two problems that predated this work: the start was not saved after the resume question, and completion could be overwritten with incomplete (#81).

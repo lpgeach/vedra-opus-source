@@ -24,6 +24,14 @@ export interface LmsDriver {
   commit(): void;
   /** Report the time spent and how the learner left, then disconnect. */
   terminate(sessionSeconds: number, complete: boolean): void;
+  /**
+   * For standards that keep saved data on a server (xAPI): load it, so the
+   * getters above can answer. Called after a successful `init`, before the
+   * course mounts. It never rejects.
+   */
+  ready?(): Promise<void>;
+  /** A slide was entered (the first included), for standards that record it. */
+  slideEntered?(slide: { id: string; title: string; index: number }): void;
 }
 
 /** One answered question (P7). */

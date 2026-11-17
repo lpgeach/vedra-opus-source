@@ -25,7 +25,30 @@ export type Scorm2004Edition = 2 | 3 | 4;
 
 /** What a published course reports to, as `startCourse` in the player takes it. */
 export type LmsTarget =
-  { standard: 'scorm12' } | { standard: 'scorm2004'; edition: Scorm2004Edition };
+  | { standard: 'scorm12' }
+  | { standard: 'scorm2004'; edition: Scorm2004Edition }
+  | { standard: 'xapi'; activityId: string };
+
+/** A string as a script literal that cannot end the script element it sits in. */
+const scriptString = (text: string) =>
+  JSON.stringify(text)
+    .replace(/</g, '\\u003c')
+    .replace(new RegExp('\\u2028', 'g'), '\\u2028')
+    .replace(new RegExp('\\u2029', 'g'), '\\u2029');
+
+/** The `startCourse` options that connect the course to its LMS. */
+function connectOptions(lms: LmsTarget | undefined): string {
+  switch (lms?.standard) {
+    case undefined:
+      return '';
+    case 'scorm12':
+      return `lms: 'scorm12',\n  `;
+    case 'scorm2004':
+      return `lms: 'scorm2004',\n  edition: ${Number(lms.edition)},\n  `;
+    case 'xapi':
+      return `lms: 'xapi',\n  activityId: ${scriptString(lms.activityId)},\n  `;
+  }
+}
 
 export interface WebPublishReport {
   /** Every path written, in order. */
@@ -60,11 +83,7 @@ export function courseDataScript(project: Project): string {
 
 /** The page that loads the player and the data and starts the course. */
 export function indexHtml(title: string, lms?: LmsTarget): string {
-  const connect = !lms
-    ? ''
-    : lms.standard === 'scorm2004'
-      ? `lms: 'scorm2004',\n  edition: ${lms.edition},\n  `
-      : `lms: '${lms.standard}',\n  `;
+  const connect = connectOptions(lms);
   return `<!doctype html>
 <html lang="en">
 <head>
