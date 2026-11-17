@@ -37,11 +37,17 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
   Distributing those may raise patent-licence questions even though Eloquent never asks for them. The build is also large: about 170 MB of libraries.
 
-- **Recommendation:** before public release, ship a minimal LGPL build of our own, made in CI for Linux, Windows and macOS. It should hold:
-  - encoders: VP9, Opus, MP3 (LAME), PNG;
-  - decoders for the formats authors import: we have to decide whether that includes H.264 and AAC decoding, which camera files need.
+- **Recommendation:** before public release, ship a minimal LGPL build of our own, made in CI for Linux, Windows and macOS. It should hold encoders for VP9, Opus, MP3 (LAME) and PNG, and decoders for the royalty-free formats authors import. It should hold **no H.264 or AAC code**. This needs CI (December).
 
-  This needs CI (December), and the H.264/AAC decoding question needs Luke.
+### Reading H.264 and AAC (decided by Luke, 2026-11-17)
+
+Patent licences cover decoding as well as encoding. Converting a camera's H.264/AAC file into WebM means reading it first, so whatever reads it is what needs the licence. Courses never contain H.264 or AAC either way: the pipeline's output is WebM and MP3.
+
+- **Linux: refused.** No licensed system decoder exists there, so Eloquent does not read H.264 or AAC, as the free DaVinci Resolve does on Linux. The import says which format it is and asks the author to convert the file first (WebM with VP9 or VP8; MP3, WAV or Opus for sound). This is done: `refusePatented` in `main/media/normalise.ts`, set on Linux in `main/index.ts`, and tested.
+- **Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper will read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. That is to come with the minimal build. **Until then,** the prebuilt ffmpeg reads H.264/AAC on Windows (macOS has no pipeline yet).
+- **Still open:**
+  - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
+  - H.265/HEVC, which has the same question and is not refused yet.
 
 ## SCORM schema files (P5.2, P5.3)
 
