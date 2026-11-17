@@ -678,6 +678,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       slideCount: order.length,
       canNext: index >= 0 && index < order.length - 1,
       canPrevious: index > 0,
+      controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
       layers: current ? shownLayers(current).map((layer) => viewLayer(current!, layer)) : [],
       variables,
     };

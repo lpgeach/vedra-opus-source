@@ -49,6 +49,20 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     }
     return copy;
   },
+  // v3 added the player buttons each slide shows; every existing slide showed both.
+  2: (doc) => {
+    const copy = structuredCloneJson(doc);
+    const scenes = Array.isArray(copy['scenes']) ? copy['scenes'] : [];
+    for (const scene of scenes) {
+      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+      for (const slide of scene['slides']) {
+        if (isRecord(slide) && isRecord(slide['properties'])) {
+          slide['properties']['controls'] ??= { previous: true, next: true };
+        }
+      }
+    }
+    return copy;
+  },
 };
 
 function structuredCloneJson(doc: RawDocument): RawDocument {

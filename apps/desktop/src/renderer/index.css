@@ -967,6 +967,7 @@ button.link {
 /* ---------- Overview ---------- */
 
 .overview {
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 16px 24px 32px;
@@ -1935,4 +1936,49 @@ button.link {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+/* ---------- Overview links ---------- */
+
+.overview-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.overview-links path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.overview-links marker path {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.overview-toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 8px;
+  font-size: 12px;
+}
+
+.overview-unreachable {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.overview-card[data-unreachable='true'] .overview-card-preview {
+  outline: 2px dashed var(--danger-fg);
+  outline-offset: 2px;
 }

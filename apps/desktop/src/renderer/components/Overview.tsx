@@ -1,5 +1,6 @@
 import { createRenderContext } from '@eloquent/render';
-import { useMemo, useState } from 'react';
+import { slideLinks, unreachableSlides } from '@eloquent/model';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl, editor, slideNumbers } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { overview } from '../overview-actions';
@@ -54,6 +55,12 @@ export function Overview({
   const [renaming, setRenaming] = useState<Renaming>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [showLinks, setShowLinks] = useState(true);
+  const jumps = useMemo(
+    () => slideLinks(open.project).filter((link) => link.kind === 'jump'),
+    [open.project],
+  );
+  const unreachable = useMemo(() => new Set(unreachableSlides(open.project)), [open.project]);
   const context = useMemo(
     () =>
       createRenderContext(
@@ -78,6 +85,7 @@ export function Overview({
 
   return (
     <main className="overview" data-testid="overview" aria-label="Overview">
+      <LinkArrows jumps={jumps} shown={showLinks} />
       <div className="overview-toolbar">
         <button
           className="ribbon-button small"
@@ -91,6 +99,14 @@ export function Overview({
         >
           Add scene
         </button>
+        <label className="overview-toggle">
+          <input
+            type="checkbox"
+            checked={showLinks}
+            onChange={(event) => setShowLinks(event.target.checked)}
+          />
+          Show links between slides
+        </label>
       </div>
       {scenes.map((scene, sceneIndex) => (
         <section
@@ -180,6 +196,8 @@ export function Overview({
                 >
                   <div
                     className="overview-card"
+                    data-card-slide={slide.id}
+                    data-unreachable={unreachable.has(slide.id) ? 'true' : undefined}
                     role="button"
                     tabIndex={0}
                     aria-current={selected ? 'true' : undefined}
@@ -213,6 +231,14 @@ export function Overview({
                       ) : (
                         <span className="slide-name">{slide.title}</span>
                       )}
+                      {unreachable.has(slide.id) && (
+                        <span
+                          className="overview-unreachable"
+                          title="No trigger, button or automatic advance leads here from the first slide"
+                        >
+                          Not reachable
+                        </span>
+                      )}
                     </span>
                   </div>
                   {selected && (
@@ -236,5 +262,121 @@ export function Overview({
         </section>
       ))}
     </main>
+  );
+}
+
+interface Arrow {
+  key: string;
+  d: string;
+}
+
+/**
+ * Arrows from each slide to the slides its triggers jump to, drawn over the
+ * Overview. Positions are measured from the cards after layout and again
+ * whenever the Overview changes size.
+ */
+function LinkArrows({
+  jumps,
+  shown,
+}: {
+  jumps: readonly { from: string; to: string }[];
+  shown: boolean;
+}) {
+  // Measured from its own marker's parent (the Overview): a parent's ref is not
+  // set yet when a child's layout effect runs, so the Overview's ref cannot be used.
+  const marker = useRef<HTMLSpanElement>(null);
+  const [arrows, setArrows] = useState<Arrow[]>([]);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = marker.current?.parentElement;
+    if (!element || !shown) return;
+    const measure = () => {
+      const origin = element.getBoundingClientRect();
+      const box = (slideId: string) => {
+        const card = element.querySelector<HTMLElement>(`[data-card-slide="${slideId}"]`);
+        if (!card) return null;
+        const r = card.getBoundingClientRect();
+        const left = r.left - origin.left + element.scrollLeft;
+        const top = r.top - origin.top + element.scrollTop;
+        return {
+          left,
+          top,
+          right: left + r.width,
+          bottom: top + r.height,
+          cx: left + r.width / 2,
+          cy: top + r.height / 2,
+        };
+      };
+      const next: Arrow[] = [];
+      for (const { from, to } of jumps) {
+        const a = box(from);
+        const b = box(to);
+        if (!a || !b) continue;
+        // Leave from the side facing the target, arrive at the side facing the source.
+        const forward = b.cx >= a.cx;
+        const sameRow = Math.abs(a.cy - b.cy) < 4;
+        const start = sameRow
+          ? { x: forward ? a.right : a.left, y: a.top + 12 }
+          : { x: a.cx, y: b.cy > a.cy ? a.bottom : a.top };
+        const end = sameRow
+          ? { x: forward ? b.left : b.right, y: b.top + 12 }
+          : { x: b.cx, y: b.cy > a.cy ? b.top : b.bottom };
+        // Same row: arc above the cards; otherwise a gentle S between rows.
+        // Low enough to stay in the gap above the cards, clear of the scene's buttons.
+        const bend = sameRow ? -Math.min(30, Math.max(14, Math.abs(end.x - start.x) / 8)) : 0;
+        const c1 = sameRow
+          ? { x: start.x + (end.x - start.x) / 3, y: start.y + bend }
+          : { x: start.x, y: (start.y + end.y) / 2 };
+        const c2 = sameRow
+          ? { x: start.x + ((end.x - start.x) * 2) / 3, y: end.y + bend }
+          : { x: end.x, y: (start.y + end.y) / 2 };
+        next.push({
+          key: `${from}>${to}`,
+          d: `M${start.x} ${start.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`,
+        });
+      }
+      setArrows(next);
+      setSize({ width: element.scrollWidth, height: element.scrollHeight });
+    };
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, [jumps, shown]);
+  return (
+    <>
+      <span ref={marker} hidden />
+      {shown && arrows.length > 0 && (
+        <svg
+          className="overview-links"
+          data-testid="overview-links"
+          width={size.width}
+          height={size.height}
+          aria-hidden="true"
+        >
+          <defs>
+            <marker
+              id="overview-arrowhead"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0 L10 5 L0 10 z" />
+            </marker>
+          </defs>
+          {arrows.map((arrow) => (
+            <path
+              key={arrow.key}
+              data-link={arrow.key}
+              d={arrow.d}
+              markerEnd="url(#overview-arrowhead)"
+            />
+          ))}
+        </svg>
+      )}
+    </>
   );
 }

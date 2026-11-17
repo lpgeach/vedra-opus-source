@@ -34,6 +34,7 @@ type SceneCommands = Pick<
   | 'slide.add'
   | 'slide.remove'
   | 'slide.rename'
+  | 'slide.setProperties'
   | 'slide.move'
 >;
 
@@ -76,6 +77,14 @@ export const sceneCommands: SceneCommands = {
 
   'slide.rename': (draft, { slideId, title }) => {
     requireSlide(draft, slideId).slide.title = title;
+  },
+
+  'slide.setProperties': (draft, { slideId, properties }) => {
+    const { slide } = requireSlide(draft, slideId);
+    const { controls, ...rest } = properties;
+    Object.assign(slide.properties, rest);
+    if (controls) Object.assign(slide.properties.controls, controls);
+    assertValid(slideSchema, slide, `slide "${slide.title}"`);
   },
 
   'slide.move': (draft, { slideId, sceneId, index }) => {

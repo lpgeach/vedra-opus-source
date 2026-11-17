@@ -221,6 +221,8 @@ export function mountPlayer(
       view.slideIndex,
       view.canNext,
       view.canPrevious,
+      view.controls.previous,
+      view.controls.next,
       view.layers.map((l) => [l.id, l.objects.map((o) => [o.visible ? 1 : 0, o.state])]),
     ]);
 
@@ -273,6 +275,9 @@ export function mountPlayer(
     position.textContent = `Slide ${view.slideIndex + 1} of ${view.slideCount}`;
     previous.disabled = !view.canPrevious;
     next.disabled = !view.canNext;
+    // A slide can hide either button; its triggers can still move on.
+    previous.hidden = !view.controls.previous;
+    next.hidden = !view.controls.next;
   };
 
   // ------------------------------------------------------------------ events
@@ -377,9 +382,12 @@ export function mountPlayer(
     options.onInput?.({ type: 'keyPress', key: event.key });
     // Key-press triggers first; the built-in keys still move between slides.
     engine.key(event.key);
-    if (event.key === 'ArrowRight' || event.key === 'PageDown') engine.next();
-    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') engine.previous();
-    else {
+    const { controls } = engine.getView();
+    // The keys do what the buttons do, so a hidden button's key does nothing.
+    if ((event.key === 'ArrowRight' || event.key === 'PageDown') && controls.next) engine.next();
+    else if ((event.key === 'ArrowLeft' || event.key === 'PageUp') && controls.previous) {
+      engine.previous();
+    } else {
       draw();
       return;
     }

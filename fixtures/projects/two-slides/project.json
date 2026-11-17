@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -281,7 +281,11 @@
           },
           "properties": {
             "advance": "user",
-            "onRevisit": "auto"
+            "onRevisit": "auto",
+            "controls": {
+              "previous": true,
+              "next": true
+            }
           },
           "triggers": [
             {
@@ -544,7 +548,11 @@
           },
           "properties": {
             "advance": "user",
-            "onRevisit": "auto"
+            "onRevisit": "auto",
+            "controls": {
+              "previous": true,
+              "next": true
+            }
           },
           "triggers": [
             {

@@ -19,6 +19,8 @@ import {
   placeholdersMissingFrom,
   replaceVariableReferences,
   resolveObjectState,
+  unreachableSlides,
+  slideLinks,
   variableUsage,
   findObject,
   findReferenceIssues,
@@ -867,6 +869,61 @@ describe('overlay layer commands', () => {
     expect(copy.triggers[0]!.event).toEqual({ type: 'click', object: duplicate!.objects[0]!.id });
     expect(copy.triggers[0]!.action).toEqual({ type: 'hideLayer', layer: duplicate!.id });
     expect(findReferenceIssues(history.project)).toEqual([]);
+  });
+});
+
+describe('slide properties and links', () => {
+  function course() {
+    const project = createEmptyProject();
+    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((title) => createSlide(title));
+    project.scenes = [{ ...createScene(), slides: [a!, b!, c!, d!] }];
+    return { project, a: a!, b: b!, c: c!, d: d! };
+  }
+  const jump = (slideId: string, target: { kind: 'slide'; slide: string } | { kind: 'next' }) => ({
+    id: createId('trigger'),
+    owner: { kind: 'slide' as const, id: slideId },
+    event: { type: 'keyPress' as const, key: 'j' },
+    action: { type: 'jumpToSlide' as const, target },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+
+  it('sets advance, revisit and the player buttons, undoably', () => {
+    const { project, b } = course();
+    const history = createHistory(project, { validate: true });
+    history.execute('slide.setProperties', {
+      slideId: b.id,
+      properties: { advance: 'auto', onRevisit: 'resume', controls: { next: false } },
+    });
+    const stored = () => history.project.scenes[0]!.slides[1]!.properties;
+    expect(stored()).toEqual({
+      advance: 'auto',
+      onRevisit: 'resume',
+      controls: { previous: true, next: false },
+    });
+    history.undo();
+    expect(stored().controls.next).toBe(true);
+    expect(() =>
+      history.execute('slide.setProperties', {
+        slideId: b.id,
+        properties: { advance: 'sometimes' as never },
+      }),
+    ).toThrow(CommandError);
+  });
+
+  it('lists the ways between slides and the slides nothing reaches', () => {
+    const { project, a, b, c, d } = course();
+    // Every slide shows Previous and Next: everything is reachable.
+    expect(unreachableSlides(project)).toEqual([]);
+    for (const slide of [a, b, c, d]) slide.properties.controls = { previous: false, next: false };
+    a.triggers.push(jump(a.id, { kind: 'slide', slide: c.id }));
+    c.triggers.push({ ...jump(c.id, { kind: 'next' }), enabled: false });
+    expect(slideLinks(project)).toEqual([{ from: a.id, to: c.id, kind: 'jump' }]);
+    expect(unreachableSlides(project)).toEqual([b.id, d.id]);
+    c.properties.advance = 'auto';
+    expect(unreachableSlides(project)).toEqual([b.id]);
+    expect(slideLinks(project)).toContainEqual({ from: c.id, to: d.id, kind: 'auto' });
   });
 });
 

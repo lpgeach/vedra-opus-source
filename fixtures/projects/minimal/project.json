@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -55,7 +55,11 @@
           },
           "properties": {
             "advance": "user",
-            "onRevisit": "auto"
+            "onRevisit": "auto",
+            "controls": {
+              "previous": true,
+              "next": true
+            }
           },
           "triggers": []
         }
