@@ -43,11 +43,18 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
 Patent licences cover decoding as well as encoding. Converting a camera's H.264/AAC file into WebM means reading it first, so whatever reads it is what needs the licence. Courses never contain H.264 or AAC either way: the pipeline's output is WebM and MP3.
 
-- **Linux: refused.** No licensed system decoder exists there, so Eloquent does not read H.264 or AAC, as the free DaVinci Resolve does on Linux. The import says which format it is and asks the author to convert the file first (WebM with VP9 or VP8; MP3, WAV or Opus for sound). This is done: `refusePatented` in `main/media/normalise.ts`, set on Linux in `main/index.ts`, and tested.
+- **Linux: only royalty-free formats.** No licensed system decoder exists there, so, as the free DaVinci Resolve does, Eloquent refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused").
+  - **How:** an allow-list (`ROYALTY_FREE` in `main/media/normalise.ts`), so a format nobody listed is refused rather than let through.
+  - **Video allowed:** VP8, VP9, AV1, Theora.
+  - **Sound allowed:** Opus, Vorbis, FLAC, MP3 (its patents expired in 2017), PCM (WAV).
+  - **Refused, among others:** H.264, H.265/HEVC, H.266, MPEG-2, MPEG-4 Part 2, ProRes, VC-1/WMV, AAC, Dolby Digital (AC-3, E-AC-3), DTS, Apple Lossless, AMR.
+  - **What the author sees:** the import names the format and asks for the file to be converted first.
+  - Set on Linux in `main/index.ts`, and tested.
+  - **Caveat:** a patent pool (Sisvel) claims patents on VP9 and AV1, although Google and AOMedia publish them as royalty-free. VP9 is also our output format, so it stays allowed. Ask a lawyer about this along with the rest.
 - **Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper will read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. That is to come with the minimal build. **Until then,** the prebuilt ffmpeg reads H.264/AAC on Windows (macOS has no pipeline yet).
 - **Still open:**
   - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
-  - H.265/HEVC, which has the same question and is not refused yet.
+  - On Windows and macOS, which formats to read through the system decoders: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).
 
 ## SCORM schema files (P5.2, P5.3)
 

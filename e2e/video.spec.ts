@@ -212,8 +212,8 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
   }
 });
 
-test('on Linux, an H.264/AAC file is refused, saying how to bring it in', async () => {
-  test.skip(process.platform !== 'linux', 'Only Linux refuses H.264 and AAC (docs/licences.md)');
+test('on Linux, a file in a patented format (H.264/AAC) is refused, saying how to bring it in', async () => {
+  test.skip(process.platform !== 'linux', 'Only Linux refuses patented formats (docs/licences.md)');
   const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
   const camera = join(work, 'camera.mp4');
   const made = spawnSync(vendorFfmpeg(), [
@@ -244,7 +244,7 @@ test('on Linux, an H.264/AAC file is refused, saying how to bring it in', async 
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Video…', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
-      '"camera.mp4" uses H.264 and AAC, which Eloquent cannot import on Linux. Convert it to WebM',
+      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM',
     );
     await expect(page.getByTestId('timeline-row')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Media', exact: true }).click();
