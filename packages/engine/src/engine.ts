@@ -1,4 +1,5 @@
-import { allSlides } from '@eloquent/model';
+import { allSlides, BUILT_IN_VARIABLES, isBuiltInVariableName } from '@eloquent/model';
+import type { BuiltInVariableName } from '@eloquent/model';
 import type { Layer, Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
 import type {
   Engine,
@@ -55,6 +56,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const pending: EngineEvent[] = [];
   let flushing = false;
   let lastNow: number | null = null;
+  /** Seconds the course has been running, over the whole session. */
+  let elapsed = 0;
   let current: SlideRuntime | null = null;
 
   // ----------------------------------------------------------------- events
@@ -252,8 +255,20 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const delta = lastNow === null ? 0 : Math.max(0, nowMs - lastNow);
     lastNow = lastNow === null ? nowMs : Math.max(lastNow, nowMs);
     const rt = current;
-    if (!rt || delta === 0) return flush();
+    if (delta === 0) return flush();
     const seconds = delta / 1000;
+    const wholeBefore = Math.floor(elapsed);
+    elapsed += seconds;
+    if (Math.floor(elapsed) !== wholeBefore) {
+      // Text showing %ElapsedSeconds% follows it like any other variable.
+      emit({
+        type: 'variableChange',
+        variableId: 'builtin:ElapsedSeconds',
+        name: 'ElapsedSeconds',
+        value: Math.floor(elapsed),
+      });
+    }
+    if (!rt) return flush();
     const baseWasEnded = rt.base.ended;
     for (const layer of shownLayers(rt)) advanceLayer(rt, layer, seconds);
     flush();
@@ -370,6 +385,25 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return true;
   };
 
+  // --------------------------------------------------------------- variables
+
+  const builtIn = (name: BuiltInVariableName): number => {
+    switch (name) {
+      case 'SlideNumber':
+        return current ? (slideIndex.get(current.slide.id) ?? -1) + 1 : 0;
+      case 'SlideCount':
+        return order.length;
+      case 'SlidesViewed':
+        return visited.size;
+      case 'PercentComplete':
+        return order.length === 0 ? 0 : Math.round((visited.size / order.length) * 100);
+      case 'ElapsedSeconds':
+        return Math.floor(elapsed);
+    }
+  };
+  const builtInNamed = (name: string) =>
+    BUILT_IN_VARIABLES.find((each) => each.name.toLowerCase() === name.toLowerCase())?.name;
+
   // ------------------------------------------------------------------ restore
 
   const restore = options.restore;
@@ -378,6 +412,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       const variable = project.variables.find((v) => v.id === id);
       if (variable && typeof value === typeof variable.default) values.set(id, value);
     }
+    if (typeof restore.e === 'number' && restore.e > 0) elapsed = restore.e;
     for (const id of restore.vis ?? []) if (slideIndex.has(id)) visited.add(id);
     for (const [id, memory] of Object.entries(restore.sv ?? {})) {
       if (slideIndex.has(id)) saved.set(id, memory);
@@ -420,6 +455,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const getView = (): EngineView => {
     const variables: Record<string, VariableValue> = {};
     for (const variable of project.variables) variables[variable.name] = values.get(variable.id)!;
+    for (const { name } of BUILT_IN_VARIABLES) variables[name] = builtIn(name);
     const index = current ? (slideIndex.get(current.slide.id) ?? -1) : -1;
     return {
       slideId: current?.slide.id ?? null,
@@ -541,11 +577,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     getVariable: (name) => {
+      const provided = builtInNamed(name);
+      if (provided) return builtIn(provided);
       const variable = variableByName.get(name.toLowerCase());
       return variable ? values.get(variable.id) : undefined;
     },
 
     setVariable(name, value) {
+      if (isBuiltInVariableName(name)) throw new Error(`"${name}" is built in and cannot be set`);
       const variable = variableByName.get(name.toLowerCase());
       if (!variable) throw new Error(`No variable named "${name}"`);
       if (typeof value !== typeof variable.default) {
@@ -574,6 +613,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
       if (Object.keys(x).length > 0) state.x = x;
       if (visited.size > 0) state.vis = [...visited];
+      if (elapsed > 0) state.e = Math.round(elapsed * 10) / 10;
       const sv: Record<string, SavedSlide> = {};
       for (const [id, memory] of saved) {
         if (id !== current?.slide.id && Object.keys(memory).length > 0) sv[id] = memory;

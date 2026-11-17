@@ -4,6 +4,7 @@
  * framework-agnostic — the editor may add an interactive TipTap view on top,
  * but the pixels must match this output. See docs/briefs/P2.4-text.md.
  */
+import { replaceVariableReferences } from '@eloquent/model';
 import type { RichText, RichTextNode } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
@@ -66,7 +67,10 @@ function textStyleAttrs(attrs: Record<string, unknown> | undefined, context: Ren
 
 function renderInline(node: RichTextNode, context: RenderContext): RenderChild[] {
   if (node.type === 'text') {
-    const text = node.text ?? '';
+    const written = node.text ?? '';
+    const text = context.variables
+      ? replaceVariableReferences(written, context.variables)
+      : written;
     if (text === '') return [];
     let content: RenderChild = text;
     for (const mark of node.marks ?? []) {

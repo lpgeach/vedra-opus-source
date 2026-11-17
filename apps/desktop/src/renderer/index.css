@@ -1695,3 +1695,79 @@ button.link {
 .states-tools input {
   width: 110px;
 }
+
+/* ---------- Variables ---------- */
+
+.variables-dialog {
+  min-width: 560px;
+  max-width: 720px;
+}
+
+.variables-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.variables-table th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.variables-table td {
+  padding: 4px 6px;
+  vertical-align: middle;
+}
+
+.variables-table input,
+.variables-table select {
+  width: 100%;
+  min-width: 0;
+}
+
+.variables-table td[data-testid='variable-usage'] {
+  text-align: center;
+}
+
+.variables-table button {
+  padding: 2px 8px;
+}
+
+.variables-error,
+.variables-confirm {
+  color: var(--danger-fg);
+}
+
+.variables-error {
+  margin: 8px 0 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--danger-bg);
+}
+
+.variables-actions .spacer {
+  flex: 1;
+}
+
+.variables-built-in {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.variables-built-in ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+.variables-built-in code {
+  margin-right: 6px;
+}
+
+.panel-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+}

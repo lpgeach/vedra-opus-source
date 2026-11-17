@@ -12,6 +12,7 @@ import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
+import { VariablesDialog } from './VariablesDialog';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -21,7 +22,8 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: top bar, ribbon, the current view, status bar. */
 export function Editor({ open }: { open: OpenProject }) {
-  const { view, selectedSlideId, masterTargetId, selection, publishOpen } = useEditor();
+  const { view, selectedSlideId, masterTargetId, selection, publishOpen, variablesOpen } =
+    useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
   const stateEdit = activeStateEdit();
@@ -36,6 +38,9 @@ export function Editor({ open }: { open: OpenProject }) {
         <Overview open={open} current={current} />
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
+      {variablesOpen && (
+        <VariablesDialog open={open} onClose={() => editor.setVariablesOpen(false)} />
+      )}
       <footer className="status-bar">
         <span data-testid="project-status">
           {current?.isMaster

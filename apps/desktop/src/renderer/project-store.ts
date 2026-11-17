@@ -74,6 +74,8 @@ export interface EditorState {
   timelinePreview: boolean;
   /** Whether the Publish dialog is showing. */
   publishOpen: boolean;
+  /** Whether the Variables dialog is showing. */
+  variablesOpen: boolean;
   /** In Master View, the id of the master or layout being edited. */
   masterTargetId: string | null;
   /**
@@ -99,6 +101,7 @@ let state: EditorState = {
   playhead: 0,
   timelinePreview: false,
   publishOpen: false,
+  variablesOpen: false,
   selection: [],
   editingTextId: null,
   zoom: 'fit',
@@ -238,6 +241,7 @@ export const editor = {
   },
 
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
+  setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
 
   setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),

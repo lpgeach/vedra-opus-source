@@ -582,3 +582,34 @@ describe('masters and layouts', () => {
     expect(master.id).toBeTruthy();
   });
 });
+
+describe('variable references in text', () => {
+  it('shows values for %Name% when given variables, and the reference itself when not', () => {
+    const box = createTextObject('Hi %name%, you scored %Score% (%Unknown%) 100%');
+    const values: Record<string, string> = { name: 'Ada', score: '7' };
+    const withValues = toMarkup(
+      renderObject(
+        box,
+        createRenderContext(project(), {
+          assetUrl: () => '',
+          variables: (name) => values[name.toLowerCase()],
+        }),
+      ),
+    );
+    expect(withValues).toContain('Hi Ada, you scored 7 (%Unknown%) 100%');
+    const asWritten = toMarkup(renderObject(box, context()));
+    expect(asWritten).toContain('Hi %name%, you scored %Score%');
+  });
+
+  it('escapes a value as text, never markup', () => {
+    const box = createTextObject('%Name%');
+    const markup = toMarkup(
+      renderObject(
+        box,
+        createRenderContext(project(), { assetUrl: () => '', variables: () => '<b>x</b>' }),
+      ),
+    );
+    expect(markup).not.toContain('<b>');
+    expect(markup).toContain('&lt;b&gt;x&lt;/b&gt;');
+  });
+});

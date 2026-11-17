@@ -14,6 +14,12 @@ export interface RenderContext {
    */
   assetUrl: (hash: AssetHash) => string | undefined;
   /**
+   * The text to show for `%Name%` in rich text, or undefined for a name it does
+   * not know (shown as written). Left out in the editor, where the author sees
+   * the reference itself.
+   */
+  variables?: (name: string) => string | undefined;
+  /**
    * Put in front of every element id the renderers create (gradients,
    * patterns). Give each rendering of a slide in the same page its own
    * prefix — the stage and a thumbnail, say — or their ids clash and a
@@ -25,6 +31,7 @@ export interface RenderContext {
 export interface RenderContextOptions {
   assetUrl: RenderContext['assetUrl'];
   idPrefix?: string;
+  variables?: RenderContext['variables'];
 }
 
 export function createRenderContext(
@@ -39,6 +46,7 @@ export function createRenderContext(
     // The asset must be one the project knows; otherwise it is treated as missing.
     assetUrl: (hash) => (Object.hasOwn(project.assets, hash) ? options.assetUrl(hash) : undefined),
     idPrefix: (options.idPrefix ?? '').replace(/[^A-Za-z0-9_-]/g, '-'),
+    ...(options.variables ? { variables: options.variables } : {}),
   };
 }
 

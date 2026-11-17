@@ -1,0 +1,67 @@
+import { triggerReferencesAny } from '../find';
+import { variableSchema } from '../schema';
+import type { Project } from '../schema';
+import { allSlides } from '../traverse';
+import { isBuiltInVariableName, mapProjectText, VARIABLE_REFERENCE } from '../variables';
+import { CommandError } from './types';
+import type { CommandHandlers } from './types';
+import { assertIdsAreNew, assertValid, insertionIndex } from './util';
+
+function requireVariable(project: Project, variableId: string) {
+  const index = project.variables.findIndex((each) => each.id === variableId);
+  const variable = project.variables[index];
+  if (!variable) throw new CommandError(`No variable with id "${variableId}"`);
+  return { variable, index };
+}
+
+function assertNameIsFree(project: Project, name: string, exceptId?: string): void {
+  if (isBuiltInVariableName(name)) {
+    throw new CommandError(`"${name}" is a built-in variable and cannot be used as a name`);
+  }
+  const key = name.toLowerCase();
+  if (project.variables.some((each) => each.id !== exceptId && each.name.toLowerCase() === key)) {
+    throw new CommandError(`There is already a variable named "${name}"`);
+  }
+}
+
+export const variableCommands: Pick<
+  CommandHandlers,
+  'variable.add' | 'variable.update' | 'variable.remove'
+> = {
+  'variable.add': (draft, { variable, index }) => {
+    assertValid(variableSchema, variable, 'variable');
+    assertIdsAreNew(draft, [variable.id]);
+    assertNameIsFree(draft, variable.name);
+    draft.variables.splice(insertionIndex(index, draft.variables.length), 0, variable);
+  },
+
+  'variable.update': (draft, { variableId, changes }) => {
+    const { variable } = requireVariable(draft, variableId);
+    if (changes.name !== undefined && changes.name !== variable.name) {
+      assertNameIsFree(draft, changes.name, variableId);
+      const old = variable.name.toLowerCase();
+      const next = changes.name;
+      variable.name = next;
+      // Text refers to variables by name, so every `%Old%` follows the rename.
+      mapProjectText(draft, (text) =>
+        text.replace(VARIABLE_REFERENCE, (whole, name: string) =>
+          name.toLowerCase() === old ? `%${next}%` : whole,
+        ),
+      );
+    }
+    if (changes.type !== undefined) variable.type = changes.type;
+    if (changes.default !== undefined) variable.default = changes.default;
+    assertValid(variableSchema, variable, `variable "${variable.name}"`);
+  },
+
+  'variable.remove': (draft, { variableId }) => {
+    const { index } = requireVariable(draft, variableId);
+    draft.variables.splice(index, 1);
+    const gone = new Set([variableId]);
+    for (const { slide } of allSlides(draft)) {
+      if (slide.triggers.some((trigger) => triggerReferencesAny(trigger, gone))) {
+        slide.triggers = slide.triggers.filter((trigger) => !triggerReferencesAny(trigger, gone));
+      }
+    }
+  },
+};
