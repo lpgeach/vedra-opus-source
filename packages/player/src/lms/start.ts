@@ -9,17 +9,18 @@ import { scorm12Driver } from './scorm12';
 import { scorm2004Driver } from './scorm2004';
 import type { Scorm2004Edition } from './scorm2004';
 import { decodeSession, encodeSession } from './suspend';
+import { cmi5Driver } from './cmi5';
 import { xapiDriver } from './xapi';
 
 /** The LMS standards a course can report to. */
-export type LmsStandard = 'scorm12' | 'scorm2004' | 'xapi';
+export type LmsStandard = 'scorm12' | 'scorm2004' | 'xapi' | 'cmi5';
 
 export interface StartOptions extends Omit<PlayerOptions, 'restore'> {
   /** Which LMS standard to report to; leave out for a course on a web page. */
   lms?: LmsStandard;
   /** For SCORM 2004: the edition published, which sets how much the LMS keeps. Default 4. */
   edition?: Scorm2004Edition;
-  /** For xAPI: the course's activity IRI when the launch gives none. Default `urn:eloquent:course:<project id>`. */
+  /** For xAPI and cmi5: the activity IRI when the launch gives none. Default `urn:eloquent:course:<project id>`. */
   activityId?: string;
 }
 
@@ -35,13 +36,24 @@ function driverFor(
     case 'scorm2004':
       return scorm2004Driver(window, warn, options.edition ?? 4);
     case 'xapi':
-      return xapiDriver(window, warn, {
+    case 'cmi5':
+      return (options.lms === 'xapi' ? xapiDriver : cmi5Driver)(window, warn, {
         activityId: options.activityId ?? `urn:eloquent:course:${encodeURIComponent(project.id)}`,
         title: project.title,
       });
     default:
       return null;
   }
+}
+
+/** A course started by `startCourse`. */
+export interface CoursePlayer extends Player {
+  /**
+   * The learner leaves: the LMS is told (as when the page closes), then the
+   * learner goes to the LMS's return address if it gave one (cmi5). The
+   * "exit course" trigger (P8.6) will call this.
+   */
+  exit(): void;
 }
 
 /**
@@ -55,7 +67,7 @@ export function startCourse(
   container: HTMLElement,
   project: Project,
   options: StartOptions = {},
-): Player {
+): CoursePlayer {
   const document = container.ownerDocument;
   const window = document.defaultView!;
   const warn =
@@ -157,6 +169,11 @@ export function startCourse(
       return player?.element ?? loading ?? container;
     },
     tick: (nowMs) => player?.tick(nowMs),
+    exit: () => {
+      finish();
+      const url = connected ? driver?.exitUrl?.() : null;
+      if (url) window.location.assign(url);
+    },
     destroy: () => {
       destroyed = true;
       finish();

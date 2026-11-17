@@ -178,7 +178,7 @@ export function readState(body: string): StateDocument {
 }
 
 export interface XapiCourse {
-  /** Used when the launch gives no `activity_id`. */
+  /** Used when the launch gives no activity id. */
   activityId: string;
   title: string;
 }
@@ -190,18 +190,104 @@ export interface XapiDeps {
   now: () => Date;
   crypto: Pick<Crypto, 'getRandomValues'>;
   search: string;
-  /** How long to wait for the saved state before starting fresh. */
+  /** Per-tab storage, for what must survive a reload (cmi5's one-use token). */
+  session?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** How long to wait for the LRS at the start before giving up. */
   stateTimeoutMs?: number;
+}
+
+/** What a standard settles at the start, before any statement is sent. */
+export interface LrsSession {
+  /** The `Authorization` header value; empty for none. */
+  auth: string;
+  /** Merged into every statement's context (cmi5's `contextTemplate`). */
+  contextTemplate?: Record<string, unknown>;
+  /** Category activities for the statements the standard defines (cmi5). */
+  definedCategory?: object;
+  /** Added to completed, passed and failed (cmi5's `moveOn` category). */
+  statusCategory?: object;
+  /** No completed, passed or failed at all (cmi5's Browse and Review modes). */
+  noStatusStatements?: boolean;
+  /** Completing the course also passes it when no graded result exists (cmi5 `moveOn` that needs passing). */
+  passOnCompletion?: boolean;
+  /** Once passed, never failed (cmi5). */
+  noFailAfterPass?: boolean;
+  /** Where to go when the learner exits (cmi5's `returnURL`). */
+  returnUrl?: string;
+}
+
+/** How one LRS-based standard starts: what it reads from the address and the LRS. */
+export interface LrsProfile {
+  /** In messages: "xAPI", "cmi5". */
+  name: string;
+  parseLaunch(
+    search: string,
+    defaultActivityId: string,
+    warn: (message: string) => void,
+  ): (XapiLaunch & { fetchUrl?: string }) | { problem: string };
+  /** Get what the session needs, or why tracking cannot go ahead. */
+  open(
+    launch: XapiLaunch & { fetchUrl?: string },
+    request: (url: string, init: RequestInit, auth: string) => Promise<LrsAnswer>,
+    io: XapiDeps,
+  ): Promise<LrsSession | { problem: string }>;
+}
+
+/** An LRS's answer, or `null` status when it never came. */
+export interface LrsAnswer {
+  status: number | null;
+  text: string;
 }
 
 const ACTIVITY_LANG = 'en-US';
 
-export function xapiDriver(
+export const xapiProfile: LrsProfile = {
+  name: 'xAPI',
+  parseLaunch,
+  open: async (launch) => ({ auth: launch.auth }),
+};
+
+/** A course reporting to the LRS its xAPI launch names. */
+export const xapiDriver = (
   window: Window,
   warn: (message: string) => void,
   course: XapiCourse,
   deps: Partial<XapiDeps> = {},
-): LmsDriver {
+) => lrsDriver(window, warn, course, xapiProfile, deps);
+
+/** Merge context parts; arrays of context activities are joined, not replaced. */
+function mergeContext(...parts: (Record<string, unknown> | undefined)[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const part of parts) {
+    if (!part) continue;
+    for (const [key, value] of Object.entries(part)) {
+      if (key === 'contextActivities' || key === 'extensions') {
+        const into = (out[key] ?? {}) as Record<string, unknown>;
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          into[k] =
+            key === 'contextActivities'
+              ? [...((into[k] as unknown[]) ?? []), ...(Array.isArray(v) ? v : [v])]
+              : v;
+        }
+        out[key] = into;
+      } else out[key] = value;
+    }
+  }
+  return out;
+}
+
+export interface LrsDriver extends LmsDriver {
+  /** Where to send the learner after they exit, if the LMS said. */
+  exitUrl(): string | null;
+}
+
+export function lrsDriver(
+  window: Window,
+  warn: (message: string) => void,
+  course: XapiCourse,
+  profile: LrsProfile,
+  deps: Partial<XapiDeps> = {},
+): LrsDriver {
   const io: XapiDeps = {
     fetch: deps.fetch ?? ((url, init) => window.fetch(url, init)),
     setTimeout: deps.setTimeout ?? ((run, ms) => window.setTimeout(run, ms)),
@@ -209,9 +295,20 @@ export function xapiDriver(
     now: deps.now ?? (() => new Date()),
     crypto: deps.crypto ?? window.crypto,
     search: deps.search ?? window.location.search,
+    session:
+      deps.session !== undefined
+        ? deps.session
+        : (() => {
+            try {
+              return window.sessionStorage;
+            } catch {
+              return null;
+            }
+          })(),
     ...(deps.stateTimeoutMs !== undefined ? { stateTimeoutMs: deps.stateTimeoutMs } : {}),
   };
-  let launch: XapiLaunch | null = null;
+  let launch: (XapiLaunch & { fetchUrl?: string }) | null = null;
+  let session: LrsSession = { auth: '' };
   let connected = false;
   /** False when the saved state could not be read: then it is never overwritten. */
   let stateWritable = false;
@@ -221,15 +318,16 @@ export function xapiDriver(
   let bookmark = '';
   let stateDirty = false;
   let score: { scaled?: number; raw: number; min: number; max: number } | null = null;
+  let startedAt = 0;
   const queue: object[] = [];
   let sending = false;
   let attempt = 0;
   let retryTimer: unknown = null;
 
-  const headers = (): Record<string, string> => ({
+  const headers = (auth = session.auth): Record<string, string> => ({
     'X-Experience-API-Version': '1.0.3',
     'Content-Type': 'application/json',
-    ...(launch!.auth ? { Authorization: launch!.auth } : {}),
+    ...(auth ? { Authorization: auth } : {}),
   });
 
   const courseActivity = () => ({
@@ -241,18 +339,20 @@ export function xapiDriver(
   const statement = (
     verb: XapiVerb,
     object: object,
-    extra: { result?: object; parent?: boolean } = {},
+    extra: { result?: object; parent?: boolean; defined?: boolean; status?: boolean } = {},
   ) => {
-    const context = {
-      ...(launch!.registration ? { registration: launch!.registration } : {}),
-      ...(extra.parent
-        ? {
-            contextActivities: {
-              parent: [{ objectType: 'Activity', id: launch!.activityId }],
-            },
-          }
-        : {}),
-    };
+    const categories = [
+      ...(extra.defined && session.definedCategory ? [session.definedCategory] : []),
+      ...(extra.status && session.statusCategory ? [session.statusCategory] : []),
+    ];
+    const context = mergeContext(
+      session.contextTemplate,
+      launch!.registration ? { registration: launch!.registration } : undefined,
+      extra.parent
+        ? { contextActivities: { parent: [{ objectType: 'Activity', id: launch!.activityId }] } }
+        : undefined,
+      categories.length ? { contextActivities: { category: categories } } : undefined,
+    );
     queue.push({
       id: uuid(io.crypto),
       timestamp: io.now().toISOString(),
@@ -264,11 +364,14 @@ export function xapiDriver(
     });
   };
 
-  const stateUrl = () => {
+  /** Seconds since tracking started, as an ISO 8601 duration. */
+  const elapsed = () => isoDuration((io.now().getTime() - startedAt) / 1000);
+
+  const stateUrl = (stateId = STATE_ID) => {
     const query = new URLSearchParams({
       activityId: launch!.activityId,
       agent: JSON.stringify(launch!.actor),
-      stateId: STATE_ID,
+      stateId,
       ...(launch!.registration ? { registration: launch!.registration } : {}),
     });
     return `${launch!.endpoint}activities/state?${query}`;
@@ -281,6 +384,24 @@ export function xapiDriver(
       ...(bookmark ? { location: bookmark } : {}),
       status: reached,
     } satisfies StateDocument);
+
+  /** One request with a time limit, for the start, when waiting holds the learner up. */
+  const ask = async (url: string, init: RequestInit, auth: string): Promise<LrsAnswer> => {
+    const controller = new AbortController();
+    const timer = io.setTimeout(() => controller.abort(), io.stateTimeoutMs ?? 8000);
+    try {
+      const response = await io.fetch(url, {
+        ...init,
+        headers: { ...headers(auth), ...(init.headers as Record<string, string> | undefined) },
+        signal: controller.signal,
+      });
+      return { status: response.status, text: await response.text() };
+    } catch {
+      return { status: null, text: '' };
+    } finally {
+      io.clearTimeout(timer);
+    }
+  };
 
   const request = async (url: string, init: RequestInit): Promise<number | null> => {
     try {
@@ -340,7 +461,7 @@ export function xapiDriver(
     // well inside what browsers send for a closing page (about 64 KB).
     suspendLimit: 32000,
     init() {
-      const parsed = parseLaunch(io.search, course.activityId, warn);
+      const parsed = profile.parseLaunch(io.search, course.activityId, warn);
       if ('problem' in parsed) {
         warn(`${parsed.problem}, so this course is not being tracked.`);
         return false;
@@ -351,32 +472,30 @@ export function xapiDriver(
     },
     async ready() {
       if (!connected) return;
-      const controller = new AbortController();
-      const timer = io.setTimeout(() => controller.abort(), io.stateTimeoutMs ?? 8000);
-      try {
-        const response = await io.fetch(stateUrl(), {
-          method: 'GET',
-          headers: headers(),
-          signal: controller.signal,
-        });
-        if (response.status === 200) {
-          const doc = readState(await response.text());
-          saved = doc;
-          suspendData = doc.data ?? '';
-          bookmark = doc.location ?? '';
-          if (doc.status) reached = doc.status;
-          stateWritable = true;
-        } else if (response.status === 404) {
-          stateWritable = true;
-        } else {
-          warn(`The LRS would not return saved progress (${response.status}); starting afresh.`);
-        }
-      } catch {
-        warn('The LRS did not return saved progress in time; starting afresh.');
-      } finally {
-        io.clearTimeout(timer);
+      const opened = await profile.open(launch!, ask, io);
+      if ('problem' in opened) {
+        warn(`${opened.problem}, so this course is not being tracked.`);
+        connected = false;
+        return;
       }
-      statement(xapiVerbs.initialized, courseActivity());
+      session = opened;
+      const answer = await ask(stateUrl(), { method: 'GET' }, session.auth);
+      if (answer.status === 200) {
+        const doc = readState(answer.text);
+        saved = doc;
+        suspendData = doc.data ?? '';
+        bookmark = doc.location ?? '';
+        if (doc.status) reached = doc.status;
+        stateWritable = true;
+      } else if (answer.status === 404) {
+        stateWritable = true;
+      } else if (answer.status === null) {
+        warn('The LRS did not return saved progress in time; starting afresh.');
+      } else {
+        warn(`The LRS would not return saved progress (${answer.status}); starting afresh.`);
+      }
+      startedAt = io.now().getTime();
+      statement(xapiVerbs.initialized, courseActivity(), { defined: true });
       void flush();
     },
     isResuming: () => typeof saved.data === 'string' && saved.data !== '',
@@ -392,14 +511,23 @@ export function xapiDriver(
     },
     setStatus(status: ReportedStatus) {
       if (!connected) return;
-      const change = statusChange(reached, status);
+      let next: ReachedStatus = { completion: status.completion, success: status.success };
+      if (session.passOnCompletion && next.completion === 'completed' && next.success === 'unknown')
+        next = { ...next, success: 'passed' };
+      if (session.noFailAfterPass && reached.success === 'passed' && next.success === 'failed')
+        next = { ...next, success: 'passed' };
+      const change = statusChange(reached, next);
       if (JSON.stringify(change.reached) !== JSON.stringify(reached)) stateDirty = true;
       reached = change.reached;
+      if (session.noStatusStatements) return;
       for (const verb of change.verbs) {
         statement(xapiVerbs[verb], courseActivity(), {
+          defined: true,
+          status: true,
           result: {
             ...(verb === 'completed' ? { completion: true } : { success: verb === 'passed' }),
-            ...(score ? { score } : {}),
+            ...(score && verb !== 'completed' ? { score } : {}),
+            ...(session.definedCategory ? { duration: elapsed() } : {}),
           },
         });
       }
@@ -458,6 +586,7 @@ export function xapiDriver(
     terminate(sessionSeconds, complete) {
       if (!connected) return;
       statement(xapiVerbs.terminated, courseActivity(), {
+        defined: true,
         result: { duration: isoDuration(sessionSeconds), completion: complete },
       });
       connected = false;
@@ -483,5 +612,6 @@ export function xapiDriver(
           .catch(() => undefined);
       }
     },
+    exitUrl: () => session.returnUrl ?? null,
   };
 }

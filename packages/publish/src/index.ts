@@ -29,7 +29,9 @@ export {
 export type { Scorm2004PublishOptions, Scorm2004PublishReport } from './scorm2004';
 export { scopeProject } from './scope';
 export type { PreviewScope } from './scope';
-export { defaultActivityId, publishXapi, tincanXml } from './xapi';
+export { defaultActivityId, isIri, publishXapi, tincanXml } from './xapi';
+export { cmi5Xml, moveOnFor, publishCmi5 } from './cmi5';
+export type { Cmi5MoveOn, Cmi5PublishOptions, Cmi5PublishReport } from './cmi5';
 export type { XapiPublishOptions, XapiPublishReport } from './xapi';
 export { xapiActivityTypes, xapiVerbs } from '@eloquent/player/xapi-vocabulary';
 export type { XapiVerb } from '@eloquent/player/xapi-vocabulary';

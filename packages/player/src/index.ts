@@ -9,7 +9,7 @@
  */
 export { mountPlayer } from './player';
 export { startCourse } from './lms/start';
-export type { LmsStandard, StartOptions } from './lms/start';
+export type { CoursePlayer, LmsStandard, StartOptions } from './lms/start';
 export type { LmsDriver, LmsInteraction } from './lms/driver';
 export { findScorm12Api, scorm12Driver, scorm12Time } from './lms/scorm12';
 export type { Scorm12Api } from './lms/scorm12';
@@ -29,8 +29,11 @@ export {
   retryDelay,
   statusChange,
   uuid,
+  lrsDriver,
   xapiDriver,
 } from './lms/xapi';
-export type { XapiAgent, XapiLaunch } from './lms/xapi';
+export type { LrsProfile, LrsSession, XapiAgent, XapiLaunch } from './lms/xapi';
+export { cmi5Driver, parseCmi5Launch, readLaunchData } from './lms/cmi5';
+export type { Cmi5LaunchData } from './lms/cmi5';
 export { decodeSession, encodeSession } from './lms/suspend';
 export type { Player, PlayerInput, PlayerOptions } from './player';
