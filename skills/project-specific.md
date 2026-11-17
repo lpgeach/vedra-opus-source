@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model) and P5.2 (SCORM 1.2) done. P5.2 has two outstanding items: the ADL schema files (needs Luke's decision) and the SCORM Cloud check (Luke, later). Next is P5.3 SCORM 2004.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model) and P5.2 (SCORM 1.2) done. P5.2's schema files were added in session 30; its SCORM Cloud check is still outstanding (Luke, later). Next is P5.3 SCORM 2004.
 - **Saved format**: version 4 (2 added text placeholders, 3 per-slide player buttons, 4 tracking).
-- **Merged**: everything through P5.1 (PRs #8 to #30, all with CI not run). **Unmerged work**: `wp/p5.2-scorm12`. Check `gh pr list` before branching.
+- **Merged**: everything through P5.2 (PRs #8 to #31, all with CI not run). **Unmerged work**: `fix/scorm12-schemas` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -294,6 +294,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 78. When the shell's safety check gives no verdict
 **How**: Sometimes Bash calls fail with "the auto mode classifier gave no verdict". Read, Edit and Write still work: do file edits with them and come back to commands later. Never retry a command more than once as-is.
 
+### 79. The SCORM 1.2 schema files, and checking a manifest against them
+**How**: The four `.xsd` files live as strings in `packages/publish/src/scorm12-schemas.ts`, because publish code has no disk access. They come from the Rustici bundle (CC BY 3.0; source and SHA-256 hashes are in the file's header). They were converted to LF line endings and are otherwise unchanged. Do not reformat them. `publishScorm12` writes them at the package root, and they are not listed in the SCO's files.
+**Checking**: `xmllint` can check a manifest against them (it is installed here, but it is not a repo dependency). Two quirks of these 2001 files: `ims_xml.xsd` gives a "namespace error" warning, which is harmless, and `imsmd_rootv1p2p1.xsd` will not compile in libxml2 ("content model is not determinist"). So validate with a wrapper schema that imports only `imscp_rootv1p1p2.xsd` and `adlcp_rootv1p2.xsd`, since the manifest uses no metadata elements. `--schema imscp_rootv1p1p2.xsd` on its own fails on `adlcp:scormtype`, because the ADL schema is not loaded.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -348,6 +352,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - SCORM 1.2 schema files
+- The four ADL and IMS schema files now ship in every SCORM 1.2 package, and the manifest names them in `xsi:schemaLocation`. Checked with xmllint (#79).
 
 ### 2026-11-17 - SCORM 1.2 (P5.2)
 - LMS driver interface, SCORM 1.2 driver and API discovery, suspend-data codec (a 100-slide session in 1,697 characters), `startCourse`, `publishScorm12` with manifest and publish-time size warning; mock-LMS browser tests.

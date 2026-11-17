@@ -2,7 +2,8 @@ import type { SessionState } from '@eloquent/engine';
 import { allSlides, forEachObject } from '@eloquent/model';
 import type { Project, SceneObject } from '@eloquent/model';
 import { encodeSession } from '@eloquent/player/suspend';
-import { publishWeb } from './web';
+import { SCORM12_SCHEMAS } from './scorm12-schemas';
+import { PublishCancelled, publishWeb } from './web';
 import type { PublishData, WebPublishOptions } from './web';
 
 const escapeXml = (text: string) =>
@@ -16,22 +17,32 @@ const escapeXml = (text: string) =>
 /** An XML id: letters, digits, `-`, `_` and `.`, starting with a letter. */
 const xmlId = (text: string) => `eloquent-${text.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
 
+/** The schema files a SCORM 1.2 package carries at its root, beside the manifest. */
+export const SCORM12_SCHEMA_FILES = Object.keys(SCORM12_SCHEMAS);
+
 /**
- * `imsmanifest.xml` for a single-SCO SCORM 1.2 package listing every file.
- * The ADL schema files are not bundled (docs/briefs/P5.2-scorm-12.md), so no
- * `xsi:schemaLocation` points at files that are not there.
+ * `imsmanifest.xml` for a single-SCO SCORM 1.2 package listing every course
+ * file. The schema files it names in `xsi:schemaLocation` sit beside it
+ * (written by `publishScorm12`); they belong to the package, not the SCO.
  */
 export function scorm12Manifest(project: Project, title: string, files: readonly string[]): string {
   const id = xmlId(project.id);
   const name = escapeXml(title);
-  const list = [...files, 'imsmanifest.xml']
-    .filter((file, index, all) => all.indexOf(file) === index && file !== 'imsmanifest.xml')
+  const list = files
+    .filter(
+      (file, index, all) =>
+        all.indexOf(file) === index &&
+        file !== 'imsmanifest.xml' &&
+        !SCORM12_SCHEMA_FILES.includes(file),
+    )
     .map((file) => `      <file href="${escapeXml(file)}"/>`)
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="${id}" version="1.0"
   xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
-  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2">
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.imsglobal.org/xsd/imsmd_rootv1p2p1 imsmd_rootv1p2p1.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
   <metadata>
     <schema>ADL SCORM</schema>
     <schemaversion>1.2</schemaversion>
@@ -106,7 +117,10 @@ export interface Scorm12PublishReport {
   suspendEstimate: number;
 }
 
-/** A SCORM 1.2 package: the web course reporting to its LMS, and `imsmanifest.xml`. */
+/**
+ * A SCORM 1.2 package: the web course reporting to its LMS, `imsmanifest.xml`,
+ * and the schema files the manifest names.
+ */
 export async function publishScorm12(
   project: Project,
   options: Omit<WebPublishOptions, 'lms'>,
@@ -115,7 +129,11 @@ export async function publishScorm12(
   const report = await publishWeb(project, { ...options, title, lms: 'scorm12' });
   const manifest: PublishData = scorm12Manifest(project, title, report.files);
   await options.write('imsmanifest.xml', manifest);
-  const files = [...report.files, 'imsmanifest.xml'];
+  for (const name of SCORM12_SCHEMA_FILES) {
+    if (options.signal?.aborted) throw new PublishCancelled();
+    await options.write(name, SCORM12_SCHEMAS[name]!);
+  }
+  const files = [...report.files, 'imsmanifest.xml', ...SCORM12_SCHEMA_FILES];
   const suspendEstimate = worstCaseSuspendLength(project);
   const warnings =
     suspendEstimate > 4096

@@ -7,7 +7,13 @@ import {
 } from '@eloquent/model';
 import type { Project } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
-import { publishScorm12, scorm12Manifest, worstCaseSuspendLength } from './index';
+import {
+  PublishCancelled,
+  publishScorm12,
+  SCORM12_SCHEMA_FILES,
+  scorm12Manifest,
+  worstCaseSuspendLength,
+} from './index';
 
 const HASH = 'c'.repeat(64);
 
@@ -68,6 +74,50 @@ describe('SCORM 1.2 publishing', () => {
     const id = /identifierref="([^"]+)"/.exec(xml)![1];
     expect(xml).toContain(`<resource identifier="${id}"`);
     expect(xml).not.toContain('<file href="imsmanifest.xml"/>');
+  });
+
+  it('ships the schema files the manifest names, at the package root and outside the SCO', async () => {
+    const { report, written } = await publish(course());
+    expect(SCORM12_SCHEMA_FILES).toEqual([
+      'imscp_rootv1p1p2.xsd',
+      'imsmd_rootv1p2p1.xsd',
+      'adlcp_rootv1p2.xsd',
+      'ims_xml.xsd',
+    ]);
+    const xml = written.get('imsmanifest.xml') as string;
+    const location = /xsi:schemaLocation="([^"]+)"/.exec(xml)![1]!.split(/\s+/);
+    // Pairs of namespace and file; each namespace is declared and each file is in the package.
+    expect(location).toHaveLength(6);
+    for (let i = 0; i < location.length; i += 2) {
+      const [namespace, file] = [location[i]!, location[i + 1]!];
+      expect(report.files).toContain(file);
+      expect(written.get(file)).toContain(`targetNamespace="${namespace}"`);
+    }
+    expect(xml).toContain('xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"');
+    // ims_xml.xsd is imported by imscp_rootv1p1p2.xsd, not named in the manifest.
+    expect(written.get('imscp_rootv1p1p2.xsd')).toContain('schemaLocation="ims_xml.xsd"');
+    expect(written.get('ims_xml.xsd')).toContain('<xsd:attribute name="lang"');
+    for (const file of SCORM12_SCHEMA_FILES) {
+      expect(written.get(file)).toMatch(/^<\?xml version="1.0"/);
+      expect(written.get(file)).not.toContain('\r');
+      expect(xml).not.toContain(`<file href="${file}"/>`);
+    }
+  });
+
+  it('stops before the schema files when cancelled', async () => {
+    const written: string[] = [];
+    const signal = { aborted: false };
+    const result = publishScorm12(course(), {
+      player: { js: 'JS', css: 'CSS' },
+      readAsset: async () => new Uint8Array([1]),
+      write: async (path) => {
+        written.push(path);
+        if (path === 'imsmanifest.xml') signal.aborted = true;
+      },
+      signal,
+    });
+    await expect(result).rejects.toBeInstanceOf(PublishCancelled);
+    expect(written.at(-1)).toBe('imsmanifest.xml');
   });
 
   it('makes valid XML ids from any project id', () => {

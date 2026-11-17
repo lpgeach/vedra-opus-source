@@ -7,7 +7,12 @@
  */
 export { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './web';
 export type { PublishData, WebPublishOptions, WebPublishReport } from './web';
-export { publishScorm12, scorm12Manifest, worstCaseSuspendLength } from './scorm12';
+export {
+  publishScorm12,
+  SCORM12_SCHEMA_FILES,
+  scorm12Manifest,
+  worstCaseSuspendLength,
+} from './scorm12';
 export type { Scorm12PublishReport } from './scorm12';
 export { scopeProject } from './scope';
 export type { PreviewScope } from './scope';
