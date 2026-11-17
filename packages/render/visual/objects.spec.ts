@@ -5,6 +5,7 @@ import {
   createGroupObject,
   createImageObject,
   createShapeObject,
+  createVideoObject,
   shapePreset,
   shapePresetNames,
 } from '@eloquent/model';
@@ -216,6 +217,17 @@ for (const [name, make] of Object.entries(cases)) {
     await expect(page).toHaveScreenshot(`${name}.png`);
   });
 }
+
+test('video-poster', async ({ page }) => {
+  // No playable file here: the poster shows, letterboxed on black within the frame.
+  const video = createVideoObject('a'.repeat(64), 5, { x: 30, y: 40, width: 260, height: 160 });
+  video.props.poster = IMAGE;
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(video, context))}</body></html>`,
+  );
+  await page.waitForTimeout(300);
+  await expect(page).toHaveScreenshot('video-poster.png');
+});
 
 test('audio-marker', async ({ page }) => {
   // The editor's stage marks where sound sits; a course draws an empty box (next test).

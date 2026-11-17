@@ -7,6 +7,7 @@ import {
 import type { BuiltInVariableName } from '@eloquent/model';
 import type {
   AudioObject,
+  VideoObject,
   Layer,
   Project,
   SceneObject,
@@ -49,11 +50,13 @@ interface LayerRuntime {
   onStage: Set<string>;
   /** Its time-master audio reported since the last tick, so the wall clock does not move it. */
   masterReported: boolean;
+  /** Seconds its master has been reporting without moving on: past MAX_STALL the clock takes over. */
+  stalledFor: number;
 }
 
 /** One audio object's playback (docs/briefs/P6.1-audio.md). */
 interface MediaRuntime {
-  object: AudioObject;
+  object: AudioObject | VideoObject;
   layer: LayerRuntime;
   /** `follow`: tied to the playhead. `free`: playing on its own. */
   mode: 'follow' | 'free' | 'paused' | 'stopped';
@@ -82,6 +85,20 @@ interface SlideRuntime {
 }
 
 type Mark = 's' | 'v';
+
+/**
+ * How long a timeline waits for its time-master media to move on (buffering)
+ * before the clock moves it instead (media that cannot play, say a file the
+ * browser cannot seek in). Seconds.
+ */
+export const MAX_STALL = 2;
+
+/** Seconds a sound or video plays: a video only between its trim points. */
+export function playedLength(object: AudioObject | VideoObject): number {
+  return object.type === 'video'
+    ? object.props.trimEnd - object.props.trimStart
+    : object.props.length;
+}
 
 /** Whether `object` is on stage with the playhead at `t`. `untilEnd` lasts to the timeline's end, inclusive. */
 export function isOnStage(object: SceneObject, t: number): boolean {
@@ -147,6 +164,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     ended: false,
     onStage: new Set(),
     masterReported: false,
+    stalledFor: 0,
   });
 
   const layersOf = (rt: SlideRuntime) => [rt.base, ...rt.overlays];
@@ -233,8 +251,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const { start, duration } = media.object.timing;
     const end =
       duration === 'untilEnd'
-        ? media.object.props.length
-        : Math.min(duration, media.object.props.length);
+        ? playedLength(media.object)
+        : Math.min(duration, playedLength(media.object));
     return Math.min(end, Math.max(0, media.layer.playhead - start));
   };
 
@@ -247,7 +265,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (media.mode !== 'follow') return false;
     return (
       isOnStage(media.object, media.layer.playhead) &&
-      mediaPosition(media) < media.object.props.length
+      mediaPosition(media) < playedLength(media.object)
     );
   };
 
@@ -265,10 +283,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const checkMediaEnds = (rt: SlideRuntime) => {
     for (const media of rt.media.values()) {
       if (media.completed || (media.mode !== 'follow' && media.mode !== 'free')) continue;
-      if (mediaPosition(media) < media.object.props.length) continue;
+      if (mediaPosition(media) < playedLength(media.object)) continue;
       media.completed = true;
-      if (media.mode === 'free') media.time = media.object.props.length;
+      if (media.mode === 'free') media.time = playedLength(media.object);
       emit({ type: 'mediaComplete', slideId: rt.slide.id, objectId: media.object.id });
+    }
+  };
+
+  /** A video that starts on a click: play it from where it is, or pause it if it is playing. */
+  const toggleOnClick = (rt: SlideRuntime, objectId: string) => {
+    const media = rt.media.get(objectId);
+    if (!media || media.object.type !== 'video' || media.object.props.startOn !== 'click') return;
+    // With its controls showing, the browser plays and pauses it on a click itself
+    // (and the player reports that): toggling here too would undo the click.
+    if (media.object.props.controls) return;
+    if (mediaPlaying(rt, media)) {
+      media.time = mediaPosition(media);
+      media.mode = 'paused';
+    } else {
+      const from = media.completed || media.mode === 'stopped' ? 0 : mediaPosition(media);
+      media.mode = 'free';
+      media.time = from;
+      media.completed = false;
     }
   };
 
@@ -358,7 +394,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     };
     for (const layer of layersOf(rt)) {
       forEachObject(layer.layer.objects, (object) => {
-        if (object.type !== 'audio') return;
+        if (object.type !== 'audio' && object.type !== 'video') return;
         const media: MediaRuntime = { object, layer, mode: 'stopped', time: 0, completed: false };
         resetMedia(media);
         rt.media.set(object.id, media);
@@ -441,12 +477,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       // A layer whose time-master audio is reporting moves with the audio, not the clock.
       const masterReported = layer.masterReported;
       layer.masterReported = false;
-      if (masterReported && masterOf(rt, layer)) continue;
+      if (masterReported && masterOf(rt, layer)) {
+        // Waiting for media that is buffering, but not for media that never plays on.
+        layer.stalledFor += seconds;
+        if (layer.stalledFor <= MAX_STALL) continue;
+      }
       advanceLayer(rt, layer, seconds);
     }
     for (const media of rt.media.values()) {
       if (media.mode === 'free' && mediaPlaying(rt, media)) {
-        media.time = Math.min(media.object.props.length, media.time + seconds);
+        media.time = Math.min(playedLength(media.object), media.time + seconds);
       }
     }
     checkMediaEnds(rt);
@@ -1002,11 +1042,23 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       requireLayer(layerId).paused = paused;
     },
 
+    mediaControl(objectId, playing, seconds) {
+      const rt = current;
+      const media = rt?.media.get(objectId);
+      if (!rt || !media || !Number.isFinite(seconds)) return;
+      // The learner used the controls: that wins over the timeline.
+      media.mode = playing ? 'free' : 'paused';
+      media.time = Math.min(playedLength(media.object), Math.max(0, seconds));
+      media.completed = false;
+      checkMediaEnds(rt);
+      flush();
+    },
+
     mediaTime(objectId, seconds) {
       const rt = current;
       const media = rt?.media.get(objectId);
       if (!rt || !media || !mediaPlaying(rt, media) || !Number.isFinite(seconds)) return;
-      const at = Math.min(media.object.props.length, Math.max(0, seconds));
+      const at = Math.min(playedLength(media.object), Math.max(0, seconds));
       if (media.mode === 'free') {
         media.time = at;
       } else if (masterOf(rt, media.layer) === media) {
@@ -1014,6 +1066,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         layer.masterReported = true;
         const target = Math.min(layer.layer.timeline.duration, media.object.timing.start + at);
         if (target > layer.playhead) {
+          layer.stalledFor = 0;
           const from = layer.playhead;
           layer.playhead = target;
           settle(rt, layer, from, true);
@@ -1063,6 +1116,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           } else if (kind === 'down') rt.down.add(id);
           else if (kind === 'up') rt.down.delete(id);
           else if (kind === 'click') {
+            // A video set to start on a click plays or pauses (the innermost object only).
+            if (target === object) toggleOnClick(rt, target.id);
             if (has(target, 'selected')) {
               const selected = marksOf(rt, target).includes('s');
               // In a button set a click always selects; alone, it toggles.

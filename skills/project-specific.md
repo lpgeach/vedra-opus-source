@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Phase 6: P6.1 (audio) done. Next is P6.2 Video.
-- **Saved format**: version 6 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio).
-- **Merged**: everything through the Phase 5 review (PRs #8 to #37, all with CI not run). **Unmerged work**: `wp/p6.1-audio` until its PR is merged. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. Next is P6.3, the media pipeline: it bundles ffmpeg, so **ask Luke first** (plan section 10).
+- **Saved format**: version 7 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video).
+- **Merged**: everything through P6.1 (PRs #8 to #38, all with CI not run). **Unmerged work**: `wp/p6.2-video` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -299,7 +299,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Checking**: `xmllint` can check a manifest against them (it is installed here, but it is not a repo dependency). Two quirks of these 2001 files: `ims_xml.xsd` gives a "namespace error" warning, which is harmless, and `imsmd_rootv1p2p1.xsd` will not compile in libxml2 ("content model is not determinist"). So validate with a wrapper schema that imports only `imscp_rootv1p1p2.xsd` and `adlcp_rootv1p2.xsd`, since the manifest uses no metadata elements. `--schema imscp_rootv1p1p2.xsd` on its own fails on `adlcp:scormtype`, because the ADL schema is not loaded.
 
 ### 80. SCORM 2004 schema files, and the 3rd edition's licence
-**How**: The 2nd and 4th editions' "no metadata" schema sets live in `packages/publish/src/scorm2004-schemas.ts`. Files the two editions share are stored once. The 3rd edition's `imsss_*.xsd` carry an IMS notice that anyone distributing them must register with IMS first, so they are **not** shipped until Luke decides. The 2nd and 4th editions' copies have no such notice. Before bundling any third-party file, read its header for licence terms, not just the copyright line.
+**How**: The 2nd and 4th editions' "no metadata" schema sets live in `packages/publish/src/scorm2004-schemas.ts`. Files the two editions share are stored once. The 3rd edition's `imsss_*.xsd` carry an IMS notice that anyone distributing them must register with IMS first, so they are **not** shipped. Luke decided (2026-11-17) to leave it that way: no IMS registration. Do not add them. The 2nd and 4th editions' copies have no such notice. Before bundling any third-party file, read its header for licence terms, not just the copyright line.
 **Checking**: all three editions' manifests validate with `xmllint --nonet` against a wrapper importing imscp, adlcp, adlseq, adlnav and imsss. Unlike 1.2's metadata schema, these compile cleanly.
 
 ### 81. LMS saves happen in `onStart`, and completion never goes backwards
@@ -330,6 +330,12 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **Issue**: a course page still open when a test ends sends its last statements with keepalive as Playwright closes it, and in Firefox they arrived during the next test, after `lrs.reset()`. Two different tests failed on different runs.
 **Solution**: `xapi.spec.ts` and `cmi5.spec.ts` leave the page in `afterEach` and wait for `terminated` before the next test starts. Any new spec sharing a mock server across tests needs the same.
 
+### 88. Video plays in the element the renderer drew
+**How**: `render` draws a video as a `<video data-media-id>`. In the editor it is a still: poster or the frame at the trim start (`#t=`), with no controls and no pointer input. In a course (`liveMedia: true`) it is the element that plays. The player's redraw keeps a video's element when its state changes, so playback never restarts, and the board in `player/src/audio.ts` drives it. Element time is `trimStart` plus engine time.
+**The learner's controls** are detected by state, not events. Each frame the board remembers each video's playing state and time. A video with controls found playing or paused differently, or more than 1 s away, was changed by the learner, and the board reports it (`engine.mediaControl`) instead of correcting it. Events arrive too late: the board's next frame could undo the press first. With controls showing, the engine leaves clicks to the browser, which already plays and pauses a video with controls when it is clicked.
+**Stalls**: a time master that reports without moving on holds its timeline for at most `MAX_STALL` (2 s). Firefox cannot play on after a seek in a WebM without cues, which is what Chromium records, our own narration recordings included. Without the limit, such a file froze the course. P6.3 will normalise media.
+**Test media**: `fixtures/make-media.ts` makes a WAV, and a WebM recorded in Chromium (canvas and tone), per test run. Nothing binary is kept in the repo for this.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -347,6 +353,7 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 11. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
 12. **Expected values worked out in my head.** The same kind of mistake has happened again and again: a loop-cap count, a truncation count, and in session 31 the scaled score of −20 on −10…10, which I wrote down as −1 when it is −0.5. Each time the code was right and the test was wrong. **Rule:** for any number in an expectation, write the arithmetic out (in a comment, or in the reasoning) before writing the value. When such a test fails, recompute by hand before touching the code.
 13. **Skipping the start-of-package steps when moving straight on.** In session 33, going from one merged package to the next in the same sitting, I wrote P5.5's code on `master`, and before its brief. **Rule:** the first two actions of every package are `git switch -c wp/<id>-<slug>` and writing `docs/briefs/<id>-….md`; check `git branch --show-current` before the first edit.
+14. **A wildcard removal after `cd`.** In session 37 I ran `cd "$T" && rm -rf *` to empty a scratch folder; had the `cd` failed, it would have deleted the repository's files. The safety check stopped it. **Rule:** never `rm` with a wildcard or a variable path after `cd`. Make a fresh folder with `mktemp -d` and leave old scratch folders alone, or remove one named path you have just checked exists.
 
 ## Ways of Working
 

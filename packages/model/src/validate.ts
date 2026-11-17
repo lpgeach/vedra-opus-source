@@ -49,12 +49,26 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     if (object.type === 'image' || object.type === 'audio') {
       checkAsset(object.props.asset, [...path, 'props', 'asset']);
     }
+    const kindOf = (hash: string) =>
+      Object.hasOwn(project.assets, hash) ? project.assets[hash]!.kind : undefined;
     if (object.type === 'audio') {
-      const meta = Object.hasOwn(project.assets, object.props.asset)
-        ? project.assets[object.props.asset]
-        : undefined;
-      if (meta && meta.kind !== 'audio') {
+      const kind = kindOf(object.props.asset);
+      if (kind && kind !== 'audio') {
         report([...path, 'props', 'asset'], 'an audio object must use an audio asset');
+      }
+    }
+    if (object.type === 'video') {
+      checkAsset(object.props.asset, [...path, 'props', 'asset']);
+      const kind = kindOf(object.props.asset);
+      if (kind && kind !== 'video') {
+        report([...path, 'props', 'asset'], 'a video object must use a video asset');
+      }
+      if (object.props.poster !== null) {
+        checkAsset(object.props.poster, [...path, 'props', 'poster']);
+        const posterKind = kindOf(object.props.poster);
+        if (posterKind && posterKind !== 'image') {
+          report([...path, 'props', 'poster'], 'a poster must be a picture');
+        }
       }
     }
     if (object.type === 'shape' || object.type === 'button') {
@@ -155,7 +169,9 @@ function checkTrigger(
   const needAudio = (id: string, at: Path) => {
     needObject(id, at);
     const object = objects.get(id);
-    if (object && object.type !== 'audio') report(at, `object "${object.name}" is not audio`);
+    if (object && object.type !== 'audio' && object.type !== 'video') {
+      report(at, `object "${object.name}" is not audio or video`);
+    }
   };
   const needState = (objectId: string, stateId: string, at: Path) => {
     const object = objects.get(objectId);

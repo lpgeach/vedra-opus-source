@@ -10,10 +10,12 @@ import {
   createImageObject,
   createShapeObject,
   createTextObject,
+  createVideoObject,
   forEachObject,
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
 import { analyseAudio } from '../audio-analysis';
+import { measureVideo } from '../video-analysis';
 import { assetUrl, editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
 import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
@@ -191,7 +193,59 @@ export const stage = {
     if (!(length > 0)) throw new Error(`"${meta.fileName}" has no sound in it.`);
     const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Audio';
     // Lengths to the hundredth: the timeline works in tenths, the sound may end between them.
-    stage.insert(createAudioObject(hash, Math.round(length * 100) / 100, {}, name), 'corner');
+    const audio = createAudioObject(hash, Math.round(length * 100) / 100, {}, name);
+    asOneStep('Insert audio', () => {
+      stage.insert(audio, 'corner');
+      stage.fitTimeline(audio);
+    });
+  },
+
+  /**
+   * Put a video on the slide, centred and scaled to fit like a picture, on the
+   * timeline from the start for its whole length. Throws when it cannot be read.
+   */
+  async insertVideo(hash: AssetHash): Promise<void> {
+    const { open } = getEditorState();
+    const meta = open?.project.assets[hash];
+    if (!open || meta?.kind !== 'video') return;
+    const facts = await measureVideo(assetUrl(open.session, hash));
+    const { stage: size } = open.project;
+    let width = facts.width || 480;
+    let height = facts.height || 270;
+    const scale = Math.min(
+      1,
+      (size.width * MAX_PICTURE_SHARE) / width,
+      (size.height * MAX_PICTURE_SHARE) / height,
+    );
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+    const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Video';
+    const length = Math.round(facts.length * 100) / 100;
+    const video = createVideoObject(hash, length, { width, height }, name);
+    asOneStep('Insert video', () => {
+      stage.insert(video);
+      stage.fitTimeline(video);
+    });
+  },
+
+  /** Ask for video files, add them to the project's media, and put them on the slide. */
+  async insertVideoFromFile(): Promise<void> {
+    const imported = await editor.importAssets();
+    const videos = imported.filter((asset) => asset.meta.kind === 'video');
+    for (const video of videos) await stage.insertVideo(video.hash);
+  },
+
+  /** Lengthen the edited layer's timeline, if needed, so all of `object` is on it. */
+  fitTimeline(object: SceneObject): void {
+    const context = editing();
+    if (!context || object.timing.duration === 'untilEnd') return;
+    const end = object.timing.start + object.timing.duration;
+    if (end > context.layer.timeline.duration) {
+      context.history.execute('layer.setDuration', {
+        layerId: context.layer.id,
+        duration: Math.ceil(end * 10) / 10,
+      });
+    }
   },
 
   /** Ask for sound files, add them to the project's media, and put them on the slide. */

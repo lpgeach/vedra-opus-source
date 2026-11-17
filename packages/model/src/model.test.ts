@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createAudioObject,
   createEmptyProject,
+  createVideoObject,
   createId,
   createSlide,
   FORMAT_VERSION,
@@ -250,7 +251,7 @@ describe('reference validation', () => {
       p.scenes[0]!.slides[0]!.triggers[0]!.action = { type: 'pauseMedia', object: boxId };
     });
     expect(issuesOf(mediaOnABox)).toEqual([
-      expect.objectContaining({ message: 'object "Rectangle" is not audio' }),
+      expect.objectContaining({ message: 'object "Rectangle" is not audio or video' }),
     ]);
     const missing = make((p) => {
       p.scenes[0]!.slides[0]!.triggers[1]!.event = { type: 'mediaCompletes', object: 'gone' };
@@ -261,6 +262,69 @@ describe('reference validation', () => {
       if (audio.type === 'audio') audio.props.length = 0;
     });
     expect(issuesOf(silent).length).toBeGreaterThan(0);
+  });
+
+  it('accepts a video with a picture as its poster, and refuses bad trims and wrong kinds', () => {
+    const FILM = 'b'.repeat(64);
+    const PICTURE = 'f'.repeat(64);
+    const SOUND = 'e'.repeat(64);
+    const make = (edit: (props: ReturnType<typeof createVideoObject>['props']) => void) => {
+      const project = createEmptyProject();
+      project.assets[FILM] = {
+        kind: 'video',
+        fileName: 'f.mp4',
+        ext: 'mp4',
+        mimeType: 'video/mp4',
+        byteLength: 1,
+      };
+      project.assets[PICTURE] = {
+        kind: 'image',
+        fileName: 'p.png',
+        ext: 'png',
+        mimeType: 'image/png',
+        byteLength: 1,
+      };
+      project.assets[SOUND] = {
+        kind: 'audio',
+        fileName: 's.mp3',
+        ext: 'mp3',
+        mimeType: 'audio/mpeg',
+        byteLength: 1,
+      };
+      const video = createVideoObject(FILM, 10);
+      video.props.poster = PICTURE;
+      edit(video.props);
+      project.scenes[0]!.slides[0]!.baseLayer.objects.push(video);
+      return JSON.parse(serializeProject(project)) as unknown;
+    };
+    expect(
+      parseProject(make((p) => Object.assign(p, { trimStart: 2, trimEnd: 7 }))).scenes[0]!
+        .slides[0]!.baseLayer.objects[0],
+    ).toMatchObject({
+      type: 'video',
+      props: {
+        length: 10,
+        trimStart: 2,
+        trimEnd: 7,
+        poster: PICTURE,
+        startOn: 'timeline',
+        controls: false,
+        pictureInPicture: false,
+      },
+    });
+    expect(
+      issuesOf(make((p) => Object.assign(p, { trimStart: 5, trimEnd: 5 })))[0]?.message,
+    ).toContain('trim');
+    expect(issuesOf(make((p) => Object.assign(p, { trimEnd: 11 })))[0]?.message).toContain('trim');
+    expect(issuesOf(make((p) => Object.assign(p, { poster: SOUND })))).toEqual([
+      expect.objectContaining({ message: 'a poster must be a picture' }),
+    ]);
+    expect(issuesOf(make((p) => Object.assign(p, { asset: SOUND })))).toEqual([
+      expect.objectContaining({ message: 'a video object must use a video asset' }),
+    ]);
+    expect(
+      issuesOf(make((p) => Object.assign(p, { poster: 'a'.repeat(64) })))[0]?.message,
+    ).toContain('not in the project');
   });
 
   it('rejects variable names that differ only by case', () => {

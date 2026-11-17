@@ -76,8 +76,9 @@ function choices(open: OpenProject, slide: Slide) {
   const layers = [slide.baseLayer, ...slide.layers];
   const overlays = slide.layers;
   const slides = open.project.scenes.flatMap((scene) => scene.slides);
-  const audio = objects.filter((o) => o.type === 'audio');
-  return { objects, audio, layers, overlays, slides, variables: open.project.variables };
+  /** Sound and video, for the media actions and event. */
+  const media = objects.filter((o) => o.type === 'audio' || o.type === 'video');
+  return { objects, media, layers, overlays, slides, variables: open.project.variables };
 }
 type Choices = ReturnType<typeof choices>;
 
@@ -142,7 +143,7 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'playMedia':
     case 'pauseMedia':
     case 'stopMedia':
-      return c.audio[0] ? { type, object: c.audio[0].id } : null;
+      return c.media[0] ? { type, object: c.media[0].id } : null;
     case 'openUrl':
       return { type, url: 'https://' };
     case 'executeJavaScript':
@@ -182,7 +183,7 @@ function blankEvent(
     case 'variableChange':
       return c.variables[0] ? { type, variable: c.variables[0].id } : null;
     case 'mediaCompletes': {
-      const audio = c.audio.find((o) => o.id === objectId) ?? c.audio[0];
+      const audio = c.media.find((o) => o.id === objectId) ?? c.media[0];
       return audio ? { type, object: audio.id } : null;
     }
   }
@@ -312,7 +313,7 @@ function ActionFields({
         <Pick
           label={`${label} media`}
           value={action.object}
-          options={c.audio.map((o) => [o.id, o.name] as const)}
+          options={c.media.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...action, object })}
         />
       );
@@ -602,7 +603,7 @@ function EventFields({
         <Pick
           label="Event media"
           value={event.object}
-          options={c.audio.map((o) => [o.id, o.name] as const)}
+          options={c.media.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...event, object })}
         />
       );

@@ -286,6 +286,30 @@ describe('the audio keeps the time', () => {
     expect(base().playhead).toBeCloseTo(2);
   });
 
+  it('waits at most two seconds for audio that reports but never moves on', () => {
+    const { engine, at, base, narration } = setup();
+    engine.mediaTime(narration.id, 1);
+    at(0.1);
+    // Stuck at 1 s, as a browser that cannot play the file on would report.
+    // Stalled 0.1 s, then 0.6, 1.1, 1.6: still within two seconds, so held.
+    for (let i = 0; i < 3; i++) {
+      engine.mediaTime(narration.id, 1);
+      at(0.5);
+    }
+    expect(base().playhead).toBeCloseTo(1);
+    for (let i = 0; i < 3; i++) {
+      engine.mediaTime(narration.id, 1);
+      at(0.5);
+    }
+    // 2.1, 2.6, 3.1 s: past two seconds the clock moves it on, 0.5 s a step: 1 → 2.5.
+    expect(base().playhead).toBeCloseTo(2.5);
+    // Once the audio moves on again, it keeps the time again.
+    const now = base().playhead;
+    engine.mediaTime(narration.id, now + 0.2);
+    at(1);
+    expect(base().playhead).toBeCloseTo(now + 0.2);
+  });
+
   it('falls back to the clock when the audio stops reporting', () => {
     const { engine, at, base, narration } = setup();
     engine.mediaTime(narration.id, 1);

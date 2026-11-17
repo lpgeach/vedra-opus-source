@@ -359,7 +359,7 @@ All drivers implement one interface so the engine is unaware of the LMS: `init()
       _Done when:_ Playwright runs the package against an in-repo mock SCORM 1.2 API and asserts the call sequence, completion and resume; a 100-slide fixture stays under 4,096 characters; manual check on SCORM Cloud recorded in the log.
       _Outstanding:_ the SCORM Cloud check (Luke, later). The schema files were added in session 30. See `logs/2026-11-17-session-29.md` and `-30.md`.
 - [x] **P5.3 SCORM 2004.** _(needs P5.2)_ 3rd and 4th editions (2nd as a manifest variant). `API_1484_11`, `cmi.completion_status`, `cmi.success_status`, `cmi.score.scaled`, `cmi.location`, `cmi.suspend_data`, `cmi.exit = suspend`, interactions. Simple single-SCO sequencing only.
-      _Outstanding:_ the 3rd edition's schema files. IMS requires anyone distributing them to register first, so this needs Luke's decision; until then 3rd-edition packages ship without them. The SCORM Cloud check (Luke, later). See `docs/briefs/P5.3-scorm-2004.md` and `logs/2026-11-17-session-31.md`.
+      _Decided:_ 3rd-edition packages ship without schema files, because IMS requires anyone distributing them to register first (Luke, 2026-11-17: leave as is). _Outstanding:_ the SCORM Cloud check (Luke, later). See `docs/briefs/P5.3-scorm-2004.md` and `logs/2026-11-17-session-31.md`.
 - [x] **P5.4 xAPI.** _(needs P5.1)_ `tincan.xml` package; launch parameters (`endpoint`, `auth`, `actor`, `registration`, `activity_id`); statements for initialized, experienced (per slide), answered, passed/failed, completed, terminated; resume via the State API; statement queue with retry.
       _Done when:_ tests run against a mock LRS and validate statement shape.
       _Outstanding:_ a check against a real LRS (Luke, later). See `docs/briefs/P5.4-xapi.md` and `logs/2026-11-17-session-32.md`.
@@ -374,7 +374,8 @@ AICC is deliberately omitted unless a customer needs it.
 
 - [x] **P6.1 Audio.** Import (mp3, m4a, wav, ogg); waveform row in the timeline; audio as time master; volume; play/pause/stop media actions and `media completes` event; record narration from the microphone.
       Done in session 36: `docs/briefs/P6.1-audio.md`. Saved format 6 adds audio objects, media actions and the media-completes event.
-- [ ] **P6.2 Video.** Import mp4/webm; poster; trim in/out; show controls or not; play on timeline start or on click; picture-in-picture off by default.
+- [x] **P6.2 Video.** Import mp4/webm; poster; trim in/out; show controls or not; play on timeline start or on click; picture-in-picture off by default.
+      Done in session 37: `docs/briefs/P6.2-video.md`. Saved format 7 adds video objects; media longer than the timeline now lengthens it on insert.
 - [ ] **P6.3 Media pipeline.** Bundle an LGPL build of ffmpeg as a side binary, invoked from the main process, to normalise imports and recordings to widely playable formats (H.264/AAC mp4, mp3) and to produce waveforms and posters. Record the licence obligations in `docs/licences.md`. _(Confirm with Luke before bundling — see section 10.)_
 - [ ] **P6.4 Closed captions.** Import and export VTT/SRT; caption editor synced to the waveform; captions toggle in the player.
 - [ ] **P6.5 Animations.** Entrance and exit effects (fade, fly, float, wipe, grow, spin, and the rest of a standard set) with duration, direction, and by-paragraph sequencing for text; motion paths (line, arc, freeform, relative start) with the `move along path` action and `animation completes` event. All driven through WAAPI by the engine clock so scrubbing works.

@@ -13,6 +13,7 @@ import type {
   Project,
   PublishSettings,
   RichText,
+  VideoObject,
   Scene,
   SceneObject,
   ShapeGeometry,
@@ -213,6 +214,34 @@ export function createAudioObject(
     a11y: { altText: '', visibleToAssistiveTech: false },
     type: 'audio',
     props: { asset, length, volume: 1, startOn: 'timeline' },
+  };
+}
+
+/**
+ * A video `length` seconds long, played whole, with the timeline, without
+ * controls, picture-in-picture off, its first frame as its poster.
+ */
+export function createVideoObject(
+  asset: AssetHash,
+  length: number,
+  frame: FrameInput = {},
+  name = 'Video',
+): VideoObject {
+  return {
+    ...objectBase(name, { width: 480, height: 270, ...frame }),
+    timing: { start: 0, duration: length },
+    type: 'video',
+    props: {
+      asset,
+      length,
+      trimStart: 0,
+      trimEnd: length,
+      volume: 1,
+      startOn: 'timeline',
+      controls: false,
+      pictureInPicture: false,
+      poster: null,
+    },
   };
 }
 

@@ -5,7 +5,7 @@
  * May import @eloquent/model only. See docs/PLAN.md section 5 and
  * docs/briefs/P3.1-engine-core.md.
  */
-export { createEngine, isOnStage } from './engine';
+export { createEngine, isOnStage, playedLength } from './engine';
 export { MAX_CASCADE_DEPTH } from './triggers';
 export { reportStatus } from './tracking';
 export type { ReportedStatus, TrackingState } from './tracking';
