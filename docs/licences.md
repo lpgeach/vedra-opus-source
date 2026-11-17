@@ -1,0 +1,52 @@
+# Third-party files we ship, and what their licences ask of us
+
+This is a working record for the project. It is not legal advice; check anything important with a lawyer before a public release.
+
+Libraries installed from npm are not listed here; their licences travel in `node_modules` and `package-lock.json`. electron-builder puts Electron's and Chromium's licence notices (`LICENSE.electron.txt`, `LICENSES.chromium.html`) in every package.
+
+## ffmpeg (the media pipeline, P6.3)
+
+- **What:** `ffmpeg` and `ffprobe` with their shared libraries (`libavcodec`, `libavformat`, `libavfilter`, `libavutil`, `libswresample`, `libswscale`, `libavdevice`).
+  - They run as separate programs; nothing is linked into Eloquent.
+  - Used to convert imported and recorded media to WebM (VP9, Opus) and MP3, and to make poster frames.
+- **Build:** BtbN's FFmpeg-Builds, release `autobuild-2026-11-13-12-43`, ffmpeg `n8.1.3-35-gf1acb0a266`, the "lgpl-shared" variant, for Linux x64 and Windows x64.
+  - The archives and their SHA-256 are pinned in `scripts/fetch-ffmpeg.mjs`.
+  - The script stores the details again in `SOURCE.txt` beside the binaries.
+  - There is no macOS build yet, so the pipeline is off on macOS.
+- **Where it goes:**
+  - development: `vendor/ffmpeg/<os>-<arch>/`, which git ignores and `npm run fetch:ffmpeg` fills;
+  - installers: `resources/ffmpeg/` (electron-builder `extraResources`, Linux and Windows).
+- **Licence: LGPL version 3.** The build uses `--enable-version3`, and `LICENSE.txt` in that folder holds the text. Its parts are under LGPL-compatible licences: libvpx, Opus, libaom and dav1d (BSD); LAME (LGPL); OpenH264 (BSD-2); and others.
+
+### What the LGPL asks, and how we meet it
+
+| Obligation                               | How                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                                                                                                                                                |
+| Make the corresponding source available  | `SOURCE.txt` names the exact ffmpeg revision and BtbN's build scripts. Before a public release, keep a copy of that source (ffmpeg at `n8.1.3-35-gf1acb0a266`, and the libraries the build pulls in) where users can get it for at least three years, and say where in the app's notices. **Not done yet.** |
+| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Eloquent checks their hashes at run time.                                                                                                                                                            |
+| Do not say ffmpeg is ours, and credit it | To do before release: an "About / third-party notices" page in the app (not built yet).                                                                                                                                                                                                                     |
+
+### Patents, and why the build should change before a public release
+
+- **Formats:** Luke chose WebM (VP9, Opus) and MP3 as the formats we produce. These are royalty-free, and MP3's patents have expired. We do not produce H.264 or AAC.
+- **But this prebuilt build contains more than we use:**
+  - an H.264 encoder (OpenH264, compiled in, so Cisco's patent licence for its own binaries does not apply);
+  - an AAC encoder;
+  - decoders for H.264, AAC and many other formats.
+
+  Distributing those may raise patent-licence questions even though Eloquent never asks for them. The build is also large: about 170 MB of libraries.
+
+- **Recommendation:** before public release, ship a minimal LGPL build of our own, made in CI for Linux, Windows and macOS. It should hold:
+  - encoders: VP9, Opus, MP3 (LAME), PNG;
+  - decoders for the formats authors import: we have to decide whether that includes H.264 and AAC decoding, which camera files need.
+
+  This needs CI (December), and the H.264/AAC decoding question needs Luke.
+
+## SCORM schema files (P5.2, P5.3)
+
+- **What:** the SCORM 1.2 and SCORM 2004 (2nd and 4th edition) XML schema files written into LMS packages.
+  - They are kept in `packages/publish/src/scorm12-schemas.ts` and `scorm2004-schemas.ts`, with their sources and SHA-256 hashes.
+- **Source:** Rustici Software's schema bundles (scorm.com), licensed **CC BY 3.0**; the schemas are ADL's and IMS Global's, with their copyright notices kept inside them.
+- **Asks:** credit (the header of each file, and the notices inside the schemas).
+- **Not shipped:** the SCORM 2004 3rd edition's sequencing schemas. Their IMS notice requires anyone distributing them to register with IMS, and Luke decided not to (2026-11-17).

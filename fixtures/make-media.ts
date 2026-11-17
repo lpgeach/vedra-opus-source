@@ -6,6 +6,7 @@
  * Such files carry no duration, which is also a case the editor must handle.
  */
 import { chromium } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -93,4 +94,42 @@ export async function makeWebm(seconds = 4): Promise<Buffer> {
   } finally {
     await browser.close();
   }
+}
+
+/**
+ * The vendor ffmpeg (npm run fetch:ffmpeg), for tests that need a file as the
+ * media pipeline leaves it. Throws, saying what to do, when it is missing.
+ */
+export function vendorFfmpeg(): string {
+  const os =
+    { linux: 'linux', win32: 'win', darwin: 'mac' }[process.platform as string] ?? process.platform;
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const path = join(
+    import.meta.dirname,
+    '..',
+    'vendor',
+    'ffmpeg',
+    `${os}-${process.arch}`,
+    'bin',
+    `ffmpeg${exe}`,
+  );
+  if (!existsSync(path)) throw new Error(`No ffmpeg at ${path}: run npm run fetch:ffmpeg`);
+  return path;
+}
+
+/** `makeWebm`'s file as the media pipeline leaves a WebM: remuxed, with a seek index and a length. */
+export async function makeSeekableWebm(seconds = 4): Promise<Buffer> {
+  const cached = join(tmpdir(), `eloquent-test-video-${seconds}s-seekable.webm`);
+  if (existsSync(cached)) return readFileSync(cached);
+  const raw = join(tmpdir(), `eloquent-test-video-${seconds}s-raw.webm`);
+  writeFileSync(raw, await makeWebm(seconds));
+  const run = spawnSync(
+    vendorFfmpeg(),
+    ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c', 'copy', cached],
+    {
+      stdio: 'inherit',
+    },
+  );
+  if (run.status !== 0) throw new Error('ffmpeg could not remux the test video');
+  return readFileSync(cached);
 }

@@ -65,6 +65,10 @@ test('a sound: inserted with its length and waveform, set to wait for a click, k
     await expect(
       page.locator('[data-testid="stage-canvas"] [data-object-type="audio"] svg'),
     ).toHaveCount(1);
+    // The media pipeline (P6.3) turned the WAV into an MP3.
+    await page.getByRole('tab', { name: 'Media', exact: true }).click();
+    await expect(page.getByTestId('assets')).toContainText('tone.mp3');
+    await expect(page.getByTestId('assets')).not.toContainText('tone.wav');
 
     await page.getByRole('tab', { name: 'Format', exact: true }).click();
     await page.getByLabel('Volume').fill('0.5');
@@ -158,7 +162,8 @@ test('narration recorded from the microphone goes on the slide', async () => {
     expect(Number(await bar.getAttribute('data-duration'))).toBeGreaterThan(0.5);
     await expect(row(page, 'Recording').getByTestId('timeline-waveform')).toBeVisible();
     await page.getByRole('tab', { name: 'Media', exact: true }).click();
-    await expect(page.getByTestId('assets')).toContainText(/Recording \d\d:\d\d:\d\d\.webm/);
+    // The media pipeline (P6.3) keeps narration as MP3, which every browser can seek in.
+    await expect(page.getByTestId('assets')).toContainText(/Recording \d\d:\d\d:\d\d\.mp3/);
   } finally {
     await app.close();
   }

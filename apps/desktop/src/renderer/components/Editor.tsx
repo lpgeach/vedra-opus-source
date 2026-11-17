@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
 import type { Size } from '../layout';
@@ -62,8 +62,33 @@ export function Editor({ open }: { open: OpenProject }) {
           {open.session.dirty ? 'Unsaved changes' : 'Saved'}
           {open.session.sourcePath ? ` · ${open.session.sourcePath}` : ''}
         </span>
+        <MediaProgress />
       </footer>
     </div>
+  );
+}
+
+/** A sound or video being converted on import (P6.3): its name and how far along it is. */
+function MediaProgress() {
+  const [progress, setProgress] = useState<{ fileName: string; fraction: number } | null>(null);
+  useEffect(() => {
+    let clear: number | undefined;
+    const stop = window.eloquent.events.onMediaProgress((next) => {
+      setProgress(next);
+      window.clearTimeout(clear);
+      // Gone a moment after it stops reporting (finished, or failed).
+      clear = window.setTimeout(() => setProgress(null), 1500);
+    });
+    return () => {
+      stop();
+      window.clearTimeout(clear);
+    };
+  }, []);
+  if (!progress) return null;
+  return (
+    <span className="status-progress" role="status" data-testid="media-progress">
+      Converting {progress.fileName}… {Math.round(progress.fraction * 100)}%
+    </span>
   );
 }
 

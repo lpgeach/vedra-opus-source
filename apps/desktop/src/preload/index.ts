@@ -60,6 +60,7 @@ const api: EloquentApi = {
     onOpenRequest: (listener) => on('event:openRequest', listener),
     onPreviewEdit: (listener) => on('event:previewEdit', listener),
     onPublishProgress: (listener) => on('event:publishProgress', listener),
+    onMediaProgress: (listener) => on('event:mediaProgress', listener),
   },
 };
 

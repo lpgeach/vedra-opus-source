@@ -189,7 +189,8 @@ export const stage = {
     const { open } = getEditorState();
     const meta = open?.project.assets[hash];
     if (!open || meta?.kind !== 'audio') return;
-    const { length } = await analyseAudio(assetUrl(open.session, hash));
+    // The pipeline measured it on import; otherwise decoding it tells.
+    const length = meta.duration ?? (await analyseAudio(assetUrl(open.session, hash))).length;
     if (!(length > 0)) throw new Error(`"${meta.fileName}" has no sound in it.`);
     const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Audio';
     // Lengths to the hundredth: the timeline works in tenths, the sound may end between them.
@@ -204,11 +205,15 @@ export const stage = {
    * Put a video on the slide, centred and scaled to fit like a picture, on the
    * timeline from the start for its whole length. Throws when it cannot be read.
    */
-  async insertVideo(hash: AssetHash): Promise<void> {
+  async insertVideo(hash: AssetHash, poster?: AssetHash): Promise<void> {
     const { open } = getEditorState();
     const meta = open?.project.assets[hash];
     if (!open || meta?.kind !== 'video') return;
-    const facts = await measureVideo(assetUrl(open.session, hash));
+    // The pipeline measured it on import; otherwise the video's own metadata tells.
+    const facts =
+      meta.duration && meta.width && meta.height
+        ? { length: meta.duration, width: meta.width, height: meta.height }
+        : await measureVideo(assetUrl(open.session, hash));
     const { stage: size } = open.project;
     let width = facts.width || 480;
     let height = facts.height || 270;
@@ -222,6 +227,7 @@ export const stage = {
     const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Video';
     const length = Math.round(facts.length * 100) / 100;
     const video = createVideoObject(hash, length, { width, height }, name);
+    if (poster && open.project.assets[poster]?.kind === 'image') video.props.poster = poster;
     asOneStep('Insert video', () => {
       stage.insert(video);
       stage.fitTimeline(video);
@@ -232,7 +238,7 @@ export const stage = {
   async insertVideoFromFile(): Promise<void> {
     const imported = await editor.importAssets();
     const videos = imported.filter((asset) => asset.meta.kind === 'video');
-    for (const video of videos) await stage.insertVideo(video.hash);
+    for (const video of videos) await stage.insertVideo(video.hash, video.poster?.hash);
   },
 
   /** Lengthen the edited layer's timeline, if needed, so all of `object` is on it. */

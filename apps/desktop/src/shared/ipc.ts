@@ -43,6 +43,8 @@ export type SaveResult = { status: 'saved'; session: SessionInfo } | { status: '
 export interface ImportedAsset {
   hash: string;
   meta: AssetMeta;
+  /** For a video that went through the media pipeline: a frame of it, stored as a picture. */
+  poster?: ImportedAsset;
 }
 
 export interface ImportResult {
@@ -230,6 +232,8 @@ export interface IpcEvents {
   'event:previewEdit': string;
   /** Files written so far by a publish in progress. */
   'event:publishProgress': { done: number; total: number };
+  /** A sound or video being converted by the media pipeline, from 0 to 1. */
+  'event:mediaProgress': { fileName: string; fraction: number };
 }
 export type IpcEvent = keyof IpcEvents;
 
@@ -291,5 +295,6 @@ export interface EloquentApi {
     onPublishProgress(
       listener: (progress: IpcEvents['event:publishProgress']) => void,
     ): Unsubscribe;
+    onMediaProgress(listener: (progress: IpcEvents['event:mediaProgress']) => void): Unsubscribe;
   };
 }
