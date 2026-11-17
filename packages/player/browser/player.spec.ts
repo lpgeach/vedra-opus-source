@@ -36,13 +36,18 @@ function makePage(): string {
   return pathToFileURL(join(dir, 'index.html')).href;
 }
 
-async function mount(page: Page, autoStart: boolean, data: unknown = project): Promise<string[]> {
+async function mount(
+  page: Page,
+  autoStart: boolean,
+  data: unknown = project,
+  restore?: unknown,
+): Promise<string[]> {
   const failed: string[] = [];
   page.on('requestfailed', (request) => failed.push(request.url()));
   page.on('pageerror', (error) => failed.push(error.message));
   await page.goto(makePage());
   await page.evaluate(
-    ({ data, auto }) => {
+    ({ data, auto, restore }) => {
       const w = window as unknown as Record<string, unknown>;
       w['inputs'] = [];
       w['player'] = (
@@ -52,9 +57,10 @@ async function mount(page: Page, autoStart: boolean, data: unknown = project): P
         // With a manual clock, time starts at zero and only `tick` moves it.
         ...(auto ? {} : { clock: () => 0 }),
         onInput: (input: unknown) => (w['inputs'] as unknown[]).push(input),
+        ...(restore ? { restore } : {}),
       });
     },
-    { data, auto: autoStart },
+    { data, auto: autoStart, restore },
   );
   return failed;
 }
@@ -374,4 +380,58 @@ test('objects inside a group take clicks and show their own states', async ({ pa
   await expect.poll(opacity).toBe('1');
   await expect.poll(log).toBe('a group group ');
   expect(failed).toEqual([]);
+});
+
+test('a returning learner: continue always, never, or when they choose to', async ({ page }) => {
+  const second = project.scenes[0]!.slides[1]!.id;
+  // A saved session on the second slide.
+  const saved = { v: 1, s: second, vis: [project.scenes[0]!.slides[0]!.id, second] };
+  const withResume = (resume: string) => ({
+    ...project,
+    tracking: { ...(project as { tracking: object }).tracking, resume },
+  });
+  const position = page.locator('.elo-player-position');
+
+  await mount(page, false, withResume('always'), saved);
+  await expect(position).toHaveText('Slide 2 of 2');
+
+  await mount(page, false, withResume('never'), saved);
+  await expect(position).toHaveText('Slide 1 of 2');
+
+  await mount(page, false, withResume('prompt'), saved);
+  const ask = page.getByRole('dialog', { name: 'Continue where you left off?' });
+  await expect(ask).toBeVisible();
+  // Nothing plays while the learner decides.
+  await expect(position).toHaveCount(0);
+  await ask.getByRole('button', { name: 'Continue' }).click();
+  await expect(position).toHaveText('Slide 2 of 2');
+
+  await mount(page, false, withResume('prompt'), saved);
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(position).toHaveText('Slide 1 of 2');
+
+  // With nothing saved there is nothing to ask.
+  await mount(page, false, withResume('prompt'));
+  await expect(position).toHaveText('Slide 1 of 2');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('completion is reported to the page through onTrackingChange', async ({ page }) => {
+  await page.goto(makePage());
+  const reports = await page.evaluate((data) => {
+    const seen: unknown[] = [];
+    const w = window as unknown as Record<string, unknown>;
+    const player = (
+      w['EloquentPlayer'] as {
+        mountPlayer: (...args: unknown[]) => { engine: { next(): boolean } };
+      }
+    ).mountPlayer(document.getElementById('app'), data, {
+      autoStart: false,
+      clock: () => 0,
+      onTrackingChange: (tracking: unknown) => seen.push(tracking),
+    });
+    player.engine.next();
+    return seen;
+  }, project);
+  expect(reports).toEqual([{ complete: true, success: 'unknown', progress: 1 }]);
 });

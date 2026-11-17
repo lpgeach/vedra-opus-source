@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -473,5 +473,13 @@
     }
   ],
   "variables": [],
-  "assets": {}
+  "assets": {},
+  "tracking": {
+    "completion": {
+      "kind": "slidesViewed",
+      "count": null
+    },
+    "reporting": "completed-incomplete",
+    "resume": "prompt"
+  }
 }

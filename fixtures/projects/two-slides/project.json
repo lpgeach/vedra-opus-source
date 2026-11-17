@@ -1,5 +1,5 @@
 {
-  "formatVersion": 3,
+  "formatVersion": 4,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -612,5 +612,13 @@
       "width": 64,
       "height": 64
     }
+  },
+  "tracking": {
+    "completion": {
+      "kind": "slidesViewed",
+      "count": null
+    },
+    "reporting": "completed-incomplete",
+    "resume": "prompt"
   }
 }

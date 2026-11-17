@@ -1,5 +1,5 @@
 import type { Draft } from 'immer';
-import { assetHashSchema, assetMetaSchema, themeSchema } from '../schema';
+import { assetHashSchema, assetMetaSchema, themeSchema, trackingSchema } from '../schema';
 import type { Project, SceneObject } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -40,7 +40,11 @@ function scaleAllContent(draft: Draft<Project>, sx: number, sy: number): void {
 
 export const projectCommands: Pick<
   CommandHandlers,
-  'project.rename' | 'project.setStageSize' | 'project.updateTheme' | 'asset.add'
+  | 'project.rename'
+  | 'project.setStageSize'
+  | 'project.updateTheme'
+  | 'project.setTracking'
+  | 'asset.add'
 > = {
   'project.rename': (draft, { title }) => {
     draft.title = title;
@@ -83,6 +87,11 @@ export const projectCommands: Pick<
       if (fonts.body !== undefined) draft.theme.fonts.body = fonts.body;
     }
     assertValid(themeSchema, draft.theme, 'theme');
+  },
+
+  'project.setTracking': (draft, { tracking }) => {
+    Object.assign(draft.tracking, tracking);
+    assertValid(trackingSchema, draft.tracking, 'tracking');
   },
 
   'asset.add': (draft, { hash, meta }) => {

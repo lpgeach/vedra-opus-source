@@ -94,6 +94,8 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Resume the timeline of ${names.layer(action.layer)}`;
     case 'openUrl':
       return `Open ${action.url}`;
+    case 'completeCourse':
+      return 'Complete the course';
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

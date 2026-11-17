@@ -1,4 +1,5 @@
 import type { VariableValue } from '@eloquent/model';
+import type { TrackingState } from './tracking';
 
 /** Everything the engine announces. Triggers (P4.3) will listen to these. */
 export type EngineEvent =
@@ -20,6 +21,8 @@ export type EngineEvent =
   | { type: 'timelineReaches'; slideId: string; layerId: string; time: number }
   /** A trigger asked to open a web address. The view opens it (the engine cannot). */
   | { type: 'openUrl'; url: string }
+  /** Completion (or, with quizzes, success) changed. LMS drivers commit on this. */
+  | { type: 'trackingChange'; tracking: TrackingState }
   /** Something the author should know about in preview, such as a stopped trigger loop. */
   | { type: 'warning'; message: string };
 
@@ -108,6 +111,8 @@ export interface SessionState {
   vis?: string[];
   /** Seconds spent in the course so far. */
   e?: number;
+  /** Present when the course has been completed. */
+  c?: 1;
   /** Saved slides, for resuming. */
   sv?: Record<string, SavedSlide>;
 }
@@ -141,6 +146,8 @@ export interface Engine {
   getView(): EngineView;
   on(listener: EngineListener): () => void;
   getState(): SessionState;
+  /** Completion, success and progress, for LMS drivers and the player frame. */
+  getTracking(): TrackingState;
 }
 
 export interface EngineOptions {

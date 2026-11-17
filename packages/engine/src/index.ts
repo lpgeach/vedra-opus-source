@@ -7,6 +7,8 @@
  */
 export { createEngine, isOnStage } from './engine';
 export { MAX_CASCADE_DEPTH } from './triggers';
+export { reportStatus } from './tracking';
+export type { ReportedStatus, TrackingState } from './tracking';
 export type {
   Engine,
   EngineEvent,
