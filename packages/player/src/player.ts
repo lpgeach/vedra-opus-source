@@ -46,6 +46,11 @@ export interface PlayerOptions {
   onWarning?: (message: string) => void;
   /** Completion changed: LMS drivers report and commit on this. */
   onTrackingChange?: (tracking: TrackingState) => void;
+  /**
+   * The course is playing, on its first slide or the one resumed: at once, or
+   * once the learner has said whether to continue. LMS drivers save here.
+   */
+  onStart?: (engine: Engine) => void;
 }
 
 export interface Player {
@@ -544,6 +549,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
   tick(); // sets the engine's time reference and draws the first frame
   if (running) frame = window.requestAnimationFrame(loop);
+  options.onStart?.(engine);
 
   return {
     engine,

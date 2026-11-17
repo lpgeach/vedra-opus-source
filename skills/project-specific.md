@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model) and P5.2 (SCORM 1.2) done. P5.2's schema files were added in session 30; its SCORM Cloud check is still outstanding (Luke, later). Next is P5.3 SCORM 2004.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2) and P5.3 (SCORM 2004, 2nd to 4th editions) done. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the SCORM Cloud checks (Luke, later). Next is P5.4 xAPI.
 - **Saved format**: version 4 (2 added text placeholders, 3 per-slide player buttons, 4 tracking).
-- **Merged**: everything through P5.2 (PRs #8 to #31, all with CI not run). **Unmerged work**: `fix/scorm12-schemas` until its PR is merged. Check `gh pr list` before branching.
+- **Merged**: everything through P5.2 and its schema files (PRs #8 to #32, all with CI not run). **Unmerged work**: `wp/p5.3-scorm2004` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -298,6 +298,13 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **How**: The four `.xsd` files live as strings in `packages/publish/src/scorm12-schemas.ts`, because publish code has no disk access. They come from the Rustici bundle (CC BY 3.0; source and SHA-256 hashes are in the file's header). They were converted to LF line endings and are otherwise unchanged. Do not reformat them. `publishScorm12` writes them at the package root, and they are not listed in the SCO's files.
 **Checking**: `xmllint` can check a manifest against them (it is installed here, but it is not a repo dependency). Two quirks of these 2001 files: `ims_xml.xsd` gives a "namespace error" warning, which is harmless, and `imsmd_rootv1p2p1.xsd` will not compile in libxml2 ("content model is not determinist"). So validate with a wrapper schema that imports only `imscp_rootv1p1p2.xsd` and `adlcp_rootv1p2.xsd`, since the manifest uses no metadata elements. `--schema imscp_rootv1p1p2.xsd` on its own fails on `adlcp:scormtype`, because the ADL schema is not loaded.
 
+### 80. SCORM 2004 schema files, and the 3rd edition's licence
+**How**: The 2nd and 4th editions' "no metadata" schema sets live in `packages/publish/src/scorm2004-schemas.ts`. Files the two editions share are stored once. The 3rd edition's `imsss_*.xsd` carry an IMS notice that anyone distributing them must register with IMS first, so they are **not** shipped until Luke decides. The 2nd and 4th editions' copies have no such notice. Before bundling any third-party file, read its header for licence terms, not just the copyright line.
+**Checking**: all three editions' manifests validate with `xmllint --nonet` against a wrapper importing imscp, adlcp, adlseq, adlnav and imsss. Unlike 1.2's metadata schema, these compile cleanly.
+
+### 81. LMS saves happen in `onStart`, and completion never goes backwards
+**How**: `startCourse` saves the starting point in the player's `onStart`, which fires once the course is actually playing: at once, or after the learner answers the resume question. Saving right after `mountPlayer` returns does nothing while the question is showing, because the engine is null. Both drivers remember the finished status the LMS held at start-up, and any written since, and never write a lower one. A learner who starts over, is given a new attempt, or takes a course whose resume setting is "never" keeps the completion they earned.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -313,6 +320,7 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 9. **Redoing work after an interruption without checking what exists** (pitfall #74).
 10. **Writing a test that asserts the bug.** A session-time test accepted `0000:00:60.00` for 59.999 s (an invalid time) and passed. **Rule:** before accepting an expected value, check it is right by the standard or the design, not just what the code produced.
 11. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
+12. **Expected values worked out in my head.** The same kind of mistake has happened again and again: a loop-cap count, a truncation count, and in session 31 the scaled score of −20 on −10…10, which I wrote down as −1 when it is −0.5. Each time the code was right and the test was wrong. **Rule:** for any number in an expectation, write the arithmetic out (in a comment, or in the reasoning) before writing the value. When such a test fails, recompute by hand before touching the code.
 
 ## Ways of Working
 
@@ -352,6 +360,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - SCORM 2004 (P5.3)
+- SCORM 2004 driver (`API_1484_11`, ISO durations, scaled score, URN interaction ids), discovery shared with 1.2, `publishScorm2004` for the 2nd, 3rd and 4th editions with single-SCO sequencing. Schema files for the 2nd and 4th editions (#80). Fixed two problems that predated this work: the start was not saved after the resume question, and completion could be overwritten with incomplete (#81).
 
 ### 2026-11-17 - SCORM 1.2 schema files
 - The four ADL and IMS schema files now ship in every SCORM 1.2 package, and the manifest names them in `xsi:schemaLocation`. Checked with xmllint (#79).

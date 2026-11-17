@@ -50,6 +50,7 @@ async function mount(
     ({ data, auto, restore }) => {
       const w = window as unknown as Record<string, unknown>;
       w['inputs'] = [];
+      w['started'] = [];
       w['player'] = (
         w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
       ).mountPlayer(document.getElementById('app'), data, {
@@ -57,6 +58,8 @@ async function mount(
         // With a manual clock, time starts at zero and only `tick` moves it.
         ...(auto ? {} : { clock: () => 0 }),
         onInput: (input: unknown) => (w['inputs'] as unknown[]).push(input),
+        onStart: (engine: { getView(): { slideIndex: number } }) =>
+          (w['started'] as number[]).push(engine.getView().slideIndex),
         ...(restore ? { restore } : {}),
       });
     },
@@ -391,24 +394,31 @@ test('a returning learner: continue always, never, or when they choose to', asyn
     tracking: { ...(project as { tracking: object }).tracking, resume },
   });
   const position = page.locator('.elo-player-position');
+  /** Slide indexes `onStart` reported, once the course was playing. */
+  const started = () => page.evaluate(() => (window as unknown as { started: number[] }).started);
 
   await mount(page, false, withResume('always'), saved);
   await expect(position).toHaveText('Slide 2 of 2');
+  expect(await started()).toEqual([1]);
 
   await mount(page, false, withResume('never'), saved);
   await expect(position).toHaveText('Slide 1 of 2');
+  expect(await started()).toEqual([0]);
 
   await mount(page, false, withResume('prompt'), saved);
   const ask = page.getByRole('dialog', { name: 'Continue where you left off?' });
   await expect(ask).toBeVisible();
   // Nothing plays while the learner decides.
   await expect(position).toHaveCount(0);
+  expect(await started()).toEqual([]);
   await ask.getByRole('button', { name: 'Continue' }).click();
   await expect(position).toHaveText('Slide 2 of 2');
+  expect(await started()).toEqual([1]);
 
   await mount(page, false, withResume('prompt'), saved);
   await page.getByRole('button', { name: 'Start over' }).click();
   await expect(position).toHaveText('Slide 1 of 2');
+  expect(await started()).toEqual([0]);
 
   // With nothing saved there is nothing to ask.
   await mount(page, false, withResume('prompt'));

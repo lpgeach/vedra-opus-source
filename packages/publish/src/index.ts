@@ -6,7 +6,13 @@
  * Nothing here touches a disk: output goes through the caller's `write`.
  */
 export { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './web';
-export type { PublishData, WebPublishOptions, WebPublishReport } from './web';
+export type {
+  LmsTarget,
+  PublishData,
+  Scorm2004Edition,
+  WebPublishOptions,
+  WebPublishReport,
+} from './web';
 export {
   publishScorm12,
   SCORM12_SCHEMA_FILES,
@@ -14,6 +20,13 @@ export {
   worstCaseSuspendLength,
 } from './scorm12';
 export type { Scorm12PublishReport } from './scorm12';
+export {
+  publishScorm2004,
+  SCORM2004_SUSPEND_LIMIT,
+  scorm2004Manifest,
+  scorm2004SchemaFiles,
+} from './scorm2004';
+export type { Scorm2004PublishOptions, Scorm2004PublishReport } from './scorm2004';
 export { scopeProject } from './scope';
 export type { PreviewScope } from './scope';
 export { xapiActivityTypes, xapiVerbs } from './xapi-vocabulary';
