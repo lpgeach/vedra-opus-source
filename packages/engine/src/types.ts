@@ -23,6 +23,8 @@ export type EngineEvent =
   | { type: 'openUrl'; url: string }
   /** Completion (or, with quizzes, success) changed. LMS drivers commit on this. */
   | { type: 'trackingChange'; tracking: TrackingState }
+  /** An audio object played to its end. */
+  | { type: 'mediaComplete'; slideId: string; objectId: string }
   /** Something the author should know about in preview, such as a stopped trigger loop. */
   | { type: 'warning'; message: string };
 
@@ -66,6 +68,18 @@ export interface LayerView {
   /** Overlay property: clicks on the base layer must be ignored while this layer is shown. */
   blocksBase: boolean;
   objects: ObjectView[];
+  /** The layer's audio objects, inside groups too: what a player should be playing. */
+  media: MediaView[];
+}
+
+/** What one audio object should be doing now (docs/briefs/P6.1-audio.md). */
+export interface MediaView {
+  id: string;
+  playing: boolean;
+  /** Seconds into the sound. */
+  time: number;
+  /** 0–1. */
+  volume: number;
 }
 
 export interface EngineView {
@@ -127,6 +141,12 @@ export interface Engine {
   /** Move a layer's playhead (clamped to its timeline), firing what it crosses. */
   seek(layerId: string, seconds: number): void;
   setPaused(layerId: string, paused: boolean): void;
+  /**
+   * Where a playing audio element is (its `currentTime`). The audio that is
+   * its layer's time master moves the playhead with it, forward only; audio
+   * playing on its own keeps its place. Anything else is ignored.
+   */
+  mediaTime(objectId: string, seconds: number): void;
   showLayer(layerId: string): void;
   hideLayer(layerId: string): void;
   /**

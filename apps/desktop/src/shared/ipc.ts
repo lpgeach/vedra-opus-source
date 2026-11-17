@@ -97,6 +97,16 @@ export const ipcChannels = {
   'project:saveAs': { args: projectJson },
   /** Shows the file dialog and copies the chosen files into the project. */
   'project:importAssets': { args: none },
+  /** Keep a narration recorded in the editor (WebM/Opus bytes) as one of the project's media. */
+  'project:storeRecording': {
+    args: z.tuple([
+      z
+        .instanceof(Uint8Array)
+        .refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= 256 * 1024 * 1024, {
+          message: 'a recording must hold between 1 byte and 256 MB',
+        }),
+    ]),
+  },
   'project:listRecent': { args: none },
   'project:listRecoverable': { args: none },
   'project:recover': { args: workspaceId },
@@ -169,6 +179,7 @@ export interface IpcResults {
   'project:save': SaveResult;
   'project:saveAs': SaveResult;
   'project:importAssets': ImportResult;
+  'project:storeRecording': ImportedAsset;
   'project:listRecent': RecentFile[];
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
@@ -238,6 +249,7 @@ export interface EloquentApi {
     save(projectJson: string): Promise<SaveResult>;
     saveAs(projectJson: string): Promise<SaveResult>;
     importAssets(): Promise<ImportResult>;
+    storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     listRecent(): Promise<RecentFile[]>;
     listRecoverable(): Promise<RecoverableProject[]>;
     recover(workspaceId: string): Promise<OpenResult>;

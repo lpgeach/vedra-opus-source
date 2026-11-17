@@ -5,6 +5,7 @@ import {
   CommandError,
   cloneLayer,
   createButtonObject,
+  createAudioObject,
   createEmptyProject,
   defaultPublishSettings,
   createHistory,
@@ -952,6 +953,58 @@ describe('tracking settings', () => {
   });
 });
 
+describe('audio objects', () => {
+  it('removing a sound takes the triggers that play it or wait for it, and undo brings both back', () => {
+    const { history, slideId, layerId } = setup();
+    const hash = 'c'.repeat(64);
+    history.execute('asset.add', {
+      hash,
+      meta: { kind: 'audio', fileName: 'n.wav', ext: 'wav', mimeType: 'audio/wav', byteLength: 1 },
+    });
+    const audio = createAudioObject(hash, 3);
+    history.execute('object.add', { layerId, object: audio });
+    const base = {
+      owner: { kind: 'slide' as const, id: slideId },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    };
+    history.execute('trigger.add', {
+      slideId,
+      trigger: {
+        ...base,
+        id: createId('trigger'),
+        event: { type: 'keyPress', key: 'p' },
+        action: { type: 'pauseMedia', object: audio.id },
+      },
+    });
+    history.execute('trigger.add', {
+      slideId,
+      trigger: {
+        ...base,
+        id: createId('trigger'),
+        event: { type: 'mediaCompletes', object: audio.id },
+        action: { type: 'jumpToSlide', target: { kind: 'next' } },
+      },
+    });
+    history.execute('object.update', {
+      objectId: audio.id,
+      changes: { props: { volume: 0.4, startOn: 'trigger' } },
+    });
+    const slide = () => history.project.scenes[0]!.slides[0]!;
+    expect(slide().baseLayer.objects[0]).toMatchObject({
+      props: { volume: 0.4, startOn: 'trigger', length: 3 },
+    });
+    history.execute('object.remove', { objectIds: [audio.id] });
+    expect(slide().triggers).toEqual([]);
+    history.undo();
+    expect(slide().triggers).toHaveLength(2);
+    expect(() =>
+      history.execute('object.update', { objectId: audio.id, changes: { props: { volume: 2 } } }),
+    ).toThrow(CommandError);
+  });
+});
+
 describe('publish settings', () => {
   it('remembers the target and its settings, undoably, and refuses nonsense', () => {
     const { history } = setup();
@@ -1458,6 +1511,7 @@ const stepArbitrary = fc.record({
     'slideProperties',
     'publishSettings',
     'tracking',
+    'audioAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1674,6 +1728,37 @@ function runStep(history: History, step: Step): void {
         });
       return;
     }
+    case 'audioAdd':
+      if (slide) {
+        // A sound, its object, and a trigger that plays it: removing the object later must take the trigger.
+        const hash = 'd'.repeat(64);
+        history.execute('asset.add', {
+          hash,
+          meta: {
+            kind: 'audio',
+            fileName: 'n.mp3',
+            ext: 'mp3',
+            mimeType: 'audio/mpeg',
+            byteLength: 1,
+          },
+        });
+        const audio = createAudioObject(hash, (step.number % 50) / 10 + 0.5);
+        audio.props.startOn = step.number % 2 ? 'timeline' : 'trigger';
+        history.execute('object.add', { layerId: slide.baseLayer.id, object: audio });
+        history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'slide', id: slide.id },
+            event: { type: 'mediaCompletes', object: audio.id },
+            action: { type: 'playMedia', object: audio.id },
+            conditions: null,
+            otherwise: null,
+            enabled: true,
+          },
+        });
+      }
+      return;
     case 'tracking':
       history.execute('project.setTracking', {
         tracking: {

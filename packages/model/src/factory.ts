@@ -3,6 +3,7 @@ import { FORMAT_VERSION } from './schema';
 import type {
   Appearance,
   AssetHash,
+  AudioObject,
   ButtonObject,
   Frame,
   GroupObject,
@@ -192,6 +193,27 @@ export function createImageObject(
   name = 'Picture',
 ): ImageObject {
   return { ...objectBase(name, frame), type: 'image', props: { asset, crop: null, opacity: 1 } };
+}
+
+/**
+ * Sound `length` seconds long, on the timeline from the start for its whole
+ * length, at full volume, starting with the timeline. Its frame is where the
+ * editor draws its marker.
+ */
+export function createAudioObject(
+  asset: AssetHash,
+  length: number,
+  frame: FrameInput = {},
+  name = 'Audio',
+): AudioObject {
+  return {
+    ...objectBase(name, { width: 48, height: 48, ...frame }),
+    timing: { start: 0, duration: length },
+    // Sound has no picture to describe; assistive technology skips the marker.
+    a11y: { altText: '', visibleToAssistiveTech: false },
+    type: 'audio',
+    props: { asset, length, volume: 1, startOn: 'timeline' },
+  };
 }
 
 export function createButtonObject(

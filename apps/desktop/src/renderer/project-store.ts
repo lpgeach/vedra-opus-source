@@ -80,6 +80,8 @@ export interface EditorState {
   publishOpen: boolean;
   /** Whether the Variables dialog is showing. */
   variablesOpen: boolean;
+  /** The Record Audio dialog. */
+  recordingOpen: boolean;
   /** In Master View, the id of the master or layout being edited. */
   masterTargetId: string | null;
   /**
@@ -108,6 +110,7 @@ let state: EditorState = {
   timelinePreview: false,
   publishOpen: false,
   variablesOpen: false,
+  recordingOpen: false,
   selection: [],
   editingTextId: null,
   zoom: 'fit',
@@ -248,6 +251,7 @@ export const editor = {
 
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
+  setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
 
   setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),

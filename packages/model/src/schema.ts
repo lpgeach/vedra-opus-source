@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 
 // ---------------------------------------------------------------- primitives
 
@@ -279,13 +279,33 @@ export const buttonObjectSchema = z.strictObject({
 });
 export type ButtonObject = z.infer<typeof buttonObjectSchema>;
 
+/**
+ * Sound on a slide. It is heard, not seen: the editor draws a marker at its
+ * frame so it can be selected, and a player draws nothing (P6.1).
+ */
+export const audioObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('audio'),
+  props: z.strictObject({
+    /** An asset of kind `audio`. */
+    asset: assetHashSchema,
+    /** Seconds of sound, measured when the audio was inserted. */
+    length: finite.positive(),
+    volume: unitInterval,
+    /** With the timeline when it reaches the object, or only when a trigger plays it. */
+    startOn: z.enum(['timeline', 'trigger']),
+  }),
+});
+export type AudioObject = z.infer<typeof audioObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
   /** Back-to-front. Children's frames are in stage units, like every other object. */
   children: SceneObject[];
 }
-export type SceneObject = TextObject | ShapeObject | ImageObject | ButtonObject | GroupObject;
+export type SceneObject =
+  TextObject | ShapeObject | ImageObject | ButtonObject | AudioObject | GroupObject;
 export type SceneObjectType = SceneObject['type'];
 
 export const groupObjectSchema: z.ZodType<GroupObject> = z.lazy(() =>
@@ -302,6 +322,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     shapeObjectSchema,
     imageObjectSchema,
     buttonObjectSchema,
+    audioObjectSchema,
     groupObjectSchema,
   ]),
 );
@@ -343,6 +364,8 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('cuePoint'), layer: idSchema, cuePoint: idSchema }),
   z.strictObject({ type: z.literal('stateChange'), object: idSchema, state: idSchema }),
   z.strictObject({ type: z.literal('variableChange'), variable: idSchema }),
+  /** An audio object played to its end. */
+  z.strictObject({ type: z.literal('mediaCompletes'), object: idSchema }),
 ]);
 export type TriggerEvent = z.infer<typeof triggerEventSchema>;
 
@@ -370,6 +393,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('executeJavaScript'), code: z.string() }),
   /** Mark the course complete, whatever the completion rule says. */
   z.strictObject({ type: z.literal('completeCourse') }),
+  /** Play, pause or stop an audio object (docs/briefs/P6.1-audio.md). */
+  z.strictObject({ type: z.enum(['playMedia', 'pauseMedia', 'stopMedia']), object: idSchema }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 

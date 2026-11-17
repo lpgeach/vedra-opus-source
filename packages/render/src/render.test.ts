@@ -1,4 +1,5 @@
 import {
+  createAudioObject,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -465,6 +466,28 @@ describe('toMarkup', () => {
       b: '0',
       c: '2',
     });
+  });
+});
+
+describe('audio', () => {
+  it('draws a marker where sound sits only when asked to, and nothing a learner sees otherwise', () => {
+    const project = createEmptyProject();
+    const audio = createAudioObject('a'.repeat(64), 3, { x: 16, y: 20 });
+    const marked = toMarkup(
+      renderObject(
+        audio,
+        createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true }),
+      ),
+    );
+    expect(marked).toContain('data-object-type="audio"');
+    expect(marked).toContain('<svg');
+    expect(marked).toContain('left:16px');
+    const plain = toMarkup(
+      renderObject(audio, createRenderContext(project, { assetUrl: () => undefined })),
+    );
+    expect(plain).toContain('data-object-type="audio"');
+    expect(plain).not.toContain('<svg');
+    expect(plain).toContain('pointer-events:none');
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createAudioObject,
   createEmptyProject,
   createId,
   createSlide,
@@ -198,6 +199,68 @@ describe('reference validation', () => {
       clickTrigger(objectId, { type: 'changeState', object: objectId, state: 'normal' }),
     );
     expect(() => parseProject(project)).not.toThrow();
+  });
+
+  it('accepts audio objects with media triggers, and rejects bad sound references', () => {
+    const SOUND = 'e'.repeat(64);
+    const PICTURE = 'f'.repeat(64);
+    const make = (edit: (p: Project, audioId: string, boxId: string) => void) => {
+      const project = createEmptyProject();
+      project.assets[SOUND] = {
+        kind: 'audio',
+        fileName: 'a.mp3',
+        ext: 'mp3',
+        mimeType: 'audio/mpeg',
+        byteLength: 1,
+      };
+      project.assets[PICTURE] = {
+        kind: 'image',
+        fileName: 'a.png',
+        ext: 'png',
+        mimeType: 'image/png',
+        byteLength: 1,
+      };
+      const slide = project.scenes[0]!.slides[0]!;
+      const audio = createAudioObject(SOUND, 2.5);
+      const box = shape('box_1');
+      slide.baseLayer.objects.push(audio, box);
+      slide.triggers.push(clickTrigger(box.id, { type: 'playMedia', object: audio.id }), {
+        ...clickTrigger(box.id, { type: 'stopMedia', object: audio.id }),
+        owner: { kind: 'slide', id: slide.id },
+        event: { type: 'mediaCompletes', object: audio.id },
+      });
+      edit(project, audio.id, box.id);
+      return JSON.parse(serializeProject(project)) as unknown;
+    };
+    const ok = make(() => undefined);
+    expect(parseProject(ok).scenes[0]!.slides[0]!.baseLayer.objects[0]).toMatchObject({
+      type: 'audio',
+      timing: { start: 0, duration: 2.5 },
+      props: { asset: SOUND, length: 2.5, volume: 1, startOn: 'timeline' },
+    });
+
+    const pictureAsSound = make((p, audioId) => {
+      const audio = p.scenes[0]!.slides[0]!.baseLayer.objects.find((o) => o.id === audioId)!;
+      if (audio.type === 'audio') audio.props.asset = PICTURE;
+    });
+    expect(issuesOf(pictureAsSound)).toEqual([
+      expect.objectContaining({ message: 'an audio object must use an audio asset' }),
+    ]);
+    const mediaOnABox = make((p, _audioId, boxId) => {
+      p.scenes[0]!.slides[0]!.triggers[0]!.action = { type: 'pauseMedia', object: boxId };
+    });
+    expect(issuesOf(mediaOnABox)).toEqual([
+      expect.objectContaining({ message: 'object "Rectangle" is not audio' }),
+    ]);
+    const missing = make((p) => {
+      p.scenes[0]!.slides[0]!.triggers[1]!.event = { type: 'mediaCompletes', object: 'gone' };
+    });
+    expect(issuesOf(missing)[0]?.message).toContain('gone');
+    const silent = make((p, audioId) => {
+      const audio = p.scenes[0]!.slides[0]!.baseLayer.objects.find((o) => o.id === audioId)!;
+      if (audio.type === 'audio') audio.props.length = 0;
+    });
+    expect(issuesOf(silent).length).toBeGreaterThan(0);
   });
 
   it('rejects variable names that differ only by case', () => {

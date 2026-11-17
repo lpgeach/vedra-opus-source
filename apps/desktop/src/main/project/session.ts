@@ -9,6 +9,7 @@ import type { BrowserWindow, MessageBoxOptions } from 'electron';
 import { rmSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type {
+  ImportedAsset,
   ImportResult,
   OpenResult,
   RecentFile,
@@ -16,7 +17,12 @@ import type {
   SaveResult,
   SessionInfo,
 } from '../../shared/ipc';
-import { importAsset, IMPORTABLE_EXTENSIONS, UnsupportedAssetError } from './assets';
+import {
+  importAsset,
+  IMPORTABLE_EXTENSIONS,
+  storeRecording,
+  UnsupportedAssetError,
+} from './assets';
 import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
 import { FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
@@ -252,6 +258,12 @@ export class ProjectSessions {
       }
     }
     return outcome;
+  }
+
+  /** A narration recorded in the editor, kept with the project's media. */
+  storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset> {
+    const session = this.requireSession();
+    return storeRecording(session.workspace.dir, bytes, new Date());
   }
 
   // ------------------------------------------------------------ closing

@@ -4,6 +4,7 @@
  * Everything here goes through history commands, so everything is undoable.
  */
 import {
+  createAudioObject,
   createButtonObject,
   createGroupObject,
   createImageObject,
@@ -12,7 +13,8 @@ import {
   forEachObject,
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
-import { editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
+import { analyseAudio } from '../audio-analysis';
+import { assetUrl, editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
 import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
 import type { Align, DistributeAxis, Point } from './geometry';
@@ -116,12 +118,13 @@ function movedObjects(objects: readonly SceneObject[], moves: readonly Point[]):
 
 export const stage = {
   /** Add an object in the middle of the stage, on top, and select it. */
-  insert(object: SceneObject): void {
+  /** Put an object on the slide: in the middle, or (sound markers) in the top-left corner. */
+  insert(object: SceneObject, place: 'middle' | 'corner' = 'middle'): void {
     const context = editing();
     if (!context) return;
     const { width, height } = context.project.stage;
-    let x = Math.round((width - object.frame.width) / 2);
-    let y = Math.round((height - object.frame.height) / 2);
+    let x = place === 'corner' ? CASCADE : Math.round((width - object.frame.width) / 2);
+    let y = place === 'corner' ? CASCADE : Math.round((height - object.frame.height) / 2);
     const taken = (atX: number, atY: number) =>
       context.layer.objects.some((each) => each.frame.x === atX && each.frame.y === atY);
     while (taken(x, y)) {
@@ -173,6 +176,29 @@ export const stage = {
     asOneStep('Insert picture', () => {
       for (const picture of pictures) stage.insertImage(picture.hash);
     });
+  },
+
+  /**
+   * Put a sound on the slide: on the timeline from the start for its whole
+   * length (measured by decoding it), its marker in the top-left corner.
+   * Throws when the file cannot be decoded.
+   */
+  async insertAudio(hash: AssetHash): Promise<void> {
+    const { open } = getEditorState();
+    const meta = open?.project.assets[hash];
+    if (!open || meta?.kind !== 'audio') return;
+    const { length } = await analyseAudio(assetUrl(open.session, hash));
+    if (!(length > 0)) throw new Error(`"${meta.fileName}" has no sound in it.`);
+    const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Audio';
+    // Lengths to the hundredth: the timeline works in tenths, the sound may end between them.
+    stage.insert(createAudioObject(hash, Math.round(length * 100) / 100, {}, name), 'corner');
+  },
+
+  /** Ask for sound files, add them to the project's media, and put them on the slide. */
+  async insertAudioFromFile(): Promise<void> {
+    const imported = await editor.importAssets();
+    const sounds = imported.filter((asset) => asset.meta.kind === 'audio');
+    for (const sound of sounds) await stage.insertAudio(sound.hash);
   },
 
   /** Give objects new frames. Frames that would not change produce no command. */

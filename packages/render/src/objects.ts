@@ -5,6 +5,7 @@
  */
 import type {
   Appearance,
+  AudioObject,
   ButtonObject,
   Fill,
   GroupObject,
@@ -292,6 +293,48 @@ function renderText(object: TextObject, context: RenderContext): RenderNode {
  * the group sits at the stage origin with no size and applies no rotation of
  * its own.
  */
+/** The editor's marker for sound: a speaker in a rounded square. A course draws an empty box. */
+const MARKER = { fill: '#eef1f6', line: '#56637a' };
+
+function renderAudio(object: AudioObject, context: RenderContext): RenderNode {
+  if (!context.mediaMarkers) return wrapper(object, { 'pointer-events': 'none' }, []);
+  const { width, height } = object.frame;
+  const size = Math.min(width, height);
+  const s = size / 24;
+  const ox = (width - size) / 2;
+  const oy = (height - size) / 2;
+  const at = (x: number, y: number) => `${num(ox + x * s)} ${num(oy + y * s)}`;
+  return wrapper(object, {}, [
+    canvas(width, height, [
+      h('path', {
+        attrs: {
+          d: roundRectPath(width, height, Math.min(6, size / 4)),
+          fill: MARKER.fill,
+          stroke: MARKER.line,
+          'stroke-width': 1,
+        },
+      }),
+      // Speaker: a box and a cone.
+      h('path', {
+        attrs: {
+          d: `M${at(5, 9.5)}L${at(8.5, 9.5)}L${at(12.5, 6)}L${at(12.5, 18)}L${at(8.5, 14.5)}L${at(5, 14.5)}Z`,
+          fill: MARKER.line,
+        },
+      }),
+      // Two sound waves.
+      h('path', {
+        attrs: {
+          d: `M${at(15, 9.5)}Q${at(16.5, 12)} ${at(15, 14.5)}M${at(17.5, 7.5)}Q${at(20.5, 12)} ${at(17.5, 16.5)}`,
+          fill: 'none',
+          stroke: MARKER.line,
+          'stroke-width': Math.max(1, 1.6 * s),
+          'stroke-linecap': 'round',
+        },
+      }),
+    ]),
+  ]);
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
@@ -316,6 +359,8 @@ export function renderObject(object: SceneObject, context: RenderContext): Rende
       return renderButton(object, context);
     case 'text':
       return renderText(object, context);
+    case 'audio':
+      return renderAudio(object, context);
     case 'group':
       return renderGroup(object, context);
   }

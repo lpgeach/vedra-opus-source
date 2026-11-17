@@ -50,6 +50,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     return copy;
   },
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
+  // v6 added audio objects, media actions and the media-completes event: nothing to change.
+  5: (doc) => doc,
   // v5 added the remembered publish settings; nothing had been remembered before.
   4: (doc) => ({
     ...doc,

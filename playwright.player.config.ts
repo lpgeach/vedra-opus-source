@@ -17,11 +17,20 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 960, height: 640 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 960, height: 640 },
+        // Sound may start without a click; the blocked case is tested on purpose (audio.spec.ts).
+        launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+      },
     },
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'], viewport: { width: 960, height: 640 } },
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 960, height: 640 },
+        launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } },
+      },
     },
     {
       name: 'webkit',

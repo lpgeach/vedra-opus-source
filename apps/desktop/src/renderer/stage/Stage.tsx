@@ -215,7 +215,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           assets: project.assets,
           masters: project.masters,
         },
-        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'stage-' },
+        // The stage marks where sound sits, so it can be selected and moved.
+        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'stage-', mediaMarkers: true },
       ),
     [project.theme, project.stage, project.assets, project.masters, session],
   );

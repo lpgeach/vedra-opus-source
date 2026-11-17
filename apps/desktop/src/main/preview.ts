@@ -13,7 +13,8 @@ import { mimeTypeForExtension } from './project/assets';
 import { assetPath } from './project/paths';
 import { PREVIEW_SCHEME } from './project/protocol';
 
-const PARTITION = 'eloquent-preview';
+export const PREVIEW_PARTITION = 'eloquent-preview';
+const PARTITION = PREVIEW_PARTITION;
 
 const TEXT_TYPES: Record<string, string> = {
   html: 'text/html; charset=utf-8',
@@ -146,6 +147,8 @@ export class Previews {
         nodeIntegration: false,
         webSecurity: true,
         partition: PARTITION,
+        // Narration starts with its slide, as it will for most learners once they have clicked in.
+        autoplayPolicy: 'no-user-gesture-required',
       },
     });
     window.setMenu(null);

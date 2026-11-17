@@ -18,7 +18,14 @@ export function registerAssetScheme(): void {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: ASSET_SCHEME,
-      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+      // corsEnabled: the editor fetches sounds to measure them and draw their waveforms (P6.1).
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        stream: true,
+        corsEnabled: true,
+      },
     },
     { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
   ]);
@@ -56,6 +63,9 @@ export function handleAssetRequests(workspacesRoot: string): void {
         // Content-addressed, so a URL's bytes never change.
         'cache-control': 'public, max-age=31536000, immutable',
         'x-content-type-options': 'nosniff',
+        // The editor's page (file:// when built) reads these with fetch. Only the
+        // editor's own session serves this scheme, and it could already show them.
+        'access-control-allow-origin': '*',
       },
     });
   });

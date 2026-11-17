@@ -23,6 +23,9 @@ linux:
     - deb
 mac:
   category: public.app-category.education
+  # Asked when the author records narration (Insert → Record Audio…).
+  extendInfo:
+    NSMicrophoneUsageDescription: Eloquent records narration for your slides when you choose Record Audio.
   target:
     - dmg
 win:

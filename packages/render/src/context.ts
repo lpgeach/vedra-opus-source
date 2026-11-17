@@ -26,12 +26,20 @@ export interface RenderContext {
    * hidden copy can blank the fills of a visible one.
    */
   idPrefix: string;
+  /**
+   * Draw a marker where sound sits, so the author can select it. Only the
+   * editor's stage wants these; a course and a thumbnail draw nothing for
+   * sound.
+   */
+  mediaMarkers: boolean;
 }
 
 export interface RenderContextOptions {
   assetUrl: RenderContext['assetUrl'];
   idPrefix?: string;
   variables?: RenderContext['variables'];
+  /** Default false. */
+  mediaMarkers?: boolean;
 }
 
 export function createRenderContext(
@@ -46,6 +54,7 @@ export function createRenderContext(
     // The asset must be one the project knows; otherwise it is treated as missing.
     assetUrl: (hash) => (Object.hasOwn(project.assets, hash) ? options.assetUrl(hash) : undefined),
     idPrefix: (options.idPrefix ?? '').replace(/[^A-Za-z0-9_-]/g, '-'),
+    mediaMarkers: options.mediaMarkers ?? false,
     ...(options.variables ? { variables: options.variables } : {}),
   };
 }

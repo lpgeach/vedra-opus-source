@@ -6,6 +6,7 @@ import {
 } from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
 import type {
+  AudioObject,
   Layer,
   Project,
   SceneObject,
@@ -31,6 +32,7 @@ import type {
   EngineOptions,
   EngineView,
   LayerView,
+  MediaView,
   SavedSlide,
   ScriptApi,
   SessionState,
@@ -45,6 +47,20 @@ interface LayerRuntime {
   ended: boolean;
   /** Ids of the objects currently on stage. */
   onStage: Set<string>;
+  /** Its time-master audio reported since the last tick, so the wall clock does not move it. */
+  masterReported: boolean;
+}
+
+/** One audio object's playback (docs/briefs/P6.1-audio.md). */
+interface MediaRuntime {
+  object: AudioObject;
+  layer: LayerRuntime;
+  /** `follow`: tied to the playhead. `free`: playing on its own. */
+  mode: 'follow' | 'free' | 'paused' | 'stopped';
+  /** Seconds into the sound, for every mode but `follow` (which takes it from the playhead). */
+  time: number;
+  /** Played to its end; stays stopped until played again or reset. */
+  completed: boolean;
 }
 
 interface SlideRuntime {
@@ -61,6 +77,8 @@ interface SlideRuntime {
   everShown: Set<string>;
   /** Objects a script hid, whatever their state. */
   scriptHidden: Set<string>;
+  /** Every audio object on the slide, inside groups too, in document order. */
+  media: Map<string, MediaRuntime>;
 }
 
 type Mark = 's' | 'v';
@@ -128,6 +146,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     paused: false,
     ended: false,
     onStage: new Set(),
+    masterReported: false,
   });
 
   const layersOf = (rt: SlideRuntime) => [rt.base, ...rt.overlays];
@@ -198,6 +217,70 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   const isPaused = (rt: SlideRuntime, layer: LayerRuntime) =>
     layer.paused || (layer.isBase && basePausedByOverlay(rt));
+
+  // ------------------------------------------------------------------ media
+
+  /** Back to how it starts: with the timeline, or waiting for a trigger. */
+  const resetMedia = (media: MediaRuntime) => {
+    media.mode = media.object.props.startOn === 'timeline' ? 'follow' : 'stopped';
+    media.time = 0;
+    media.completed = false;
+  };
+
+  /** How far into the sound it is. Audio tied to the playhead ends where the object leaves the timeline. */
+  const mediaPosition = (media: MediaRuntime): number => {
+    if (media.mode !== 'follow') return media.time;
+    const { start, duration } = media.object.timing;
+    const end =
+      duration === 'untilEnd'
+        ? media.object.props.length
+        : Math.min(duration, media.object.props.length);
+    return Math.min(end, Math.max(0, media.layer.playhead - start));
+  };
+
+  const layerRunning = (rt: SlideRuntime, layer: LayerRuntime) =>
+    layer.shown && !isPaused(rt, layer);
+
+  const mediaPlaying = (rt: SlideRuntime, media: MediaRuntime): boolean => {
+    if (media.completed || !layerRunning(rt, media.layer)) return false;
+    if (media.mode === 'free') return true;
+    if (media.mode !== 'follow') return false;
+    return (
+      isOnStage(media.object, media.layer.playhead) &&
+      mediaPosition(media) < media.object.props.length
+    );
+  };
+
+  /** The playing audio tied to this layer's playhead that starts first: it keeps the layer's time. */
+  const masterOf = (rt: SlideRuntime, layer: LayerRuntime): MediaRuntime | undefined => {
+    let master: MediaRuntime | undefined;
+    for (const media of rt.media.values()) {
+      if (media.layer !== layer || media.mode !== 'follow' || !mediaPlaying(rt, media)) continue;
+      if (!master || media.object.timing.start < master.object.timing.start) master = media;
+    }
+    return master;
+  };
+
+  /** Announce audio that has reached its end, once each. */
+  const checkMediaEnds = (rt: SlideRuntime) => {
+    for (const media of rt.media.values()) {
+      if (media.completed || (media.mode !== 'follow' && media.mode !== 'free')) continue;
+      if (mediaPosition(media) < media.object.props.length) continue;
+      media.completed = true;
+      if (media.mode === 'free') media.time = media.object.props.length;
+      emit({ type: 'mediaComplete', slideId: rt.slide.id, objectId: media.object.id });
+    }
+  };
+
+  const viewMedia = (rt: SlideRuntime, layer: LayerRuntime): MediaView[] =>
+    [...rt.media.values()]
+      .filter((media) => media.layer === layer)
+      .map((media) => ({
+        id: media.object.id,
+        playing: mediaPlaying(rt, media),
+        time: mediaPosition(media),
+        volume: media.object.props.volume,
+      }));
 
   // ------------------------------------------------------------- slide enter
 
@@ -271,7 +354,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       down: new Set(),
       everShown: new Set(),
       scriptHidden: new Set(),
+      media: new Map(),
     };
+    for (const layer of layersOf(rt)) {
+      forEachObject(layer.layer.objects, (object) => {
+        if (object.type !== 'audio') return;
+        const media: MediaRuntime = { object, layer, mode: 'stopped', time: 0, completed: false };
+        resetMedia(media);
+        rt.media.set(object.id, media);
+      });
+    }
     current = rt;
     const firstVisit = !visited.has(slide.id);
     visited.add(slide.id);
@@ -345,7 +437,19 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     }
     if (!rt) return flush();
     const baseWasEnded = rt.base.ended;
-    for (const layer of shownLayers(rt)) advanceLayer(rt, layer, seconds);
+    for (const layer of shownLayers(rt)) {
+      // A layer whose time-master audio is reporting moves with the audio, not the clock.
+      const masterReported = layer.masterReported;
+      layer.masterReported = false;
+      if (masterReported && masterOf(rt, layer)) continue;
+      advanceLayer(rt, layer, seconds);
+    }
+    for (const media of rt.media.values()) {
+      if (media.mode === 'free' && mediaPlaying(rt, media)) {
+        media.time = Math.min(media.object.props.length, media.time + seconds);
+      }
+    }
+    checkMediaEnds(rt);
     flush();
     if (
       current === rt &&
@@ -398,6 +502,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       layer.playhead = 0;
       layer.ended = false;
       layer.onStage = new Set();
+      for (const media of rt.media.values()) if (media.layer === layer) resetMedia(media);
     }
     layer.shown = true;
     rt.everShown.add(layerId);
@@ -641,6 +746,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (layer) layer.paused = action.type === 'pauseTimeline';
         return false;
       }
+      case 'playMedia':
+      case 'pauseMedia':
+      case 'stopMedia': {
+        const media = rt.media.get(action.object);
+        if (!media) return false;
+        if (action.type === 'playMedia') {
+          // Already playing with the timeline: nothing to do.
+          if (media.mode === 'follow' && mediaPlaying(rt, media)) return false;
+          const from = media.completed || media.mode === 'stopped' ? 0 : mediaPosition(media);
+          media.mode = 'free';
+          media.time = from;
+          media.completed = false;
+        } else if (action.type === 'pauseMedia') {
+          media.time = mediaPosition(media);
+          media.mode = 'paused';
+        } else {
+          media.mode = 'stopped';
+          media.time = 0;
+          media.completed = false;
+        }
+        return false;
+      }
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
@@ -811,6 +938,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       paused: isPaused(rt, layer),
       ended: layer.ended,
       blocksBase: !layer.isBase && layer.layer.properties.blockBaseClicks,
+      media: viewMedia(rt, layer),
       objects: layer.layer.objects.map((object) => {
         const state = shownState(rt, object);
         const onStage = layer.onStage.has(object.id);
@@ -872,6 +1000,27 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     setPaused(layerId, paused) {
       requireLayer(layerId).paused = paused;
+    },
+
+    mediaTime(objectId, seconds) {
+      const rt = current;
+      const media = rt?.media.get(objectId);
+      if (!rt || !media || !mediaPlaying(rt, media) || !Number.isFinite(seconds)) return;
+      const at = Math.min(media.object.props.length, Math.max(0, seconds));
+      if (media.mode === 'free') {
+        media.time = at;
+      } else if (masterOf(rt, media.layer) === media) {
+        const { layer } = media;
+        layer.masterReported = true;
+        const target = Math.min(layer.layer.timeline.duration, media.object.timing.start + at);
+        if (target > layer.playhead) {
+          const from = layer.playhead;
+          layer.playhead = target;
+          settle(rt, layer, from, true);
+        }
+      }
+      checkMediaEnds(rt);
+      flush();
     },
 
     showLayer(layerId) {

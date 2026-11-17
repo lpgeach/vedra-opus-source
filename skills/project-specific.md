@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Next is Phase 6 (P6.1 Audio).
-- **Saved format**: version 5 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings).
-- **Merged**: everything through P5.6 (PRs #8 to #36, all with CI not run). **Unmerged work**: `check/phase-5` until its PR is merged. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the 3rd edition's schema files (Luke's decision, licence) and the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Phase 6: P6.1 (audio) done. Next is P6.2 Video.
+- **Saved format**: version 6 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio).
+- **Merged**: everything through the Phase 5 review (PRs #8 to #37, all with CI not run). **Unmerged work**: `wp/p6.1-audio` until its PR is merged. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -318,6 +318,18 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **How**: `project.publish` (format 5) holds the target, edition, title, identifier, version, description and zip choice. The dialog saves them with `project.setPublishSettings` when Publish is pressed, and `publish:run` reads them from the project it is sent, so there is one source of truth. The output folder is kept by main in `publish-folders.json` (`PublishFolders`), never in `settings.json`, because the renderer saves that file whole and would overwrite it.
 **Zip output** builds into the staging folder first, then streams those files into a zip with `yazl.addFile`, so large media never sits in memory. `publishCourse` in the publish package is the one entry point for every target; `checkPublishSettings` gives the dialog its per-field reasons.
 
+### 85. Audio: the engine decides, the player follows and reports
+**How**: Each audio object has a media state in the engine (`follow`, `free`, `paused`, `stopped`; `docs/briefs/P6.1-audio.md`), and `LayerView.media` says what should be playing. The player's soundboard (`packages/player/src/audio.ts`) works in three steps. Before each tick it reports the playing elements' `currentTime` (`engine.mediaTime`), so the time-master audio moves its layer's playhead. After drawing, it plays, pauses and seeks the elements to match. A refused `play()` (autoplay rules) pauses the slide behind a Play button.
+**Editor**: sounds are decoded in the renderer with Web Audio (`audio-analysis.ts`) for length and waveform. That needs `fetch` of `eloquent-asset://`, so the scheme is `corsEnabled`, sends `access-control-allow-origin`, and the page's CSP allows `connect-src eloquent-asset:`. Without them you get "Failed to fetch". Imported `.webm` counts as video. A recording is stored through `project:storeRecording` as audio/webm.
+
+### 86. Electron grants every permission unless told otherwise
+**How**: until P6.1 no permission handler was set, so any page (Preview's authored content included) could have had the microphone or camera without asking. `main/permissions.ts` now allows the editor window only the microphone (audio only, with the macOS system prompt first), plus fullscreen and clipboard writes. Preview gets fullscreen only. A new feature that needs a permission must be added there on purpose.
+**Testing a microphone**: launch the app with `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` (Chromium's beeping stand-in device). Player and LMS test configs allow autoplay (`--autoplay-policy=no-user-gesture-required`, Firefox `media.autoplay.default: 0`). The blocked case is faked in the page on purpose.
+
+### 87. Mock-LRS tests can leak into the next test
+**Issue**: a course page still open when a test ends sends its last statements with keepalive as Playwright closes it, and in Firefox they arrived during the next test, after `lrs.reset()`. Two different tests failed on different runs.
+**Solution**: `xapi.spec.ts` and `cmi5.spec.ts` leave the page in `afterEach` and wait for `terminated` before the next test starts. Any new spec sharing a mock server across tests needs the same.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -384,6 +396,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Audio (P6.1)
+- Audio objects (format 6), the engine's media states and time master, player soundboard with blocked-autoplay Play button, Insert → Audio… and Record Audio…, waveform in the timeline, audio properties, media triggers, permission handlers (#85–#87).
 
 ### 2026-11-17 - Phase 5 review
 - Review method written down as a standing rule ("End of a phase"). Phase 5 end-to-end test; CI now runs the player and LMS browser suites; e2e temp folders cleaned per run (#37); Publish dialog layout fixes; `scorm-xapi.md` rewritten.

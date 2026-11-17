@@ -92,6 +92,12 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Pause the timeline of ${names.layer(action.layer)}`;
     case 'resumeTimeline':
       return `Resume the timeline of ${names.layer(action.layer)}`;
+    case 'playMedia':
+      return `Play media ${names.object(action.object)}`;
+    case 'pauseMedia':
+      return `Pause media ${names.object(action.object)}`;
+    case 'stopMedia':
+      return `Stop media ${names.object(action.object)}`;
     case 'openUrl':
       return `Open ${action.url}`;
     case 'completeCourse':
@@ -136,6 +142,8 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when ${names.object(event.object)} changes to ${names.state(event.object, event.state)}`;
     case 'variableChange':
       return `when ${names.variable(event.variable)} changes`;
+    case 'mediaCompletes':
+      return `when ${names.object(event.object)} completes`;
   }
 }
 

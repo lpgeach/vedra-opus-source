@@ -16,6 +16,7 @@ export type {
   EngineOptions,
   EngineView,
   LayerView,
+  MediaView,
   ObjectInput,
   ObjectView,
   PointerKind,

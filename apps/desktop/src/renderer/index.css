@@ -1336,6 +1336,37 @@ button.link {
 .dialog-actions button {
   padding: 6px 12px;
 }
+/* ---------- Record audio ---------- */
+.record-dialog {
+  width: min(360px, 92vw);
+}
+.record-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.record-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  min-width: 4ch;
+}
+.record-meter {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.record-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.record-dialog audio {
+  width: 100%;
+}
+
 /* One width whatever the target, so the dialog does not jump as fields come and go. */
 .publish-dialog {
   width: min(480px, 92vw);
@@ -1578,6 +1609,18 @@ button.link {
   background: var(--accent);
   opacity: 0.85;
   cursor: grab;
+}
+
+.timeline-waveform {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.timeline-waveform path {
+  fill: var(--accent-fg, #fff);
+  opacity: 0.75;
 }
 
 .timeline-handle {

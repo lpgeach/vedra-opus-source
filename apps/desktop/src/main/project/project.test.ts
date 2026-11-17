@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ZipFile } from 'yazl';
-import { importAsset, readImageSize, UnsupportedAssetError } from './assets';
+import { importAsset, readImageSize, storeRecording, UnsupportedAssetError } from './assets';
 import { ContainerError, packContainer, unpackContainer } from './container';
 import type { ContainerMeta } from './container';
 import { addRecent, readRecent } from './recent';
@@ -201,6 +201,25 @@ describe('asset import', () => {
     expect(b.hash).toBe(a.hash);
     expect(a.meta.ext).toBe('png');
     expect(await readdir(join(workspace, 'assets'))).toHaveLength(1);
+  });
+
+  it('keeps a recording as audio under its hash, once, and refuses an empty one', async () => {
+    const workspace = join(temp, 'fresh');
+    const bytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
+    const at = new Date(2026, 10, 17, 14, 5, 9);
+    const first = await storeRecording(workspace, bytes, at);
+    expect(first.meta).toEqual({
+      kind: 'audio',
+      fileName: 'Recording 14:05:09.webm',
+      ext: 'webm',
+      mimeType: 'audio/webm',
+      byteLength: 7,
+    });
+    expect(first.hash).toMatch(/^[0-9a-f]{64}$/);
+    const again = await storeRecording(workspace, bytes, at);
+    expect(again.hash).toBe(first.hash);
+    expect(await readdir(join(workspace, 'assets'))).toEqual([`${first.hash}.webm`]);
+    await expect(storeRecording(workspace, new Uint8Array(), at)).rejects.toThrow('empty');
   });
 
   it('refuses file types that are not on the list', async () => {
