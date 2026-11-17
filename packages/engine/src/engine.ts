@@ -1,4 +1,9 @@
-import { allSlides, BUILT_IN_VARIABLES, isBuiltInVariableName } from '@eloquent/model';
+import {
+  allSlides,
+  BUILT_IN_VARIABLES,
+  forEachObject,
+  isBuiltInVariableName,
+} from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
 import type {
   Layer,
@@ -125,8 +130,22 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const layersOf = (rt: SlideRuntime) => [rt.base, ...rt.overlays];
   const shownLayers = (rt: SlideRuntime) => layersOf(rt).filter((l) => l.shown);
 
-  /** Work out what is on stage at the layer's playhead and announce the changes. */
-  const settle = (rt: SlideRuntime, layer: LayerRuntime, from: number, announce: boolean) => {
+  /**
+   * Work out what is on stage at the layer's playhead and announce the changes.
+   *
+   * `starting`: the timeline has just started at `from`, so something waiting
+   * for exactly that time (a cue point or "reaches" at 0 s) is reached too.
+   * Objects leave, then enter; then cue points, then "reaches" times, each in time order.
+   */
+  const settle = (
+    rt: SlideRuntime,
+    layer: LayerRuntime,
+    from: number,
+    announce: boolean,
+    starting = false,
+  ) => {
+    const passed = (time: number) =>
+      (time > from || (starting && time === from)) && time <= layer.playhead;
     const slideId = rt.slide.id;
     const layerId = layer.layer.id;
     const now = new Set<string>();
@@ -145,7 +164,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
       }
       for (const cue of layer.layer.timeline.cuePoints) {
-        if (cue.time > from && cue.time <= layer.playhead) {
+        if (passed(cue.time)) {
           emit({ type: 'cuePoint', slideId, layerId, cuePointId: cue.id });
         }
       }
@@ -156,7 +175,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (event.type === 'timelineReaches' && event.layer === layerId) times.add(event.time);
       }
       for (const time of [...times].sort((a, b) => a - b)) {
-        if (time > from && time <= layer.playhead) {
+        if (passed(time)) {
           emit({ type: 'timelineReaches', slideId, layerId, time });
         }
       }
@@ -198,21 +217,24 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return result;
   };
 
-  const initialStates = (slide: Slide) => {
-    const result = new Map<string, string>();
-    const layers = [slide.baseLayer, ...slide.layers];
-    for (const layer of layers)
-      for (const object of layer.objects) result.set(object.id, object.initialState);
-    return result;
+  /** Every object on the slide, inside groups too. */
+  const everyObjectOn = (slide: Slide): SceneObject[] => {
+    const all: SceneObject[] = [];
+    for (const layer of [slide.baseLayer, ...slide.layers]) {
+      forEachObject(layer.objects, (object) => all.push(object));
+    }
+    return all;
   };
 
-  const interactiveObjectIds = (slide: Slide) => {
-    const ids = new Set<string>();
-    for (const layer of [slide.baseLayer, ...slide.layers]) {
-      for (const object of layer.objects) if (object.type === 'button') ids.add(object.id);
-    }
-    return ids;
-  };
+  const initialStates = (slide: Slide) =>
+    new Map(everyObjectOn(slide).map((object) => [object.id, object.initialState]));
+
+  const interactiveObjectIds = (slide: Slide) =>
+    new Set(
+      everyObjectOn(slide)
+        .filter((o) => o.type === 'button')
+        .map((o) => o.id),
+    );
 
   const shouldResume = (slide: Slide, memory: SavedSlide | undefined, forced: boolean) => {
     if (!memory) return false;
@@ -282,7 +304,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     emit({ type: 'slideEnter', slideId: slide.id, resumed: false });
     emit({ type: 'timelineStart', slideId: slide.id, layerId: slide.baseLayer.id });
-    settle(rt, rt.base, 0, true);
+    settle(rt, rt.base, 0, true, true);
   };
 
   const goTo = (slide: Slide, forcedResume = false) => {
@@ -375,13 +397,48 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     layer.shown = true;
     rt.everShown.add(layerId);
     emit({ type: 'layerShow', slideId: rt.slide.id, layerId });
-    if (!resumes) emit({ type: 'timelineStart', slideId: rt.slide.id, layerId });
-    settle(rt, layer, layer.playhead, true);
+    if (!resumes) {
+      emit({ type: 'timelineStart', slideId: rt.slide.id, layerId });
+    }
+    settle(rt, layer, layer.playhead, true, !resumes);
   };
 
   // ------------------------------------------------------------------ states
 
-  const objectsOf = (rt: SlideRuntime) => layersOf(rt).flatMap((layer) => layer.layer.objects);
+  /** Every object on the slide, groups' contents included. */
+  const objectsOf = (rt: SlideRuntime) => everyObjectOn(rt.slide);
+  /** Each object's enclosing group, and the layer its outermost group (or itself) sits on. */
+  const treeCache = new WeakMap<
+    SlideRuntime,
+    { parent: Map<string, SceneObject>; layer: Map<string, LayerRuntime> }
+  >();
+  const treeOf = (rt: SlideRuntime) => {
+    const known = treeCache.get(rt);
+    if (known) return known;
+    const parent = new Map<string, SceneObject>();
+    const layer = new Map<string, LayerRuntime>();
+    for (const runtime of layersOf(rt)) {
+      const walk = (objects: readonly SceneObject[], group: SceneObject | null) => {
+        for (const object of objects) {
+          if (group) parent.set(object.id, group);
+          layer.set(object.id, runtime);
+          if (object.type === 'group') walk(object.children, object);
+        }
+      };
+      walk(runtime.layer.objects, null);
+    }
+    const tree = { parent, layer };
+    treeCache.set(rt, tree);
+    return tree;
+  };
+  /** The object, then each group around it, outermost last. */
+  const chainOf = (rt: SlideRuntime, object: SceneObject): SceneObject[] => {
+    const chain = [object];
+    for (let up = treeOf(rt).parent.get(object.id); up; up = treeOf(rt).parent.get(up.id)) {
+      chain.push(up);
+    }
+    return chain;
+  };
   const has = (object: SceneObject, stateId: string) =>
     object.states.some((state) => state.id === stateId);
 
@@ -443,11 +500,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   const acceptsInput = (rt: SlideRuntime, object: SceneObject): boolean => {
-    const layer = layersOf(rt).find((each) => each.layer.objects.includes(object));
-    if (!layer || !layer.shown || !layer.onStage.has(object.id)) return false;
-    const explicit = explicitOf(rt, object);
-    if (explicit === 'disabled' || explicit === 'hidden') return false;
-    if (rt.scriptHidden.has(object.id)) return false;
+    const chain = chainOf(rt, object);
+    const outermost = chain[chain.length - 1]!;
+    const layer = treeOf(rt).layer.get(object.id);
+    if (!layer || !layer.shown || !layer.onStage.has(outermost.id)) return false;
+    // A disabled or hidden group takes the input of everything inside it.
+    for (const each of chain) {
+      const explicit = explicitOf(rt, each);
+      if (explicit === 'disabled' || explicit === 'hidden') return false;
+      if (rt.scriptHidden.has(each.id)) return false;
+    }
     if (layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.blockBaseClicks)) {
       return false;
     }
@@ -524,7 +586,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const { owner } = trigger;
     if (owner.kind === 'slide') return owner.id === rt.slide.id;
     if (owner.kind === 'layer') return layersOf(rt).some((l) => l.shown && l.layer.id === owner.id);
-    return layersOf(rt).some((l) => l.shown && l.layer.objects.some((o) => o.id === owner.id));
+    return treeOf(rt).layer.get(owner.id)?.shown ?? false;
   };
 
   /** Carry out one action. Returns true when it moved to another slide. */
@@ -724,12 +786,20 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       objects: layer.layer.objects.map((object) => {
         const state = shownState(rt, object);
         const onStage = layer.onStage.has(object.id);
-        return {
-          id: object.id,
-          onStage,
-          state,
-          visible: onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id),
+        const visible =
+          onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id);
+        if (object.type !== 'group') return { id: object.id, onStage, state, visible };
+        const parts: Record<string, { state: string; visible: boolean }> = {};
+        const walk = (children: readonly SceneObject[], shown: boolean) => {
+          for (const child of children) {
+            const childState = shownState(rt, child);
+            const childShown = shown && childState !== 'hidden' && !rt.scriptHidden.has(child.id);
+            parts[child.id] = { state: childState, visible: childShown };
+            if (child.type === 'group') walk(child.children, childShown);
+          }
         };
+        walk(object.children, visible);
+        return { id: object.id, onStage, state, visible, parts };
       }),
     };
   };
@@ -801,28 +871,43 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           rightClick: 'rightClick',
         } as const
       )[kind as 'enter'];
+      // A press or a click on something inside a group is one on each group
+      // around it as well, innermost first. Entering and leaving are exact:
+      // only the view knows whether the pointer left the group or moved within it.
+      const targets = kind === 'enter' || kind === 'leave' ? [object] : chainOf(rt, object);
+      const wasOver = rt.hover.has(object.id);
       changeStates(rt, () => {
-        if (kind === 'enter') rt.hover.add(objectId);
-        else if (kind === 'leave') {
-          rt.hover.delete(objectId);
-          rt.down.delete(objectId);
-        } else if (kind === 'down') rt.down.add(objectId);
-        else if (kind === 'up') rt.down.delete(objectId);
-        else if (kind === 'doubleClick' || kind === 'rightClick') return;
-        else {
-          if (has(object, 'selected')) {
-            const selected = marksOf(rt, object).includes('s');
-            // In a button set a click always selects; alone, it toggles.
-            if (object.buttonSet !== null || !selected) select(rt, object);
-            else mark(rt, object, 's', false);
+        for (const target of targets) {
+          const id = target.id;
+          if (kind === 'enter') rt.hover.add(id);
+          else if (kind === 'leave') {
+            rt.hover.delete(id);
+            rt.down.delete(id);
+          } else if (kind === 'down') rt.down.add(id);
+          else if (kind === 'up') rt.down.delete(id);
+          else if (kind === 'click') {
+            if (has(target, 'selected')) {
+              const selected = marksOf(rt, target).includes('s');
+              // In a button set a click always selects; alone, it toggles.
+              if (target.buttonSet !== null || !selected) select(rt, target);
+              else mark(rt, target, 's', false);
+            }
+            // Visited is applied by the first click and then stays.
+            if (has(target, 'visited') && !marksOf(rt, target).includes('v')) {
+              mark(rt, target, 'v', true);
+            }
           }
-          // Visited is applied by the first click and then stays.
-          if (has(object, 'visited') && !marksOf(rt, object).includes('v'))
-            mark(rt, object, 'v', true);
         }
       });
+      // Entering what the pointer is already over, or leaving what it is not, is not news.
+      if (kind === 'enter' && wasOver) return true;
+      if (kind === 'leave' && !wasOver) return true;
       // The automatic states first, then the triggers: a click trigger sees the object already selected.
-      if (input) emit({ type: 'objectInput', slideId: rt.slide.id, objectId, input });
+      if (input) {
+        for (const target of targets) {
+          emit({ type: 'objectInput', slideId: rt.slide.id, objectId: target.id, input });
+        }
+      }
       flush();
       return true;
     },

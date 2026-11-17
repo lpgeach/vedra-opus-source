@@ -1769,8 +1769,16 @@ button.link {
 
 .panel-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 12px;
+}
+
+/* Each button keeps its label on one line; a narrow panel moves buttons to the next row instead. */
+.panel-actions button {
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ---------- Triggers ---------- */

@@ -19,9 +19,10 @@ const button = (page: Page) => page.locator('.stage-slide > [data-object-type="b
 const chips = (page: Page) => page.getByTestId('states-panel').locator('.state-chip');
 const chip = (page: Page, name: string) =>
   chips(page).filter({ hasText: new RegExp(`^${name}( \\(initial\\))?$`) });
+const leftOf = (page: Page) => button(page).evaluate((e: HTMLElement) => parseFloat(e.style.left));
 const look = (page: Page) =>
   button(page).evaluate((e: HTMLElement) => ({
-    left: parseFloat(e.style.left),
+    width: parseFloat(e.style.width),
     opacity: e.style.opacity || '1',
   }));
 const formatField = async (page: Page, label: string, value: string) => {
@@ -42,20 +43,22 @@ test('editing a state changes only that state, and the course shows it on hover'
     await expect(page.getByTestId('project-status')).toContainText('Editing state: hover');
 
     // Changes made now belong to Hover.
-    await formatField(page, 'X', '40');
+    // Wider, so it is still under the pointer when hovered: moving it away (X) would
+    // end the hover and make it flicker, in any player.
+    await formatField(page, 'W', '240');
     await formatField(page, 'Opacity', '0.5');
-    expect(await look(page)).toEqual({ left: 40, opacity: '0.5' });
+    expect(await look(page)).toEqual({ width: 240, opacity: '0.5' });
 
     // Normal is untouched; going back to Hover shows its look again.
     await chip(page, 'Normal').click();
     await expect(page.getByTestId('states-editing')).toHaveCount(0);
     expect(await look(page)).toEqual(normal);
     await chip(page, 'Hover').click();
-    expect(await look(page)).toEqual({ left: 40, opacity: '0.5' });
+    expect(await look(page)).toEqual({ width: 240, opacity: '0.5' });
 
     // Undo takes the state's changes back one at a time.
     await undo(page);
-    expect(await look(page)).toEqual({ left: 40, opacity: '1' });
+    expect(await look(page)).toEqual({ width: 240, opacity: '1' });
     await page.getByRole('button', { name: 'Redo' }).click();
 
     // Selecting something else leaves the mode.
@@ -72,12 +75,12 @@ test('editing a state changes only that state, and the course shows it on hover'
     await expect(played).toBeVisible();
     const playedLook = () =>
       played.evaluate((e: HTMLElement) => ({
-        left: parseFloat(e.style.left),
+        width: parseFloat(e.style.width),
         opacity: e.style.opacity || '1',
       }));
     expect(await playedLook()).toEqual(normal);
     await played.hover();
-    await expect.poll(playedLook).toEqual({ left: 40, opacity: '0.5' });
+    await expect.poll(playedLook).toEqual({ width: 240, opacity: '0.5' });
     await preview.close();
   } finally {
     await app.close();
@@ -100,10 +103,10 @@ test('add built-in and custom states, duplicate, reset, delete, initial state an
     await formatField(page, 'X', '70');
     await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
     await expect(chip(page, 'Glow copy')).toHaveAttribute('aria-selected', 'true');
-    expect((await look(page)).left).toBe(70);
+    expect(await leftOf(page)).toBe(70);
 
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
-    expect((await look(page)).left).not.toBe(70);
+    expect(await leftOf(page)).not.toBe(70);
     await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeDisabled();
 
     await page.getByRole('button', { name: 'Delete', exact: true }).click();

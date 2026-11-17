@@ -42,6 +42,11 @@ export interface ObjectView {
   state: string;
   /** On stage, not in the `hidden` state, and its layer is not hiding it. A renderer draws exactly these. */
   visible: boolean;
+  /**
+   * For a group: everything inside it, at any depth, by id: the state each is
+   * drawn in, and whether it shows (a hidden part hides only itself).
+   */
+  parts?: Record<string, { state: string; visible: boolean }>;
 }
 
 export interface LayerView {

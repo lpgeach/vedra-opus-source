@@ -441,6 +441,68 @@ describe('events from the timeline', () => {
   });
 });
 
+describe('a timeline reaching 0 s', () => {
+  it('counts as reached when the timeline starts, on the slide and on a layer', () => {
+    const layer = createLayer('Popup');
+    const { engine } = setup(({ slide, vars }) => {
+      slide.layers.push(layer);
+      slide.triggers.push(
+        trigger(
+          slideOwner(slide),
+          { type: 'timelineReaches', layer: slide.baseLayer.id, time: 0 },
+          set(vars.name!, 'append', 'base '),
+        ),
+        trigger(
+          { kind: 'layer', id: layer.id },
+          { type: 'timelineReaches', layer: layer.id, time: 0 },
+          set(vars.name!, 'append', 'layer'),
+        ),
+      );
+    });
+    expect(engine.getVariable('Name')).toBe('base ');
+    engine.showLayer(layer.id);
+    expect(engine.getVariable('Name')).toBe('base layer');
+  });
+});
+
+describe('the very start of a timeline', () => {
+  it('a trigger for 0 s and a cue point at 0 s are reached when the timeline starts', () => {
+    const cue = { id: createId('cue'), name: 'Start', time: 0 };
+    const layer = createLayer('Popup');
+    layer.timeline.cuePoints.push({ id: createId('cue'), name: 'Layer start', time: 0 });
+    const { engine } = setup(({ slide, vars }) => {
+      slide.baseLayer.timeline.cuePoints.push(cue);
+      slide.layers.push(layer);
+      const owner = slideOwner(slide);
+      slide.triggers.push(
+        trigger(
+          owner,
+          { type: 'timelineReaches', layer: slide.baseLayer.id, time: 0 },
+          set(vars.name!, 'append', '0s '),
+        ),
+        trigger(
+          owner,
+          { type: 'cuePoint', layer: slide.baseLayer.id, cuePoint: cue.id },
+          set(vars.name!, 'append', 'cue '),
+        ),
+        trigger(
+          owner,
+          { type: 'timelineReaches', layer: layer.id, time: 0 },
+          set(vars.name!, 'append', 'layer'),
+        ),
+      );
+    });
+    // At the same moment, cue points are announced before "reaches" times.
+    expect(engine.getVariable('Name')).toBe('cue 0s ');
+    engine.showLayer(layer.id);
+    expect(engine.getVariable('Name')).toBe('cue 0s layer');
+    // Ticking on does not reach 0 s again.
+    engine.tick(0);
+    engine.tick(1000);
+    expect(engine.getVariable('Name')).toBe('cue 0s layer');
+  });
+});
+
 describe('actions', () => {
   it('jumps to a named slide, next and previous', () => {
     // The third slide's id is only known once the project exists, so its jump is added then.
