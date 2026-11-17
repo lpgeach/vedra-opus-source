@@ -1,5 +1,5 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-11-16
+**Last Updated**: 2026-11-17
 **Status**: Active
 
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
@@ -7,8 +7,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) and P4.6 (JavaScript trigger) done: Phase 4 is complete (milestone M2), and reviewed (session 27). Phase 5: P5.1 (tracking model) done; next is P5.2 SCORM 1.2. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p5.1-tracking`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model) and P5.2 (SCORM 1.2) done. P5.2 has two outstanding items: the ADL schema files (needs Luke's decision) and the SCORM Cloud check (Luke, later). Next is P5.3 SCORM 2004.
+- **Saved format**: version 4 (2 added text placeholders, 3 per-slide player buttons, 4 tracking).
+- **Merged**: everything through P5.1 (PRs #8 to #30, all with CI not run). **Unmerged work**: `wp/p5.2-scorm12`. Check `gh pr list` before branching.
+- **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -283,6 +285,15 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 75. Tracking (P5.1)
 **How**: `project.tracking` (format 4) holds the completion rule, reporting pair and resume choice. The engine's `getTracking()` and `trackingChange` event give completion; `reportStatus(reporting, tracking)` (engine) is the one place statuses are mapped for every LMS standard: drivers must use it, not their own mapping. Success is `unknown` until quizzes (P7). The player handles resume: with `prompt` it shows its own question before creating an engine, so `player.engine` is `null` until the learner answers.
 
+### 76. LMS runtime lives in the player; packaging in publish
+**How**: The course-side LMS code (`packages/player/src/lms/`: driver interface, SCORM 1.2 driver, API discovery, suspend codec, `startCourse`) ships in the player bundle; `packages/publish` writes packages (`publishScorm12`, manifest, worst-case estimate) and imports the codec through `@eloquent/player/suspend`, which has no DOM or CSS. Published `index.html` always calls `EloquentPlayer.startCourse(…)`, with `lms: 'scorm12'` for SCORM. The codec is pure (its own UTF-8, no `TextEncoder`) so publish can use it without DOM types. Suspend data starts `E1.`; ids are positions plus a course fingerprint, so a republish with different slides drops resume detail but keeps completion and variables (by name).
+
+### 77. Testing LMS packages
+**How**: `npm run test:lms` builds the player and runs `packages/publish/browser/*.spec.ts` (config `playwright.lms.config.ts`). The mock LMS page and the course must share an origin, so the test serves them over HTTP (file:// frames cannot reach each other's `window`). Ending a session is `iframe.remove()`, which fires `pagehide` in the course. Run each browser separately (memory).
+
+### 78. When the shell's safety check gives no verdict
+**How**: Sometimes Bash calls fail with "the auto mode classifier gave no verdict". Read, Edit and Write still work: do file edits with them and come back to commands later. Never retry a command more than once as-is.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -296,7 +307,8 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 7. **`str.replace` replaces every occurrence.** Removing ", vars }" from a line also removed it from the inner destructure on the same line, breaking nine tests. **Rule:** for a change that must hit one place, give `replace` a count of 1 and an anchor unique to that place, or edit by line after checking which occurrence it is.
 8. **Not checking the pitfall list for names.** A second "Paste" button repeated pitfall #17. **Rule:** before naming a new control, search the app for the same accessible name.
 9. **Redoing work after an interruption without checking what exists** (pitfall #74).
-10. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
+10. **Writing a test that asserts the bug.** A session-time test accepted `0000:00:60.00` for 59.999 s (an invalid time) and passed. **Rule:** before accepting an expected value, check it is right by the standard or the design, not just what the code produced.
+11. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
 
 ## Ways of Working
 
@@ -336,6 +348,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - SCORM 1.2 (P5.2)
+- LMS driver interface, SCORM 1.2 driver and API discovery, suspend-data codec (a 100-slide session in 1,697 characters), `startCourse`, `publishScorm12` with manifest and publish-time size warning; mock-LMS browser tests.
 
 ### 2026-11-17 - Tracking model (P5.1)
 - Format version 4 (`tracking`, Complete the course action); completion and status mapping in the engine; resume always/never/prompt in the player; Tracking dialog.

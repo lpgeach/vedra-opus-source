@@ -1,0 +1,149 @@
+import {
+  createButtonObject,
+  createEmptyProject,
+  createId,
+  createLayer,
+  createScene,
+  createSlide,
+} from '@eloquent/model';
+import type { Project } from '@eloquent/model';
+import { createEngine } from '@eloquent/engine';
+import type { SessionState } from '@eloquent/engine';
+import { describe, expect, it } from 'vitest';
+import { compress, decodeSession, decompress, encodeSession } from './suspend';
+
+describe('compression', () => {
+  it('round-trips text of every size, including non-ASCII and long repeats', () => {
+    const samples = [
+      '',
+      'a',
+      '{"k":"x"}',
+      'ünïcödé ✓ 漢字 🙂',
+      'abc'.repeat(5000),
+      JSON.stringify({ list: Array.from({ length: 3000 }, (_, i) => i % 97) }),
+    ];
+    // Enough random text to push the codes past every width up to 16 bits.
+    let random = '';
+    let seed = 7;
+    for (let i = 0; i < 200_000; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      random += String.fromCharCode(32 + (seed % 90));
+    }
+    samples.push(random);
+    for (const text of samples) {
+      const packed = compress(text);
+      expect(packed).toMatch(/^[A-Za-z0-9_-]*$/);
+      expect(decompress(packed)).toBe(text);
+    }
+  });
+
+  it('makes repetitive JSON much smaller', () => {
+    const text = JSON.stringify(
+      Array.from({ length: 200 }, () => ({ state: 'selected', visible: true })),
+    );
+    expect(compress(text).length).toBeLessThan(text.length / 5);
+  });
+});
+
+/** A course of `n` slides, each with three buttons with states and an overlay layer. */
+function bigCourse(n: number): Project {
+  const project = createEmptyProject();
+  const slides = Array.from({ length: n }, (_, i) => {
+    const slide = createSlide(`Slide ${i + 1}`);
+    slide.properties.onRevisit = 'resume';
+    for (let b = 0; b < 3; b++) {
+      const button = createButtonObject(`B${b}`);
+      button.timing = { start: 0, duration: 'untilEnd' };
+      button.states.push(
+        { id: 'selected', name: 'Selected', overrides: {} },
+        { id: 'state_done', name: 'Done', overrides: {} },
+      );
+      slide.baseLayer.objects.push(button);
+    }
+    slide.layers.push(createLayer('Feedback'));
+    return slide;
+  });
+  project.scenes = [{ ...createScene(), slides }];
+  for (let v = 0; v < 10; v++) {
+    project.variables.push({ id: createId('var'), name: `Answer${v}`, type: 'text', default: '' });
+  }
+  return project;
+}
+
+/** Visit every slide, leaving state on each: states, marks, a layer shown, time passed. */
+function fullSession(project: Project): SessionState {
+  const engine = createEngine(project);
+  const slides = project.scenes[0]!.slides;
+  slides.forEach((slide, i) => {
+    if (i > 0) engine.jumpToSlide(slide.id);
+    const [a, b] = slide.baseLayer.objects;
+    engine.setObjectState(a!.id, 'state_done');
+    engine.pointer('click', b!.id);
+    engine.showLayer(slide.layers[0]!.id);
+    engine.tick(i * 1000);
+    engine.tick(i * 1000 + 700);
+  });
+  for (let v = 0; v < 10; v++) engine.setVariable(`Answer${v}`, `choice ${v}`);
+  return JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+}
+
+describe('suspend data', () => {
+  it('a 100-slide course, fully visited with state on every slide, fits in 4,096 characters', () => {
+    const project = bigCourse(100);
+    const state = fullSession(project);
+    expect(Object.keys(state.sv ?? {})).toHaveLength(100);
+    const { text, dropped } = encodeSession(project, state);
+    expect(dropped).toEqual([]);
+    expect(text.length).toBeLessThan(4096);
+    // …and brings back exactly the same session.
+    expect(decodeSession(project, text)).toEqual(state);
+    // Resuming from it gives the same view as the engine that saved it.
+    const original = createEngine(project, { restore: state });
+    const resumed = createEngine(project, { restore: decodeSession(project, text)! });
+    expect(resumed.getView()).toEqual(original.getView());
+  });
+
+  it('drops detail in order when it does not fit, keeping completion and the current slide', () => {
+    const project = bigCourse(100);
+    const state = fullSession(project);
+    const full = encodeSession(project, state).text.length;
+    const fit = (limit: number) => encodeSession(project, state, limit);
+
+    const first = fit(full - 1);
+    expect(first.dropped).toEqual(['other slides’ resume detail']);
+    expect(first.text.length).toBeLessThanOrEqual(full - 1);
+    const back = decodeSession(project, first.text)!;
+    expect(Object.keys(back.sv ?? {})).toEqual([state.s]);
+    expect(back.x).toEqual(state.x);
+
+    const tiny = fit(40);
+    expect(tiny.dropped).toEqual([
+      'other slides’ resume detail',
+      'the current slide’s resume detail',
+      'the slides visited',
+      'variables',
+    ]);
+    const least = decodeSession(project, tiny.text)!;
+    expect(least).toMatchObject({ v: 1, s: state.s, c: 1 });
+    expect(least.sv).toBeUndefined();
+    expect(least.x).toBeUndefined();
+  });
+
+  it('after a republish with different slides, keeps only completion, time and variables', () => {
+    const project = bigCourse(3);
+    const state = fullSession(project);
+    const { text } = encodeSession(project, state);
+    const changed: Project = JSON.parse(JSON.stringify(project));
+    changed.scenes[0]!.slides.push(createSlide('New'));
+    const back = decodeSession(changed, text)!;
+    expect(back).toEqual({ v: 1, c: 1, e: state.e, x: state.x });
+  });
+
+  it('ignores what is not its own suspend data', () => {
+    const project = bigCourse(1);
+    expect(decodeSession(project, '')).toBeNull();
+    expect(decodeSession(project, 'some other tool wrote this')).toBeNull();
+    expect(decodeSession(project, 'E1.***')).toBeNull();
+    expect(decodeSession(project, 'E1.' + compress('not json'))).toBeNull();
+  });
+});

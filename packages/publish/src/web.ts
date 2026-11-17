@@ -16,6 +16,8 @@ export interface WebPublishOptions {
   onProgress?(done: number, total: number): void;
   /** Stop between files when aborted. */
   signal?: { readonly aborted: boolean };
+  /** The LMS standard the course reports to; leave out for a plain web course. */
+  lms?: 'scorm12';
 }
 
 export interface WebPublishReport {
@@ -50,7 +52,7 @@ export function courseDataScript(project: Project): string {
 }
 
 /** The page that loads the player and the data and starts the course. */
-export function indexHtml(title: string): string {
+export function indexHtml(title: string, lms?: 'scorm12'): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -65,8 +67,13 @@ export function indexHtml(title: string): string {
 <script src="content/data.js"></script>
 <script src="player/player.js"></script>
 <script>
-window.ELOQUENT_PLAYER = EloquentPlayer.mountPlayer(document.getElementById('course'), window.ELOQUENT_COURSE, {
-  assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
+window.ELOQUENT_PLAYER = EloquentPlayer.startCourse(document.getElementById('course'), window.ELOQUENT_COURSE, {
+  ${
+    lms
+      ? `lms: '${lms}',
+  `
+      : ''
+  }assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
 });
 </script>
 </body>
@@ -110,6 +117,6 @@ export async function publishWeb(
     if (options.signal?.aborted) throw new PublishCancelled();
     await put(`content/assets/${hash}.${meta.ext}`, await options.readAsset(hash, meta));
   }
-  await put('index.html', indexHtml(title));
+  await put('index.html', indexHtml(title, options.lms));
   return { files };
 }
