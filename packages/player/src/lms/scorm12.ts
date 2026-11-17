@@ -1,5 +1,6 @@
 import type { ReportedStatus } from '@eloquent/engine';
 import type { LmsDriver } from './driver';
+import { findApi, hasMethod } from './find-api';
 
 /** The SCORM 1.2 run-time API an LMS puts on one of the course's ancestor windows. */
 export interface Scorm12Api {
@@ -12,37 +13,12 @@ export interface Scorm12Api {
   LMSGetErrorString(code: string): string;
 }
 
-type Host = Window & { API?: Scorm12Api };
-
-/** How far up the frames to look, as the standard's own discovery code does. */
-const MAX_DEPTH = 500;
-
-/** Look for `API` on this window and its parents; frames from other sites are skipped. */
-function searchUp(start: Window): Scorm12Api | null {
-  let at: Window | null = start;
-  for (let depth = 0; at && depth <= MAX_DEPTH; depth++) {
-    try {
-      const api = (at as Host).API;
-      if (api && typeof api.LMSInitialize === 'function') return api;
-    } catch {
-      // A frame from another site cannot be read; keep going up.
-    }
-    if (at.parent === at) break;
-    at = at.parent;
-  }
-  return null;
-}
-
 /** The SCORM 1.2 API: on this window or a parent, else on the window that opened it or its parents. */
-export function findScorm12Api(start: Window): Scorm12Api | null {
-  const found = searchUp(start);
-  if (found) return found;
-  try {
-    return start.opener ? searchUp(start.opener as Window) : null;
-  } catch {
-    return null;
-  }
-}
+export const findScorm12Api = (start: Window): Scorm12Api | null =>
+  findApi(start, 'API', hasMethod<Scorm12Api>('LMSInitialize'));
+
+/** Statuses that mean the learner has finished; the driver never writes `incomplete` over one. */
+const FINISHED = new Set(['completed', 'passed', 'failed']);
 
 /** `HHHH:MM:SS.SS`, the form SCORM 1.2 wants for session time. */
 export function scorm12Time(seconds: number): string {
@@ -59,6 +35,8 @@ export function scorm12Driver(window: Window, warn: (message: string) => void): 
   const api = findScorm12Api(window);
   let connected = false;
   let interactions = 0;
+  /** A finished status the LMS holds for this learner, from before or written since. */
+  let finished = false;
 
   /** Every call checked: a problem is a warning, never an error in the course. */
   const check = (what: string, result: string) => {
@@ -79,18 +57,26 @@ export function scorm12Driver(window: Window, warn: (message: string) => void): 
         return false;
       }
       connected = api.LMSInitialize('') === 'true';
-      if (!connected) warn('The LMS would not start a tracking session.');
-      else if (get('cmi.core.lesson_status') === 'not attempted') {
-        set('cmi.core.lesson_status', 'incomplete');
+      if (!connected) {
+        warn('The LMS would not start a tracking session.');
+        return false;
       }
-      return connected;
+      const status = get('cmi.core.lesson_status');
+      finished = FINISHED.has(status);
+      if (status === 'not attempted') set('cmi.core.lesson_status', 'incomplete');
+      return true;
     },
     isResuming: () => get('cmi.core.entry') === 'resume',
     getBookmark: () => get('cmi.core.lesson_location'),
     setBookmark: (location) => set('cmi.core.lesson_location', location),
     getSuspendData: () => get('cmi.suspend_data'),
     setSuspendData: (data) => set('cmi.suspend_data', data),
-    setStatus: (status: ReportedStatus) => set('cmi.core.lesson_status', status.lessonStatus),
+    setStatus(status: ReportedStatus) {
+      // A learner who finished and starts again keeps what they earned.
+      if (status.lessonStatus === 'incomplete' && finished) return;
+      if (FINISHED.has(status.lessonStatus)) finished = true;
+      set('cmi.core.lesson_status', status.lessonStatus);
+    },
     setScore(raw, min, max) {
       set('cmi.core.score.raw', String(raw));
       set('cmi.core.score.min', String(min));

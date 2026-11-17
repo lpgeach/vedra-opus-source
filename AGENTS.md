@@ -53,15 +53,15 @@ Say what you ran and what happened. "Tests pass" means you ran them and saw them
 
 ## Where things are
 
-| Need                                         | Look in                            |
-| -------------------------------------------- | ---------------------------------- |
-| What to build, in what order, and why        | `docs/PLAN.md`                     |
-| Design details for the next packages         | `docs/briefs/`                     |
-| Setup, commands, how the app is put together | `docs/development.md`, `README.md` |
-| Pitfalls and current state                   | `skills/project-specific.md`       |
-| How the project model package works          | `skills/model-package.md`          |
-| Branching and commits                        | `skills/git-workflow.md`           |
-| SCORM / xAPI background (Phase 5)            | `skills/scorm-xapi.md`             |
-| How courses talk to an LMS (drivers, codec)  | `docs/briefs/P5.2-scorm-12.md`     |
-| The JavaScript API courses can use           | `docs/player-api.md`               |
-| History of past sessions                     | `logs/`                            |
+| Need                                         | Look in                                              |
+| -------------------------------------------- | ---------------------------------------------------- |
+| What to build, in what order, and why        | `docs/PLAN.md`                                       |
+| Design details for the next packages         | `docs/briefs/`                                       |
+| Setup, commands, how the app is put together | `docs/development.md`, `README.md`                   |
+| Pitfalls and current state                   | `skills/project-specific.md`                         |
+| How the project model package works          | `skills/model-package.md`                            |
+| Branching and commits                        | `skills/git-workflow.md`                             |
+| SCORM / xAPI background (Phase 5)            | `skills/scorm-xapi.md`                               |
+| How courses talk to an LMS (drivers, codec)  | `docs/briefs/P5.2-scorm-12.md`, `P5.3-scorm-2004.md` |
+| The JavaScript API courses can use           | `docs/player-api.md`                                 |
+| History of past sessions                     | `logs/`                                              |

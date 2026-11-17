@@ -5,17 +5,7 @@ import { encodeSession } from '@eloquent/player/suspend';
 import { SCORM12_SCHEMAS } from './scorm12-schemas';
 import { PublishCancelled, publishWeb } from './web';
 import type { PublishData, WebPublishOptions } from './web';
-
-const escapeXml = (text: string) =>
-  text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-
-/** An XML id: letters, digits, `-`, `_` and `.`, starting with a letter. */
-const xmlId = (text: string) => `eloquent-${text.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
+import { escapeXml, xmlId } from './xml';
 
 /** The schema files a SCORM 1.2 package carries at its root, beside the manifest. */
 export const SCORM12_SCHEMA_FILES = Object.keys(SCORM12_SCHEMAS);
@@ -126,7 +116,7 @@ export async function publishScorm12(
   options: Omit<WebPublishOptions, 'lms'>,
 ): Promise<Scorm12PublishReport> {
   const title = (options.title ?? project.title).trim() || 'Course';
-  const report = await publishWeb(project, { ...options, title, lms: 'scorm12' });
+  const report = await publishWeb(project, { ...options, title, lms: { standard: 'scorm12' } });
   const manifest: PublishData = scorm12Manifest(project, title, report.files);
   await options.write('imsmanifest.xml', manifest);
   for (const name of SCORM12_SCHEMA_FILES) {

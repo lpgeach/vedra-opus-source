@@ -1,14 +1,33 @@
 import { reportStatus } from '@eloquent/engine';
+import type { Engine } from '@eloquent/engine';
 import type { Project } from '@eloquent/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
 import type { LmsDriver } from './driver';
 import { scorm12Driver } from './scorm12';
+import { scorm2004Driver } from './scorm2004';
+import type { Scorm2004Edition } from './scorm2004';
 import { decodeSession, encodeSession } from './suspend';
+
+/** The LMS standards a course can report to. */
+export type LmsStandard = 'scorm12' | 'scorm2004';
 
 export interface StartOptions extends Omit<PlayerOptions, 'restore'> {
   /** Which LMS standard to report to; leave out for a course on a web page. */
-  lms?: 'scorm12';
+  lms?: LmsStandard;
+  /** For SCORM 2004: the edition published, which sets how much the LMS keeps. Default 4. */
+  edition?: Scorm2004Edition;
+}
+
+function driverFor(window: Window, options: StartOptions, warn: (m: string) => void) {
+  switch (options.lms) {
+    case 'scorm12':
+      return scorm12Driver(window, warn);
+    case 'scorm2004':
+      return scorm2004Driver(window, warn, options.edition ?? 4);
+    default:
+      return null;
+  }
 }
 
 /**
@@ -24,7 +43,7 @@ export function startCourse(
   const window = container.ownerDocument.defaultView!;
   const warn =
     options.onWarning ?? ((message: string) => window.console.warn(`[Eloquent] ${message}`));
-  const driver: LmsDriver | null = options.lms === 'scorm12' ? scorm12Driver(window, warn) : null;
+  const driver: LmsDriver | null = driverFor(window, options, warn);
   const connected = driver?.init() ?? false;
   const restore =
     connected && driver!.isResuming() ? decodeSession(project, driver!.getSuspendData()) : null;
@@ -32,8 +51,7 @@ export function startCourse(
   let player: Player | null = null;
   let lastDropped = '';
 
-  const save = (commit: boolean) => {
-    const engine = player?.engine;
+  const save = (engine: Engine | null | undefined, commit: boolean) => {
     if (!connected || !driver || !engine) return;
     const { text, dropped } = encodeSession(project, engine.getState(), driver.suspendLimit);
     if (dropped.length > 0 && dropped.join() !== lastDropped) {
@@ -50,8 +68,13 @@ export function startCourse(
     ...options,
     onWarning: warn,
     ...(restore ? { restore } : {}),
+    // Where the learner starts, once they are playing (after any resume question).
+    onStart: (engine) => {
+      save(engine, true);
+      options.onStart?.(engine);
+    },
     onSlideChange: (state) => {
-      save(true);
+      save(player?.engine, true);
       options.onSlideChange?.(state);
     },
     onTrackingChange: (tracking) => {
@@ -62,14 +85,12 @@ export function startCourse(
       options.onTrackingChange?.(tracking);
     },
   });
-  // The first slide is entered before anything listens: save where the learner starts.
-  save(true);
 
   let finished = false;
   const finish = () => {
     if (finished || !connected || !driver) return;
     finished = true;
-    save(false);
+    save(player?.engine, false);
     const complete = player?.engine?.getTracking().complete ?? false;
     driver.terminate((window.performance.now() - started) / 1000, complete);
   };

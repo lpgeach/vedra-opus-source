@@ -93,6 +93,36 @@ describe('the SCORM 1.2 driver', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('never marks a learner who finished as incomplete', () => {
+    // Back on a new attempt, after starting over, or with resume set to never:
+    // the engine starts fresh, but the LMS already holds the earned status.
+    for (const held of ['completed', 'passed', 'failed']) {
+      const { api, values } = mockApi({ 'cmi.core.lesson_status': held });
+      const driver = scorm12Driver(frames(0, api)[0]!, () => undefined);
+      driver.init();
+      driver.setStatus({
+        completion: 'incomplete',
+        success: 'unknown',
+        lessonStatus: 'incomplete',
+      });
+      expect(values['cmi.core.lesson_status']).toBe(held);
+    }
+    // A finished status can still change to another finished one.
+    const { api, values } = mockApi({ 'cmi.core.lesson_status': 'failed' });
+    const driver = scorm12Driver(frames(0, api)[0]!, () => undefined);
+    driver.init();
+    driver.setStatus({ completion: 'completed', success: 'passed', lessonStatus: 'passed' });
+    expect(values['cmi.core.lesson_status']).toBe('passed');
+
+    // Within one session too: once written, completion stays.
+    const fresh = mockApi();
+    const again = scorm12Driver(frames(0, fresh.api)[0]!, () => undefined);
+    again.init();
+    again.setStatus({ completion: 'completed', success: 'unknown', lessonStatus: 'completed' });
+    again.setStatus({ completion: 'incomplete', success: 'unknown', lessonStatus: 'incomplete' });
+    expect(fresh.values['cmi.core.lesson_status']).toBe('completed');
+  });
+
   it('reports what the LMS refuses as a warning, and plays untracked without an LMS', () => {
     const { api } = mockApi();
     const warnings: string[] = [];

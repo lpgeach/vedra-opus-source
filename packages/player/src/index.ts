@@ -9,9 +9,17 @@
  */
 export { mountPlayer } from './player';
 export { startCourse } from './lms/start';
-export type { StartOptions } from './lms/start';
+export type { LmsStandard, StartOptions } from './lms/start';
 export type { LmsDriver, LmsInteraction } from './lms/driver';
 export { findScorm12Api, scorm12Driver, scorm12Time } from './lms/scorm12';
 export type { Scorm12Api } from './lms/scorm12';
+export {
+  findScorm2004Api,
+  interactionId,
+  scaledScore,
+  scorm2004Driver,
+  scorm2004Time,
+} from './lms/scorm2004';
+export type { Scorm2004Api, Scorm2004Edition } from './lms/scorm2004';
 export { decodeSession, encodeSession } from './lms/suspend';
 export type { Player, PlayerInput, PlayerOptions } from './player';

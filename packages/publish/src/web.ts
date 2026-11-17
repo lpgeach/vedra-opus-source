@@ -17,8 +17,15 @@ export interface WebPublishOptions {
   /** Stop between files when aborted. */
   signal?: { readonly aborted: boolean };
   /** The LMS standard the course reports to; leave out for a plain web course. */
-  lms?: 'scorm12';
+  lms?: LmsTarget;
 }
+
+/** SCORM 2004 editions: the 2nd keeps less suspend data and its manifest differs. */
+export type Scorm2004Edition = 2 | 3 | 4;
+
+/** What a published course reports to, as `startCourse` in the player takes it. */
+export type LmsTarget =
+  { standard: 'scorm12' } | { standard: 'scorm2004'; edition: Scorm2004Edition };
 
 export interface WebPublishReport {
   /** Every path written, in order. */
@@ -52,7 +59,12 @@ export function courseDataScript(project: Project): string {
 }
 
 /** The page that loads the player and the data and starts the course. */
-export function indexHtml(title: string, lms?: 'scorm12'): string {
+export function indexHtml(title: string, lms?: LmsTarget): string {
+  const connect = !lms
+    ? ''
+    : lms.standard === 'scorm2004'
+      ? `lms: 'scorm2004',\n  edition: ${lms.edition},\n  `
+      : `lms: '${lms.standard}',\n  `;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -68,12 +80,7 @@ export function indexHtml(title: string, lms?: 'scorm12'): string {
 <script src="player/player.js"></script>
 <script>
 window.ELOQUENT_PLAYER = EloquentPlayer.startCourse(document.getElementById('course'), window.ELOQUENT_COURSE, {
-  ${
-    lms
-      ? `lms: '${lms}',
-  `
-      : ''
-  }assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
+  ${connect}assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
 });
 </script>
 </body>
