@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) done; next is P4.5 Slide properties and Overview links. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.4-layers`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) done; next is P4.6 JavaScript trigger. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.5-slide-properties`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -174,7 +174,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: A card holds its own action buttons (Rename, Duplicate, Delete) and a draggable list item, and buttons cannot nest. Cards are `div role="button"`.
 **Solution**: Select cards in tests with `.overview-card`, not by counting `getByRole('button')`. `window.prompt` does not work in Electron, so renames are inline inputs.
 
-### 42. Format version is 2 (text placeholders)
+### 42. Format versions: 2 added text placeholders, 3 added slide controls
 **How**: `FORMAT_VERSION` is 2: text boxes carry `props.placeholder` (`'title' | 'content' | null`). Migration 1→2 fills null; `fixtures/legacy/v1-two-slides` is the frozen v1 shape. Hand-written text objects in tests need `placeholder: null` (use `createTextObject`).
 
 ### 43. Master View edits a stand-in slide
@@ -261,6 +261,13 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 68. Golden runs
 **How**: A fixture may have `golden.json` (script and expectations, `fixtures/golden.ts` for the types). Add the fixture's name to the loops in `fixtures/golden.test.ts` and `e2e/golden.spec.ts`. The engine run sends enter, down, up, click, leave for each click, and the e2e moves the pointer away after each click, so hover never differs between them. Write expectations from the design, not by copying the engine's output, or the test proves nothing.
 
+### 69. A parent's ref is not set in a child's layout effect
+**Issue**: The Overview's arrow layer measured cards in its `useLayoutEffect` using a ref on the parent `<main>`. React attaches refs child-first, so the parent's ref was still null; the effect returned early and never ran again, and no arrows appeared (no error).
+**Solution**: A component that measures its surroundings renders its own marker element and measures `marker.current.parentElement`. Drawings like this are checked by screenshot, not only by counting elements: the first arrow drawn crossed the scene's buttons.
+
+### 70. Memory on Luke's machine is tight
+**How**: With his editor and apps open, about 1 GB is free. A command running Prettier, typecheck and lint together was killed (exit 137). Run formatting, typecheck and the test suites as separate commands.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -313,6 +320,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Slide properties and Overview links (P4.5)
+- Format version 3 (per-slide player buttons); slide properties in the Format panel; Overview arrows for jumps and unreachable-slide flags.
 
 ### 2026-11-17 - Slide layers (P4.4)
 - Layers panel and layer editing on the stage; layer commands; the first golden run (`states-and-triggers`) agreeing across engine, preview and published course.

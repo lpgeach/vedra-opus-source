@@ -73,7 +73,7 @@ export function createSlide(title = 'Untitled Slide'): Slide {
     baseLayer: createLayer('Base Layer'),
     layers: [],
     notes: emptyRichText(),
-    properties: { advance: 'user', onRevisit: 'auto' },
+    properties: { advance: 'user', onRevisit: 'auto', controls: { previous: true, next: true } },
     triggers: [],
   };
 }

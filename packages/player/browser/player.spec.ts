@@ -255,3 +255,29 @@ test('triggers run in the player: click to reveal, and a key press', async ({ pa
   await expect.poll(shown).toBe(false);
   expect(failed).toEqual([]);
 });
+
+test('a slide can hide the player’s buttons, and their keys follow', async ({ page }) => {
+  const course = createEmptyProject('Controls');
+  const [first] = course.scenes[0]!.slides;
+  first!.properties.controls = { previous: true, next: false };
+  const second = { ...structuredClone(first!), id: 'slide_second0000000', title: 'Second' };
+  second.baseLayer = { ...second.baseLayer, id: 'layer_second0000000' };
+  second.properties = { ...second.properties, controls: { previous: true, next: true } };
+  course.scenes[0]!.slides.push(second);
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  await expect(page.getByRole('button', { name: 'Next' })).toBeHidden();
+  await page.locator('.elo-player').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  // Moved on some other way (here, by the engine), the second slide shows both again.
+  await page.evaluate(() =>
+    (
+      window as unknown as { player: { engine: { next(): boolean }; tick(n: number): void } }
+    ).player.engine.next(),
+  );
+  await tick(page, 16);
+  await expect(page.getByRole('button', { name: 'Previous' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+  expect(failed).toEqual([]);
+});

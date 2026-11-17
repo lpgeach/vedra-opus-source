@@ -67,6 +67,8 @@ export interface EngineView {
   slideCount: number;
   canNext: boolean;
   canPrevious: boolean;
+  /** The player buttons the current slide shows (both when there is no slide). */
+  controls: { previous: boolean; next: boolean };
   /** Base layer first, then shown overlays bottom to top. */
   layers: LayerView[];
   /** Current variable values by name, the built-in ones included. */

@@ -87,6 +87,13 @@ export interface CommandMap {
   /** Also removes triggers on other slides that jump to this one. */
   'slide.remove': { slideId: string };
   'slide.rename': { slideId: string; title: string };
+  /** Advance, revisit behaviour and the player buttons it shows; parts left out stay as they are. */
+  'slide.setProperties': {
+    slideId: string;
+    properties: Partial<Omit<Slide['properties'], 'controls'>> & {
+      controls?: Partial<Slide['properties']['controls']>;
+    };
+  };
   /** Moves within a scene or to another scene. */
   'slide.move': { slideId: string; sceneId: string; index: number };
 

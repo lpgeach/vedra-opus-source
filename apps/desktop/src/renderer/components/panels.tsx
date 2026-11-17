@@ -1,4 +1,9 @@
-import { createPlaceholder, createSlideLayout, createSlideMaster } from '@eloquent/model';
+import {
+  createPlaceholder,
+  createSlideLayout,
+  createSlideMaster,
+  findSlide,
+} from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
@@ -481,11 +486,73 @@ function ColorField({
   );
 }
 
+/** How the current slide behaves in the course: moving on, revisiting, and the player buttons it shows. */
+function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string }) {
+  const slide = findSlide(open.project, slideId)?.slide;
+  if (!slide) return null;
+  const { properties } = slide;
+  const set = (
+    changes: Parameters<typeof open.history.execute<'slide.setProperties'>>[1]['properties'],
+  ) => open.history.execute('slide.setProperties', { slideId, properties: changes });
+  return (
+    <section className="format-panel slide-properties" data-testid="slide-properties">
+      <h3 className="panel-subtitle">Slide</h3>
+      <label className="field">
+        <span>Moves on</span>
+        <select
+          aria-label="Moves on"
+          value={properties.advance}
+          onChange={(e) => set({ advance: e.target.value as 'auto' | 'user' })}
+        >
+          <option value="user">When the learner chooses</option>
+          <option value="auto">By itself when its timeline ends</option>
+        </select>
+      </label>
+      <label className="field">
+        <span>When revisited</span>
+        <select
+          aria-label="When revisited"
+          value={properties.onRevisit}
+          onChange={(e) => set({ onRevisit: e.target.value as 'auto' | 'resume' | 'reset' })}
+        >
+          <option value="auto">Decide automatically</option>
+          <option value="reset">Start again</option>
+          <option value="resume">Carry on where the learner left it</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Player buttons on this slide</legend>
+        <label>
+          <input
+            type="checkbox"
+            checked={properties.controls.previous}
+            onChange={(e) => set({ controls: { previous: e.target.checked } })}
+          />
+          Previous
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={properties.controls.next}
+            onChange={(e) => set({ controls: { next: e.target.checked } })}
+          />
+          Next
+        </label>
+      </fieldset>
+    </section>
+  );
+}
+
 function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
   const { selection } = useEditor();
   const selected = selectedObjects(current?.slide, selection);
   if (selected.length === 0) {
-    return <Placeholder>Select an object to format its appearance and position.</Placeholder>;
+    return (
+      <>
+        <Placeholder>Select an object to format its appearance and position.</Placeholder>
+        {current && !current.isMaster && <SlideProperties open={open} slideId={current.slide.id} />}
+      </>
+    );
   }
   const { history, project } = open;
   const themeSlots = Object.keys(project.theme.colors);

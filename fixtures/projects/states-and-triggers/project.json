@@ -1,5 +1,5 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -707,7 +707,11 @@
           },
           "properties": {
             "advance": "user",
-            "onRevisit": "auto"
+            "onRevisit": "auto",
+            "controls": {
+              "previous": true,
+              "next": true
+            }
           },
           "triggers": [
             {
@@ -1076,7 +1080,11 @@
           },
           "properties": {
             "advance": "user",
-            "onRevisit": "auto"
+            "onRevisit": "auto",
+            "controls": {
+              "previous": true,
+              "next": true
+            }
           },
           "triggers": []
         }

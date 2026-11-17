@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 // ---------------------------------------------------------------- primitives
 
@@ -452,6 +452,8 @@ export const slideSchema = z.strictObject({
   properties: z.strictObject({
     advance: z.enum(['auto', 'user']),
     onRevisit: revisitSchema,
+    /** Which of the player's own buttons this slide shows. Triggers can still navigate. */
+    controls: z.strictObject({ previous: z.boolean(), next: z.boolean() }),
   }),
   /** Every trigger on this slide, in evaluation order within each owner. */
   triggers: z.array(triggerSchema),
