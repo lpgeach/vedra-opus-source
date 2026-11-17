@@ -1388,6 +1388,19 @@ const stepArbitrary = fc.record({
     'cueAdd',
     'cueRemove',
     'duration',
+    'stateAdd',
+    'stateRemove',
+    'stateUpdate',
+    'variableAdd',
+    'variableRename',
+    'variableRemove',
+    'triggerAdd',
+    'triggerMove',
+    'triggerRemove',
+    'layerAdd',
+    'layerRemove',
+    'layerMove',
+    'slideProperties',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1476,6 +1489,146 @@ function runStep(history: History, step: Step): void {
       if (cue) history.execute('cuePoint.remove', { cuePointId: cue.id });
       return;
     }
+    case 'stateAdd':
+      if (object) {
+        history.execute('state.add', {
+          objectId: object.id,
+          state: {
+            id: createId('state'),
+            name: 'Random',
+            overrides: { frame: { x: step.number } },
+          },
+        });
+      }
+      return;
+    case 'stateRemove': {
+      const state =
+        object &&
+        at(
+          object.states.filter((each) => each.id !== 'normal'),
+          c,
+        );
+      if (object && state)
+        history.execute('state.remove', { objectId: object.id, stateId: state.id });
+      return;
+    }
+    case 'stateUpdate': {
+      const state =
+        object &&
+        at(
+          object.states.filter((each) => each.id !== 'normal'),
+          c,
+        );
+      if (object && state) {
+        history.execute('state.update', {
+          objectId: object.id,
+          stateId: state.id,
+          changes: {
+            name: `S${step.number}`,
+            overrides: step.number % 2 ? {} : { frame: { y: 3 } },
+          },
+        });
+      }
+      return;
+    }
+    case 'variableAdd':
+      return history.execute('variable.add', {
+        variable: {
+          id: createId('var'),
+          name: `V${createId('var').slice(4)}`,
+          type: 'number',
+          default: step.number,
+        },
+      });
+    case 'variableRename': {
+      const variable = at(project.variables, a);
+      if (variable) {
+        history.execute('variable.update', {
+          variableId: variable.id,
+          changes: { name: `V${createId('var').slice(4)}`, default: step.number },
+        });
+      }
+      return;
+    }
+    case 'variableRemove': {
+      const variable = at(project.variables, a);
+      if (variable) history.execute('variable.remove', { variableId: variable.id });
+      return;
+    }
+    case 'triggerAdd':
+      if (slide) {
+        const variable = at(project.variables, b);
+        history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'slide', id: slide.id },
+            event: { type: 'keyPress', key: 'k' },
+            action: variable
+              ? {
+                  type: 'setVariable',
+                  variable: variable.id,
+                  operator: 'assign',
+                  operand: { kind: 'literal', value: 1 },
+                }
+              : { type: 'jumpToSlide', target: { kind: 'next' } },
+            conditions: null,
+            otherwise: null,
+            enabled: step.number % 2 === 0,
+          },
+        });
+      }
+      return;
+    case 'triggerMove':
+      if (slide && slide.triggers.length > 1) {
+        history.execute('trigger.move', {
+          triggerId: at(slide.triggers, c)!.id,
+          index: step.number % slide.triggers.length,
+        });
+      }
+      return;
+    case 'triggerRemove': {
+      const trigger = slide && at(slide.triggers, c);
+      if (trigger) history.execute('trigger.remove', { triggerId: trigger.id });
+      return;
+    }
+    case 'layerAdd':
+      if (slide) {
+        const layer = createLayer(step.text || 'Layer');
+        layer.objects.push(shape('On a layer'));
+        history.execute('layer.add', {
+          slideId: slide.id,
+          layer,
+          index: step.number % (slide.layers.length + 1),
+        });
+      }
+      return;
+    case 'layerRemove': {
+      const layer = slide && at(slide.layers, c);
+      if (layer) history.execute('layer.remove', { layerId: layer.id });
+      return;
+    }
+    case 'layerMove': {
+      const layer = slide && at(slide.layers, c);
+      if (slide && layer)
+        history.execute('layer.move', {
+          layerId: layer.id,
+          index: step.number % slide.layers.length,
+        });
+      return;
+    }
+    case 'slideProperties':
+      if (slide) {
+        history.execute('slide.setProperties', {
+          slideId: slide.id,
+          properties: {
+            advance: step.number % 2 ? 'auto' : 'user',
+            onRevisit: (['auto', 'reset', 'resume'] as const)[step.number % 3],
+            controls: { next: step.number % 4 !== 0 },
+          },
+        });
+      }
+      return;
     case 'duration':
       if (slide) {
         history.execute('layer.setDuration', {

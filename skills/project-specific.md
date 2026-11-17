@@ -8,7 +8,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
 - **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) and P4.4 (Slide layers) and P4.5 (slide properties, Overview links) and P4.6 (JavaScript trigger) done: Phase 4 is complete (milestone M2). Next is Phase 5 (check `docs/PLAN.md` section 8). `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.6-javascript`. Check `gh pr list` before branching.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `check/phase-4` (the Phase 4 review and its fixes). Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -271,6 +271,15 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 71. Course JavaScript
 **How**: The engine only calls `options.runScript`; the player supplies it. Never give the editor's engines a runner. The script API is public and stable (`docs/player-api.md`): extend it, do not change it. Preview's CSP allows `'unsafe-eval'` for this.
 
+### 72. Objects inside groups are first-class in the engine
+**How**: `objectsOf(rt)` returns every object at any depth; `treeOf(rt)` gives each object's parent group and layer; `chainOf` the object and its groups. Presses and clicks apply to the chain innermost first (so the object's triggers run before the group's); `enter`/`leave` are exact and the player sends them from its own record of what the pointer is over (`over` in `player.ts`), because redraws replace the elements browser events refer to. Group views carry `parts` (state and visibility of everything inside); the player redraws a group when any part changes. Before this, triggers on grouped objects silently never ran.
+
+### 73. A hover state that moves the object away flickers
+**How**: If Hover moves or shrinks an object so the pointer is no longer over it, hover ends, it moves back, and so on, in any player. Tests of hover must change something that keeps the object under the pointer (opacity, a wider width). An e2e that set X in the Hover state passed only by catching the flicker at the right moment.
+
+### 74. After an interrupted session, look for work you do not remember
+**How**: A session that ends mid-command may have continued further than your notes. Before redoing anything, run `git diff --stat` and read new or changed tests and functions; in session 27 a duplicate fix for the same bug made triggers fire twice.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -283,7 +292,8 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 6. **Long chained commands lose results.** A failure or kill midway hides later output, and `/tmp` filling up broke every command. **Rule:** run independent suites in separate commands; clear `/tmp/eloquent-e2e-*` and Playwright profiles after e2e runs (pitfall #37).
 7. **`str.replace` replaces every occurrence.** Removing ", vars }" from a line also removed it from the inner destructure on the same line, breaking nine tests. **Rule:** for a change that must hit one place, give `replace` a count of 1 and an anchor unique to that place, or edit by line after checking which occurrence it is.
 8. **Not checking the pitfall list for names.** A second "Paste" button repeated pitfall #17. **Rule:** before naming a new control, search the app for the same accessible name.
-9. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
+9. **Redoing work after an interruption without checking what exists** (pitfall #74).
+10. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
 
 ## Ways of Working
 
@@ -323,6 +333,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Phase 4 review
+- Objects inside groups take input and run their triggers; 0 s timeline events fire; every Phase 4 command in the undo/redo property test; an end-to-end course survives save and reopen.
 
 ### 2026-11-17 - JavaScript trigger (P4.6); Phase 4 complete
 - Run JavaScript action with a stable player API, run by the player at its place among the triggers.

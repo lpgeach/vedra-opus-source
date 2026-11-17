@@ -1,5 +1,7 @@
 import { createEngine } from '@eloquent/engine';
-import type { Engine, EngineView, ScriptApi, SessionState } from '@eloquent/engine';
+import type { Engine, EngineView, ObjectView, ScriptApi, SessionState } from '@eloquent/engine';
+
+type Parts = NonNullable<ObjectView['parts']>;
 import { resolveObjectState, variableValueText } from '@eloquent/model';
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
@@ -53,27 +55,11 @@ interface SlideDom {
   /** object id → its element. */
   objects: Map<string, HTMLElement>;
   /** object id → the object and the state it is drawn in. */
-  drawn: Map<string, { object: SceneObject; state: string; refersToVariables: boolean }>;
+  drawn: Map<
+    string,
+    { object: SceneObject; state: string; refersToVariables: boolean; parts: string }
+  >;
 }
-
-/** DOM events that tell the engine what the pointer is doing to an object. */
-const ENGINE_POINTER = {
-  mouseover: 'enter',
-  mouseout: 'leave',
-  mousedown: 'down',
-  mouseup: 'up',
-  click: 'click',
-  dblclick: 'doubleClick',
-  contextmenu: 'rightClick',
-} as const;
-
-const POINTER_EVENTS = [
-  ['click', 'click'],
-  ['dblclick', 'doubleClick'],
-  ['contextmenu', 'rightClick'],
-  ['mouseover', 'mouseEnter'],
-  ['mouseout', 'mouseLeave'],
-] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   document: Document,
@@ -201,6 +187,7 @@ export function mountPlayer(
         result.drawn.set(object.id, {
           object,
           state: 'normal',
+          parts: '',
           // Cheap and safe: any percent sign anywhere in the object might be a reference.
           refersToVariables: JSON.stringify(object).includes('%'),
         });
@@ -217,13 +204,34 @@ export function mountPlayer(
    * contents and styling replaced: a press and its release must land on the
    * same element for the browser to call it a click.
    */
-  const redraw = (element: HTMLElement, object: SceneObject, state: string) => {
-    const fresh = toDom(renderObject(resolveObjectState(object, state), context), document);
+  /** A group as drawn: each thing inside it in its own state. */
+  const resolveTree = (object: SceneObject, state: string, parts?: Parts): SceneObject => {
+    const resolved = resolveObjectState(object, state);
+    if (resolved.type !== 'group' || !parts) return resolved;
+    return {
+      ...resolved,
+      children: resolved.children.map((child) =>
+        resolveTree(child, parts[child.id]?.state ?? 'normal', parts),
+      ),
+    };
+  };
+  const drawnParts = new Map<string, Parts>();
+
+  const redraw = (element: HTMLElement, object: SceneObject, state: string, parts?: Parts) => {
+    const fresh = toDom(renderObject(resolveTree(object, state, parts), context), document);
     for (const name of element.getAttributeNames()) element.removeAttribute(name);
     for (const name of fresh.getAttributeNames()) {
       element.setAttribute(name, fresh.getAttribute(name)!);
     }
     element.replaceChildren(...fresh.childNodes);
+    // Hidden parts of a group hide only themselves.
+    for (const [id, part] of Object.entries(parts ?? {})) {
+      const inner = element.querySelector<HTMLElement>(`[data-object-id="${id}"]`);
+      if (inner) {
+        inner.style.display = part.visible ? '' : 'none';
+        inner.dataset['state'] = part.state;
+      }
+    }
     applyTextAutofit(element);
   };
 
@@ -235,7 +243,7 @@ export function mountPlayer(
       view.canPrevious,
       view.controls.previous,
       view.controls.next,
-      view.layers.map((l) => [l.id, l.objects.map((o) => [o.visible ? 1 : 0, o.state])]),
+      view.layers.map((l) => [l.id, l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts])]),
     ]);
 
   const draw = () => {
@@ -259,7 +267,7 @@ export function mountPlayer(
       for (const [id, drawn] of dom.drawn) {
         const element = dom.objects.get(id);
         if (element && drawn.refersToVariables) {
-          redraw(element, drawn.object, drawn.state);
+          redraw(element, drawn.object, drawn.state, drawnParts.get(id));
           element.dataset['state'] = drawn.state;
         }
       }
@@ -276,9 +284,12 @@ export function mountPlayer(
         const element = dom.objects.get(object.id);
         if (!element) continue;
         const drawn = dom.drawn.get(object.id);
-        if (drawn && drawn.state !== object.state) {
-          redraw(element, drawn.object, object.state);
+        const parts = object.parts ? JSON.stringify(object.parts) : '';
+        if (drawn && (drawn.state !== object.state || drawn.parts !== parts)) {
+          redraw(element, drawn.object, object.state, object.parts);
           drawn.state = object.state;
+          drawn.parts = parts;
+          if (object.parts) drawnParts.set(object.id, object.parts);
           element.dataset['state'] = object.state;
         }
         element.style.display = object.visible ? '' : 'none';
@@ -322,10 +333,6 @@ export function mountPlayer(
     }
   });
 
-  const objectIdOf = (target: EventTarget | null): string | null => {
-    const found = (target as Element | null)?.closest?.('[data-object-id]');
-    return found?.getAttribute('data-object-id') ?? null;
-  };
   const listeners: Array<() => void> = [];
   const listen = <T extends Event>(
     target: EventTarget,
@@ -336,58 +343,102 @@ export function mountPlayer(
     listeners.push(() => target.removeEventListener(type, handler as EventListener));
   };
 
+  /** The object under an element, then each group around it, outermost last. */
+  const chainOf = (target: EventTarget | null): string[] => {
+    const chain: string[] = [];
+    let at = (target as Element | null)?.closest?.('[data-object-id]') ?? null;
+    while (at && stage.contains(at)) {
+      chain.push(at.getAttribute('data-object-id')!);
+      at = at.parentElement?.closest('[data-object-id]') ?? null;
+    }
+    return chain;
+  };
+
+  /** `slideId` is read before the engine handles the input, which may move to another slide. */
+  const report = (
+    type: Exclude<PlayerInput['type'], 'keyPress'>,
+    slideId: string | null,
+    objectId: string,
+  ) => {
+    if (slideId) options.onInput?.({ type, slideId, objectId });
+  };
+
   /**
-   * `objectId` is passed when the caller already knows it: once an object has
-   * been redrawn, the event's own target is no longer in the page to ask.
+   * What the pointer is over, innermost first. Kept here rather than read from
+   * each event, because redrawing an object under the pointer replaces the
+   * elements the browser's events refer to.
    */
-  const pointerEvent = (
-    domType: string,
-    event: MouseEvent,
-    objectId: string | null = objectIdOf(event.target),
+  let over: string[] = [];
+  const pointerAt = (target: EventTarget | null) => {
+    const slideId = engine.getView().slideId;
+    const now = chainOf(target);
+    const left = over.filter((id) => !now.includes(id));
+    const entered = now.filter((id) => !over.includes(id)).reverse();
+    over = now;
+    let changed = false;
+    for (const id of left) {
+      if (engine.pointer('leave', id)) {
+        report('mouseLeave', slideId, id);
+        changed = true;
+      }
+    }
+    for (const id of entered) {
+      if (engine.pointer('enter', id)) {
+        report('mouseEnter', slideId, id);
+        changed = true;
+      }
+    }
+    if (changed) draw();
+  };
+  listen<MouseEvent>(stage, 'mouseover', (event) => pointerAt(event.target));
+  listen<MouseEvent>(stage, 'mouseout', (event) => {
+    // Out of the stage altogether: off everything.
+    if (!stage.contains(event.relatedTarget as Node | null)) pointerAt(null);
+  });
+
+  /** A press, release or click on the innermost object; the engine passes it out through its groups. */
+  const press = (
+    kind: 'down' | 'up' | 'click' | 'doubleClick' | 'rightClick',
+    objectId: string,
   ) => {
     const slideId = engine.getView().slideId;
-    if (!objectId || !slideId) return;
-    // Entering or leaving the object itself, not moving between its parts.
-    if (domType === 'mouseover' || domType === 'mouseout') {
-      if (objectIdOf(event.relatedTarget) === objectId) return;
-    }
-    if (domType === 'contextmenu') event.preventDefault();
-    // The engine applies the built-in states (hover, down, selected, visited)
-    // and says whether the object takes input at all.
-    const kind = ENGINE_POINTER[domType as keyof typeof ENGINE_POINTER];
-    const accepted = kind
-      ? engine.pointer(kind, objectId)
-      : !['disabled', 'hidden'].includes(
-          engine
-            .getView()
-            .layers.flatMap((layer) => layer.objects)
-            .find((object) => object.id === objectId)?.state ?? '',
-        );
-    if (!accepted) return;
-    const inputType = POINTER_EVENTS.find(([type]) => type === domType)?.[1];
-    if (inputType) options.onInput?.({ type: inputType, slideId, objectId });
+    if (!engine.pointer(kind, objectId)) return;
+    const reported = {
+      click: 'click',
+      doubleClick: 'doubleClick',
+      rightClick: 'rightClick',
+    } as const;
+    if (kind in reported) report(reported[kind as keyof typeof reported], slideId, objectId);
     draw();
   };
+
   // A click is a press and a release on the same object. The browser's own
   // click event cannot be used: drawing the pressed state replaces the node the
   // press landed on, and browsers then do not report a click at all.
   let pressed: string | null = null;
   listen<MouseEvent>(stage, 'mousedown', (event) => {
-    if (event.button === 0) pressed = objectIdOf(event.target);
+    if (event.button !== 0) return;
+    pressed = chainOf(event.target)[0] ?? null;
+    if (pressed) press('down', pressed);
   });
   listen<MouseEvent>(document, 'mouseup', (event) => {
-    const released = objectIdOf(event.target);
+    const released = chainOf(event.target)[0] ?? null;
     const wasPressed = pressed;
     pressed = null;
     if (event.button !== 0 || !wasPressed) return;
-    if (released === wasPressed) {
-      pointerEvent('mouseup', event, wasPressed);
-      pointerEvent('click', event, wasPressed);
-    } else if (engine.pointer('up', wasPressed)) draw();
+    press('up', wasPressed);
+    if (released === wasPressed) press('click', wasPressed);
   });
-  for (const domType of ['dblclick', 'contextmenu', 'mouseover', 'mouseout', 'mousedown']) {
-    listen<MouseEvent>(stage, domType, (event) => pointerEvent(domType, event));
-  }
+  listen<MouseEvent>(stage, 'dblclick', (event) => {
+    const id = chainOf(event.target)[0];
+    if (id) press('doubleClick', id);
+  });
+  listen<MouseEvent>(stage, 'contextmenu', (event) => {
+    const id = chainOf(event.target)[0];
+    if (!id) return;
+    event.preventDefault();
+    press('rightClick', id);
+  });
 
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;

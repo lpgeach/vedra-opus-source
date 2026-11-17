@@ -1,4 +1,9 @@
-import { createButtonObject, createEmptyProject, createTextObject } from '@eloquent/model';
+import {
+  createButtonObject,
+  createEmptyProject,
+  createGroupObject,
+  createTextObject,
+} from '@eloquent/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -319,5 +324,54 @@ test('a Run JavaScript trigger runs in the player with the player API', async ({
     ).player.engine.getVariable('Count'),
   );
   expect(count).toBe(2);
+  expect(failed).toEqual([]);
+});
+
+test('objects inside a group take clicks and show their own states', async ({ page }) => {
+  const course = createEmptyProject('Groups');
+  const slide = course.scenes[0]!.slides[0]!;
+  const a = createButtonObject('A', { x: 100, y: 100, width: 200, height: 80 }, 'A');
+  const b = createButtonObject('B', { x: 400, y: 100, width: 200, height: 80 }, 'B');
+  a.states.push({ id: 'hover', name: 'Hover', overrides: { appearance: { opacity: 0.5 } } });
+  const group = createGroupObject([a, b], 'Pair');
+  group.timing = { start: 0, duration: 'untilEnd' };
+  slide.baseLayer.objects.push(group);
+  course.variables.push({ id: 'var_log0000000000000', name: 'Log', type: 'text', default: '' });
+  const append = (owner: string, text: string, id: string) => ({
+    id,
+    owner: { kind: 'object' as const, id: owner },
+    event: { type: 'click' as const, object: owner },
+    action: {
+      type: 'setVariable' as const,
+      variable: 'var_log0000000000000',
+      operator: 'append' as const,
+      operand: { kind: 'literal' as const, value: text },
+    },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  slide.triggers.push(
+    append(a.id, 'a ', 'trigger_a00000000000'),
+    append(group.id, 'group ', 'trigger_g00000000000'),
+  );
+  const failed = await mount(page, false, course);
+  await tick(page, 0);
+  const opacity = () =>
+    page.locator(`[data-object-id="${a.id}"]`).evaluate((e: HTMLElement) => e.style.opacity || '1');
+  const log = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { player: { engine: { getVariable(n: string): unknown } } }
+      ).player.engine.getVariable('Log'),
+    );
+  await page.locator(`[data-object-id="${a.id}"]`).hover();
+  await expect.poll(opacity).toBe('0.5');
+  await page.locator(`[data-object-id="${a.id}"]`).click();
+  await expect.poll(log).toBe('a group ');
+  await page.locator(`[data-object-id="${b.id}"]`).click();
+  // Moving to B left A (hover gone) but not the group.
+  await expect.poll(opacity).toBe('1');
+  await expect.poll(log).toBe('a group group ');
   expect(failed).toEqual([]);
 });
