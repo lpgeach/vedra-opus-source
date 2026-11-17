@@ -7,8 +7,8 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States) and P4.2 (Variables) done; next is P4.3 Triggers. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
-- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.2-variables`. Check `gh pr list` before branching.
+- **Stage**: Phases 0 and 1 complete; P2.1 (application shell), P2.2 (stage), P2.3 (object renderers) and P2.4 (text) and P2.5 (format and theme) and P2.6 (Overview) and P2.7 (masters and layouts) P3.1 (engine core) and P3.2 (player), P3.4 (preview) and P3.5 (web publish) done. P3.3 (timeline panel) done: Phases 0 to 3 are complete (milestone M1). P4.1 (States), P4.2 (Variables) and P4.3 (Triggers) done; next is P4.4 Slide layers. `master` includes the stacked P1.2–P2.3/P2.2 merge (`1db7e8d`). P2.4 is implemented on `wp/p2.4-text` (from `master`): TipTap-based in-place editing on stage for text boxes and text inside shapes/buttons, formatting (font/size/bold/italic/underline/colour/alignment/lists/line and paragraph spacing/links), autofit modes (`none`/`shrinkText`/`growShape` for text objects), static rich-text serializer in `@eloquent/render`, bundled Inter fonts, and render visual parity coverage.
+- **Merged**: P2.5 (PR #8, merged with CI not run). P2.5 to P2.7 merged (PRs #8 to #10). Everything up to P3.5 plus two text-editing fixes is merged (PRs #8 to #15). Everything through P3.5 and the Text Format tab is merged (PRs #8 to #19). **Unmerged work**: `wp/p4.3-triggers`. Check `gh pr list` before branching.
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
 ## Known Issues & Solutions
@@ -249,17 +249,25 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ### 64. Variables: names in text, values only in the course
 **How**: `%Name%` references are plain text in rich text; the editor never substitutes them (no `variables` in its render context), the player does. A rename rewrites references (`mapProjectText`), so anything new that holds rich text must be reached by `forEachRichText` in `packages/model/src/variables.ts`. Engine tests: the `record` helper in `engine.test.ts` drops the built-in `ElapsedSeconds` ticks; a test about them listens directly.
 
+### 65. Engine operations: internal versions do not tell listeners
+**How**: Triggers call `showOverlay`, `hideOverlay`, `applyState`, `assignVariable`, `goTo` and so on directly; the public methods are those plus `flush()`. `flush` runs the trigger queue first (`runTriggers`), then tells listeners, running triggers again after each listener in case it changed something. Anything new that changes runtime state needs an internal version without `flush` if a trigger action will use it. Every `emit` goes to both queues.
+
+### 66. Triggers in the editor
+**How**: `apps/desktop/src/renderer/triggers/`: `describe.ts` (sentences, owner from event), `TriggerWizard.tsx`, `TriggersPanel.tsx`. The panel's paste is "Paste trigger" because the ribbon already has "Paste" (pitfall #17).
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
 
 1. **Python `str.replace` edits that silently do nothing.** After Prettier re-wraps a file, an exact-text `replace` matches nothing and the script carries on, so a "fix" was never applied and a test ran the old code (the theme audit's `lightness` check, the Ribbon link anchor). **Rule:** every scripted edit asserts all its anchors before writing any file (`assert old in s` for each, then write), or edit with the Edit tool after reading the current text. Re-read the region after formatting.
-2. **Killing my own shell.** `pkill -f vite.dev.config` and `pgrep -f "[v]ite.dev.config"` in a command that also *contains* that text match the shell running it, which ends with exit 144 and skips everything after it (happened three times). **Rule:** start background servers in one command, write their PIDs to a file, and stop them in a separate command with `kill <pid>`. Never put pattern-kills in the same command line as the pattern.
+2. **Killing my own shell.** `pkill -f vite.dev.config` and `pgrep -f "[v]ite.dev.config"` in a command that also *contains* that text match the shell running it, which ends with exit 144 and skips everything after it (happened three times). **Rule:** start background servers in one command, write their PIDs to a file, and stop them in a separate command with `kill <pid>`. Never put pattern-kills in the same command line as the pattern. Recipe that worked (session 23): `nohup npx vite --config <cfg> > log 2>&1 & echo $! > vite.pid`, run the tests, then in a new command `pkill -P $(cat vite.pid); kill $(cat vite.pid)`.
 3. **Saying something works from the built app alone.** Typing into text "worked" in tests but not in `npm run dev` (React StrictMode). **Rule:** anything touching effects, mounting or the text editor is checked in both renderers (pitfall #49) before reporting it works, and say which ones were run.
 4. **Heredoc and escape mangling.** Python heredocs turned `\u2028` into a raw character and `\d` into a literal backslash. **Rule:** use `<<'EOF'` with raw strings (`r'''…'''`) for code containing backslashes, and grep the result.
 5. **Locators that match more than meant.** `getByRole('option')` also matched `<select>` options; `getByRole('button', { name: theme })` missed radio buttons; a tiny box's handles covered its centre. **Rule:** when a locator fails or over-matches, read the error-context snapshot and the role actually used before changing app code.
 6. **Long chained commands lose results.** A failure or kill midway hides later output, and `/tmp` filling up broke every command. **Rule:** run independent suites in separate commands; clear `/tmp/eloquent-e2e-*` and Playwright profiles after e2e runs (pitfall #37).
-7. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
+7. **`str.replace` replaces every occurrence.** Removing ", vars }" from a line also removed it from the inner destructure on the same line, breaking nine tests. **Rule:** for a change that must hit one place, give `replace` a count of 1 and an anchor unique to that place, or edit by line after checking which occurrence it is.
+8. **Not checking the pitfall list for names.** A second "Paste" button repeated pitfall #17. **Rule:** before naming a new control, search the app for the same accessible name.
+9. **Updating a test to fit new behaviour without saying so.** Twice an old placeholder assertion failed after a feature replaced the placeholder; that is fine, but the log must say the test was changed and why, and the full suite must be rerun or the log must say it was not.
 
 ## Ways of Working
 
@@ -299,6 +307,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-17 - Triggers (P4.3)
+- Engine trigger evaluation per section 5 with breadth-first cascades and a loop cap; trigger commands; Triggers panel and sentence wizard; click-to-reveal plays in preview.
 
 ### 2026-11-17 - Theme audit, Variables (P4.2)
 - Every control follows the theme; number fields work mid-edit; menu bar Insert works. Variables manager, `%Name%` references with rename tracking, built-in variables, live values in the player.

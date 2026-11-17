@@ -1,0 +1,840 @@
+import { BUILT_IN_STATE_NAMES, createId } from '@eloquent/model';
+import type {
+  Condition,
+  Operand,
+  Slide,
+  Trigger,
+  TriggerAction,
+  TriggerEvent,
+  Variable,
+} from '@eloquent/model';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import type { OpenProject } from '../project-store';
+import { describeTrigger, namesFor, ownerFor } from './describe';
+
+type ActionType = TriggerAction['type'];
+type EventType = TriggerEvent['type'];
+
+const ACTIONS: [ActionType, string][] = [
+  ['changeState', 'Change state of'],
+  ['showLayer', 'Show layer'],
+  ['hideLayer', 'Hide layer'],
+  ['jumpToSlide', 'Jump to slide'],
+  ['setVariable', 'Set variable'],
+  ['toggleVariable', 'Toggle variable'],
+  ['pauseTimeline', 'Pause timeline of'],
+  ['resumeTimeline', 'Resume timeline of'],
+  ['openUrl', 'Open web page'],
+];
+const EVENTS: [EventType, string][] = [
+  ['click', 'the learner clicks'],
+  ['doubleClick', 'the learner double-clicks'],
+  ['rightClick', 'the learner right-clicks'],
+  ['mouseEnter', 'the pointer moves onto'],
+  ['mouseLeave', 'the pointer leaves'],
+  ['keyPress', 'the learner presses the key'],
+  ['timelineStart', 'the timeline starts of'],
+  ['timelineEnd', 'the timeline ends of'],
+  ['timelineReaches', 'the timeline reaches a time on'],
+  ['cuePoint', 'the timeline reaches a cue point on'],
+  ['stateChange', 'an object changes state:'],
+  ['variableChange', 'a variable changes:'],
+];
+const SET_OPERATORS = [
+  ['assign', 'to'],
+  ['add', 'adding'],
+  ['subtract', 'subtracting'],
+  ['multiply', 'multiplied by'],
+  ['divide', 'divided by'],
+  ['append', 'followed by the text'],
+] as const;
+const COMPARISONS = [
+  ['==', 'is'],
+  ['!=', 'is not'],
+  ['<', 'is less than'],
+  ['<=', 'is at most'],
+  ['>', 'is more than'],
+  ['>=', 'is at least'],
+  ['contains', 'contains'],
+] as const;
+
+/** Everything on the slide a trigger can point at. */
+function choices(open: OpenProject, slide: Slide) {
+  const objects = [slide.baseLayer, ...slide.layers].flatMap((layer) => layer.objects);
+  const layers = [slide.baseLayer, ...slide.layers];
+  const overlays = slide.layers;
+  const slides = open.project.scenes.flatMap((scene) => scene.slides);
+  return { objects, layers, overlays, slides, variables: open.project.variables };
+}
+type Choices = ReturnType<typeof choices>;
+
+function Pick<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      {options.map(([id, name]) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const firstId = (list: readonly { id: string }[]) => list[0]?.id ?? '';
+const statesOf = (c: Choices, objectId: string): [string, string][] =>
+  (c.objects.find((o) => o.id === objectId)?.states ?? []).map((s) => [
+    s.id,
+    s.name || BUILT_IN_STATE_NAMES[s.id] || s.id,
+  ]);
+
+/** A fresh action of a kind, filled in with the first sensible targets. */
+function blankAction(type: ActionType, c: Choices): TriggerAction | null {
+  const object = c.objects[0];
+  const overlay = firstId(c.overlays);
+  const variable = c.variables[0];
+  switch (type) {
+    case 'changeState':
+      return object ? { type, object: object.id, state: 'normal' } : null;
+    case 'showLayer':
+    case 'hideLayer':
+      return overlay ? { type, layer: overlay } : null;
+    case 'jumpToSlide':
+      return { type, target: { kind: 'next' } };
+    case 'setVariable':
+      return variable
+        ? {
+            type,
+            variable: variable.id,
+            operator: 'assign',
+            operand: { kind: 'literal', value: variable.default },
+          }
+        : null;
+    case 'toggleVariable': {
+      const flag = c.variables.find((v) => v.type === 'boolean');
+      return flag ? { type, variable: flag.id } : null;
+    }
+    case 'pauseTimeline':
+    case 'resumeTimeline':
+      return { type, layer: firstId(c.layers) };
+    case 'openUrl':
+      return { type, url: 'https://' };
+    case 'executeJavaScript':
+      return null;
+  }
+}
+
+function blankEvent(
+  type: EventType,
+  c: Choices,
+  objectId: string | undefined,
+): TriggerEvent | null {
+  const object = objectId ?? firstId(c.objects);
+  const layer = firstId(c.layers);
+  switch (type) {
+    case 'click':
+    case 'doubleClick':
+    case 'rightClick':
+    case 'mouseEnter':
+    case 'mouseLeave':
+      return object ? { type, object } : null;
+    case 'keyPress':
+      return { type, key: 'Enter' };
+    case 'timelineStart':
+    case 'timelineEnd':
+      return { type, layer };
+    case 'timelineReaches':
+      return { type, layer, time: 1 };
+    case 'cuePoint': {
+      const owner = c.layers.find((l) => l.timeline.cuePoints.length > 0);
+      return owner ? { type, layer: owner.id, cuePoint: owner.timeline.cuePoints[0]!.id } : null;
+    }
+    case 'stateChange':
+      return object ? { type, object, state: 'normal' } : null;
+    case 'variableChange':
+      return c.variables[0] ? { type, variable: c.variables[0].id } : null;
+  }
+}
+
+/** A literal typed in, made the variable's own kind of value. */
+function literalFor(variable: Variable | undefined, text: string): string | number | boolean {
+  if (variable?.type === 'number') {
+    const n = Number(text);
+    return Number.isFinite(n) && text.trim() !== '' ? n : 0;
+  }
+  if (variable?.type === 'boolean') return text === 'true';
+  return text;
+}
+
+function OperandField({
+  label,
+  operand,
+  variable,
+  c,
+  onChange,
+}: {
+  label: string;
+  operand: Operand;
+  variable: Variable | undefined;
+  c: Choices;
+  onChange: (operand: Operand) => void;
+}) {
+  const kind = operand.kind;
+  return (
+    <>
+      <select
+        aria-label={`${label} source`}
+        value={kind === 'literal' ? '__value' : operand.variable}
+        onChange={(e) =>
+          onChange(
+            e.target.value === '__value'
+              ? { kind: 'literal', value: variable?.default ?? '' }
+              : { kind: 'variable', variable: e.target.value },
+          )
+        }
+      >
+        <option value="__value">the value</option>
+        {c.variables.map((v) => (
+          <option key={v.id} value={v.id}>
+            the variable {v.name}
+          </option>
+        ))}
+      </select>
+      {kind === 'literal' &&
+        (variable?.type === 'boolean' ? (
+          <select
+            aria-label={label}
+            value={String(operand.value)}
+            onChange={(e) => onChange({ kind: 'literal', value: e.target.value === 'true' })}
+          >
+            <option value="true">True</option>
+            <option value="false">False</option>
+          </select>
+        ) : (
+          <input
+            aria-label={label}
+            className="trigger-value"
+            // Remount when the value changes from outside (another variable chosen).
+            key={`${variable?.id ?? ''}/${String(operand.value)}`}
+            defaultValue={String(operand.value)}
+            inputMode={variable?.type === 'number' ? 'decimal' : undefined}
+            onBlur={(e) =>
+              onChange({ kind: 'literal', value: literalFor(variable, e.target.value) })
+            }
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+          />
+        ))}
+    </>
+  );
+}
+
+function ActionFields({
+  label,
+  action,
+  c,
+  onChange,
+}: {
+  label: string;
+  action: TriggerAction;
+  c: Choices;
+  onChange: (action: TriggerAction) => void;
+}) {
+  const objectOptions = c.objects.map((o) => [o.id, o.name] as const);
+  const layerOptions = c.layers.map((l, i) => [l.id, i === 0 ? 'the slide' : l.name] as const);
+  switch (action.type) {
+    case 'changeState':
+      return (
+        <>
+          <Pick
+            label={`${label} object`}
+            value={action.object}
+            options={objectOptions}
+            onChange={(object) => onChange({ ...action, object, state: 'normal' })}
+          />
+          <span>to</span>
+          <Pick
+            label={`${label} state`}
+            value={action.state}
+            options={statesOf(c, action.object)}
+            onChange={(state) => onChange({ ...action, state })}
+          />
+        </>
+      );
+    case 'showLayer':
+    case 'hideLayer':
+      return (
+        <Pick
+          label={`${label} layer`}
+          value={action.layer}
+          options={c.overlays.map((l) => [l.id, l.name] as const)}
+          onChange={(layer) => onChange({ ...action, layer })}
+        />
+      );
+    case 'pauseTimeline':
+    case 'resumeTimeline':
+      return (
+        <Pick
+          label={`${label} layer`}
+          value={action.layer}
+          options={layerOptions}
+          onChange={(layer) => onChange({ ...action, layer })}
+        />
+      );
+    case 'jumpToSlide': {
+      const value =
+        action.target.kind === 'slide' ? action.target.slide : `__${action.target.kind}`;
+      return (
+        <Pick
+          label={`${label} slide`}
+          value={value}
+          options={[
+            ['__next', 'the next slide'],
+            ['__previous', 'the previous slide'],
+            ...c.slides.map((s) => [s.id, s.title || 'Untitled slide'] as const),
+          ]}
+          onChange={(id) =>
+            onChange({
+              ...action,
+              target:
+                id === '__next' || id === '__previous'
+                  ? { kind: id === '__next' ? 'next' : 'previous' }
+                  : { kind: 'slide', slide: id },
+            })
+          }
+        />
+      );
+    }
+    case 'setVariable': {
+      const variable = c.variables.find((v) => v.id === action.variable);
+      return (
+        <>
+          <Pick
+            label={`${label} variable`}
+            value={action.variable}
+            options={c.variables.map((v) => [v.id, v.name] as const)}
+            onChange={(id) => {
+              const next = c.variables.find((v) => v.id === id)!;
+              onChange({
+                ...action,
+                variable: id,
+                operand: { kind: 'literal', value: next.default },
+              });
+            }}
+          />
+          <Pick
+            label={`${label} operation`}
+            value={action.operator}
+            options={SET_OPERATORS.filter(([op]) =>
+              op === 'assign'
+                ? true
+                : op === 'append'
+                  ? variable?.type === 'text'
+                  : variable?.type === 'number',
+            )}
+            onChange={(operator) => onChange({ ...action, operator })}
+          />
+          <OperandField
+            label={`${label} value`}
+            operand={action.operand}
+            variable={variable}
+            c={c}
+            onChange={(operand) => onChange({ ...action, operand })}
+          />
+        </>
+      );
+    }
+    case 'toggleVariable':
+      return (
+        <Pick
+          label={`${label} variable`}
+          value={action.variable}
+          options={c.variables
+            .filter((v) => v.type === 'boolean')
+            .map((v) => [v.id, v.name] as const)}
+          onChange={(variable) => onChange({ ...action, variable })}
+        />
+      );
+    case 'openUrl':
+      return (
+        <input
+          aria-label={`${label} address`}
+          className="trigger-url"
+          defaultValue={action.url}
+          onBlur={(e) => onChange({ ...action, url: e.target.value.trim() || 'https://' })}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+        />
+      );
+    case 'executeJavaScript':
+      return <span className="muted">(edited with the JavaScript editor)</span>;
+  }
+}
+
+function ActionPicker({
+  label,
+  action,
+  c,
+  onChange,
+}: {
+  label: string;
+  action: TriggerAction;
+  c: Choices;
+  onChange: (action: TriggerAction) => void;
+}) {
+  return (
+    <>
+      <select
+        aria-label={label}
+        value={action.type}
+        onChange={(e) => {
+          const next = blankAction(e.target.value as ActionType, c);
+          if (next) onChange(next);
+        }}
+      >
+        {ACTIONS.map(([type, name]) => (
+          <option key={type} value={type} disabled={!blankAction(type, c)}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <ActionFields label={label} action={action} c={c} onChange={onChange} />
+    </>
+  );
+}
+
+function EventFields({
+  event,
+  c,
+  onChange,
+}: {
+  event: TriggerEvent;
+  c: Choices;
+  onChange: (event: TriggerEvent) => void;
+}) {
+  const objectOptions = c.objects.map((o) => [o.id, o.name] as const);
+  const layerOptions = c.layers.map((l, i) => [l.id, i === 0 ? 'the slide' : l.name] as const);
+  switch (event.type) {
+    case 'click':
+    case 'doubleClick':
+    case 'rightClick':
+    case 'mouseEnter':
+    case 'mouseLeave':
+      return (
+        <Pick
+          label="Event object"
+          value={event.object}
+          options={objectOptions}
+          onChange={(object) => onChange({ ...event, object })}
+        />
+      );
+    case 'keyPress':
+      return (
+        <input
+          aria-label="Key"
+          className="trigger-key"
+          value={event.key === ' ' ? 'Space' : event.key}
+          readOnly
+          title="Click here, then press the key"
+          onKeyDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt') {
+              onChange({ ...event, key: e.key });
+            }
+          }}
+        />
+      );
+    case 'timelineStart':
+    case 'timelineEnd':
+      return (
+        <Pick
+          label="Event layer"
+          value={event.layer}
+          options={layerOptions}
+          onChange={(layer) => onChange({ ...event, layer })}
+        />
+      );
+    case 'timelineReaches':
+      return (
+        <>
+          <Pick
+            label="Event layer"
+            value={event.layer}
+            options={layerOptions}
+            onChange={(layer) => onChange({ ...event, layer })}
+          />
+          <span>at</span>
+          <input
+            aria-label="Time in seconds"
+            className="trigger-value"
+            inputMode="decimal"
+            key={event.time}
+            defaultValue={event.time}
+            onBlur={(e) => {
+              const time = Number(e.target.value);
+              onChange({ ...event, time: Number.isFinite(time) && time >= 0 ? time : 0 });
+            }}
+          />
+          <span>s</span>
+        </>
+      );
+    case 'cuePoint': {
+      const cues = c.layers.flatMap((l) =>
+        l.timeline.cuePoints.map((cue) => ({ layer: l.id, cue })),
+      );
+      return (
+        <Pick
+          label="Cue point"
+          value={event.cuePoint}
+          options={cues.map(({ cue }) => [cue.id, cue.name] as const)}
+          onChange={(id) =>
+            onChange({ ...event, cuePoint: id, layer: cues.find((x) => x.cue.id === id)!.layer })
+          }
+        />
+      );
+    }
+    case 'stateChange':
+      return (
+        <>
+          <Pick
+            label="Event object"
+            value={event.object}
+            options={objectOptions}
+            onChange={(object) => onChange({ ...event, object, state: 'normal' })}
+          />
+          <span>becomes</span>
+          <Pick
+            label="Event state"
+            value={event.state}
+            options={statesOf(c, event.object)}
+            onChange={(state) => onChange({ ...event, state })}
+          />
+        </>
+      );
+    case 'variableChange':
+      return (
+        <Pick
+          label="Event variable"
+          value={event.variable}
+          options={c.variables.map((v) => [v.id, v.name] as const)}
+          onChange={(variable) => onChange({ ...event, variable })}
+        />
+      );
+  }
+}
+
+function ConditionRow({
+  condition,
+  c,
+  onChange,
+  onRemove,
+}: {
+  condition: Condition;
+  c: Choices;
+  onChange: (condition: Condition) => void;
+  onRemove: () => void;
+}) {
+  const subject =
+    condition.subject === 'variable' ? `var:${condition.variable}` : `obj:${condition.object}`;
+  return (
+    <div className="trigger-condition" data-testid="trigger-condition">
+      <select
+        aria-label="Condition subject"
+        value={subject}
+        onChange={(e) => {
+          const [kind, id] = e.target.value.split(/:(.*)/) as [string, string];
+          if (kind === 'var') {
+            const variable = c.variables.find((v) => v.id === id)!;
+            onChange({
+              subject: 'variable',
+              variable: id,
+              operator: '==',
+              value: { kind: 'literal', value: variable.default },
+            });
+          } else onChange({ subject: 'objectState', object: id, operator: '==', state: 'normal' });
+        }}
+      >
+        {c.variables.map((v) => (
+          <option key={v.id} value={`var:${v.id}`}>
+            {v.name}
+          </option>
+        ))}
+        {c.objects.map((o) => (
+          <option key={o.id} value={`obj:${o.id}`}>
+            {o.name} (state)
+          </option>
+        ))}
+      </select>
+      {condition.subject === 'variable' ? (
+        <>
+          <Pick
+            label="Comparison"
+            value={condition.operator}
+            options={COMPARISONS}
+            onChange={(operator) => onChange({ ...condition, operator })}
+          />
+          <OperandField
+            label="Compared with"
+            operand={condition.value}
+            variable={c.variables.find((v) => v.id === condition.variable)}
+            c={c}
+            onChange={(value) => onChange({ ...condition, value })}
+          />
+        </>
+      ) : (
+        <>
+          <Pick
+            label="Comparison"
+            value={condition.operator}
+            options={[
+              ['==', 'is'],
+              ['!=', 'is not'],
+            ]}
+            onChange={(operator) => onChange({ ...condition, operator })}
+          />
+          <Pick
+            label="Compared state"
+            value={condition.state}
+            options={statesOf(c, condition.object)}
+            onChange={(state) => onChange({ ...condition, state })}
+          />
+        </>
+      )}
+      <button aria-label="Remove condition" onClick={onRemove}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
+function Line({ children }: { children: ReactNode }) {
+  return <div className="trigger-line">{children}</div>;
+}
+
+/**
+ * Build or change a trigger as a sentence: action and its target, when (the
+ * event), if (conditions), otherwise (an action for when they fail).
+ */
+export function TriggerWizard({
+  open,
+  slide,
+  existing,
+  objectId,
+  onClose,
+}: {
+  open: OpenProject;
+  slide: Slide;
+  /** The trigger to change; leave out to make a new one. */
+  existing?: Trigger;
+  /** For a new trigger: the selected object, which the event starts out about. */
+  objectId?: string;
+  onClose: () => void;
+}) {
+  const c = choices(open, slide);
+  const [draft, setDraft] = useState<Omit<Trigger, 'id' | 'owner' | 'enabled'>>(() => {
+    if (existing) return existing;
+    const event = blankEvent('click', c, objectId) ?? blankEvent('timelineStart', c, undefined)!;
+    return {
+      event,
+      action: blankAction('jumpToSlide', c)!,
+      conditions: null,
+      otherwise: null,
+    };
+  });
+  const [error, setError] = useState<string | null>(null);
+  const names = namesFor(open.project, slide);
+
+  const save = () => {
+    const owner = ownerFor(draft.event, slide);
+    try {
+      if (existing) {
+        open.history.execute('trigger.update', {
+          triggerId: existing.id,
+          changes: { ...draft, owner },
+        });
+      } else {
+        open.history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: { id: createId('trigger'), owner, enabled: true, ...draft },
+        });
+      }
+      onClose();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+    }
+  };
+
+  const conditions = draft.conditions;
+  const firstCondition = (): Condition | null => {
+    const variable = c.variables[0];
+    if (variable) {
+      return {
+        subject: 'variable',
+        variable: variable.id,
+        operator: '==',
+        value: { kind: 'literal', value: variable.default },
+      };
+    }
+    const object = c.objects[0];
+    return object
+      ? { subject: 'objectState', object: object.id, operator: '==', state: 'normal' }
+      : null;
+  };
+
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div
+        className="dialog trigger-wizard"
+        role="dialog"
+        aria-label={existing ? 'Edit trigger' : 'New trigger'}
+        data-testid="trigger-wizard"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
+      >
+        <h2>{existing ? 'Edit trigger' : 'New trigger'}</h2>
+        <Line>
+          <ActionPicker
+            label="Action"
+            action={draft.action}
+            c={c}
+            onChange={(action) => setDraft({ ...draft, action })}
+          />
+        </Line>
+        <Line>
+          <span>when</span>
+          <select
+            aria-label="Event"
+            value={draft.event.type}
+            onChange={(e) => {
+              const event = blankEvent(e.target.value as EventType, c, objectId);
+              if (event) setDraft({ ...draft, event });
+            }}
+          >
+            {EVENTS.map(([type, name]) => (
+              <option key={type} value={type} disabled={!blankEvent(type, c, objectId)}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <EventFields
+            event={draft.event}
+            c={c}
+            onChange={(event) => setDraft({ ...draft, event })}
+          />
+        </Line>
+        {conditions && (
+          <div className="trigger-conditions">
+            <Line>
+              <span>if</span>
+              {conditions.items.length > 1 && (
+                <Pick
+                  label="Combine conditions"
+                  value={conditions.combine}
+                  options={[
+                    ['and', 'all of these are true'],
+                    ['or', 'any of these is true'],
+                  ]}
+                  onChange={(combine) =>
+                    setDraft({ ...draft, conditions: { ...conditions, combine } })
+                  }
+                />
+              )}
+            </Line>
+            {conditions.items.map((condition, index) => (
+              <ConditionRow
+                key={index}
+                condition={condition}
+                c={c}
+                onChange={(next) => {
+                  const items = conditions.items.map((item, i) => (i === index ? next : item));
+                  setDraft({ ...draft, conditions: { ...conditions, items } });
+                }}
+                onRemove={() => {
+                  const items = conditions.items.filter((_, i) => i !== index);
+                  setDraft({
+                    ...draft,
+                    conditions: items.length > 0 ? { ...conditions, items } : null,
+                    otherwise: items.length > 0 ? draft.otherwise : null,
+                  });
+                }}
+              />
+            ))}
+          </div>
+        )}
+        <Line>
+          <button
+            disabled={!firstCondition()}
+            title={firstCondition() ? undefined : 'Add a variable or an object first'}
+            onClick={() => {
+              const condition = firstCondition()!;
+              setDraft({
+                ...draft,
+                conditions: {
+                  combine: conditions?.combine ?? 'and',
+                  items: [...(conditions?.items ?? []), condition],
+                },
+              });
+            }}
+          >
+            Add condition
+          </button>
+          {conditions && !draft.otherwise && (
+            <button
+              onClick={() => setDraft({ ...draft, otherwise: blankAction('jumpToSlide', c) })}
+            >
+              Add “otherwise”
+            </button>
+          )}
+        </Line>
+        {conditions && draft.otherwise && (
+          <Line>
+            <span>otherwise</span>
+            <ActionPicker
+              label="Otherwise action"
+              action={draft.otherwise}
+              c={c}
+              onChange={(otherwise) => setDraft({ ...draft, otherwise })}
+            />
+            <button
+              aria-label="Remove otherwise"
+              onClick={() => setDraft({ ...draft, otherwise: null })}
+            >
+              ✕
+            </button>
+          </Line>
+        )}
+        <p className="trigger-sentence" data-testid="trigger-sentence">
+          {describeTrigger(
+            { ...draft, id: 'preview', owner: ownerFor(draft.event, slide), enabled: true },
+            names,
+          )}
+        </p>
+        {error && (
+          <p className="variables-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button onClick={onClose}>Cancel</button>
+          <button onClick={save}>{existing ? 'Save' : 'Add trigger'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

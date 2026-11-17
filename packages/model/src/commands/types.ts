@@ -13,6 +13,7 @@ import type {
   SlideLayout,
   SlideMaster,
   Timing,
+  Trigger,
   Variable,
 } from '../schema';
 
@@ -101,6 +102,14 @@ export interface CommandMap {
    * add to the slide's base layer, built by the caller with fresh ids.
    */
   'slide.setLayout': { slideId: string; layoutId: string | null; objects?: SceneObject[] };
+
+  /** Refused if it refers to objects, layers or cue points that are not on the slide. */
+  'trigger.add': { slideId: string; trigger: Trigger; index?: number };
+  /** Replace any of the trigger's parts; the same reference rule applies. */
+  'trigger.update': { triggerId: string; changes: Partial<Omit<Trigger, 'id'>> };
+  'trigger.remove': { triggerId: string };
+  /** Move within its slide's list: the order triggers with the same owner run in. */
+  'trigger.move': { triggerId: string; index: number };
 
   'variable.add': { variable: Variable; index?: number };
   /** Renaming also rewrites every `%Name%` reference in text. Type and default must still agree. */

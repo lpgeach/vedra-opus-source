@@ -33,6 +33,8 @@ export interface PlayerOptions {
   onInput?: (input: PlayerInput) => void;
   /** Called with the session state whenever the slide changes. */
   onSlideChange?: (state: SessionState) => void;
+  /** Something the author should know, such as a trigger loop that was stopped. Default: the console. */
+  onWarning?: (message: string) => void;
 }
 
 export interface Player {
@@ -61,6 +63,8 @@ const ENGINE_POINTER = {
   mousedown: 'down',
   mouseup: 'up',
   click: 'click',
+  dblclick: 'doubleClick',
+  contextmenu: 'rightClick',
 } as const;
 
 const POINTER_EVENTS = [
@@ -266,8 +270,29 @@ export function mountPlayer(
   };
 
   // ------------------------------------------------------------------ events
+  /** Web addresses only, in a new tab or window that cannot reach back into the course. */
+  const openUrl = (url: string) => {
+    let address: URL;
+    try {
+      address = new URL(url, window.location.href);
+    } catch {
+      return;
+    }
+    if (
+      address.protocol !== 'https:' &&
+      address.protocol !== 'http:' &&
+      address.protocol !== 'mailto:'
+    ) {
+      return;
+    }
+    window.open(address.href, '_blank', 'noopener,noreferrer');
+  };
+  options.onWarning ??= (message) => window.console.warn(`[Eloquent] ${message}`);
+
   const stopEngineEvents = engine.on((event) => {
     if (event.type === 'variableChange') variablesChanged = true;
+    if (event.type === 'openUrl') openUrl(event.url);
+    if (event.type === 'warning') options.onWarning?.(event.message);
     if (event.type === 'slideEnter') {
       dirty = true;
       options.onSlideChange?.(engine.getState());
@@ -344,9 +369,14 @@ export function mountPlayer(
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
     options.onInput?.({ type: 'keyPress', key: event.key });
+    // Key-press triggers first; the built-in keys still move between slides.
+    engine.key(event.key);
     if (event.key === 'ArrowRight' || event.key === 'PageDown') engine.next();
     else if (event.key === 'ArrowLeft' || event.key === 'PageUp') engine.previous();
-    else return;
+    else {
+      draw();
+      return;
+    }
     event.preventDefault();
     draw();
   });

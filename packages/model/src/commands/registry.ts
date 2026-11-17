@@ -3,6 +3,7 @@ import { masterCommands } from './master';
 import { objectCommands } from './object';
 import { projectCommands } from './project';
 import { sceneCommands } from './scene';
+import { triggerCommands } from './trigger';
 import { variableCommands } from './variable';
 import type { CommandHandlers } from './types';
 
@@ -13,5 +14,6 @@ export const commandHandlers: CommandHandlers = {
   ...masterCommands,
   ...layerCommands,
   ...variableCommands,
+  ...triggerCommands,
   ...objectCommands,
 };

@@ -12,9 +12,21 @@ export type EngineEvent =
   | { type: 'layerShow'; slideId: string; layerId: string }
   | { type: 'layerHide'; slideId: string; layerId: string }
   | { type: 'objectStateChange'; slideId: string; objectId: string; state: string }
-  | { type: 'variableChange'; variableId: string; name: string; value: VariableValue };
+  | { type: 'variableChange'; variableId: string; name: string; value: VariableValue }
+  /** The learner did something to an object that took the input. */
+  | { type: 'objectInput'; slideId: string; objectId: string; input: ObjectInput }
+  | { type: 'keyPress'; key: string }
+  /** A layer's playhead passed a time some trigger is waiting for. */
+  | { type: 'timelineReaches'; slideId: string; layerId: string; time: number }
+  /** A trigger asked to open a web address. The view opens it (the engine cannot). */
+  | { type: 'openUrl'; url: string }
+  /** Something the author should know about in preview, such as a stopped trigger loop. */
+  | { type: 'warning'; message: string };
 
-export type PointerKind = 'enter' | 'leave' | 'down' | 'up' | 'click';
+export type ObjectInput = 'click' | 'doubleClick' | 'rightClick' | 'mouseEnter' | 'mouseLeave';
+
+export type PointerKind =
+  'enter' | 'leave' | 'down' | 'up' | 'click' | 'doubleClick' | 'rightClick';
 
 export type EngineListener = (event: EngineEvent) => void;
 
@@ -110,6 +122,8 @@ export interface Engine {
    * or under a layer that blocks the base), in which case nothing changed.
    */
   pointer(kind: PointerKind, objectId: string): boolean;
+  /** A key the learner pressed, for key-press triggers. */
+  key(key: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;

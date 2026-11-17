@@ -1771,3 +1771,98 @@ button.link {
   gap: 6px;
   padding: 8px 12px;
 }
+
+/* ---------- Triggers ---------- */
+
+.triggers-panel {
+  font-size: 12px;
+}
+
+.trigger-group {
+  padding: 0 12px 8px;
+}
+
+.trigger-group ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trigger-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: start;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.trigger-item[data-enabled='false'] .trigger-text {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.trigger-text {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.trigger-text:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+
+.trigger-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.trigger-tools button {
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.trigger-tools button:disabled {
+  opacity: 0.35;
+}
+
+.trigger-wizard {
+  min-width: 640px;
+  max-width: 760px;
+}
+
+.trigger-line,
+.trigger-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.trigger-condition {
+  margin-left: 20px;
+}
+
+.trigger-value {
+  width: 90px;
+}
+
+.trigger-url {
+  width: 260px;
+}
+
+.trigger-key {
+  width: 90px;
+  cursor: pointer;
+}
+
+.trigger-sentence {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--active);
+}

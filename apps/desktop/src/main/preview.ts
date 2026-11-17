@@ -3,7 +3,7 @@
  * its own that has no preload and so no way to reach the editor or the OS.
  * The files are held in memory and served from `eloquent-preview://<token>/`.
  */
-import { BrowserWindow, session } from 'electron';
+import { BrowserWindow, session, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { publishWeb, scopeProject } from '@eloquent/publish';
@@ -143,7 +143,11 @@ export class Previews {
       },
     });
     window.setMenu(null);
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // A course's "open URL" trigger: web pages go to the learner's browser, never into the app.
+    window.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
     window.webContents.on('will-navigate', (event, target) => {
       // The page may not go anywhere; the toolbar's addresses are instructions to us.
       event.preventDefault();
