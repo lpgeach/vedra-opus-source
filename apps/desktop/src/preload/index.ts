@@ -31,6 +31,7 @@ const api: EloquentApi = {
     save: (projectJson) => invoke('project:save', projectJson),
     saveAs: (projectJson) => invoke('project:saveAs', projectJson),
     importAssets: () => invoke('project:importAssets'),
+    storeRecording: (bytes) => invoke('project:storeRecording', bytes),
     listRecent: () => invoke('project:listRecent'),
     listRecoverable: () => invoke('project:listRecoverable'),
     recover: (workspaceId) => invoke('project:recover', workspaceId),

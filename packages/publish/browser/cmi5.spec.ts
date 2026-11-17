@@ -32,6 +32,28 @@ test.afterAll(async () => {
 });
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(() => lrs.reset());
+/**
+ * A course page that is still open when a test ends sends its last statements
+ * (with keepalive) as it closes, and a late one would land in the next test's
+ * mock LRS. Leave the page here, and wait for those to arrive.
+ */
+test.afterEach(async ({ page }) => {
+  const started = lrs.statements.some((s) =>
+    String((s['verb'] as { id: string }).id).endsWith('/initialized'),
+  );
+  await page.goto('about:blank');
+  if (started) {
+    await expect
+      .poll(
+        () =>
+          lrs.statements.some((s) =>
+            String((s['verb'] as { id: string }).id).endsWith('/terminated'),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  }
+});
 
 /** Launch the unit as a cmi5 LMS does: launch data left in the LRS, details in the address. */
 async function launch(page: Page, registration: string, launchData: Record<string, unknown> = {}) {

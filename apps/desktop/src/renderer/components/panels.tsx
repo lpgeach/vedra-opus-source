@@ -360,6 +360,22 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
                 Insert
               </button>
             )}
+            {meta.kind === 'audio' && (
+              <button
+                className="media-insert"
+                aria-label={`Insert ${meta.fileName}`}
+                title="Put this sound on the slide"
+                onClick={() =>
+                  void stage
+                    .insertAudio(hash)
+                    .catch((error: unknown) =>
+                      editor.showError(error instanceof Error ? error.message : String(error)),
+                    )
+                }
+              >
+                Insert
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -762,6 +778,37 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
               aria-label="Image opacity"
             />
           </label>
+        </section>
+      )}
+      {sameType && first.type === 'audio' && (
+        <section>
+          <h3 className="panel-subtitle">Audio</h3>
+          <label className="field">
+            <span>Volume {Math.round(first.props.volume * 100)}%</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={first.props.volume}
+              onChange={(e) =>
+                updateSelected(() => ({ props: { volume: Number(e.target.value) } }))
+              }
+              aria-label="Volume"
+            />
+          </label>
+          <label className="field">
+            <span>Starts</span>
+            <select
+              aria-label="Audio starts"
+              value={first.props.startOn}
+              onChange={(e) => updateSelected(() => ({ props: { startOn: e.target.value } }))}
+            >
+              <option value="timeline">With the timeline</option>
+              <option value="trigger">When a trigger plays it</option>
+            </select>
+          </label>
+          <p className="muted">Length {first.props.length.toFixed(2)} s</p>
         </section>
       )}
     </div>

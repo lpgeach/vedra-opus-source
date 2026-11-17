@@ -1,4 +1,5 @@
 import {
+  createAudioObject,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -215,6 +216,26 @@ for (const [name, make] of Object.entries(cases)) {
     await expect(page).toHaveScreenshot(`${name}.png`);
   });
 }
+
+test('audio-marker', async ({ page }) => {
+  // The editor's stage marks where sound sits; a course draws an empty box (next test).
+  const audio = createAudioObject('a'.repeat(64), 3, { x: 60, y: 50, width: 48, height: 48 });
+  const marked = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(audio, marked))}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('audio-marker.png');
+});
+
+test('audio draws nothing in a course', async ({ page }) => {
+  const audio = createAudioObject('a'.repeat(64), 3, { x: 60, y: 50, width: 48, height: 48 });
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(audio, context))}</body></html>`,
+  );
+  const box = page.locator('[data-object-type="audio"]');
+  await expect(box).toHaveCount(1);
+  expect(await box.evaluate((element) => element.childElementCount)).toBe(0);
+});
 
 test('two renderings in one page with different id prefixes both paint', async ({ page }) => {
   // The first copy is hidden. If both copies shared ids, the visible one's

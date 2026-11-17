@@ -50,6 +50,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:save': (json) => sessions.save(json),
     'project:saveAs': (json) => sessions.saveAs(json),
     'project:importAssets': () => sessions.importAssets(),
+    'project:storeRecording': (bytes) => sessions.storeRecording(bytes),
     'project:listRecent': () => sessions.listRecent(),
     'project:listRecoverable': () => sessions.listRecoverable(),
     'project:recover': (workspaceId) => sessions.recover(workspaceId),

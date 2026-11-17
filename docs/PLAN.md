@@ -372,7 +372,8 @@ AICC is deliberately omitted unless a customer needs it.
 
 ### Phase 6 — Media and animation → **M4**
 
-- [ ] **P6.1 Audio.** Import (mp3, m4a, wav, ogg); waveform row in the timeline; audio as time master; volume; play/pause/stop media actions and `media completes` event; record narration from the microphone.
+- [x] **P6.1 Audio.** Import (mp3, m4a, wav, ogg); waveform row in the timeline; audio as time master; volume; play/pause/stop media actions and `media completes` event; record narration from the microphone.
+      Done in session 36: `docs/briefs/P6.1-audio.md`. Saved format 6 adds audio objects, media actions and the media-completes event.
 - [ ] **P6.2 Video.** Import mp4/webm; poster; trim in/out; show controls or not; play on timeline start or on click; picture-in-picture off by default.
 - [ ] **P6.3 Media pipeline.** Bundle an LGPL build of ffmpeg as a side binary, invoked from the main process, to normalise imports and recordings to widely playable formats (H.264/AAC mp4, mp3) and to produce waveforms and posters. Record the licence obligations in `docs/licences.md`. _(Confirm with Luke before bundling — see section 10.)_
 - [ ] **P6.4 Closed captions.** Import and export VTT/SRT; caption editor synced to the waveform; captions toggle in the player.

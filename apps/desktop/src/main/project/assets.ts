@@ -1,7 +1,7 @@
 import type { AssetMeta } from '@eloquent/model';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, open, stat } from 'node:fs/promises';
+import { copyFile, mkdir, open, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname } from 'node:path';
 import { assetPath } from './paths';
 
@@ -96,6 +96,42 @@ async function readHeader(filePath: string, bytes: number): Promise<Buffer> {
   } finally {
     await handle.close();
   }
+}
+
+/** The longest narration kept: about three hours of WebM/Opus. */
+export const MAX_RECORDING_BYTES = 256 * 1024 * 1024;
+
+/**
+ * Store a narration recorded in the editor (WebM with Opus sound, as
+ * Chromium records) in the workspace's asset store, named by its SHA-256 like
+ * any import. `takenAt` names it for the author ("Recording 14:05:09").
+ */
+export async function storeRecording(
+  workspaceDir: string,
+  bytes: Uint8Array,
+  takenAt: Date,
+): Promise<ImportedAsset> {
+  if (bytes.byteLength === 0) throw new Error('The recording is empty.');
+  if (bytes.byteLength > MAX_RECORDING_BYTES) throw new Error('The recording is too long to keep.');
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const target = assetPath(workspaceDir, hash, 'webm');
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    await writeFile(target, bytes, { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  const time = takenAt.toTimeString().slice(0, 8);
+  return {
+    hash,
+    meta: {
+      kind: 'audio',
+      fileName: `Recording ${time}.webm`,
+      ext: 'webm',
+      mimeType: 'audio/webm',
+      byteLength: bytes.byteLength,
+    },
+  };
 }
 
 /**

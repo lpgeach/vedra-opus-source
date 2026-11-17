@@ -55,6 +55,8 @@ export function listensFor(event: TriggerEvent, happened: EngineEvent): boolean 
       );
     case 'variableChange':
       return happened.type === 'variableChange' && happened.variableId === event.variable;
+    case 'mediaCompletes':
+      return happened.type === 'mediaComplete' && happened.objectId === event.object;
   }
 }
 

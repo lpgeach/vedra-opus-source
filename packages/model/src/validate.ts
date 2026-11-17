@@ -46,7 +46,17 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     if (!stateIds.has(object.initialState)) {
       report([...path, 'initialState'], `object has no state "${object.initialState}"`);
     }
-    if (object.type === 'image') checkAsset(object.props.asset, [...path, 'props', 'asset']);
+    if (object.type === 'image' || object.type === 'audio') {
+      checkAsset(object.props.asset, [...path, 'props', 'asset']);
+    }
+    if (object.type === 'audio') {
+      const meta = Object.hasOwn(project.assets, object.props.asset)
+        ? project.assets[object.props.asset]
+        : undefined;
+      if (meta && meta.kind !== 'audio') {
+        report([...path, 'props', 'asset'], 'an audio object must use an audio asset');
+      }
+    }
     if (object.type === 'shape' || object.type === 'button') {
       const { fill } = object.props.appearance;
       if (fill.kind === 'image') {
@@ -142,6 +152,11 @@ function checkTrigger(
   const needVariable = (id: string, at: Path) => {
     if (!project.variableIds.has(id)) report(at, `no variable with id "${id}"`);
   };
+  const needAudio = (id: string, at: Path) => {
+    needObject(id, at);
+    const object = objects.get(id);
+    if (object && object.type !== 'audio') report(at, `object "${object.name}" is not audio`);
+  };
   const needState = (objectId: string, stateId: string, at: Path) => {
     const object = objects.get(objectId);
     if (object && !object.states.some((state) => state.id === stateId)) {
@@ -183,6 +198,9 @@ function checkTrigger(
     case 'variableChange':
       needVariable(event.variable, [...eventPath, 'variable']);
       break;
+    case 'mediaCompletes':
+      needAudio(event.object, [...eventPath, 'object']);
+      break;
     default:
       needObject(event.object, [...eventPath, 'object']);
   }
@@ -212,6 +230,11 @@ function checkTrigger(
         break;
       case 'toggleVariable':
         needVariable(action.variable, [...actionPath, 'variable']);
+        break;
+      case 'playMedia':
+      case 'pauseMedia':
+      case 'stopMedia':
+        needAudio(action.object, [...actionPath, 'object']);
         break;
       case 'openUrl':
       case 'executeJavaScript':

@@ -25,6 +25,9 @@ const ACTIONS: [ActionType, string][] = [
   ['toggleVariable', 'Toggle variable'],
   ['pauseTimeline', 'Pause timeline of'],
   ['resumeTimeline', 'Resume timeline of'],
+  ['playMedia', 'Play media'],
+  ['pauseMedia', 'Pause media'],
+  ['stopMedia', 'Stop media'],
   ['openUrl', 'Open web page'],
   ['executeJavaScript', 'Run JavaScript'],
   ['completeCourse', 'Complete the course'],
@@ -42,6 +45,7 @@ const EVENTS: [EventType, string][] = [
   ['cuePoint', 'the timeline reaches a cue point on'],
   ['stateChange', 'an object changes state:'],
   ['variableChange', 'a variable changes:'],
+  ['mediaCompletes', 'media completes:'],
 ];
 /** What a new script starts as: a reminder of what it can reach. */
 const SCRIPT_START = `// player.getVar('Name'), player.setVar('Name', value)
@@ -72,7 +76,8 @@ function choices(open: OpenProject, slide: Slide) {
   const layers = [slide.baseLayer, ...slide.layers];
   const overlays = slide.layers;
   const slides = open.project.scenes.flatMap((scene) => scene.slides);
-  return { objects, layers, overlays, slides, variables: open.project.variables };
+  const audio = objects.filter((o) => o.type === 'audio');
+  return { objects, audio, layers, overlays, slides, variables: open.project.variables };
 }
 type Choices = ReturnType<typeof choices>;
 
@@ -134,6 +139,10 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'pauseTimeline':
     case 'resumeTimeline':
       return { type, layer: firstId(c.layers) };
+    case 'playMedia':
+    case 'pauseMedia':
+    case 'stopMedia':
+      return c.audio[0] ? { type, object: c.audio[0].id } : null;
     case 'openUrl':
       return { type, url: 'https://' };
     case 'executeJavaScript':
@@ -172,6 +181,10 @@ function blankEvent(
       return object ? { type, object, state: 'normal' } : null;
     case 'variableChange':
       return c.variables[0] ? { type, variable: c.variables[0].id } : null;
+    case 'mediaCompletes': {
+      const audio = c.audio.find((o) => o.id === objectId) ?? c.audio[0];
+      return audio ? { type, object: audio.id } : null;
+    }
   }
 }
 
@@ -290,6 +303,17 @@ function ActionFields({
           value={action.layer}
           options={c.overlays.map((l) => [l.id, l.name] as const)}
           onChange={(layer) => onChange({ ...action, layer })}
+        />
+      );
+    case 'playMedia':
+    case 'pauseMedia':
+    case 'stopMedia':
+      return (
+        <Pick
+          label={`${label} media`}
+          value={action.object}
+          options={c.audio.map((o) => [o.id, o.name] as const)}
+          onChange={(object) => onChange({ ...action, object })}
         />
       );
     case 'pauseTimeline':
@@ -571,6 +595,15 @@ function EventFields({
           value={event.variable}
           options={c.variables.map((v) => [v.id, v.name] as const)}
           onChange={(variable) => onChange({ ...event, variable })}
+        />
+      );
+    case 'mediaCompletes':
+      return (
+        <Pick
+          label="Event media"
+          value={event.object}
+          options={c.audio.map((o) => [o.id, o.name] as const)}
+          onChange={(object) => onChange({ ...event, object })}
         />
       );
   }

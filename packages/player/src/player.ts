@@ -19,6 +19,7 @@ import {
   toDom,
 } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
+import { createSoundboard } from './audio';
 import './player.css';
 
 /** What the learner did, in terms triggers will understand (P4.3). */
@@ -203,6 +204,30 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   root.append(bar, viewport, footer);
   container.append(root);
 
+  // ------------------------------------------------------------------ sound
+  /**
+   * When the browser will not play sound before the learner does something,
+   * the course waits behind a Play button rather than going on silently.
+   */
+  const unblock = el(document, 'button', 'elo-player-unblock', 'Play');
+  unblock.type = 'button';
+  unblock.setAttribute('aria-label', 'Play the course with sound');
+  unblock.hidden = true;
+  viewport.append(unblock);
+  /** Layers the Play button paused, to set going again. */
+  let heldLayers: string[] = [];
+  const sound = createSoundboard(project, root, assetUrl, {
+    onBlocked: () => {
+      if (!unblock.hidden) return;
+      const view = engine.getView();
+      heldLayers = view.layers.filter((layer) => !layer.paused).map((layer) => layer.id);
+      for (const id of heldLayers) engine.setPaused(id, true);
+      unblock.hidden = false;
+      unblock.focus();
+    },
+    onWarning: (message) => options.onWarning?.(message),
+  });
+
   // ---------------------------------------------------------------- scaling
   let scale = 1;
   const fit = () => {
@@ -316,6 +341,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   const draw = () => {
     const view = engine.getView();
+    sound.sync(view);
     const slide = view.slideId ? slideById.get(view.slideId) : undefined;
     if (!slide) {
       stage.replaceChildren();
@@ -526,6 +552,18 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     event.preventDefault();
     draw();
   });
+  listen(unblock, 'click', () => {
+    unblock.hidden = true;
+    const view = engine.getView();
+    for (const id of heldLayers) {
+      if (view.layers.some((layer) => layer.id === id)) engine.setPaused(id, false);
+    }
+    heldLayers = [];
+    // Inside the learner's click, so the browser now lets it play.
+    sound.retry(engine.getView());
+    root.focus();
+    draw();
+  });
   listen(previous, 'click', () => {
     engine.previous();
     draw();
@@ -537,6 +575,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ------------------------------------------------------------------- loop
   const tick = (nowMs: number = clock()) => {
+    // Sound first: audio that keeps a layer's time moves its playhead.
+    sound.report(engine);
     engine.tick(nowMs);
     draw();
   };
@@ -561,6 +601,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       resizeObserver.disconnect();
       stopEngineEvents();
       for (const remove of listeners) remove();
+      sound.destroy();
       root.remove();
     },
   };

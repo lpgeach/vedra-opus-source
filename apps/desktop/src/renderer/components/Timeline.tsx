@@ -2,7 +2,8 @@ import { createId } from '@eloquent/model';
 import type { SceneObject, Timing } from '@eloquent/model';
 import { useEffect, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { editor, useEditor } from '../project-store';
+import { useAudioAnalysis, waveformPath } from '../audio-analysis';
+import { assetUrl, editor, useEditor } from '../project-store';
 import { NumericInput } from './NumericInput';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
@@ -34,6 +35,29 @@ function trackDrag(
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
+}
+
+/**
+ * An audio object's sound, drawn across its bar. The bar may be shorter than
+ * the sound (it stops early) or longer (silence after it ends).
+ */
+function Waveform({ url, seconds }: { url: string; seconds: number }) {
+  const analysis = useAudioAnalysis(url);
+  if (!analysis || seconds <= 0) return null;
+  const shown = Math.min(seconds, analysis.length);
+  const { d, points } = waveformPath(analysis.peaks, 0, shown);
+  return (
+    <svg
+      className="timeline-waveform"
+      data-testid="timeline-waveform"
+      viewBox={`0 0 ${points} 100`}
+      preserveAspectRatio="none"
+      style={{ width: `${(shown / seconds) * 100}%` }}
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
 }
 
 /**
@@ -406,6 +430,12 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
                     }}
                     onPointerDown={(event) => dragBar(event, object, 'body')}
                   >
+                    {object.type === 'audio' && (
+                      <Waveform
+                        url={assetUrl(open.session, object.props.asset)}
+                        seconds={end - object.timing.start}
+                      />
+                    )}
                     <span
                       className="timeline-handle timeline-handle-start"
                       data-testid="timeline-bar-start"

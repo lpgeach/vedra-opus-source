@@ -12,6 +12,7 @@ import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
+import { RecordDialog } from './RecordDialog';
 import { VariablesDialog } from './VariablesDialog';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
@@ -22,8 +23,15 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: top bar, ribbon, the current view, status bar. */
 export function Editor({ open }: { open: OpenProject }) {
-  const { view, selectedSlideId, masterTargetId, selection, publishOpen, variablesOpen } =
-    useEditor();
+  const {
+    view,
+    selectedSlideId,
+    masterTargetId,
+    selection,
+    publishOpen,
+    variablesOpen,
+    recordingOpen,
+  } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
   const stateEdit = activeStateEdit();
@@ -38,6 +46,7 @@ export function Editor({ open }: { open: OpenProject }) {
         <Overview open={open} current={current} />
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
+      {recordingOpen && <RecordDialog open={open} onClose={() => editor.setRecordingOpen(false)} />}
       {variablesOpen && (
         <VariablesDialog open={open} onClose={() => editor.setVariablesOpen(false)} />
       )}

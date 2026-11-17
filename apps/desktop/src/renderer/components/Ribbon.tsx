@@ -889,6 +889,22 @@ function InsertTab() {
       </Group>
       <Group label="Media">
         <Command icon="image" label="Picture…" onClick={() => void stage.insertPictureFromFile()} />
+        <Command
+          icon="audio"
+          label="Audio…"
+          onClick={() =>
+            void stage
+              .insertAudioFromFile()
+              .catch((error: unknown) =>
+                editor.showError(error instanceof Error ? error.message : String(error)),
+              )
+          }
+        />
+        <Command
+          icon="microphone"
+          label="Record Audio…"
+          onClick={() => editor.setRecordingOpen(true)}
+        />
         <Command icon="image" label="Import Media…" onClick={() => void editor.importAssets()} />
       </Group>
       <Group label="Objects">

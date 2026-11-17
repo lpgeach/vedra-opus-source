@@ -25,6 +25,28 @@ test.afterAll(async () => {
 // Tests share the mock LRS, so they run one at a time within this file.
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(() => lrs.reset());
+/**
+ * A course page that is still open when a test ends sends its last statements
+ * (with keepalive) as it closes, and a late one would land in the next test's
+ * mock LRS. Leave the page here, and wait for those to arrive.
+ */
+test.afterEach(async ({ page }) => {
+  const started = lrs.statements.some((s) =>
+    String((s['verb'] as { id: string }).id).endsWith('/initialized'),
+  );
+  await page.goto('about:blank');
+  if (started) {
+    await expect
+      .poll(
+        () =>
+          lrs.statements.some((s) =>
+            String((s['verb'] as { id: string }).id).endsWith('/terminated'),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  }
+});
 
 /** Open the course as an LMS would, with the launch details in its address. */
 async function launch(page: Page, registration: string, actor: object = ACTOR) {

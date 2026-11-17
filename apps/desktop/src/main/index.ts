@@ -1,12 +1,13 @@
-import { app, BrowserWindow, Menu, shell } from 'electron';
+import { app, BrowserWindow, Menu, session, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { buildApplicationMenu } from './menu';
+import { restrictPermissions } from './permissions';
 import { FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
-import { Previews } from './preview';
+import { PREVIEW_PARTITION, Previews } from './preview';
 import { PublishFolders } from './publish-folders';
 import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
@@ -155,6 +156,11 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
+    restrictPermissions(
+      session.defaultSession,
+      session.fromPartition(PREVIEW_PARTITION),
+      (contents) => contents === mainWindow?.webContents,
+    );
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
     previews.handleRequests();
