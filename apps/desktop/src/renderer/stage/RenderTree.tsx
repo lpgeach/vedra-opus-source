@@ -48,13 +48,16 @@ export const ObjectView = memo(function ObjectView({
   object,
   context,
   editingText,
+  state = 'normal',
 }: {
   object: SceneObject;
   context: RenderContext;
   editingText?: boolean;
+  /** The state it is drawn in, for objects whose drawing depends on it. */
+  state?: string;
 }) {
   return toReact(
-    renderObject(object, context),
+    renderObject(object, context, state),
     undefined,
     editingText ? { hideText: true } : undefined,
   );

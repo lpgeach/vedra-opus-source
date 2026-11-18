@@ -34,6 +34,7 @@ type SceneCommands = Pick<
   | 'slide.add'
   | 'slide.remove'
   | 'slide.rename'
+  | 'slide.setQuestion'
   | 'slide.setProperties'
   | 'slide.move'
 >;
@@ -77,6 +78,19 @@ export const sceneCommands: SceneCommands = {
 
   'slide.rename': (draft, { slideId, title }) => {
     requireSlide(draft, slideId).slide.title = title;
+  },
+
+  'slide.setQuestion': (draft, { slideId, question }) => {
+    const { slide } = requireSlide(draft, slideId);
+    if (question) {
+      const before = new Set(slide.question?.choices.map((choice) => choice.id) ?? []);
+      assertIdsAreNew(
+        draft,
+        question.choices.map((choice) => choice.id).filter((id) => !before.has(id)),
+      );
+    }
+    slide.question = question;
+    assertValid(slideSchema, slide, `slide "${slide.title}"`);
   },
 
   'slide.setProperties': (draft, { slideId, properties }) => {

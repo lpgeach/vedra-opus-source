@@ -32,6 +32,7 @@ const ACTIONS: [ActionType, string][] = [
   ['openUrl', 'Open web page'],
   ['executeJavaScript', 'Run JavaScript'],
   ['completeCourse', 'Complete the course'],
+  ['submitInteraction', 'Submit the question'],
 ];
 const EVENTS: [EventType, string][] = [
   ['click', 'the learner clicks'],
@@ -86,6 +87,8 @@ function choices(open: OpenProject, slide: Slide) {
     (o) => o.animations.entrance || o.animations.exit || o.animations.motionPaths.length > 0,
   );
   return {
+    /** The slide is a question, so its answer can be submitted. */
+    isQuestion: slide.question !== null,
     objects,
     media,
     withPaths,
@@ -194,6 +197,8 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
       return { type, code: SCRIPT_START };
     case 'completeCourse':
       return { type };
+    case 'submitInteraction':
+      return c.isQuestion ? { type } : null;
   }
 }
 

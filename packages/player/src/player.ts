@@ -510,7 +510,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const drawnParts = new Map<string, Parts>();
 
   const redraw = (element: HTMLElement, object: SceneObject, state: string, parts?: Parts) => {
-    const fresh = toDom(renderObject(resolveTree(object, state, parts), context), document);
+    const fresh = toDom(renderObject(resolveTree(object, state, parts), context, state), document);
     for (const name of element.getAttributeNames()) element.removeAttribute(name);
     for (const name of fresh.getAttributeNames()) {
       element.setAttribute(name, fresh.getAttribute(name)!);

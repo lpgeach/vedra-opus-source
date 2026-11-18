@@ -4,6 +4,7 @@ import {
   createId,
   createLayer,
   createMotionPath,
+  createQuestionSlide,
   createScene,
   createSlide,
 } from '@eloquent/model';
@@ -186,5 +187,33 @@ describe('suspend data and motion paths (P6.5)', () => {
     resumed.jumpToSlide(slide.id);
     const view = resumed.getView().layers[0]!.objects.find((each) => each.id === box.id)!;
     expect(view.offset).toEqual({ x: 240, y: -30 });
+  });
+});
+
+describe('suspend data and questions (P7.1)', () => {
+  it('keeps answers, attempts and the shuffled order through encoding', () => {
+    const project = createEmptyProject();
+    const answered = createQuestionSlide('multipleChoice', project.stage);
+    const pending = createQuestionSlide('multipleResponse', project.stage);
+    pending.question!.shuffle = true;
+    pending.question!.attempts = 3;
+    project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
+    const engine = createEngine(project, { random: () => 0 });
+    engine.tick(0);
+    engine.pointer('click', answered.question!.choices[0]!.object);
+    engine.pointer('click', answered.question!.submit!);
+    // On the second question: one wrong try.
+    engine.pointer('click', pending.question!.choices[1]!.object);
+    engine.pointer('click', pending.question!.submit!);
+    const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+    expect(state.q).toEqual({
+      [answered.id]: { a: 1, r: 'c', s: 10, c: [0] },
+      [pending.id]: { a: 1, o: [1, 2, 0] },
+    });
+    const back = decodeSession(project, encodeSession(project, state).text)!;
+    expect(back.q).toEqual(state.q);
+    // Squeezed hard, the answers are the last thing to go.
+    const { dropped } = encodeSession(project, state, 10);
+    expect(dropped.at(-1)).toBe('question answers');
   });
 });

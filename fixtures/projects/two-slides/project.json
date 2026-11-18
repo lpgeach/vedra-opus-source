@@ -1,5 +1,5 @@
 {
-  "formatVersion": 12,
+  "formatVersion": 13,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -354,7 +354,8 @@
               "otherwise": null,
               "enabled": true
             }
-          ]
+          ],
+          "question": null
         },
         {
           "id": "slide_end",
@@ -632,7 +633,8 @@
               "otherwise": null,
               "enabled": true
             }
-          ]
+          ],
+          "question": null
         }
       ]
     }

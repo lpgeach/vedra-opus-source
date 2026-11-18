@@ -51,6 +51,15 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   },
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
+  12: (doc) => {
+    // v13: a slide may be a question; none was.
+    const copy = structuredCloneJson(doc);
+    for (const scene of Array.isArray(copy['scenes']) ? copy['scenes'] : []) {
+      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+      for (const slide of scene['slides']) if (isRecord(slide)) slide['question'] ??= null;
+    }
+    return copy;
+  },
   11: (doc) => {
     // v12: sounds remember the text they were spoken from; none were.
     const copy = structuredCloneJson(doc);

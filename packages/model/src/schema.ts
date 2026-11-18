@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 12;
+export const FORMAT_VERSION = 13;
 
 // ---------------------------------------------------------------- primitives
 
@@ -450,6 +450,22 @@ export const videoObjectSchema = z
 export type VideoObject = z.infer<typeof videoObjectSchema>;
 
 /**
+ * One answer of a question, drawn as a round (multiple choice) or square
+ * (multiple response) mark beside its words; the mark is filled when the
+ * object is drawn in its `selected` state (docs/briefs/P7.1-question-model.md).
+ */
+export const choiceObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('choice'),
+  props: z.strictObject({
+    text: richTextSchema,
+    mark: z.enum(['radio', 'checkbox']),
+    padding: nonNegative,
+  }),
+});
+export type ChoiceObject = z.infer<typeof choiceObjectSchema>;
+
+/**
  * Part of the slide the learner's view zooms in to while it is on stage
  * (docs/briefs/P6.7-zoom-and-cues.md). It draws nothing in a course.
  */
@@ -477,6 +493,7 @@ export type SceneObject =
   | AudioObject
   | VideoObject
   | ZoomRegionObject
+  | ChoiceObject
   | GroupObject;
 export type SceneObjectType = SceneObject['type'];
 
@@ -497,6 +514,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     audioObjectSchema,
     videoObjectSchema,
     zoomRegionObjectSchema,
+    choiceObjectSchema,
     groupObjectSchema,
   ]),
 );
@@ -578,6 +596,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('completeCourse') }),
   /** Play, pause or stop an audio or video object (docs/briefs/P6.1-audio.md). */
   z.strictObject({ type: z.enum(['playMedia', 'pauseMedia', 'stopMedia']), object: idSchema }),
+  /** Check the answer to the slide's own question (docs/briefs/P7.1-question-model.md). */
+  z.strictObject({ type: z.literal('submitInteraction') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
 ]);
@@ -695,6 +715,59 @@ export const layerSchema = z.strictObject({
 });
 export type Layer = z.infer<typeof layerSchema>;
 
+/** One answer of a question, and the choice object on the slide that shows it. */
+export const questionChoiceSchema = z.strictObject({
+  id: idSchema,
+  object: idSchema,
+  correct: z.boolean(),
+  /** Used when the question is scored by choice. */
+  points: finite.min(-1000).max(1000),
+  /** Shown when feedback is by choice (P7.5). */
+  feedback: z.string().max(2000),
+});
+export type QuestionChoice = z.infer<typeof questionChoiceSchema>;
+
+/**
+ * What makes a slide a question (docs/briefs/P7.1-question-model.md). Its
+ * parts are ordinary objects on the slide's base layer, named by id.
+ */
+export const questionSchema = z
+  .strictObject({
+    kind: z.enum(['multipleChoice', 'multipleResponse']),
+    /** A text object showing the question. */
+    prompt: idSchema.nullable(),
+    /** A button that submits the answer. */
+    submit: idSchema.nullable(),
+    choices: z.array(questionChoiceSchema).max(20),
+    scoring: z.discriminatedUnion('by', [
+      z.strictObject({ by: z.literal('question'), points: finite.min(0).max(1000) }),
+      z.strictObject({ by: z.literal('choice') }),
+    ]),
+    /** Tries the learner gets; null for unlimited. */
+    attempts: finite.int().min(1).max(10).nullable(),
+    shuffle: z.boolean(),
+    feedback: z.strictObject({
+      by: z.enum(['question', 'choice', 'none']),
+      correct: z.string().max(2000),
+      incorrect: z.string().max(2000),
+      tryAgain: z.string().max(2000),
+    }),
+    /** Where the learner goes once it is finished; null is the next slide. */
+    branch: z.strictObject({
+      correct: jumpTargetSchema.nullable(),
+      incorrect: jumpTargetSchema.nullable(),
+    }),
+    /** The learner cannot go on with Next until it is finished. */
+    required: z.boolean(),
+  })
+  .refine(
+    (question) =>
+      question.kind !== 'multipleChoice' ||
+      question.choices.filter((choice) => choice.correct).length <= 1,
+    { path: ['choices'], message: 'a multiple-choice question has at most one correct answer' },
+  );
+export type Question = z.infer<typeof questionSchema>;
+
 export const slideSchema = z.strictObject({
   id: idSchema,
   title: z.string(),
@@ -714,6 +787,8 @@ export const slideSchema = z.strictObject({
   }),
   /** Every trigger on this slide, in evaluation order within each owner. */
   triggers: z.array(triggerSchema),
+  /** Present when the slide is a question (P7.1). */
+  question: questionSchema.nullable(),
 });
 export type Slide = z.infer<typeof slideSchema>;
 

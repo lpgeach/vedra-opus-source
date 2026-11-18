@@ -43,6 +43,13 @@ export const objectCommands: ObjectCommands = {
         slide.triggers = slide.triggers.filter(
           (trigger) => !triggerReferencesAny(trigger, removedIds),
         );
+        // A removed object leaves its question: a choice goes, a prompt or Submit is unset.
+        const { question } = slide;
+        if (question) {
+          question.choices = question.choices.filter((choice) => !removedIds.has(choice.object));
+          if (question.prompt && removedIds.has(question.prompt)) question.prompt = null;
+          if (question.submit && removedIds.has(question.submit)) question.submit = null;
+        }
       }
     }
   },

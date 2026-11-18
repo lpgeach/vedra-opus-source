@@ -2,6 +2,8 @@ import { createId } from './ids';
 import { FORMAT_VERSION, effectDirections, transitionDirections } from './schema';
 import type {
   Animations,
+  ChoiceObject,
+  Question,
   ZoomRegionObject,
   Transition,
   TransitionKind,
@@ -97,6 +99,7 @@ export function createSlide(title = 'Untitled Slide'): Slide {
       transition: null,
     },
     triggers: [],
+    question: null,
   };
 }
 
@@ -340,6 +343,95 @@ export function createButtonObject(
     type: 'button',
     props: { appearance: defaultAppearance(), cornerRadius: 6, text: plainRichText(label) },
   };
+}
+
+/**
+ * A choice object (docs/briefs/P7.1-question-model.md): a mark and its words,
+ * with the built-in `selected` state that picking it puts it in.
+ */
+export function createChoiceObject(
+  text: string,
+  mark: ChoiceObject['props']['mark'],
+  frame: FrameInput = {},
+  name = 'Choice',
+): ChoiceObject {
+  return {
+    ...objectBase(name, { width: 560, height: 44, ...frame }),
+    type: 'choice',
+    states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
+    props: { text: plainRichText(text), mark, padding: 8 },
+  };
+}
+
+/**
+ * A new question slide (docs/briefs/P7.1-question-model.md): a prompt, three
+ * choices (the first correct), and a Submit button with the trigger that
+ * submits, laid out for a stage of `stage`'s size.
+ */
+export function createQuestionSlide(
+  kind: Question['kind'],
+  stage: { width: number; height: number },
+  title = kind === 'multipleChoice' ? 'Multiple Choice' : 'Multiple Response',
+): Slide {
+  const slide = createSlide(title);
+  const margin = Math.round(stage.width * 0.08);
+  const width = stage.width - 2 * margin;
+  const prompt = createTextObject(
+    'Type the question here',
+    { x: margin, y: Math.round(stage.height * 0.1), width, height: 80 },
+    'Question',
+  );
+  const mark = kind === 'multipleChoice' ? 'radio' : 'checkbox';
+  const choiceObjects = ['First answer', 'Second answer', 'Third answer'].map((words, index) =>
+    createChoiceObject(
+      words,
+      mark,
+      { x: margin, y: Math.round(stage.height * 0.3) + index * 60, width, height: 44 },
+      `Choice ${index + 1}`,
+    ),
+  );
+  const submit = createButtonObject(
+    'Submit',
+    { x: stage.width - margin - 160, y: stage.height - margin - 48 },
+    'Submit',
+  );
+  const set = kind === 'multipleChoice' ? createId('obj') : null;
+  for (const choice of choiceObjects) choice.buttonSet = set;
+  slide.baseLayer.objects.push(prompt, ...choiceObjects, submit);
+  for (const object of slide.baseLayer.objects) object.timing = { start: 0, duration: 'untilEnd' };
+  slide.triggers.push({
+    id: createId('trigger'),
+    owner: { kind: 'object', id: submit.id },
+    event: { type: 'click', object: submit.id },
+    action: { type: 'submitInteraction' },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  slide.question = {
+    kind,
+    prompt: prompt.id,
+    submit: submit.id,
+    choices: choiceObjects.map((object, index) => ({
+      id: createId('choice'),
+      object: object.id,
+      correct: index === 0,
+      points: index === 0 ? 10 : 0,
+      feedback: '',
+    })),
+    scoring: { by: 'question', points: 10 },
+    attempts: 1,
+    shuffle: false,
+    feedback: {
+      by: 'question',
+      correct: 'That’s right.',
+      incorrect: 'That’s not right.',
+      tryAgain: 'That’s not right. Try again.',
+    },
+    branch: { correct: null, incorrect: null },
+    required: true,
+  };
+  return slide;
 }
 
 export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text Box'): TextObject {

@@ -30,6 +30,7 @@ import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
+import { markAnswer, shuffled } from './quiz';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -40,6 +41,7 @@ import type {
   LayerView,
   MediaView,
   ObjectView,
+  SavedQuestion,
   SavedSlide,
   ScriptApi,
   SessionState,
@@ -621,13 +623,108 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
       }
       for (const layer of layersOf(rt)) settle(rt, layer, layer.playhead, false);
+      enterQuestion(rt, true);
       emit({ type: 'slideEnter', slideId: slide.id, resumed: true });
       return;
     }
 
+    enterQuestion(rt, false);
     emit({ type: 'slideEnter', slideId: slide.id, resumed: false });
     emit({ type: 'timelineStart', slideId: slide.id, layerId: slide.baseLayer.id });
     settle(rt, rt.base, 0, true, true);
+  };
+
+  // ---------------------------------------------------------------- questions
+
+  /** How far the learner has got with each question, by slide id (docs/briefs/P7.1-question-model.md). */
+  const questions = new Map<string, SavedQuestion>();
+  const random = options.random ?? Math.random;
+
+  /** The question's choice objects on the slide, in the question's order. */
+  const choiceObjects = (rt: SlideRuntime) => {
+    const question = rt.slide.question;
+    if (!question) return [];
+    return question.choices.map((choice) =>
+      rt.slide.baseLayer.objects.find((object) => object.id === choice.object)!,
+    );
+  };
+
+  /** Arriving at a question slide: a finished question shows its answer; an unfinished one starts again unless resumed. */
+  const enterQuestion = (rt: SlideRuntime, resumed: boolean) => {
+    const question = rt.slide.question;
+    if (!question) return;
+    const record = questions.get(rt.slide.id);
+    if (record?.r) {
+      const chosen = new Set(record.c ?? []);
+      choiceObjects(rt).forEach((object, index) => {
+        if (object) setMarks(rt, object, chosen.has(index) ? ['s'] : []);
+      });
+      return;
+    }
+    if (resumed && record) return;
+    const fresh: SavedQuestion = { a: 0 };
+    if (question.shuffle && question.choices.length > 1) {
+      fresh.o = shuffled(question.choices.length, random);
+    }
+    questions.set(rt.slide.id, fresh);
+  };
+
+  const questionFinished = (rt: SlideRuntime) => !!questions.get(rt.slide.id)?.r;
+
+  /** A required question not yet finished keeps the learner from going on with Next. */
+  const holdsNext = (rt: SlideRuntime | null) =>
+    !!rt?.slide.question?.required && !questionFinished(rt);
+
+  /** Check the answer (the `submitInteraction` action). Returns true when it moved to another slide. */
+  const submitQuestion = (rt: SlideRuntime): boolean => {
+    const question = rt.slide.question;
+    if (!question || questionFinished(rt)) return false;
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    const objects = choiceObjects(rt);
+    const chosenIndexes = question.choices.flatMap((_, index) =>
+      objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
+    );
+    if (chosenIndexes.length === 0) {
+      emit({ type: 'questionUnanswered', slideId: rt.slide.id });
+      return false;
+    }
+    const { correct, score } = markAnswer(
+      question,
+      chosenIndexes.map((index) => question.choices[index]!.id),
+    );
+    const attempt = record.a + 1;
+    const last = correct || (question.attempts !== null && attempt >= question.attempts);
+    const next: SavedQuestion = { ...record, a: attempt };
+    if (last) {
+      next.r = correct ? 'c' : 'i';
+      next.s = score;
+      next.c = chosenIndexes;
+    }
+    questions.set(rt.slide.id, next);
+    emit({
+      type: 'questionSubmit',
+      slideId: rt.slide.id,
+      result: last ? (correct ? 'correct' : 'incorrect') : 'tryAgain',
+      score,
+      attempt,
+    });
+    if (!last) return false;
+    const target = correct ? question.branch.correct : question.branch.incorrect;
+    return perform(rt, { type: 'jumpToSlide', target: target ?? { kind: 'next' } });
+  };
+
+  /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
+  const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
+    const question = rt.slide.question;
+    const order = question?.shuffle ? questions.get(rt.slide.id)?.o : undefined;
+    if (!question || !order) return null;
+    const objects = choiceObjects(rt);
+    const own = objects.findIndex((object) => object?.id === objectId);
+    if (own < 0) return null;
+    const slot = order.indexOf(own);
+    const here = objects[own]!.frame;
+    const there = objects[slot]?.frame;
+    return there ? { x: there.x - here.x, y: there.y - here.y } : null;
   };
 
   /** The slide transition under way, if any: it plays on the engine clock, from the slide left. */
@@ -735,7 +832,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       current === rt &&
       !baseWasEnded &&
       rt.base.ended &&
-      rt.slide.properties.advance === 'auto'
+      rt.slide.properties.advance === 'auto' &&
+      !holdsNext(rt)
     ) {
       navigate(1);
     }
@@ -903,6 +1001,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (!layer || !layer.shown || !layer.onStage.has(outermost.id)) return false;
     // After an exit has played out it is gone, though its time has not ended (`untilEnd`).
     if (hasExited(layer, outermost)) return false;
+    // A finished question's answer can no longer be changed.
+    if (
+      questionFinished(rt) &&
+      rt.slide.question?.choices.some((choice) => choice.object === outermost.id)
+    ) {
+      return false;
+    }
     // A disabled or hidden group takes the input of everything inside it.
     for (const each of chain) {
       const explicit = explicitOf(rt, each);
@@ -1060,6 +1165,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
+      case 'submitInteraction':
+        return submitQuestion(rt);
       case 'moveAlongPath': {
         const layer = rt.layerOfObject.get(action.object);
         if (!layer) return false;
@@ -1219,6 +1326,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (typeof restore.e === 'number' && restore.e > 0) elapsed = restore.e;
     if (restore.c === 1) completed = true;
     for (const id of restore.vis ?? []) if (slideIndex.has(id)) visited.add(id);
+    for (const [id, record] of Object.entries(restore.q ?? {})) {
+      if (slideIndex.has(id)) questions.set(id, { ...record });
+    }
     for (const [id, memory] of Object.entries(restore.sv ?? {})) {
       if (slideIndex.has(id)) saved.set(id, memory);
     }
@@ -1264,7 +1374,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
           : null;
         if (effect) motion.effect = effect;
-        const offset = shownOffsetOf(rt, object.id);
+        const moved = shownOffsetOf(rt, object.id);
+        const swapped = shuffleOffset(rt, object.id);
+        const offset =
+          moved || swapped
+            ? { x: (moved?.x ?? 0) + (swapped?.x ?? 0), y: (moved?.y ?? 0) + (swapped?.y ?? 0) }
+            : null;
         if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
         if (object.type !== 'group') return { id: object.id, onStage, state, visible, ...motion };
         const parts: Record<string, { state: string; visible: boolean }> = {};
@@ -1321,7 +1436,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       slideId: current?.slide.id ?? null,
       slideIndex: index,
       slideCount: order.length,
-      canNext: index >= 0 && index < order.length - 1,
+      canNext: index >= 0 && index < order.length - 1 && !holdsNext(current),
       canPrevious: index > 0,
       controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
       ...cameraView(),
@@ -1346,7 +1461,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   return {
     tick,
-    next: () => navigate(1),
+    // A required question not yet finished holds Next (triggers can still jump).
+    next: () => !holdsNext(current) && navigate(1),
     previous: () => navigate(-1),
 
     jumpToSlide(slideId) {
@@ -1535,6 +1651,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (Object.keys(live).length > 0) sv[current.slide.id] = live;
       }
       if (Object.keys(sv).length > 0) state.sv = sv;
+      const q: Record<string, SavedQuestion> = {};
+      for (const [id, record] of questions) {
+        if (record.a > 0 || record.o) q[id] = { ...record };
+      }
+      if (Object.keys(q).length > 0) state.q = q;
       return state;
     },
   };

@@ -109,6 +109,8 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Open ${action.url}`;
     case 'completeCourse':
       return 'Complete the course';
+    case 'submitInteraction':
+      return 'Submit the question';
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

@@ -121,6 +121,7 @@ export function idsInSlide(slide: Slide): string[] {
     slide.id,
     ...slideLayers(slide).flatMap(({ layer }) => idsInLayer(layer)),
     ...slide.triggers.map((trigger) => trigger.id),
+    ...(slide.question?.choices.map((choice) => choice.id) ?? []),
   ];
 }
 
