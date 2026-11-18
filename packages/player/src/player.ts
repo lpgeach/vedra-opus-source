@@ -15,9 +15,11 @@ import {
   applyTextAutofit,
   createAnimator,
   createRenderContext,
+  layerTransitionKeyframes,
   renderInheritedLayers,
   renderObject,
   toDom,
+  transitionKeyframes,
 } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
@@ -67,6 +69,8 @@ export interface Player {
 
 interface SlideDom {
   slideId: string;
+  /** Everything the slide draws, in one container a transition can move. */
+  root: HTMLElement;
   /** layer id → its container. */
   layers: Map<string, HTMLElement>;
   /** object id → its element. */
@@ -276,6 +280,122 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const resizeObserver = new window.ResizeObserver(fit);
   resizeObserver.observe(viewport);
 
+  // ------------------------------------------------------------- transitions
+  // (docs/briefs/P6.6-transitions.md) Paused animations whose time is the engine's.
+
+  /** The slide left, while the transition to this one plays. */
+  let leaving: HTMLElement | null = null;
+  /** The slide transition's animations, and which arrival they are for. */
+  let slideAnimations: Animation[] = [];
+  let slideKey = '';
+  /** Each layer container's transition animation, and what it is for. */
+  const layerAnimations = new Map<HTMLElement, { key: string; animation: Animation }>();
+
+  const endTransition = () => {
+    for (const animation of slideAnimations) animation.cancel();
+    slideAnimations = [];
+    slideKey = '';
+    leaving?.remove();
+    leaving = null;
+    for (const { animation } of layerAnimations.values()) animation.cancel();
+    layerAnimations.clear();
+  };
+
+  /** Keep the slide left drawn beneath the stage's new contents, silent and out of reach. */
+  const keepLeaving = (old: HTMLElement) => {
+    old.classList.add('elo-player-leaving');
+    old.setAttribute('aria-hidden', 'true');
+    old.style.pointerEvents = 'none';
+    for (const media of old.querySelectorAll<HTMLMediaElement>('audio, video')) {
+      media.pause();
+      media.removeAttribute('data-media-id');
+    }
+    leaving = old;
+    stage.prepend(old);
+  };
+
+  const hold = (
+    element: HTMLElement,
+    keyframes: Keyframe[],
+    seconds: number,
+    easing: string,
+    reverse = false,
+  ) => {
+    const animation = element.animate(keyframes, {
+      duration: seconds * 1000,
+      fill: 'both',
+      easing,
+      direction: reverse ? 'reverse' : 'normal',
+    });
+    animation.pause();
+    return animation;
+  };
+
+  const drawTransitions = (view: EngineView, slideDom: SlideDom) => {
+    const transition = view.transition;
+    if (transition) {
+      const key = `${transition.fromSlideId}>${view.slideId}`;
+      if (key !== slideKey) {
+        for (const animation of slideAnimations) animation.cancel();
+        const frames = transitionKeyframes(transition, project.stage);
+        slideAnimations = [];
+        if (frames.incoming) {
+          slideAnimations.push(
+            hold(slideDom.root, frames.incoming, transition.duration, frames.easing),
+          );
+        }
+        if (frames.outgoing && leaving) {
+          slideAnimations.push(hold(leaving, frames.outgoing, transition.duration, frames.easing));
+        }
+        // The old slide is what moves away, so it goes on top.
+        if (leaving && frames.oldOnTop) slideDom.root.after(leaving);
+        slideKey = key;
+      }
+      for (const animation of slideAnimations) animation.currentTime = transition.time * 1000;
+    } else if (slideKey || leaving) {
+      for (const animation of slideAnimations) animation.cancel();
+      slideAnimations = [];
+      slideKey = '';
+      leaving?.remove();
+      leaving = null;
+    }
+
+    for (const layer of view.layers) {
+      const container = slideDom.layers.get(layer.id);
+      if (!container) continue;
+      // A layer on its way out is still drawn, but nothing on it can be pressed.
+      container.classList.toggle('elo-player-closing', !layer.shown);
+      const was = layerAnimations.get(container);
+      const now = layer.transition;
+      if (!now) {
+        if (was) {
+          was.animation.cancel();
+          layerAnimations.delete(container);
+        }
+        continue;
+      }
+      const key = JSON.stringify([now.phase, now.kind, now.direction, now.duration]);
+      let held = was;
+      if (!held || held.key !== key) {
+        held?.animation.cancel();
+        const { keyframes, easing } = layerTransitionKeyframes(now, project.stage);
+        held = {
+          key,
+          animation: hold(container, keyframes, now.duration, easing, now.phase === 'out'),
+        };
+        layerAnimations.set(container, held);
+      }
+      held.animation.currentTime = now.time * 1000;
+    }
+    // A layer that has gone altogether keeps nothing.
+    const drawn = new Set(view.layers.map((layer) => slideDom.layers.get(layer.id)));
+    for (const [container, held] of layerAnimations) {
+      if (drawn.has(container)) continue;
+      held.animation.cancel();
+      layerAnimations.delete(container);
+    }
+  };
+
   // ----------------------------------------------------------- slide drawing
   let dom: SlideDom | null = null;
   const animator = createAnimator(project.stage);
@@ -291,10 +411,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     for (const slide of scene.slides) slideById.set(slide.id, slide);
 
   const build = (slide: Slide): SlideDom => {
-    stage.replaceChildren();
+    const root = el(document, 'div', 'elo-player-slide');
+    // Opaque, so a slide covering another hides it.
+    root.style.background = project.theme.colors.background;
+    stage.replaceChildren(root);
     animated.clear();
     const result: SlideDom = {
       slideId: slide.id,
+      root,
       layers: new Map(),
       objects: new Map(),
       drawn: new Map(),
@@ -303,7 +427,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     for (const node of renderInheritedLayers(slide, context)) {
       const layer = toDom(node, document) as HTMLElement;
       layer.style.pointerEvents = 'none';
-      stage.append(layer);
+      root.append(layer);
     }
     for (const layer of [slide.baseLayer, ...slide.layers]) {
       const container = el(document, 'div', 'elo-player-layer');
@@ -322,7 +446,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
           refersToVariables: JSON.stringify(object).includes('%'),
         });
       }
-      stage.append(container);
+      root.append(container);
       result.layers.set(layer.id, container);
     }
     applyTextAutofit(stage);
@@ -390,7 +514,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       return;
     }
     if (!dom || dom.slideId !== slide.id || dirty) {
+      // Arriving with a transition: the slide left stays drawn, still, until it ends.
+      const old = dom && view.transition?.fromSlideId === dom.slideId ? dom.root : null;
+      endTransition();
       dom = build(slide);
+      if (old) keepLeaving(old);
       dirty = false;
       lastSignature = '';
       fit();
@@ -404,6 +532,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (captionBand.textContent !== caption) captionBand.textContent = caption;
     captionBand.hidden = !captionsOn || caption === '';
     if (captionBand.parentElement !== stage) stage.append(captionBand);
+    drawTransitions(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
       for (const object of layer.objects) {

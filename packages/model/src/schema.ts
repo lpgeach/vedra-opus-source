@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 9;
+export const FORMAT_VERSION = 10;
 
 // ---------------------------------------------------------------- primitives
 
@@ -594,6 +594,47 @@ export type CuePoint = z.infer<typeof cuePointSchema>;
 
 export const revisitSchema = z.enum(['auto', 'resume', 'reset']);
 
+/**
+ * Slide and layer transitions and the directions each takes; the first is the
+ * default (docs/briefs/P6.6-transitions.md). The direction is where the new
+ * slide or layer comes from, or for `uncover` where the old one goes.
+ */
+export const transitionDirections = {
+  fade: [],
+  push: ['right', 'left', 'bottom', 'top'],
+  cover: ['right', 'left', 'bottom', 'top'],
+  uncover: ['right', 'left', 'bottom', 'top'],
+  wipe: ['left', 'right', 'top', 'bottom'],
+  split: ['horizontal', 'vertical'],
+  iris: [],
+  zoom: [],
+} as const satisfies Record<string, readonly string[]>;
+export type TransitionKind = keyof typeof transitionDirections;
+export const transitionKinds = Object.keys(transitionDirections) as TransitionKind[];
+export type TransitionDirection = (typeof transitionDirections)[TransitionKind][number];
+const allTransitionDirections = [...new Set(Object.values(transitionDirections).flat())] as [
+  TransitionDirection,
+  ...TransitionDirection[],
+];
+
+export const transitionSchema = z
+  .strictObject({
+    kind: z.enum(transitionKinds as [TransitionKind, ...TransitionKind[]]),
+    /** Seconds. */
+    duration: finite.min(0.1).max(5),
+    direction: z.enum(allTransitionDirections).nullable(),
+  })
+  .refine(
+    (transition) => {
+      const allowed: readonly string[] = transitionDirections[transition.kind];
+      return allowed.length === 0
+        ? transition.direction === null
+        : transition.direction !== null && allowed.includes(transition.direction);
+    },
+    { path: ['direction'], message: 'not a direction this transition takes' },
+  );
+export type Transition = z.infer<typeof transitionSchema>;
+
 export const layerSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1),
@@ -612,6 +653,8 @@ export const layerSchema = z.strictObject({
     blockBaseClicks: z.boolean(),
     allowSeek: z.boolean(),
     onRevisit: revisitSchema,
+    /** Played when the layer is shown, and backwards when it is hidden. Always null on a base layer. */
+    transition: transitionSchema.nullable(),
   }),
 });
 export type Layer = z.infer<typeof layerSchema>;
@@ -630,6 +673,8 @@ export const slideSchema = z.strictObject({
     onRevisit: revisitSchema,
     /** Which of the player's own buttons this slide shows. Triggers can still navigate. */
     controls: z.strictObject({ previous: z.boolean(), next: z.boolean() }),
+    /** Played when the learner arrives from another slide (docs/briefs/P6.6-transitions.md). */
+    transition: transitionSchema.nullable(),
   }),
   /** Every trigger on this slide, in evaluation order within each owner. */
   triggers: z.array(triggerSchema),

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 9,
+  "formatVersion": 10,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -45,7 +45,8 @@
               "pauseBaseTimeline": false,
               "blockBaseClicks": false,
               "allowSeek": true,
-              "onRevisit": "auto"
+              "onRevisit": "auto",
+              "transition": null
             }
           },
           "layers": [],
@@ -59,7 +60,8 @@
             "controls": {
               "previous": true,
               "next": true
-            }
+            },
+            "transition": null
           },
           "triggers": []
         }

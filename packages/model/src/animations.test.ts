@@ -157,7 +157,7 @@ describe('effects and paths in the saved format', () => {
       ],
     };
     const migrated = migrateToCurrent(v8) as typeof v8 & { formatVersion: number };
-    expect(migrated.formatVersion).toBe(9);
+    expect(migrated.formatVersion).toBeGreaterThanOrEqual(9);
     // a, g, b, c, d, e.
     expect(
       JSON.stringify(migrated).match(

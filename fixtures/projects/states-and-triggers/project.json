@@ -1,5 +1,5 @@
 {
-  "formatVersion": 9,
+  "formatVersion": 10,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -454,7 +454,8 @@
               "pauseBaseTimeline": false,
               "blockBaseClicks": false,
               "allowSeek": true,
-              "onRevisit": "auto"
+              "onRevisit": "auto",
+              "transition": null
             }
           },
           "layers": [
@@ -528,7 +529,8 @@
                 "pauseBaseTimeline": false,
                 "blockBaseClicks": false,
                 "allowSeek": true,
-                "onRevisit": "auto"
+                "onRevisit": "auto",
+                "transition": null
               }
             },
             {
@@ -601,7 +603,8 @@
                 "pauseBaseTimeline": false,
                 "blockBaseClicks": false,
                 "allowSeek": true,
-                "onRevisit": "auto"
+                "onRevisit": "auto",
+                "transition": null
               }
             },
             {
@@ -674,7 +677,8 @@
                 "pauseBaseTimeline": false,
                 "blockBaseClicks": false,
                 "allowSeek": true,
-                "onRevisit": "auto"
+                "onRevisit": "auto",
+                "transition": null
               }
             },
             {
@@ -747,7 +751,8 @@
                 "pauseBaseTimeline": false,
                 "blockBaseClicks": false,
                 "allowSeek": true,
-                "onRevisit": "auto"
+                "onRevisit": "auto",
+                "transition": null
               }
             }
           ],
@@ -761,7 +766,8 @@
             "controls": {
               "previous": true,
               "next": true
-            }
+            },
+            "transition": null
           },
           "triggers": [
             {
@@ -1125,7 +1131,8 @@
               "pauseBaseTimeline": false,
               "blockBaseClicks": false,
               "allowSeek": true,
-              "onRevisit": "auto"
+              "onRevisit": "auto",
+              "transition": null
             }
           },
           "layers": [],
@@ -1139,7 +1146,8 @@
             "controls": {
               "previous": true,
               "next": true
-            }
+            },
+            "transition": null
           },
           "triggers": []
         }

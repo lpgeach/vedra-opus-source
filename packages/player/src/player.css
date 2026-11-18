@@ -37,11 +37,18 @@
 }
 
 .elo-player-layer {
+  /* The stage's size, so a transition can clip or scale it about its middle. */
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
+  inset: 0;
+  /* The layer itself takes no clicks, only what is on it, so the layers beneath can be reached. */
+  pointer-events: none;
+}
+.elo-player-layer > * {
+  pointer-events: auto;
+}
+/* On its way out: still drawn, but nothing on it can be pressed. */
+.elo-player-layer.elo-player-closing > * {
+  pointer-events: none;
 }
 
 .elo-player-footer {
@@ -153,4 +160,10 @@
 }
 .elo-player-cc[hidden] {
   display: none;
+}
+
+/* Each slide's drawing, which a transition moves (docs/briefs/P6.6-transitions.md). */
+.elo-player-slide {
+  position: absolute;
+  inset: 0;
 }

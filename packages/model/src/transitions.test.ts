@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createEmptyProject,
+  createLayer,
+  createTransition,
+  migrateToCurrent,
+  parseProject,
+  ProjectValidationError,
+  transitionDirections,
+  transitionKinds,
+  transitionSchema,
+} from './index';
+import type { Project } from './index';
+
+const issues = (project: Project): string[] => {
+  try {
+    parseProject(JSON.parse(JSON.stringify(project)));
+    return [];
+  } catch (error) {
+    if (error instanceof ProjectValidationError) return error.issues.map((issue) => issue.message);
+    throw error;
+  }
+};
+
+describe('transitions in the saved format', () => {
+  it('takes each kind with its own directions, the first by default', () => {
+    for (const kind of transitionKinds) {
+      const transition = createTransition(kind);
+      expect(transitionSchema.safeParse(transition).success, kind).toBe(true);
+      expect(transition.direction).toBe(transitionDirections[kind][0] ?? null);
+    }
+    for (const bad of [
+      { ...createTransition('push'), direction: 'horizontal' },
+      { ...createTransition('fade'), direction: 'left' },
+      { ...createTransition('wipe'), direction: null },
+      { ...createTransition('fade'), duration: 0.05 },
+      { ...createTransition('fade'), duration: 6 },
+    ]) {
+      expect(transitionSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('lets slides and overlay layers have one, but not a base layer', () => {
+    const project = createEmptyProject();
+    const slide = project.scenes[0]!.slides[0]!;
+    slide.properties.transition = createTransition('push');
+    const overlay = createLayer('Pop-up');
+    overlay.properties.transition = createTransition('fade');
+    slide.layers.push(overlay);
+    expect(issues(project)).toEqual([]);
+    slide.baseLayer.properties.transition = createTransition('fade');
+    expect(issues(project)).toEqual(['only an overlay layer can have a transition']);
+  });
+
+  it('gives every slide and layer of an older project no transition', () => {
+    const layer = () => ({ properties: { onRevisit: 'auto' } });
+    const v9 = {
+      formatVersion: 9,
+      scenes: [{ slides: [{ properties: {}, baseLayer: layer(), layers: [layer()] }] }],
+      masters: [{ layer: layer(), layouts: [{ layer: layer() }] }],
+    };
+    const migrated = migrateToCurrent(v9) as typeof v9 & { formatVersion: number };
+    expect(migrated.formatVersion).toBeGreaterThanOrEqual(10);
+    // The slide, its base layer and overlay, the master's layer and the layout's.
+    expect(JSON.stringify(migrated).match(/"transition":null/g)).toHaveLength(5);
+    expect(JSON.stringify(v9)).not.toContain('transition');
+  });
+});

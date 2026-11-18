@@ -1,4 +1,4 @@
-import type { VariableValue } from '@eloquent/model';
+import type { Transition, VariableValue } from '@eloquent/model';
 import type { TrackingState } from './tracking';
 
 /** Everything the engine announces. Triggers (P4.3) will listen to these. */
@@ -94,6 +94,11 @@ export interface LayerView {
   objects: ObjectView[];
   /** The layer's audio and video objects, inside groups too: what a player should be playing. */
   media: MediaView[];
+  /**
+   * Its transition under way: `in` as it is shown, `out` as it is hidden
+   * (then `shown` is false, and it takes no input). `time` is seconds in.
+   */
+  transition?: Transition & { phase: 'in' | 'out'; time: number };
 }
 
 /** What one audio or video object should be doing now (docs/briefs/P6.1-audio.md). */
@@ -124,6 +129,11 @@ export interface EngineView {
   layers: LayerView[];
   /** Current variable values by name, the built-in ones included. */
   variables: Record<string, VariableValue>;
+  /**
+   * The slide transition under way, if any (docs/briefs/P6.6-transitions.md):
+   * seconds in, and the slide it comes from, which a player keeps drawing.
+   */
+  transition?: Transition & { time: number; fromSlideId: string };
 }
 
 /** What a slide needs remembered so that it can be resumed. */
