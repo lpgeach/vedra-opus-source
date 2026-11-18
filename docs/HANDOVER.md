@@ -6,20 +6,19 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P7.1** (the question model and Form View) and the reduced-motion follow-up. The last merged PR is **#51**.
-- **Open work:** branch **`wp/p7.2-graded-types`**, **not merged**. P7.2 is complete locally: steps A, B and C are implemented and tested.
+- **`master`:** everything up to and including **P7.2** (graded question types). The last merged PR is **#53**, merge commit `aef8e17`.
+- **Open work:** none. P7.2 was merged from `wp/p7.2-graded-types`; its branch can be deleted.
   - **Final state and verification:** `logs/2026-11-18-session-49.md`.
   - **Design and acceptance:** `docs/briefs/P7.2-graded-types.md`.
-  - **PR and merge remain:** this Windows machine has no `gh`; open the PR and merge with `[skip ci]` from a machine that does.
 - **Still to come:** P7.3 to P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
 
 To pick up:
 
 ```bash
 git fetch origin
-git switch wp/p7.2-graded-types
+git switch master
 git pull --ff-only
-gh pr list            # nothing open is expected; P7.2 has no PR yet
+gh pr list            # nothing open is expected
 ```
 
 ## 2. Setting up the new computer
