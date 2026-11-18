@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 11;
+export const FORMAT_VERSION = 12;
 
 // ---------------------------------------------------------------- primitives
 
@@ -383,6 +383,18 @@ export type CaptionCue = z.infer<typeof captionCueSchema>;
  * Sound on a slide. It is heard, not seen: the editor draws a marker at its
  * frame so it can be selected, and a player draws nothing (P6.1).
  */
+/**
+ * What a sound was made from by text-to-speech (docs/briefs/P6.8-text-to-speech.md),
+ * so it can be changed and made again. `voice` is `<provider>:<voice>`.
+ */
+export const speechSchema = z.strictObject({
+  text: z.string().min(1).max(5000),
+  voice: z.string().min(1).max(200),
+  /** 1 is the voice's normal speed. */
+  rate: finite.min(0.5).max(2),
+});
+export type Speech = z.infer<typeof speechSchema>;
+
 export const audioObjectSchema = z.strictObject({
   ...objectBase,
   type: z.literal('audio'),
@@ -395,6 +407,8 @@ export const audioObjectSchema = z.strictObject({
     /** With the timeline when it reaches the object, or only when a trigger plays it. */
     startOn: z.enum(['timeline', 'trigger']),
     captions: z.array(captionCueSchema),
+    /** Made from text; null for a recording or an imported file. */
+    speech: speechSchema.nullable(),
   }),
 });
 export type AudioObject = z.infer<typeof audioObjectSchema>;

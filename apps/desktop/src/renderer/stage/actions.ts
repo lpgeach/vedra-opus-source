@@ -14,7 +14,14 @@ import {
   createZoomRegion,
   forEachObject,
 } from '@eloquent/model';
-import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
+import type {
+  AssetHash,
+  Frame,
+  GroupObject,
+  SceneObject,
+  ShapeGeometry,
+  Speech,
+} from '@eloquent/model';
 import { analyseAudio } from '../audio-analysis';
 import { measureVideo } from '../video-analysis';
 import { assetUrl, editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
@@ -119,6 +126,19 @@ function movedObjects(objects: readonly SceneObject[], moves: readonly Point[]):
   });
 }
 
+/**
+ * How long a sound is, to the hundredth of a second: as the media pipeline
+ * measured it on import, or by decoding it. Throws when it has no sound.
+ */
+export async function soundLength(hash: AssetHash): Promise<number> {
+  const { open } = getEditorState();
+  const meta = open?.project.assets[hash];
+  if (!open || !meta) throw new Error('That sound is not in the project.');
+  const length = meta.duration ?? (await analyseAudio(assetUrl(open.session, hash))).length;
+  if (!(length > 0)) throw new Error(`"${meta.fileName}" has no sound in it.`);
+  return Math.round(length * 100) / 100;
+}
+
 export const stage = {
   /** Add an object in the middle of the stage, on top, and select it. */
   /** Put an object on the slide: in the middle, or (sound markers) in the top-left corner. */
@@ -203,20 +223,24 @@ export const stage = {
    * length (measured by decoding it), its marker in the top-left corner.
    * Throws when the file cannot be decoded.
    */
-  async insertAudio(hash: AssetHash): Promise<void> {
+  async insertAudio(
+    hash: AssetHash,
+    made?: { name: string; speech: Speech },
+  ): Promise<string | undefined> {
     const { open } = getEditorState();
     const meta = open?.project.assets[hash];
-    if (!open || meta?.kind !== 'audio') return;
-    // The pipeline measured it on import; otherwise decoding it tells.
-    const length = meta.duration ?? (await analyseAudio(assetUrl(open.session, hash))).length;
-    if (!(length > 0)) throw new Error(`"${meta.fileName}" has no sound in it.`);
-    const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Audio';
+    if (!open || meta?.kind !== 'audio') return undefined;
+    const length = await soundLength(hash);
+    const name = made?.name ?? (meta.fileName.replace(/\.[^.]+$/, '') || 'Audio');
     // Lengths to the hundredth: the timeline works in tenths, the sound may end between them.
-    const audio = createAudioObject(hash, Math.round(length * 100) / 100, {}, name);
+    const audio = createAudioObject(hash, length, {}, name);
+    // Made by text-to-speech: what it was made from, to change it later.
+    if (made) audio.props.speech = made.speech;
     asOneStep('Insert audio', () => {
       stage.insert(audio, 'corner');
       stage.fitTimeline(audio);
     });
+    return audio.id;
   },
 
   /**

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, session, shell } from 'electron';
+import { findSpeechProvider } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
@@ -180,6 +181,8 @@ if (!app.requestSingleInstanceLock()) {
     } else {
       console.warn('ffmpeg was not found: imported media are kept as they are.');
     }
+    // Text-to-speech through the system's own voices (P6.8), if it has any.
+    sessions.speech = findSpeechProvider();
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
     previews.handleRequests();

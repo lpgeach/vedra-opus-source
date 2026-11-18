@@ -279,7 +279,7 @@ export function createAudioObject(
     // Sound has no picture to describe; assistive technology skips the marker.
     a11y: { altText: '', visibleToAssistiveTech: false },
     type: 'audio',
-    props: { asset, length, volume: 1, startOn: 'timeline', captions: [] },
+    props: { asset, length, volume: 1, startOn: 'timeline', captions: [], speech: null },
   };
 }
 

@@ -46,6 +46,10 @@ const api: EloquentApi = {
     cancel: () => invoke('publish:cancel'),
     view: (published) => invoke('publish:view', published),
   },
+  speech: {
+    voices: () => invoke('speech:voices'),
+    make: (request) => invoke('speech:make', request),
+  },
   preview: {
     open: (request) => invoke('preview:open', request),
   },

@@ -386,7 +386,8 @@ AICC is deliberately omitted unless a customer needs it.
       Done in session 41: `docs/briefs/P6.6-transitions.md`. Saved format 10; eight kinds for slides and overlay layers, the Transitions tab with Preview and Apply to all. Transitions only draw: §5 is unchanged.
 - [x] **P6.7 Zoom regions and cue-point workflow.** Zoom region objects on the timeline; "align to cue point"; add cue points while audio plays (keyboard shortcut).
       Done in session 42: `docs/briefs/P6.7-zoom-and-cues.md`. Saved format 11 (`zoomRegion` objects); the engine's camera; the editor's Play now plays the layer's sound, C adds a cue while it plays, and objects align to cue points.
-- [ ] **P6.8 Text-to-speech.** Pluggable provider interface; ships with OS voices only. Cloud voices are an opt-in later decision.
+- [x] **P6.8 Text-to-speech.** Pluggable provider interface; ships with OS voices only. Cloud voices are an opt-in later decision.
+      Done in session 43: `docs/briefs/P6.8-text-to-speech.md`. Saved format 12 (`props.speech` on sounds). Luke chose espeak-ng on Linux when installed (nothing bundled); macOS `say` and Windows SAPI are written but not checked until December.
 
 ### Phase 7 — Quizzing → **M5**
 

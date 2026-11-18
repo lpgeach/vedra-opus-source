@@ -47,6 +47,15 @@ export interface ImportedAsset {
   poster?: ImportedAsset;
 }
 
+export interface SpeechVoices {
+  /** The system's speech engine, or null when it has none. */
+  provider: { id: string; name: string } | null;
+  /** Each voice's id is `<provider>:<voice>`, as saved with a sound. */
+  voices: { id: string; name: string; language: string }[];
+  /** With no engine: how to get one, for the author. */
+  hint: string | null;
+}
+
 export interface ImportResult {
   imported: ImportedAsset[];
   /** Messages, written for the author, for files that could not be imported. */
@@ -111,6 +120,18 @@ export const ipcChannels = {
         defaultName: z.string().min(1).max(200),
         vtt: z.string().max(4_000_000),
         srt: z.string().max(4_000_000),
+      }),
+    ]),
+  },
+  /** The system's voices for text-to-speech (docs/briefs/P6.8-text-to-speech.md). */
+  'speech:voices': { args: none },
+  /** Speak text with one of those voices and keep the sound as one of the project's media. */
+  'speech:make': {
+    args: z.tuple([
+      z.strictObject({
+        text: z.string().min(1).max(5000),
+        voice: z.string().min(1).max(200),
+        rate: z.number().min(0.5).max(2),
       }),
     ]),
   },
@@ -197,6 +218,8 @@ export interface IpcResults {
   'project:saveAs': SaveResult;
   'project:importAssets': ImportResult;
   'project:storeRecording': ImportedAsset;
+  'speech:voices': SpeechVoices;
+  'speech:make': ImportedAsset;
   'project:openCaptions': { fileName: string; text: string } | null;
   'project:saveCaptions': string | null;
   'project:listRecent': RecentFile[];
@@ -288,6 +311,10 @@ export interface EloquentApi {
     lastFolder(projectId: string): Promise<string | null>;
     cancel(): Promise<void>;
     view(published: { path: string; kind: 'folder' | 'zip' }): Promise<void>;
+  };
+  speech: {
+    voices(): Promise<SpeechVoices>;
+    make(request: { text: string; voice: string; rate: number }): Promise<ImportedAsset>;
   };
   preview: {
     open(request: {

@@ -27,6 +27,9 @@ jobs:
       - run: npm ci
       # The media pipeline's ffmpeg (none for macOS yet: the script says so and exits).
       - run: npm run fetch:ffmpeg
+      # The speech tests use the system's espeak-ng on Linux (docs/briefs/P6.8-text-to-speech.md).
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y espeak-ng
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check

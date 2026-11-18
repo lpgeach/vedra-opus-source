@@ -22,6 +22,8 @@ npm run dev
 
 Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` (Linux and Windows; there is no macOS build yet). Without it, imported media are kept as they are, and the pipeline's tests fail on Linux and Windows. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
 
+On Linux, install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng` or `sudo apt install espeak-ng`). Without it, Text to Speech says no voices are installed, and the real-speech tests are skipped. macOS and Windows use their own voices. See `docs/briefs/P6.8-text-to-speech.md`.
+
 ## Everyday commands
 
 ```bash
