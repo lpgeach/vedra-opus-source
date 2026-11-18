@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 10;
+export const FORMAT_VERSION = 11;
 
 // ---------------------------------------------------------------- primitives
 
@@ -435,6 +435,20 @@ export const videoObjectSchema = z
   );
 export type VideoObject = z.infer<typeof videoObjectSchema>;
 
+/**
+ * Part of the slide the learner's view zooms in to while it is on stage
+ * (docs/briefs/P6.7-zoom-and-cues.md). It draws nothing in a course.
+ */
+export const zoomRegionObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('zoomRegion'),
+  props: z.strictObject({
+    /** Seconds the zoom in, and the zoom out, take. */
+    speed: finite.min(0).max(3),
+  }),
+});
+export type ZoomRegionObject = z.infer<typeof zoomRegionObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -442,7 +456,14 @@ export interface GroupObject extends ObjectBase {
   children: SceneObject[];
 }
 export type SceneObject =
-  TextObject | ShapeObject | ImageObject | ButtonObject | AudioObject | VideoObject | GroupObject;
+  | TextObject
+  | ShapeObject
+  | ImageObject
+  | ButtonObject
+  | AudioObject
+  | VideoObject
+  | ZoomRegionObject
+  | GroupObject;
 export type SceneObjectType = SceneObject['type'];
 
 export const groupObjectSchema: z.ZodType<GroupObject> = z.lazy(() =>
@@ -461,6 +482,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     buttonObjectSchema,
     audioObjectSchema,
     videoObjectSchema,
+    zoomRegionObjectSchema,
     groupObjectSchema,
   ]),
 );

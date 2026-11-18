@@ -396,6 +396,28 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
   };
 
+  /**
+   * Zoom the slide to the engine's camera (docs/briefs/P6.7-zoom-and-cues.md),
+   * with the `scale` and `translate` properties, which apply outside the
+   * `transform` a slide transition animates. Scaling about the middle, the
+   * camera's middle moves to the stage's.
+   */
+  const drawCamera = (view: EngineView, slideDom: SlideDom) => {
+    const { root } = slideDom;
+    const camera = view.camera;
+    if (!camera) {
+      root.style.scale = '';
+      root.style.translate = '';
+      return;
+    }
+    const { width, height } = project.stage;
+    const scale = width / camera.width;
+    const x = scale * (width / 2 - (camera.x + camera.width / 2));
+    const y = scale * (height / 2 - (camera.y + camera.height / 2));
+    root.style.scale = String(scale);
+    root.style.translate = `${x}px ${y}px`;
+  };
+
   // ----------------------------------------------------------- slide drawing
   let dom: SlideDom | null = null;
   const animator = createAnimator(project.stage);
@@ -533,6 +555,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     captionBand.hidden = !captionsOn || caption === '';
     if (captionBand.parentElement !== stage) stage.append(captionBand);
     drawTransitions(view, dom);
+    drawCamera(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
       for (const object of layer.objects) {

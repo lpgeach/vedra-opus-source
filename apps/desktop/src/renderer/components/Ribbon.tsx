@@ -890,6 +890,7 @@ function InsertTab() {
         <Command icon="text" label="Text Box" onClick={stage.insertTextBox} />
         <ShapeGallery />
         <Command icon="button" label="Button" onClick={stage.insertButton} />
+        <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
       </Group>
       <Group label="Interactivity">
         <Command icon="variable" label="Variables" onClick={() => editor.setVariablesOpen(true)} />

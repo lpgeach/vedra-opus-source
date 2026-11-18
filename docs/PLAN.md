@@ -384,7 +384,8 @@ AICC is deliberately omitted unless a customer needs it.
       Done in session 40: `docs/briefs/P6.5-animations.md`. Saved format 9; twelve effects, three path shapes, the Animations tab, paths edited and drawn on the stage. Luke settled the exit timing (it finishes at the object's end) and the path clock (§5 reworded). Motion offsets are applied with the CSS `translate` property from the engine's numbers rather than as WAAPI animations.
 - [x] **P6.6 Slide and layer transitions.** Fade, push, cover, uncover, and similar, with duration and direction.
       Done in session 41: `docs/briefs/P6.6-transitions.md`. Saved format 10; eight kinds for slides and overlay layers, the Transitions tab with Preview and Apply to all. Transitions only draw: §5 is unchanged.
-- [ ] **P6.7 Zoom regions and cue-point workflow.** Zoom region objects on the timeline; "align to cue point"; add cue points while audio plays (keyboard shortcut).
+- [x] **P6.7 Zoom regions and cue-point workflow.** Zoom region objects on the timeline; "align to cue point"; add cue points while audio plays (keyboard shortcut).
+      Done in session 42: `docs/briefs/P6.7-zoom-and-cues.md`. Saved format 11 (`zoomRegion` objects); the engine's camera; the editor's Play now plays the layer's sound, C adds a cue while it plays, and objects align to cue points.
 - [ ] **P6.8 Text-to-speech.** Pluggable provider interface; ships with OS voices only. Cloud voices are an opt-in later decision.
 
 ### Phase 7 — Quizzing → **M5**

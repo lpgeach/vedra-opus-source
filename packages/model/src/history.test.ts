@@ -8,6 +8,7 @@ import {
   createAudioObject,
   createEffect,
   createTransition,
+  createZoomRegion,
   transitionKinds,
   createMotionPath,
   createEmptyProject,
@@ -1522,6 +1523,7 @@ const stepArbitrary = fc.record({
     'videoAdd',
     'animate',
     'pathRemove',
+    'zoomAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1790,7 +1792,8 @@ function runStep(history: History, step: Step): void {
       }
       return;
     case 'animate':
-      if (slide && object) {
+      // A zoom region has no animations (the command refuses them).
+      if (slide && object && object.type !== 'zoomRegion') {
         // An entrance, an exit and a new path with the trigger that runs it, as the Animations tab does.
         const kinds = ['fade', 'fly', 'wipe', 'spin', 'bounce'] as const;
         const path = createMotionPath(step.number % 2 ? 'line' : 'arc', step.text || 'Path');
@@ -1807,6 +1810,17 @@ function runStep(history: History, step: Step): void {
         history.execute('trigger.add', {
           slideId: slide.id,
           trigger: trigger(object.id, { type: 'moveAlongPath', object: object.id, path: path.id }),
+        });
+      }
+      return;
+    case 'zoomAdd':
+      if (slide) {
+        const region = createZoomRegion(project.stage);
+        region.timing = { start: step.number % 5, duration: (step.number % 4) + 1 };
+        history.execute('object.add', { layerId: slide.baseLayer.id, object: region });
+        history.execute('object.update', {
+          objectId: region.id,
+          changes: { props: { speed: (step.number % 30) / 10 } },
         });
       }
       return;

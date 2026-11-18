@@ -1,10 +1,11 @@
 import { effectLength } from '@eloquent/engine';
 import { createId } from '@eloquent/model';
 import type { SceneObject, Timing } from '@eloquent/model';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useAudioAnalysis, waveformPath } from '../audio-analysis';
-import { assetUrl, editor, useEditor } from '../project-store';
+import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
+import { useTimelineSound } from '../timeline-sound';
 import { NumericInput } from './NumericInput';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
@@ -102,6 +103,36 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
     // Starting point is read once, when Play is pressed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, duration]);
+
+  // The layer's sound plays with it (docs/briefs/P6.7-zoom-and-cues.md).
+  useTimelineSound(open, layer, playing, playhead);
+
+  // While it plays, C drops a cue point where the playhead is, so cues can be
+  // placed on what is heard.
+  const addCueHere = useEffectEvent(() => {
+    history.execute('cuePoint.add', {
+      layerId: layer.id,
+      cuePoint: {
+        id: createId('cue'),
+        name: `Cue ${layer.timeline.cuePoints.length + 1}`,
+        time: Math.round(Math.min(getEditorState().playhead, duration) * 100) / 100,
+      },
+    });
+  });
+  useEffect(() => {
+    if (!playing) return;
+    const press = (event: KeyboardEvent) => {
+      if (event.key !== 'c' && event.key !== 'C') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.closest('input, textarea, select') || target.isContentEditable)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      addCueHere();
+    };
+    window.addEventListener('keydown', press, true);
+    return () => window.removeEventListener('keydown', press, true);
+  }, [playing]);
 
   const update = (
     objectId: string,
@@ -274,9 +305,32 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
         >
           To playhead
         </button>
+        <select
+          aria-label="Align to cue point"
+          title="Start the selected objects at a cue point"
+          disabled={selected.length === 0 || layer.timeline.cuePoints.length === 0}
+          value=""
+          onChange={(event) => {
+            const cue = layer.timeline.cuePoints.find((each) => each.id === event.target.value);
+            if (!cue) return;
+            forSelected('Align to cue point', (object) => ({
+              start: cue.time,
+              duration: object.timing.duration,
+            }));
+          }}
+        >
+          <option value="">To cue…</option>
+          {[...layer.timeline.cuePoints]
+            .sort((a, b) => a.time - b.time)
+            .map((cue) => (
+              <option key={cue.id} value={cue.id}>
+                {cue.name} ({cue.time} s)
+              </option>
+            ))}
+        </select>
         <button
           aria-label="Add cue point"
-          title="Add cue point"
+          title="Add cue point (or press C while playing)"
           onClick={() => {
             const cue = {
               id: createId('cue'),

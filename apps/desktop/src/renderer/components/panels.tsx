@@ -799,6 +799,26 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           </label>
         </section>
       )}
+      {sameType && first.type === 'zoomRegion' && (
+        <section>
+          <h3 className="panel-subtitle">Zoom region</h3>
+          <label className="field">
+            <span>Zoom speed (seconds in and out)</span>
+            <NumericInput
+              aria-label="Zoom speed"
+              value={String(first.props.speed)}
+              min={0}
+              max={3}
+              undoLabel="Change zoom speed"
+              onValue={(n) => n !== null && updateSelected(() => ({ props: { speed: n } }))}
+            />
+          </label>
+          <p className="muted">
+            In the course, the view zooms in to this region while it is on the timeline. It draws
+            nothing itself.
+          </p>
+        </section>
+      )}
       {sameType && first.type === 'audio' && (
         <section>
           <h3 className="panel-subtitle">Audio</h3>

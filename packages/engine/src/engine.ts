@@ -29,6 +29,7 @@ import {
 import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
+import { viewAt } from './camera';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -1270,6 +1271,35 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     };
   };
 
+  /**
+   * Where the learner's view is (docs/briefs/P6.7-zoom-and-cues.md): the
+   * topmost shown layer with a zoom region on stage decides it.
+   */
+  const cameraView = (): Pick<EngineView, 'camera'> => {
+    if (!current) return {};
+    const stage = project.stage;
+    for (const layer of shownLayers(current).reverse()) {
+      const duration = layer.layer.timeline.duration;
+      const regions = layer.layer.objects
+        .filter((object) => object.type === 'zoomRegion')
+        .map((object) => ({
+          start: object.timing.start,
+          end: objectEnd(object, duration),
+          speed: object.type === 'zoomRegion' ? object.props.speed : 0,
+          frame: object.frame,
+        }));
+      if (regions.length === 0) continue;
+      const view = viewAt(regions, layer.playhead, stage);
+      const whole =
+        Math.abs(view.x) < 1e-6 &&
+        Math.abs(view.y) < 1e-6 &&
+        Math.abs(view.width - stage.width) < 1e-6 &&
+        Math.abs(view.height - stage.height) < 1e-6;
+      if (!whole) return { camera: view };
+    }
+    return {};
+  };
+
   const getView = (): EngineView => {
     const variables: Record<string, VariableValue> = {};
     for (const variable of project.variables) variables[variable.name] = values.get(variable.id)!;
@@ -1282,6 +1312,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       canNext: index >= 0 && index < order.length - 1,
       canPrevious: index > 0,
       controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
+      ...cameraView(),
       // Shown layers, and those still playing their way out, in document order.
       layers: current
         ? layersOf(current)

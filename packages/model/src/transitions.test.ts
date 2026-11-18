@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createEffect,
   createEmptyProject,
+  createGroupObject,
+  createHistory,
+  createShapeObject,
+  createZoomRegion,
   createLayer,
   createTransition,
   migrateToCurrent,
@@ -65,4 +70,34 @@ describe('transitions in the saved format', () => {
     expect(JSON.stringify(migrated).match(/"transition":null/g)).toHaveLength(5);
     expect(JSON.stringify(v9)).not.toContain('transition');
   });
+});
+
+describe('zoom regions in the saved format', () => {
+  it('may be on a layer, but not in a group, and have no animations', () => {
+    const project = createEmptyProject();
+    const slide = project.scenes[0]!.slides[0]!;
+    const region = createZoomRegion(project.stage);
+    slide.baseLayer.objects.push(region);
+    expect(issues(project)).toEqual([]);
+    region.animations.entrance = createEffect('fade');
+    expect(issues(project)).toEqual(['a zoom region cannot have animations']);
+    region.animations.entrance = null;
+    slide.baseLayer.objects = [
+      createGroupObject([createZoomRegion(project.stage), createShapeObject({ kind: 'rect' })]),
+    ];
+    expect(issues(project)).toEqual(['a zoom region cannot be in a group']);
+  });
+});
+
+it('refuses animations on a zoom region when asked through a command', () => {
+  const project = createEmptyProject();
+  const region = createZoomRegion(project.stage);
+  project.scenes[0]!.slides[0]!.baseLayer.objects.push(region);
+  const history = createHistory(parseProject(project), { validate: true });
+  expect(() =>
+    history.execute('object.update', {
+      objectId: region.id,
+      changes: { animations: { entrance: createEffect('fade'), exit: null, motionPaths: [] } },
+    }),
+  ).toThrow('A zoom region cannot have animations');
 });

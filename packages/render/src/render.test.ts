@@ -10,6 +10,7 @@ import {
   createSlideMaster,
   createTextObject,
   createVideoObject,
+  createZoomRegion,
   shapePreset,
 } from '@eloquent/model';
 import type { Appearance, Project, SceneObject } from '@eloquent/model';
@@ -687,5 +688,24 @@ describe('variable references in text', () => {
     );
     expect(markup).not.toContain('<b>');
     expect(markup).toContain('&lt;b&gt;x&lt;/b&gt;');
+  });
+});
+
+describe('zoom regions', () => {
+  it('draw nothing in a course, and a dashed frame on the editor’s stage', () => {
+    const project = createEmptyProject();
+    const region = createZoomRegion(project.stage);
+    const course = renderObject(
+      region,
+      createRenderContext(project, { assetUrl: () => undefined }),
+    );
+    expect(course.children).toEqual([]);
+    expect(course.style['pointer-events']).toBe('none');
+    const editor = renderObject(
+      region,
+      createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true }),
+    );
+    expect(editor.style['border']).toContain('dashed');
+    expect(JSON.stringify(editor.children)).toContain('Zoom');
   });
 });
