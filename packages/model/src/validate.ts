@@ -79,6 +79,30 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       }
     }
+    const { animations } = object;
+    animations.motionPaths.forEach((motion, index) => {
+      claimId(motion.id, [...path, 'animations', 'motionPaths', index]);
+    });
+    const hasText =
+      object.type === 'text' ||
+      object.type === 'button' ||
+      (object.type === 'shape' && object.props.text !== null);
+    for (const phase of ['entrance', 'exit'] as const) {
+      if (animations[phase]?.byParagraph && !hasText) {
+        report([...path, 'animations', phase, 'byParagraph'], 'only text can animate by paragraph');
+      }
+    }
+    if (object.type === 'group') {
+      object.children.forEach((child, index) => {
+        const { entrance, exit, motionPaths } = child.animations;
+        if (entrance || exit || motionPaths.length > 0) {
+          report(
+            [...path, 'children', index, 'animations'],
+            'an object inside a group cannot have animations',
+          );
+        }
+      });
+    }
     if (object.type === 'shape' || object.type === 'button') {
       const { fill } = object.props.appearance;
       if (fill.kind === 'image') {
@@ -181,6 +205,12 @@ function checkTrigger(
       report(at, `object "${object.name}" is not audio or video`);
     }
   };
+  const needPath = (objectId: string, pathId: string, at: Path) => {
+    const object = objects.get(objectId);
+    if (object && !object.animations.motionPaths.some((motion) => motion.id === pathId)) {
+      report(at, `object "${object.name}" has no motion path "${pathId}"`);
+    }
+  };
   const needState = (objectId: string, stateId: string, at: Path) => {
     const object = objects.get(objectId);
     if (object && !object.states.some((state) => state.id === stateId)) {
@@ -225,6 +255,20 @@ function checkTrigger(
     case 'mediaCompletes':
       needAudio(event.object, [...eventPath, 'object']);
       break;
+    case 'animationCompletes': {
+      needObject(event.object, [...eventPath, 'object']);
+      const { animation } = event;
+      const object = objects.get(event.object);
+      if (animation.kind === 'path') {
+        needPath(event.object, animation.path, [...eventPath, 'animation', 'path']);
+      } else if (object && object.animations[animation.kind] === null) {
+        report(
+          [...eventPath, 'animation', 'kind'],
+          `object "${object.name}" has no ${animation.kind} animation`,
+        );
+      }
+      break;
+    }
     default:
       needObject(event.object, [...eventPath, 'object']);
   }
@@ -259,6 +303,10 @@ function checkTrigger(
       case 'pauseMedia':
       case 'stopMedia':
         needAudio(action.object, [...actionPath, 'object']);
+        break;
+      case 'moveAlongPath':
+        needObject(action.object, [...actionPath, 'object']);
+        needPath(action.object, action.path, [...actionPath, 'path']);
         break;
       case 'openUrl':
       case 'executeJavaScript':

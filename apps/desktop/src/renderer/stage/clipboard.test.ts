@@ -1,4 +1,10 @@
-import { createGroupObject, createImageObject, createShapeObject } from '@eloquent/model';
+import {
+  createAudioObject,
+  createGroupObject,
+  createImageObject,
+  createMotionPath,
+  createShapeObject,
+} from '@eloquent/model';
 import type { AssetHash, AssetMeta } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
 import { parseObjects, preparePaste, serializeObjects } from './clipboard';
@@ -48,6 +54,19 @@ describe('preparePaste', () => {
 
     // The copied object is what left the project, not what is pasted.
     expect(leavesOf(outer).map((leaf) => leaf.id)).toEqual(before);
+  });
+
+  it('gives captions and motion paths new ids too, so a paste on the same slide is valid', () => {
+    const sound = createAudioObject('c'.repeat(64), 2);
+    sound.props.captions = [{ id: 'caption_old', start: 0, end: 1, text: 'Hi' }];
+    sound.animations.motionPaths = [{ ...createMotionPath('line', 'Across'), id: 'path_old' }];
+    const { objects } = preparePaste([sound], { assets });
+    const pasted = objects[0]!;
+    expect(pasted.type === 'audio' && pasted.props.captions[0]!.id).toMatch(/^caption_/);
+    expect(pasted.type === 'audio' && pasted.props.captions[0]!.id).not.toBe('caption_old');
+    expect(pasted.animations.motionPaths[0]!.id).toMatch(/^path_/);
+    expect(pasted.animations.motionPaths[0]!.id).not.toBe('path_old');
+    expect(sound.props.captions[0]!.id).toBe('caption_old');
   });
 
   it('shifts every frame, including the insides of groups, by the offset', () => {

@@ -239,7 +239,7 @@ Every edit is a command: `{ type, payload }` handled by a pure function `(doc, p
 
 **Slide entry.** On entering a slide: resolve revisit behaviour (`reset` rebuilds from the document; `resume` restores saved object states, layer visibility and playhead; `auto` resets unless the slide has interactive objects in non-initial states, in which case it resumes). Then start the base-layer timeline at 0 and fire `timeline starts`.
 
-**Object lifecycle.** An object is _on stage_ while the playhead is inside `[start, start+duration)`. Crossing `start` fires `enters slide` and plays the entrance animation; crossing the end plays the exit animation and fires `leaves slide`. An object whose current state is `hidden` is not rendered and receives no input even while on stage.
+**Object lifecycle.** An object is _on stage_ while the playhead is inside `[start, start+duration)`. Crossing `start` fires `enters slide` and plays the entrance animation. The exit animation plays during the last part of the object's time, finishing as the playhead reaches its end; crossing the end fires `leaves slide` (Luke, 2026-11-18). Animations are timed by the playhead, so they pause, seek and scrub with it. A motion path started by a trigger runs on the engine clock: it pauses while its layer is paused or hidden, and carries on after the timeline ends. An object whose current state is `hidden` is not rendered and receives no input even while on stage.
 
 **States.** Each object has exactly one current state. Built-in states have automatic behaviour with no trigger needed:
 

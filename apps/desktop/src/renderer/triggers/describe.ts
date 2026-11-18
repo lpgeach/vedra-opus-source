@@ -18,6 +18,8 @@ export interface Names {
   cuePoint(id: string): string;
   slide(id: string): string;
   variable(id: string): string;
+  /** An object's motion path by its id. */
+  path(objectId: string, pathId: string): string;
 }
 
 export function namesFor(project: Project, slide: Slide): Names {
@@ -45,6 +47,9 @@ export function namesFor(project: Project, slide: Slide): Names {
     slide: (id) => slides.find((each) => each.id === id)?.title || 'an untitled slide',
     variable: (id) =>
       project.variables.find((each) => each.id === id)?.name ?? 'a missing variable',
+    path: (objectId, pathId) =>
+      objects.get(objectId)?.animations.motionPaths.find((each) => each.id === pathId)?.name ??
+      'a missing path',
   };
 }
 
@@ -98,6 +103,8 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Pause media ${names.object(action.object)}`;
     case 'stopMedia':
       return `Stop media ${names.object(action.object)}`;
+    case 'moveAlongPath':
+      return `Move ${names.object(action.object)} along ${names.path(action.object, action.path)}`;
     case 'openUrl':
       return `Open ${action.url}`;
     case 'completeCourse':
@@ -144,6 +151,14 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when ${names.variable(event.variable)} changes`;
     case 'mediaCompletes':
       return `when ${names.object(event.object)} completes`;
+    case 'animationCompletes': {
+      const { animation } = event;
+      const which =
+        animation.kind === 'path'
+          ? `moving along ${names.path(event.object, animation.path)}`
+          : `its ${animation.kind}`;
+      return `when ${names.object(event.object)} finishes ${which}`;
+    }
   }
 }
 

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 8,
+  "formatVersion": 9,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -73,6 +73,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": "title"
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -113,6 +118,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": "content"
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],
@@ -237,6 +247,11 @@
                 "opacity": 1
               },
               "text": null
+            },
+            "animations": {
+              "entrance": null,
+              "exit": null,
+              "motionPaths": []
             }
           }
         ],
@@ -309,6 +324,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": "title"
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -359,6 +379,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": "content"
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],
@@ -431,6 +456,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": "title"
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],

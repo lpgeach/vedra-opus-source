@@ -1,5 +1,5 @@
 {
-  "formatVersion": 8,
+  "formatVersion": 9,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -83,6 +83,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -156,6 +161,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -229,6 +239,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -302,6 +317,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -352,6 +372,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -411,6 +436,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],
@@ -480,6 +510,11 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
+                  },
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
                   }
                 }
               ],
@@ -548,6 +583,11 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
+                  },
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
                   }
                 }
               ],
@@ -616,6 +656,11 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
+                  },
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
                   }
                 }
               ],
@@ -684,6 +729,11 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
+                  },
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
                   }
                 }
               ],
@@ -1057,6 +1107,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],

@@ -1,5 +1,7 @@
 import { findLayer, findObject, idsInObject, triggerReferencesAny } from '../find';
+import { noAnimations } from '../factory';
 import { objectStateSchema, sceneObjectSchema } from '../schema';
+import type { Animations, Trigger } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireObject } from './util';
@@ -46,7 +48,33 @@ export const objectCommands: ObjectCommands = {
   },
 
   'object.update': (draft, { objectId, changes, stateId }) => {
-    const { object } = requireObject(draft, objectId);
+    const { object, slide, siblings, layer } = requireObject(draft, objectId);
+    if (changes.animations !== undefined) {
+      if (stateId !== undefined && stateId !== 'normal') {
+        throw new CommandError('Animations belong to the object, not to one of its states');
+      }
+      const { entrance, exit, motionPaths } = changes.animations;
+      if (siblings !== layer.objects && (entrance || exit || motionPaths.length > 0)) {
+        throw new CommandError('An object inside a group cannot have animations');
+      }
+      const kept = new Set(motionPaths.map((motion) => motion.id));
+      const removedPaths = new Set(
+        object.animations.motionPaths.map((motion) => motion.id).filter((id) => !kept.has(id)),
+      );
+      assertIdsAreNew(
+        draft,
+        motionPaths
+          .map((motion) => motion.id)
+          .filter((id) => !object.animations.motionPaths.some((motion) => motion.id === id)),
+      );
+      if (slide)
+        slide.triggers = withoutAnimationTriggers(
+          slide.triggers,
+          objectId,
+          changes.animations,
+          removedPaths,
+        );
+    }
     let { frame, props } = changes;
     const { timing, a11y } = changes;
     const rest: Record<string, unknown> = { ...changes };
@@ -174,6 +202,21 @@ export const objectCommands: ObjectCommands = {
       throw new CommandError('Only objects in the same layer or group can be grouped');
     }
 
+    // Animations belong to top-level objects only: the members lose theirs, and
+    // the triggers that ran them or waited for them go too.
+    for (const member of members) {
+      const { motionPaths } = member.object.animations;
+      if (member.slide) {
+        member.slide.triggers = withoutAnimationTriggers(
+          member.slide.triggers,
+          member.object.id,
+          noAnimations(),
+          new Set(motionPaths.map((motion) => motion.id)),
+        );
+      }
+      member.object.animations = noAnimations();
+    }
+
     // Keep the members' z-order, and put the group where the topmost one was.
     members.sort((a, b) => a.index - b.index);
     const children = members.map((member) => member.object);
@@ -202,3 +245,21 @@ export const objectCommands: ObjectCommands = {
     }
   },
 };
+
+/**
+ * `triggers` without those that run a removed motion path, or wait for an
+ * animation the object no longer has (`next` is what it will have).
+ */
+function withoutAnimationTriggers(
+  triggers: Trigger[],
+  objectId: string,
+  next: Animations,
+  removedPaths: ReadonlySet<string>,
+): Trigger[] {
+  return triggers.filter((trigger) => {
+    if (triggerReferencesAny(trigger, removedPaths)) return false;
+    const { event } = trigger;
+    if (event.type !== 'animationCompletes' || event.object !== objectId) return true;
+    return event.animation.kind === 'path' || next[event.animation.kind] !== null;
+  });
+}

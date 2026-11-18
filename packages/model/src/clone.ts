@@ -1,6 +1,6 @@
 import { createId } from './ids';
 import type { IdPrefix } from './ids';
-import type { Layer, Scene, Slide, Trigger } from './schema';
+import type { Layer, Scene, SceneObject, Slide, Trigger } from './schema';
 import { forEachObject, slideLayers } from './traverse';
 
 /** Replace every string equal to a key of `ids`, anywhere inside `value`. */
@@ -14,8 +14,32 @@ function remap(value: unknown, ids: ReadonlyMap<string, string>): unknown {
 }
 
 /**
- * Copies of `slides` with new ids everywhere: slides, layers, objects, cue
- * points and triggers. Triggers inside the copies that pointed at something
+ * Give `objects` (copies, changed in place) new ids at any depth: the objects,
+ * their captions and their motion paths. Each old id's new one goes in `ids`,
+ * so triggers copied with them can follow.
+ */
+export function renewObjectIds(
+  objects: SceneObject[],
+  ids: Map<string, string> = new Map(),
+): Map<string, string> {
+  const fresh = (old: string, prefix: IdPrefix) => {
+    const id = createId(prefix);
+    ids.set(old, id);
+    return id;
+  };
+  forEachObject(objects, (object) => {
+    object.id = fresh(object.id, 'obj');
+    if (object.type === 'audio' || object.type === 'video') {
+      for (const cue of object.props.captions) cue.id = fresh(cue.id, 'caption');
+    }
+    for (const motion of object.animations.motionPaths) motion.id = fresh(motion.id, 'path');
+  });
+  return ids;
+}
+
+/**
+ * Copies of `slides` with new ids everywhere: slides, layers, objects (with
+ * their captions and motion paths), cue points and triggers. Triggers inside the copies that pointed at something
  * that was copied now point at its copy (a duplicated slide's button targets
  * the duplicated slide's own objects); references to anything else are kept.
  * The input is not changed.
@@ -34,9 +58,7 @@ export function cloneSlides(slides: readonly Slide[], titleSuffix = ''): Slide[]
     for (const { layer } of slideLayers(slide)) {
       layer.id = fresh(layer.id, 'layer');
       for (const cue of layer.timeline.cuePoints) cue.id = fresh(cue.id, 'cue');
-      forEachObject(layer.objects, (object) => {
-        object.id = fresh(object.id, 'obj');
-      });
+      renewObjectIds(layer.objects, ids);
     }
   }
   for (const slide of copies) {
@@ -82,9 +104,7 @@ export function cloneLayer(
   layer.id = fresh(layer.id, 'layer');
   layer.name = name ?? `${source.name} copy`;
   for (const cue of layer.timeline.cuePoints) cue.id = fresh(cue.id, 'cue');
-  forEachObject(layer.objects, (object) => {
-    object.id = fresh(object.id, 'obj');
-  });
+  renewObjectIds(layer.objects, ids);
   const triggers = slide.triggers
     .filter((trigger) => ids.has(trigger.owner.id))
     .map((trigger) => ({ ...(remap(trigger, ids) as Trigger), id: createId('trigger') }));

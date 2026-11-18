@@ -1,5 +1,5 @@
 {
-  "formatVersion": 8,
+  "formatVersion": 9,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -83,6 +83,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -149,6 +154,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -185,6 +195,11 @@
                   "asset": "2f30a27fe5645d478daabfde4338553c7dec6c45dcd205d7c8b38ce06b56c815",
                   "crop": null,
                   "opacity": 1
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -258,6 +273,11 @@
                       }
                     ]
                   }
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               }
             ],
@@ -390,6 +410,11 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
+                },
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
                 }
               },
               {
@@ -467,6 +492,11 @@
                         "opacity": 1
                       },
                       "text": null
+                    },
+                    "animations": {
+                      "entrance": null,
+                      "exit": null,
+                      "motionPaths": []
                     }
                   },
                   {
@@ -523,9 +553,19 @@
                         "opacity": 1
                       },
                       "text": null
+                    },
+                    "animations": {
+                      "entrance": null,
+                      "exit": null,
+                      "motionPaths": []
                     }
                   }
-                ]
+                ],
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                }
               }
             ],
             "timeline": {

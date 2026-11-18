@@ -1,6 +1,10 @@
 import { createId } from './ids';
-import { FORMAT_VERSION } from './schema';
+import { FORMAT_VERSION, effectDirections } from './schema';
 import type {
+  Animations,
+  Effect,
+  EffectKind,
+  MotionPath,
   Appearance,
   AssetHash,
   AudioObject,
@@ -166,6 +170,54 @@ function objectBase(name: string, frame: FrameInput) {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
+    animations: noAnimations(),
+  };
+}
+
+/** No entrance, no exit, no motion paths. */
+export function noAnimations(): Animations {
+  return { entrance: null, exit: null, motionPaths: [] };
+}
+
+/** An effect of this kind with its default direction, half a second long. */
+export function createEffect(kind: EffectKind, duration = 0.5): Effect {
+  return { kind, duration, direction: effectDirections[kind][0] ?? null, byParagraph: false };
+}
+
+/**
+ * A motion path of this shape, 2 s long, easing in and out, starting where the
+ * object is: a line to the right, an arc over to the right, or a freeform
+ * polyline through `points` (offsets in stage units).
+ */
+export function createMotionPath(
+  shape: MotionPath['shape'],
+  name: string,
+  points?: MotionPath['points'],
+): MotionPath {
+  const defaults: Record<MotionPath['shape'], MotionPath['points']> = {
+    line: [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ],
+    arc: [
+      { x: 0, y: 0 },
+      { x: 100, y: -80 },
+      { x: 200, y: 0 },
+    ],
+    freeform: [
+      { x: 0, y: 0 },
+      { x: 100, y: 50 },
+      { x: 200, y: 0 },
+    ],
+  };
+  return {
+    id: createId('path'),
+    name,
+    shape,
+    points: points ?? defaults[shape],
+    duration: 2,
+    easing: 'easeInOut',
+    relativeStart: false,
   };
 }
 
