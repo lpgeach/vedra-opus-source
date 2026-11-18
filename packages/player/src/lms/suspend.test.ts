@@ -3,6 +3,7 @@ import {
   createEmptyProject,
   createId,
   createLayer,
+  createMotionPath,
   createScene,
   createSlide,
 } from '@eloquent/model';
@@ -145,5 +146,45 @@ describe('suspend data', () => {
     expect(decodeSession(project, 'some other tool wrote this')).toBeNull();
     expect(decodeSession(project, 'E1.***')).toBeNull();
     expect(decodeSession(project, 'E1.' + compress('not json'))).toBeNull();
+  });
+});
+
+describe('suspend data and motion paths (P6.5)', () => {
+  it('keeps where a path left an object, so a resumed course has it there', () => {
+    const project = createEmptyProject();
+    const slide = createSlide('Moving');
+    slide.properties.onRevisit = 'resume';
+    const box = createButtonObject('Box');
+    const path = {
+      ...createMotionPath('line', 'Across', [
+        { x: 0, y: 0 },
+        { x: 240, y: -30 },
+      ]),
+      duration: 1,
+    };
+    box.animations.motionPaths = [path];
+    slide.baseLayer.objects.push(box);
+    slide.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'object', id: box.id },
+      event: { type: 'timelineStart', layer: slide.baseLayer.id },
+      action: { type: 'moveAlongPath', object: box.id, path: path.id },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    project.scenes = [{ ...createScene(), slides: [slide, createSlide('Next')] }];
+    const engine = createEngine(project);
+    engine.tick(0);
+    engine.tick(1500);
+    engine.next();
+    const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+    expect(state.sv?.[slide.id]?.m).toEqual({ [box.id]: [240, -30] });
+    const back = decodeSession(project, encodeSession(project, state).text)!;
+    expect(back.sv?.[slide.id]?.m).toEqual({ [box.id]: [240, -30] });
+    const resumed = createEngine(project, { restore: back });
+    resumed.jumpToSlide(slide.id);
+    const view = resumed.getView().layers[0]!.objects.find((each) => each.id === box.id)!;
+    expect(view.offset).toEqual({ x: 240, y: -30 });
   });
 });

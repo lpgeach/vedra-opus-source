@@ -4,10 +4,11 @@ import {
   createImageObject,
   createMotionPath,
   createShapeObject,
+  createZoomRegion,
 } from '@eloquent/model';
 import type { AssetHash, AssetMeta } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
-import { parseObjects, preparePaste, serializeObjects } from './clipboard';
+import { forMasters, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { leavesOf } from './transform';
 
 const rect = (x = 10, y = 20, width = 100, height = 50) =>
@@ -117,5 +118,19 @@ describe('preparePaste', () => {
 
     expect(missingPictures).toBe(2);
     expect(objects).toEqual([]);
+  });
+});
+
+describe('pasting into a master', () => {
+  it('leaves zoom regions out and takes animations off, saying so', () => {
+    const plain = createShapeObject({ kind: 'rect' });
+    const moving = createShapeObject({ kind: 'ellipse' });
+    moving.animations.motionPaths = [createMotionPath('line', 'Across')];
+    const zoom = createZoomRegion({ width: 960, height: 540 });
+    const { objects, changed } = forMasters([plain, moving, zoom]);
+    expect(changed).toBe(true);
+    expect(objects.map((object) => object.id)).toEqual([plain.id, moving.id]);
+    expect(objects[1]!.animations.motionPaths).toEqual([]);
+    expect(forMasters([plain]).changed).toBe(false);
   });
 });

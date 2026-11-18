@@ -6,7 +6,7 @@
  * shared file. Anything else on the clipboard is ignored. Pure apart from
  * new ids, so it can be unit tested without the DOM.
  */
-import { forEachObject, renewObjectIds, sceneObjectSchema } from '@eloquent/model';
+import { forEachObject, noAnimations, renewObjectIds, sceneObjectSchema } from '@eloquent/model';
 import type { AssetHash, AssetMeta, SceneObject } from '@eloquent/model';
 import { z } from 'zod';
 import { selectionFrame } from './transform';
@@ -97,4 +97,29 @@ export function preparePaste(
   }
 
   return { objects, missingPictures };
+}
+
+/**
+ * Objects as they can be on a master or layout, which the engine draws but
+ * does not play: without zoom regions and without animations. `changed` says
+ * whether anything was taken away, so the author can be told.
+ */
+export function forMasters(objects: readonly SceneObject[]): {
+  objects: SceneObject[];
+  changed: boolean;
+} {
+  let changed = false;
+  const kept = objects
+    .filter((object) => {
+      if (object.type !== 'zoomRegion') return true;
+      changed = true;
+      return false;
+    })
+    .map((object) => {
+      const { entrance, exit, motionPaths } = object.animations;
+      if (!entrance && !exit && motionPaths.length === 0) return object;
+      changed = true;
+      return { ...object, animations: noAnimations() };
+    });
+  return { objects: kept, changed };
 }

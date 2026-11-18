@@ -2,6 +2,7 @@ import type { Tracking } from '@eloquent/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
+import { takeFocus } from './dialog-focus';
 
 export const REPORTING: [Tracking['reporting'], string][] = [
   ['completed-incomplete', 'Completed, or incomplete'],
@@ -52,6 +53,8 @@ export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: 
     <div className="dialog-backdrop" role="presentation">
       <div
         className="dialog"
+        ref={takeFocus}
+        tabIndex={-1}
         role="dialog"
         aria-label="Tracking"
         data-testid="tracking-dialog"

@@ -25,7 +25,13 @@ import type {
 import { analyseAudio } from '../audio-analysis';
 import { measureVideo } from '../video-analysis';
 import { assetUrl, editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
-import { PASTE_OFFSET, parseObjects, preparePaste, serializeObjects } from './clipboard';
+import {
+  forMasters,
+  PASTE_OFFSET,
+  parseObjects,
+  preparePaste,
+  serializeObjects,
+} from './clipboard';
 import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './geometry';
 import type { Align, DistributeAxis, Point } from './geometry';
 import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';
@@ -50,6 +56,8 @@ function editing() {
     slide: current.slide,
     layer,
     selected: selectedObjects(current.slide, selection),
+    /** A master or layout: drawn under slides, but its timeline never plays. */
+    isMaster: current.isMaster ?? false,
   };
 }
 
@@ -92,10 +100,21 @@ function pasteOffset(slideId: string): number {
 function pasteObjects(copied: readonly SceneObject[], label: string, offset: number): void {
   const context = editing();
   if (!context || copied.length === 0) return;
-  const { objects, missingPictures } = preparePaste(copied, {
+  const prepared = preparePaste(copied, {
     assets: context.project.assets,
     offset,
   });
+  const { missingPictures } = prepared;
+  let { objects } = prepared;
+  if (context.isMaster) {
+    const kept = forMasters(objects);
+    objects = kept.objects;
+    if (kept.changed) {
+      editor.showError(
+        'Animations and zoom regions play only on slides, so they were left out of the paste.',
+      );
+    }
+  }
   if (missingPictures === 1) {
     editor.showError('A picture was not pasted because this project does not have its file.');
   } else if (missingPictures > 1) {
@@ -179,6 +198,10 @@ export const stage = {
   insertZoomRegion(): void {
     const context = editing();
     if (!context) return;
+    if (context.isMaster) {
+      editor.showError('Zoom regions work on slides, not on masters and layouts.');
+      return;
+    }
     const region = createZoomRegion(context.project.stage);
     const { duration } = context.layer.timeline;
     const start = Math.min(

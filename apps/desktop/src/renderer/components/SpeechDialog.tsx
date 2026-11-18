@@ -5,6 +5,7 @@ import type { SpeechVoices } from '../../shared/ipc';
 import { editor, editedSlide, useEditor } from '../project-store';
 import type { OpenProject } from '../project-store';
 import { soundLength, stage } from '../stage/actions';
+import { takeFocus } from './dialog-focus';
 
 /** The voice chosen last, so the next sound is in the same voice. For this run of the app. */
 let lastVoice: string | null = null;
@@ -134,10 +135,7 @@ export function SpeechDialog({ open, objectId }: { open: OpenProject; objectId: 
   return (
     <div className="dialog-backdrop" role="presentation">
       <div
-        ref={(element) => {
-          // A dialog takes the focus as it opens, so its keys (Escape) reach it.
-          if (element && !element.contains(document.activeElement)) element.focus();
-        }}
+        ref={takeFocus}
         tabIndex={-1}
         className="dialog speech-dialog"
         role="dialog"
