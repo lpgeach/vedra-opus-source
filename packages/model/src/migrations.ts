@@ -51,39 +51,21 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   },
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
+  8: (doc) => {
+    // v9: every object gets animations; none had any before.
+    const copy = structuredCloneJson(doc);
+    eachSavedObject(copy, (object) => {
+      object['animations'] ??= { entrance: null, exit: null, motionPaths: [] };
+    });
+    return copy;
+  },
   7: (doc) => {
     const copy = structuredCloneJson(doc);
-    const fix = (objects: unknown): void => {
-      if (!Array.isArray(objects)) return;
-      for (const object of objects) {
-        if (!isRecord(object)) continue;
-        if (
-          (object['type'] === 'audio' || object['type'] === 'video') &&
-          isRecord(object['props'])
-        ) {
-          object['props']['captions'] ??= [];
-        }
-        fix(object['children']);
+    eachSavedObject(copy, (object) => {
+      if ((object['type'] === 'audio' || object['type'] === 'video') && isRecord(object['props'])) {
+        object['props']['captions'] ??= [];
       }
-    };
-    const fixLayer = (layer: unknown) => {
-      if (isRecord(layer)) fix(layer['objects']);
-    };
-    for (const scene of Array.isArray(copy['scenes']) ? copy['scenes'] : []) {
-      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
-      for (const slide of scene['slides']) {
-        if (!isRecord(slide)) continue;
-        fixLayer(slide['baseLayer']);
-        for (const layer of Array.isArray(slide['layers']) ? slide['layers'] : []) fixLayer(layer);
-      }
-    }
-    for (const master of Array.isArray(copy['masters']) ? copy['masters'] : []) {
-      if (!isRecord(master)) continue;
-      fixLayer(master['layer']);
-      for (const layout of Array.isArray(master['layouts']) ? master['layouts'] : []) {
-        if (isRecord(layout)) fixLayer(layout['layer']);
-      }
-    }
+    });
     return copy;
   },
   // v7 added video objects: nothing to change.
@@ -126,6 +108,39 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
     return copy;
   },
 };
+
+/**
+ * Call `visit` on every object of a saved document at any depth: on slides
+ * and their layers, and on masters and their layouts, inside groups too.
+ */
+function eachSavedObject(doc: RawDocument, visit: (object: RawDocument) => void): void {
+  const walk = (objects: unknown): void => {
+    if (!Array.isArray(objects)) return;
+    for (const object of objects) {
+      if (!isRecord(object)) continue;
+      visit(object);
+      walk(object['children']);
+    }
+  };
+  const layer = (value: unknown) => {
+    if (isRecord(value)) walk(value['objects']);
+  };
+  for (const scene of Array.isArray(doc['scenes']) ? doc['scenes'] : []) {
+    if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+    for (const slide of scene['slides']) {
+      if (!isRecord(slide)) continue;
+      layer(slide['baseLayer']);
+      for (const each of Array.isArray(slide['layers']) ? slide['layers'] : []) layer(each);
+    }
+  }
+  for (const master of Array.isArray(doc['masters']) ? doc['masters'] : []) {
+    if (!isRecord(master)) continue;
+    layer(master['layer']);
+    for (const layout of Array.isArray(master['layouts']) ? master['layouts'] : []) {
+      if (isRecord(layout)) layer(layout['layer']);
+    }
+  }
+}
 
 function structuredCloneJson(doc: RawDocument): RawDocument {
   return JSON.parse(JSON.stringify(doc)) as RawDocument;

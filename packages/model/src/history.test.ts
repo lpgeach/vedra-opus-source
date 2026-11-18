@@ -6,6 +6,8 @@ import {
   cloneLayer,
   createButtonObject,
   createAudioObject,
+  createEffect,
+  createMotionPath,
   createEmptyProject,
   createVideoObject,
   defaultPublishSettings,
@@ -57,6 +59,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
+    animations: { entrance: null, exit: null, motionPaths: [] },
     props: {
       geometry: { kind: 'rect' },
       appearance: {
@@ -1514,6 +1517,8 @@ const stepArbitrary = fc.record({
     'tracking',
     'audioAdd',
     'videoAdd',
+    'animate',
+    'pathRemove',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1777,6 +1782,41 @@ function runStep(history: History, step: Step): void {
             conditions: null,
             otherwise: null,
             enabled: true,
+          },
+        });
+      }
+      return;
+    case 'animate':
+      if (slide && object) {
+        // An entrance, an exit and a new path with the trigger that runs it, as the Animations tab does.
+        const kinds = ['fade', 'fly', 'wipe', 'spin', 'bounce'] as const;
+        const path = createMotionPath(step.number % 2 ? 'line' : 'arc', step.text || 'Path');
+        history.execute('object.update', {
+          objectId: object.id,
+          changes: {
+            animations: {
+              entrance: createEffect(kinds[step.number % kinds.length]!),
+              exit: step.number % 3 ? createEffect('fade', 0.3) : null,
+              motionPaths: [...object.animations.motionPaths, path],
+            },
+          },
+        });
+        history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: trigger(object.id, { type: 'moveAlongPath', object: object.id, path: path.id }),
+        });
+      }
+      return;
+    case 'pathRemove':
+      if (object && object.animations.motionPaths.length > 0) {
+        // Its triggers must go with it.
+        history.execute('object.update', {
+          objectId: object.id,
+          changes: {
+            animations: {
+              ...object.animations,
+              motionPaths: object.animations.motionPaths.slice(1),
+            },
           },
         });
       }

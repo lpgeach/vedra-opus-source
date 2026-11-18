@@ -2,6 +2,7 @@ import { forEachObject } from '@eloquent/model';
 import type { Frame, RichText, SceneObject } from '@eloquent/model';
 import {
   applyTextAutofit,
+  createAnimator,
   createRenderContext,
   renderInheritedLayers,
   renderLayer,
@@ -48,7 +49,8 @@ import {
 } from './geometry';
 import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
 import { ObjectView, toReact } from './RenderTree';
-import { visibleAt } from '../timeline-preview';
+import { previewAt } from '../timeline-preview';
+import { MotionPaths } from './MotionPaths';
 import { Selection } from './Selection';
 import { leavesOf, selectionFrame, transformObjects } from './transform';
 
@@ -111,13 +113,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   const { selection, zoom: zoomSetting, editingTextId, playhead, timelinePreview } = useEditor();
   // While the timeline plays or is scrubbed, draw only what the engine shows at that time.
   const slideForPreview = current?.isMaster ? undefined : current?.slide;
-  const shownAtPlayhead = useMemo(
+  const preview = useMemo(
     () =>
       timelinePreview && slideForPreview
-        ? visibleAt(open.project, slideForPreview.id, playhead, current?.layerId)
+        ? previewAt(open.project, slideForPreview.id, playhead, current?.layerId)
         : null,
     [timelinePreview, slideForPreview, open.project, playhead, current?.layerId],
   );
+  const shownAtPlayhead = preview?.visible ?? null;
   const { view } = useSettings();
   const { project, session } = open;
   const size = project.stage;
@@ -247,6 +250,21 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   useLayoutEffect(() => {
     if (canvasRef.current) applyTextAutofit(canvasRef.current);
   }, [project, editingTextId, zoom, objects]);
+
+  // While the timeline plays or is scrubbed, objects enter, leave and move as
+  // the engine says, through the same animator as a course. Otherwise none is.
+  const animator = useMemo(() => createAnimator(size), [size]);
+  const slideRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = slideRef.current;
+    if (!root) return;
+    for (const object of objects) {
+      const element = root.querySelector<HTMLElement>(
+        `:scope > [data-object-id="${CSS.escape(object.id)}"]`,
+      );
+      if (element) animator.apply(element, object, preview?.motion.get(object.id) ?? {});
+    }
+  });
 
   /**
    * Lines the moving objects can snap to: the stage's edges and centre, and
@@ -887,6 +905,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
               style={{ left: offset.x, top: offset.y, width: canvas.width, height: canvas.height }}
             >
               <div
+                ref={slideRef}
                 className="stage-slide"
                 style={{
                   width: size.width,
@@ -968,6 +987,15 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 snapLines={snapLines}
                 zoom={zoom}
               />
+              {selected.length === 1 && !timelinePreview && (
+                <MotionPaths
+                  open={open}
+                  slide={current.slide}
+                  object={selected[0]!}
+                  zoom={zoom}
+                  canvas={canvasRef}
+                />
+              )}
             </div>
           </div>
         )}

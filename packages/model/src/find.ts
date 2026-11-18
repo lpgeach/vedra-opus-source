@@ -92,10 +92,19 @@ export function findObject(project: Project, objectId: string): ObjectLocation |
 
 // ----------------------------------------------------------------- id sets
 
-/** Ids of an object and everything inside it (group children; not state ids, which are local). */
+/**
+ * Ids of an object and everything inside it: group children, captions and
+ * motion paths (not state ids, which are local to their object).
+ */
 export function idsInObject(object: SceneObject): string[] {
   const ids: string[] = [];
-  forEachObject([object], (each) => ids.push(each.id));
+  forEachObject([object], (each) => {
+    ids.push(each.id);
+    if (each.type === 'audio' || each.type === 'video') {
+      for (const cue of each.props.captions) ids.push(cue.id);
+    }
+    for (const motion of each.animations.motionPaths) ids.push(motion.id);
+  });
   return ids;
 }
 
@@ -144,12 +153,16 @@ export function triggerReferences(trigger: Trigger): Set<string> {
   if ('layer' in event) ids.add(event.layer);
   if ('cuePoint' in event) ids.add(event.cuePoint);
   if ('variable' in event) ids.add(event.variable);
+  if (event.type === 'animationCompletes' && event.animation.kind === 'path') {
+    ids.add(event.animation.path);
+  }
 
   for (const action of [trigger.action, trigger.otherwise]) {
     if (!action) continue;
     if ('object' in action) ids.add(action.object);
     if ('layer' in action) ids.add(action.layer);
     if ('variable' in action) ids.add(action.variable);
+    if (action.type === 'moveAlongPath') ids.add(action.path);
     if (action.type === 'setVariable' && action.operand.kind === 'variable') {
       ids.add(action.operand.variable);
     }

@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = 9;
 
 // ---------------------------------------------------------------- primitives
 
@@ -207,6 +207,87 @@ export const objectStateSchema = z.strictObject({
 });
 export type ObjectState = z.infer<typeof objectStateSchema>;
 
+// ---------------------------------------------------------------- animations
+
+/**
+ * Entrance and exit effects, and the directions each takes; the first is the
+ * default (docs/briefs/P6.5-animations.md). For an entrance the direction is
+ * where the object comes from; an exit is its entrance run backwards.
+ */
+export const effectDirections = {
+  fade: [],
+  fly: ['left', 'right', 'top', 'bottom', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'],
+  float: ['bottom', 'top', 'left', 'right'],
+  wipe: ['left', 'right', 'top', 'bottom'],
+  split: ['horizontal', 'vertical'],
+  iris: [],
+  grow: [],
+  zoom: [],
+  spin: ['clockwise', 'anticlockwise'],
+  spinGrow: ['clockwise', 'anticlockwise'],
+  bounce: [],
+  swivel: ['horizontal', 'vertical'],
+} as const satisfies Record<string, readonly string[]>;
+export type EffectKind = keyof typeof effectDirections;
+export const effectKinds = Object.keys(effectDirections) as EffectKind[];
+export type EffectDirection = (typeof effectDirections)[EffectKind][number];
+const allDirections = [...new Set(Object.values(effectDirections).flat())] as [
+  EffectDirection,
+  ...EffectDirection[],
+];
+
+export const effectSchema = z
+  .strictObject({
+    kind: z.enum(effectKinds as [EffectKind, ...EffectKind[]]),
+    /** Seconds; by paragraph, for each paragraph. */
+    duration: finite.min(0.05).max(30),
+    direction: z.enum(allDirections).nullable(),
+    /** Each paragraph in turn; only for objects with text. */
+    byParagraph: z.boolean(),
+  })
+  .refine(
+    (effect) => {
+      const allowed: readonly string[] = effectDirections[effect.kind];
+      return allowed.length === 0
+        ? effect.direction === null
+        : effect.direction !== null && allowed.includes(effect.direction);
+    },
+    { path: ['direction'], message: 'not a direction this effect takes' },
+  );
+export type Effect = z.infer<typeof effectSchema>;
+
+export const motionPathSchema = z
+  .strictObject({
+    id: idSchema,
+    name: z.string().min(1),
+    /** `line`: start and end. `arc`: start, the point the curve passes through, end. `freeform`: a polyline. */
+    shape: z.enum(['line', 'arc', 'freeform']),
+    /** Offsets of the object's position, in stage units. */
+    points: z.array(pointSchema).min(2).max(500),
+    /** Seconds. */
+    duration: finite.min(0.05).max(60),
+    easing: z.enum(['linear', 'easeIn', 'easeOut', 'easeInOut']),
+    /** Lay the path from wherever the object is when it starts, rather than from its own place. */
+    relativeStart: z.boolean(),
+  })
+  .refine(
+    (path) =>
+      path.shape === 'line'
+        ? path.points.length === 2
+        : path.shape === 'arc'
+          ? path.points.length === 3
+          : true,
+    { path: ['points'], message: 'a line has 2 points and an arc 3' },
+  );
+export type MotionPath = z.infer<typeof motionPathSchema>;
+
+export const animationsSchema = z.strictObject({
+  entrance: effectSchema.nullable(),
+  exit: effectSchema.nullable(),
+  motionPaths: z.array(motionPathSchema),
+});
+export type Animations = z.infer<typeof animationsSchema>;
+
 // ------------------------------------------------------------------- objects
 
 const objectBase = {
@@ -225,6 +306,8 @@ const objectBase = {
   }),
   /** Objects sharing a button set behave like radio buttons for `selected`. */
   buttonSet: z.string().min(1).nullable(),
+  /** Only top-level objects of a layer may have any (docs/briefs/P6.5-animations.md). */
+  animations: animationsSchema,
 };
 
 export const textObjectSchema = z.strictObject({
@@ -421,6 +504,15 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('variableChange'), variable: idSchema }),
   /** An audio or video object played to its end. */
   z.strictObject({ type: z.literal('mediaCompletes'), object: idSchema }),
+  /** An object's entrance, exit or a run of one of its motion paths finished. */
+  z.strictObject({
+    type: z.literal('animationCompletes'),
+    object: idSchema,
+    animation: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.enum(['entrance', 'exit']) }),
+      z.strictObject({ kind: z.literal('path'), path: idSchema }),
+    ]),
+  }),
 ]);
 export type TriggerEvent = z.infer<typeof triggerEventSchema>;
 
@@ -450,6 +542,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('completeCourse') }),
   /** Play, pause or stop an audio or video object (docs/briefs/P6.1-audio.md). */
   z.strictObject({ type: z.enum(['playMedia', 'pauseMedia', 'stopMedia']), object: idSchema }),
+  /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
+  z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 

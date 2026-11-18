@@ -1,5 +1,6 @@
 import type { Draft } from 'immer';
 import type {
+  Animations,
   AssetHash,
   AssetMeta,
   CuePoint,
@@ -34,7 +35,8 @@ export class CommandError extends Error {
 
 /**
  * Fields `object.update` can change. `frame`, `timing`, `a11y` and `props`
- * merge into the existing value one level deep; everything else replaces.
+ * merge into the existing value one level deep; everything else (`animations`
+ * included) replaces.
  */
 export interface ObjectChanges {
   locked?: boolean;
@@ -47,6 +49,11 @@ export interface ObjectChanges {
   a11y?: Partial<SceneObject['a11y']>;
   /** Keys of the object's own `props`; checked against that object type's schema. */
   props?: Record<string, unknown>;
+  /**
+   * Replaces the object's animations. Triggers that run a motion path it no
+   * longer has, or wait for an animation it no longer has, are removed.
+   */
+  animations?: Animations;
 }
 
 /**

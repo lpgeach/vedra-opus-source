@@ -4,9 +4,9 @@
  * The system clipboard holds JSON text under an Eloquent marker, so pasting
  * into another project or another running copy of the app works without any
  * shared file. Anything else on the clipboard is ignored. Pure apart from
- * `createId`, so it can be unit tested without the DOM.
+ * new ids, so it can be unit tested without the DOM.
  */
-import { createId, forEachObject, sceneObjectSchema } from '@eloquent/model';
+import { forEachObject, renewObjectIds, sceneObjectSchema } from '@eloquent/model';
 import type { AssetHash, AssetMeta, SceneObject } from '@eloquent/model';
 import { z } from 'zod';
 import { selectionFrame } from './transform';
@@ -87,9 +87,10 @@ export function preparePaste(
     .map(keep)
     .filter((object): object is SceneObject => object !== null);
 
+  // New ids for the objects and everything they own (captions, motion paths).
+  renewObjectIds(objects);
   for (const object of objects) {
     forEachObject([object], (each) => {
-      each.id = createId('obj');
       each.frame.x += offset;
       each.frame.y += offset;
     });

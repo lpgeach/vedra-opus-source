@@ -9,6 +9,7 @@ import type {
   AudioObject,
   VideoObject,
   Layer,
+  MotionPath,
   Project,
   SceneObject,
   Slide,
@@ -25,6 +26,8 @@ import {
   operandValue,
 } from './triggers';
 import type { ConditionWorld } from './triggers';
+import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
+import type { Point } from './animation';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -34,6 +37,7 @@ import type {
   EngineView,
   LayerView,
   MediaView,
+  ObjectView,
   SavedSlide,
   ScriptApi,
   SessionState,
@@ -82,6 +86,22 @@ interface SlideRuntime {
   scriptHidden: Set<string>;
   /** Every audio object on the slide, inside groups too, in document order. */
   media: Map<string, MediaRuntime>;
+  /** The motion path each object is running now, if any (docs/briefs/P6.5-animations.md). */
+  runs: Map<string, PathRun>;
+  /** Where motion paths left objects (stage units), when not where they started. */
+  offsets: Map<string, Point>;
+  /** The layer each top-level object is on. */
+  layerOfObject: Map<string, LayerRuntime>;
+}
+
+/** One run of a motion path. */
+interface PathRun {
+  path: MotionPath;
+  layer: LayerRuntime;
+  /** Added to the path's positions: zero, or for a relative start where the object was less the path's start. */
+  base: Point;
+  /** Seconds into the run. */
+  time: number;
 }
 
 type Mark = 's' | 'v';
@@ -192,7 +212,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     for (const object of layer.layer.objects) {
       if (isOnStage(object, layer.playhead)) now.add(object.id);
     }
+    const duration = layer.layer.timeline.duration;
+    const finished = (objectId: string, animation: 'entrance' | 'exit', time: number) =>
+      emit({ type: 'animationComplete', slideId, objectId, animation, layerId, time });
     if (announce) {
+      // An exit finishes as its object's time ends, just before it leaves.
+      for (const object of layer.layer.objects) {
+        const end = objectEnd(object, duration);
+        if (object.animations.exit && passed(end)) finished(object.id, 'exit', end);
+      }
       for (const object of layer.layer.objects) {
         if (layer.onStage.has(object.id) && !now.has(object.id)) {
           emit({ type: 'objectLeave', slideId, layerId, objectId: object.id });
@@ -201,6 +229,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       for (const object of layer.layer.objects) {
         if (!layer.onStage.has(object.id) && now.has(object.id)) {
           emit({ type: 'objectEnter', slideId, layerId, objectId: object.id });
+        }
+      }
+      for (const object of layer.layer.objects) {
+        const { entrance } = object.animations;
+        if (!entrance) continue;
+        const done = object.timing.start + effectLength(object, entrance);
+        // An entrance cut short by its object's end never finishes.
+        if (passed(done) && done <= objectEnd(object, duration)) {
+          finished(object.id, 'entrance', done);
         }
       }
       for (const cue of layer.layer.timeline.cuePoints) {
@@ -291,6 +328,101 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   /** A video that starts on a click: play it from where it is, or pause it if it is playing. */
+  // ------------------------------------------------------------- animations
+
+  /** Where motion paths have moved an object to now, or null if nowhere. */
+  const offsetOf = (rt: SlideRuntime, objectId: string): Point | null => {
+    const run = rt.runs.get(objectId);
+    if (run) {
+      const at = pathPositionAt(run.path, run.time);
+      return { x: run.base.x + at.x, y: run.base.y + at.y };
+    }
+    const rest = rt.offsets.get(objectId);
+    return rest && (rest.x !== 0 || rest.y !== 0) ? { ...rest } : null;
+  };
+
+  /**
+   * Move running paths on by `seconds`: those `only` picks, or those on every
+   * shown layer that is not paused. A run that reaches its end leaves the
+   * object there and announces it.
+   */
+  const advanceRuns = (
+    rt: SlideRuntime,
+    seconds: number,
+    only?: (objectId: string, run: PathRun) => boolean,
+  ) => {
+    if (seconds <= 0) return;
+    for (const [objectId, run] of [...rt.runs]) {
+      if (only ? !only(objectId, run) : !run.layer.shown || isPaused(rt, run.layer)) continue;
+      run.time += seconds;
+      if (run.time < run.path.duration) continue;
+      const lateBy = run.time - run.path.duration;
+      run.time = run.path.duration;
+      rt.offsets.set(objectId, offsetOf(rt, objectId) ?? { x: 0, y: 0 });
+      rt.runs.delete(objectId);
+      emit({
+        type: 'animationComplete',
+        slideId: rt.slide.id,
+        objectId,
+        animation: 'path',
+        path: run.path.id,
+        layerId: run.layer.layer.id,
+        lateBy,
+      });
+    }
+  };
+
+  /**
+   * Start a run of one of an object's paths, in place of any it is running.
+   * `credit`: seconds that have already gone by since what started it happened
+   * (the playhead passed that point during this tick or seek).
+   */
+  const startRun = (rt: SlideRuntime, objectId: string, pathId: string, credit: number) => {
+    const layer = rt.layerOfObject.get(objectId);
+    const path = layer?.layer.objects
+      .find((object) => object.id === objectId)
+      ?.animations.motionPaths.find((each) => each.id === pathId);
+    if (!layer || !path) return;
+    const now = offsetOf(rt, objectId) ?? { x: 0, y: 0 };
+    const first = path.points[0]!;
+    const base = path.relativeStart ? { x: now.x - first.x, y: now.y - first.y } : { x: 0, y: 0 };
+    const run: PathRun = { path, layer, base, time: 0 };
+    rt.runs.set(objectId, run);
+    advanceRuns(rt, credit, (_, each) => each === run);
+  };
+
+  /** An object whose exit has played out while it is still on stage (it lasts until the end). */
+  const hasExited = (layer: LayerRuntime, object: SceneObject): boolean => {
+    const { exit } = object.animations;
+    if (!exit) return false;
+    const end = objectEnd(object, layer.layer.timeline.duration);
+    return layer.playhead >= end;
+  };
+
+  /** Where on a layer's timeline an event happened, if the playhead got there. */
+  const eventTime = (event: EngineEvent, layer: LayerRuntime): number | null => {
+    if (!('layerId' in event) || event.layerId !== layer.layer.id) return null;
+    switch (event.type) {
+      case 'timelineStart':
+        return 0;
+      case 'timelineReaches':
+        return event.time;
+      case 'cuePoint':
+        return (
+          layer.layer.timeline.cuePoints.find((cue) => cue.id === event.cuePointId)?.time ?? null
+        );
+      case 'objectEnter':
+        return (
+          layer.layer.objects.find((object) => object.id === event.objectId)?.timing.start ?? null
+        );
+      case 'animationComplete':
+        // A path's run ends on the clock, not the playhead: count back from now.
+        return event.lateBy !== undefined ? layer.playhead - event.lateBy : (event.time ?? null);
+      default:
+        return null;
+    }
+  };
+
   const toggleOnClick = (rt: SlideRuntime, objectId: string) => {
     const media = rt.media.get(objectId);
     if (!media || media.object.type !== 'video' || media.object.props.startOn !== 'click') return;
@@ -358,6 +490,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (layer.playhead > 0 && (layer.isBase || layer.shown)) t[layer.layer.id] = layer.playhead;
     }
     if (Object.keys(t).length > 0) result.t = t;
+    const m: Record<string, [number, number]> = {};
+    for (const object of rt.layerOfObject.keys()) {
+      const at = offsetOf(rt, object);
+      if (at && (Math.round(at.x) !== 0 || Math.round(at.y) !== 0)) {
+        m[object] = [Math.round(at.x), Math.round(at.y)];
+      }
+    }
+    if (Object.keys(m).length > 0) result.m = m;
     return result;
   };
 
@@ -413,7 +553,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       everShown: new Set(),
       scriptHidden: new Set(),
       media: new Map(),
+      runs: new Map(),
+      offsets: new Map(),
+      layerOfObject: new Map(),
     };
+    for (const layer of layersOf(rt)) {
+      for (const object of layer.layer.objects) rt.layerOfObject.set(object.id, layer);
+    }
     for (const layer of layersOf(rt)) {
       forEachObject(layer.layer.objects, (object) => {
         if (object.type !== 'audio' && object.type !== 'video') return;
@@ -442,6 +588,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
       }
       for (const id of memory.h ?? []) if (known.has(id)) rt.scriptHidden.add(id);
+      for (const [id, [x, y]] of Object.entries(memory.m ?? {})) {
+        if (rt.layerOfObject.has(id)) rt.offsets.set(id, { x, y });
+      }
       for (const layer of layersOf(rt)) {
         const at = memory.t?.[layer.layer.id];
         if (at !== undefined) layer.playhead = Math.min(at, layer.layer.timeline.duration);
@@ -511,6 +660,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         media.time = Math.min(playedLength(media.object), media.time + seconds);
       }
     }
+    advanceRuns(rt, seconds);
     checkMediaEnds(rt);
     flush();
     if (
@@ -565,6 +715,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       layer.ended = false;
       layer.onStage = new Set();
       for (const media of rt.media.values()) if (media.layer === layer) resetMedia(media);
+      // Its objects start again from their own places.
+      for (const object of layer.layer.objects) {
+        rt.runs.delete(object.id);
+        rt.offsets.delete(object.id);
+      }
     }
     layer.shown = true;
     rt.everShown.add(layerId);
@@ -676,6 +831,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const outermost = chain[chain.length - 1]!;
     const layer = treeOf(rt).layer.get(object.id);
     if (!layer || !layer.shown || !layer.onStage.has(outermost.id)) return false;
+    // After an exit has played out it is gone, though its time has not ended (`untilEnd`).
+    if (hasExited(layer, outermost)) return false;
     // A disabled or hidden group takes the input of everything inside it.
     for (const each of chain) {
       const explicit = explicitOf(rt, each);
@@ -833,6 +990,18 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
+      case 'moveAlongPath': {
+        const layer = rt.layerOfObject.get(action.object);
+        if (!layer) return false;
+        const at = runningEvent ? eventTime(runningEvent, layer) : null;
+        startRun(
+          rt,
+          action.object,
+          action.path,
+          at === null ? 0 : Math.max(0, layer.playhead - at),
+        );
+        return false;
+      }
       case 'completeCourse':
         complete();
         return false;
@@ -921,6 +1090,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
   });
 
+  /** The event whose triggers are running, for actions that need to know when it happened. */
+  let runningEvent: EngineEvent | null = null;
   let warnedAboutLoop = false;
   /** Work through the trigger queue, breadth-first (plan section 5). */
   const runTriggers = () => {
@@ -942,6 +1113,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           continue;
         }
         runningDepth = depth;
+        runningEvent = event;
         const waking = inEvaluationOrder(
           rt.slide.triggers.filter((trigger) => listensFor(trigger.event, event)),
         );
@@ -958,9 +1130,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           if (action && perform(rt, action)) break;
         }
         runningDepth = -1;
+        runningEvent = null;
       }
     } finally {
       runningDepth = -1;
+      runningEvent = null;
     }
   };
 
@@ -1006,7 +1180,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         const onStage = layer.onStage.has(object.id);
         const visible =
           onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id);
-        if (object.type !== 'group') return { id: object.id, onStage, state, visible };
+        const motion: Pick<ObjectView, 'effect' | 'offset'> = {};
+        const effect = onStage
+          ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
+          : null;
+        if (effect) motion.effect = effect;
+        const offset = offsetOf(rt, object.id);
+        if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
+        if (object.type !== 'group') return { id: object.id, onStage, state, visible, ...motion };
         const parts: Record<string, { state: string; visible: boolean }> = {};
         const walk = (children: readonly SceneObject[], shown: boolean) => {
           for (const child of children) {
@@ -1017,7 +1198,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           }
         };
         walk(object.children, visible);
-        return { id: object.id, onStage, state, visible, parts };
+        return { id: object.id, onStage, state, visible, parts, ...motion };
       }),
     };
   };
@@ -1056,6 +1237,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (!current || !layer.shown) return;
       const from = layer.playhead;
       layer.playhead = Math.min(layer.layer.timeline.duration, Math.max(0, seconds));
+      // Moving on counts as time passing for the paths running on this layer;
+      // moving back leaves them where they are.
+      advanceRuns(current, layer.playhead - from, (_, run) => run.layer === layer);
       settle(current, layer, Math.min(from, layer.playhead), true);
       flush();
     },

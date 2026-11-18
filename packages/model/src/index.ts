@@ -37,7 +37,7 @@ export {
 export type { BuiltInVariableName, VariableUsage } from './variables';
 export { slideLinks, unreachableSlides } from './links';
 export type { SlideLink } from './links';
-export { cloneLayer, cloneScene, cloneSlide, cloneSlides } from './clone';
+export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from './clone';
 export * from './find';
 export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';

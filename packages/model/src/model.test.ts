@@ -36,6 +36,7 @@ function shape(id: string): ShapeObject {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
+    animations: { entrance: null, exit: null, motionPaths: [] },
     props: {
       geometry: { kind: 'rect' },
       appearance: {

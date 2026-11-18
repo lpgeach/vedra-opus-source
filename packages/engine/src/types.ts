@@ -25,6 +25,22 @@ export type EngineEvent =
   | { type: 'trackingChange'; tracking: TrackingState }
   /** An audio object played to its end. */
   | { type: 'mediaComplete'; slideId: string; objectId: string }
+  /**
+   * An object's entrance or exit finished, or a run of one of its motion paths
+   * (`path` is the path's id). `layerId` and `time` are where on its layer's
+   * timeline that happened, when it was the playhead that got there.
+   */
+  | {
+      type: 'animationComplete';
+      slideId: string;
+      objectId: string;
+      animation: 'entrance' | 'exit' | 'path';
+      path?: string;
+      layerId: string;
+      time?: number;
+      /** For a path: how many seconds ago it finished (within the last tick). */
+      lateBy?: number;
+    }
   /** Something the author should know about in preview, such as a stopped trigger loop. */
   | { type: 'warning'; message: string };
 
@@ -52,6 +68,14 @@ export interface ObjectView {
    * drawn in, and whether it shows (a hidden part hides only itself).
    */
   parts?: Record<string, { state: string; visible: boolean }>;
+  /**
+   * The entrance or exit under way, and how many seconds into it (by
+   * paragraph, into the whole sequence). Absent when neither is: the object
+   * looks as it does. An exit that has finished stays here at its end.
+   */
+  effect?: { phase: 'entrance' | 'exit'; time: number };
+  /** How far motion paths have moved the object, in stage units; absent when not at all. */
+  offset?: { x: number; y: number };
 }
 
 export interface LayerView {
@@ -114,6 +138,8 @@ export interface SavedSlide {
   h?: string[];
   /** Playheads (seconds) that are not zero. */
   t?: Record<string, number>;
+  /** Where motion paths had moved objects, in whole stage units. */
+  m?: Record<string, [number, number]>;
 }
 
 /**

@@ -28,6 +28,7 @@ const ACTIONS: [ActionType, string][] = [
   ['playMedia', 'Play media'],
   ['pauseMedia', 'Pause media'],
   ['stopMedia', 'Stop media'],
+  ['moveAlongPath', 'Move along path'],
   ['openUrl', 'Open web page'],
   ['executeJavaScript', 'Run JavaScript'],
   ['completeCourse', 'Complete the course'],
@@ -46,6 +47,7 @@ const EVENTS: [EventType, string][] = [
   ['stateChange', 'an object changes state:'],
   ['variableChange', 'a variable changes:'],
   ['mediaCompletes', 'media completes:'],
+  ['animationCompletes', 'an animation completes:'],
 ];
 /** What a new script starts as: a reminder of what it can reach. */
 const SCRIPT_START = `// player.getVar('Name'), player.setVar('Name', value)
@@ -78,7 +80,21 @@ function choices(open: OpenProject, slide: Slide) {
   const slides = open.project.scenes.flatMap((scene) => scene.slides);
   /** Sound and video, for the media actions and event. */
   const media = objects.filter((o) => o.type === 'audio' || o.type === 'video');
-  return { objects, media, layers, overlays, slides, variables: open.project.variables };
+  /** Objects with motion paths, and with any animation at all. */
+  const withPaths = objects.filter((o) => o.animations.motionPaths.length > 0);
+  const animated = objects.filter(
+    (o) => o.animations.entrance || o.animations.exit || o.animations.motionPaths.length > 0,
+  );
+  return {
+    objects,
+    media,
+    withPaths,
+    animated,
+    layers,
+    overlays,
+    slides,
+    variables: open.project.variables,
+  };
 }
 type Choices = ReturnType<typeof choices>;
 
@@ -105,6 +121,28 @@ function Pick<T extends string>({
 }
 
 const firstId = (list: readonly { id: string }[]) => list[0]?.id ?? '';
+const pathsOf = (c: Choices, objectId: string): [string, string][] =>
+  (c.objects.find((o) => o.id === objectId)?.animations.motionPaths ?? []).map((path) => [
+    path.id,
+    path.name,
+  ]);
+type Animation = Extract<TriggerEvent, { type: 'animationCompletes' }>['animation'];
+/** An object's animations as choices: its entrance, its exit and each path. */
+const animationsOf = (c: Choices, objectId: string): [string, string][] => {
+  const object = c.objects.find((o) => o.id === objectId);
+  if (!object) return [];
+  return [
+    ...(object.animations.entrance ? [['entrance', 'its entrance'] as [string, string]] : []),
+    ...(object.animations.exit ? [['exit', 'its exit'] as [string, string]] : []),
+    ...pathsOf(c, objectId).map(([id, name]): [string, string] => [`path:${id}`, `path ${name}`]),
+  ];
+};
+const animationKey = (animation: Animation) =>
+  animation.kind === 'path' ? `path:${animation.path}` : animation.kind;
+const animationFromKey = (key: string): Animation =>
+  key.startsWith('path:')
+    ? { kind: 'path', path: key.slice('path:'.length) }
+    : { kind: key === 'exit' ? 'exit' : 'entrance' };
 const statesOf = (c: Choices, objectId: string): [string, string][] =>
   (c.objects.find((o) => o.id === objectId)?.states ?? []).map((s) => [
     s.id,
@@ -144,6 +182,12 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'pauseMedia':
     case 'stopMedia':
       return c.media[0] ? { type, object: c.media[0].id } : null;
+    case 'moveAlongPath': {
+      const moving = c.withPaths[0];
+      return moving
+        ? { type, object: moving.id, path: moving.animations.motionPaths[0]!.id }
+        : null;
+    }
     case 'openUrl':
       return { type, url: 'https://' };
     case 'executeJavaScript':
@@ -185,6 +229,13 @@ function blankEvent(
     case 'mediaCompletes': {
       const audio = c.media.find((o) => o.id === objectId) ?? c.media[0];
       return audio ? { type, object: audio.id } : null;
+    }
+    case 'animationCompletes': {
+      const animated = c.animated.find((o) => o.id === objectId) ?? c.animated[0];
+      const first = animated && animationsOf(c, animated.id)[0];
+      return animated && first
+        ? { type, object: animated.id, animation: animationFromKey(first[0]) }
+        : null;
     }
   }
 }
@@ -316,6 +367,26 @@ function ActionFields({
           options={c.media.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...action, object })}
         />
+      );
+    case 'moveAlongPath':
+      return (
+        <>
+          <Pick
+            label={`${label} object`}
+            value={action.object}
+            options={c.withPaths.map((o) => [o.id, o.name] as const)}
+            onChange={(object) =>
+              onChange({ ...action, object, path: pathsOf(c, object)[0]?.[0] ?? '' })
+            }
+          />
+          <span>along</span>
+          <Pick
+            label={`${label} path`}
+            value={action.path}
+            options={pathsOf(c, action.object)}
+            onChange={(path) => onChange({ ...action, path })}
+          />
+        </>
       );
     case 'pauseTimeline':
     case 'resumeTimeline':
@@ -606,6 +677,27 @@ function EventFields({
           options={c.media.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...event, object })}
         />
+      );
+    case 'animationCompletes':
+      return (
+        <>
+          <Pick
+            label="Event object"
+            value={event.object}
+            options={c.animated.map((o) => [o.id, o.name] as const)}
+            onChange={(object) => {
+              const first = animationsOf(c, object)[0];
+              if (first) onChange({ ...event, object, animation: animationFromKey(first[0]) });
+            }}
+          />
+          <span>finishes</span>
+          <Pick
+            label="Event animation"
+            value={animationKey(event.animation)}
+            options={animationsOf(c, event.object)}
+            onChange={(key) => onChange({ ...event, animation: animationFromKey(key) })}
+          />
+        </>
       );
   }
 }

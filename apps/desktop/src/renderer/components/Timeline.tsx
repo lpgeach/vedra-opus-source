@@ -1,3 +1,4 @@
+import { effectLength } from '@eloquent/engine';
 import { createId } from '@eloquent/model';
 import type { SceneObject, Timing } from '@eloquent/model';
 import { useEffect, useState } from 'react';
@@ -436,6 +437,23 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
                         seconds={end - object.timing.start}
                       />
                     )}
+                    {(['entrance', 'exit'] as const).map((phase) => {
+                      const effect = object.animations[phase];
+                      if (!effect) return null;
+                      // As long as it plays, within the bar (the exit finishes at its end).
+                      const span = end - object.timing.start;
+                      const seconds = Math.min(span, effectLength(object, effect));
+                      return (
+                        <span
+                          key={phase}
+                          className={`timeline-effect timeline-effect-${phase}`}
+                          data-testid={`timeline-${phase}`}
+                          data-seconds={seconds}
+                          title={`${phase === 'entrance' ? 'Entrance' : 'Exit'}: ${effect.kind}, ${seconds} s`}
+                          style={{ width: `${(seconds / Math.max(span, 0.001)) * 100}%` }}
+                        />
+                      );
+                    })}
                     <span
                       className="timeline-handle timeline-handle-start"
                       data-testid="timeline-bar-start"

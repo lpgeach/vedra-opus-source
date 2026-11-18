@@ -31,6 +31,8 @@ import {
 } from '../stage/text-editor-state';
 import { Icon } from './icons';
 import type { IconName } from './icons';
+import { AnimationsTab } from './AnimationsTab';
+import { Command, Group } from './ribbon-parts';
 import { Tabs } from './Tabs';
 import { TrackingDialog } from './TrackingDialog';
 
@@ -83,41 +85,6 @@ export function Ribbon() {
         {tab === 'text' && <TextTab />}
       </div>
     </div>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="ribbon-group" role="group" aria-label={label}>
-      <div className="ribbon-group-items">{children}</div>
-      <div className="ribbon-group-label">{label}</div>
-    </div>
-  );
-}
-
-interface CommandProps {
-  icon: IconName;
-  label: string;
-  /** Leave out for a command that is not built yet: it shows disabled. */
-  onClick?: () => void;
-  onDoubleClick?: () => void;
-  /** For on/off commands. */
-  pressed?: boolean;
-}
-
-function Command({ icon, label, onClick, onDoubleClick, pressed }: CommandProps) {
-  return (
-    <button
-      className="ribbon-button"
-      disabled={!onClick}
-      title={onClick ? undefined : `${label.replace('…', '')} is not available yet`}
-      aria-pressed={pressed}
-      onClick={onClick}
-      onDoubleClick={onDoubleClick}
-    >
-      <Icon name={icon} size={20} />
-      <span>{label}</span>
-    </button>
   );
 }
 
@@ -1124,16 +1091,6 @@ function TransitionsTab() {
   return (
     <Group label="Transition to This Slide">
       <Command icon="transition" label="Transition" />
-    </Group>
-  );
-}
-
-function AnimationsTab() {
-  return (
-    <Group label="Animation">
-      <Command icon="entrance" label="Entrance" />
-      <Command icon="exit" label="Exit" />
-      <Command icon="motionPath" label="Motion Path" />
     </Group>
   );
 }

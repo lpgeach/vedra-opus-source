@@ -91,6 +91,10 @@ export interface EditorState {
   selection: readonly string[];
   /** The object whose text is being edited in place on the stage, if any. */
   editingTextId: string | null;
+  /** The motion path chosen for editing on the selected object (docs/briefs/P6.5-animations.md). */
+  motionPath: string | null;
+  /** The object a freeform motion path is being drawn for on the stage, if any. */
+  drawingPathFor: string | null;
   zoom: Zoom;
   /** A message for the author about the last thing that went wrong, if any. */
   error: string | null;
@@ -113,6 +117,8 @@ let state: EditorState = {
   recordingOpen: false,
   selection: [],
   editingTextId: null,
+  motionPath: null,
+  drawingPathFor: null,
   zoom: 'fit',
   error: null,
 };
@@ -259,6 +265,9 @@ export const editor = {
   setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
 
   setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
+  chooseMotionPath: (motionPath: string | null) => setState({ motionPath }),
+  /** Wait for the author to draw a freeform path for this object on the stage (null: stop). */
+  drawPathFor: (drawingPathFor: string | null) => setState({ drawingPathFor }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),
 
   /** Play the current slide, its scene or the whole project in the preview window. */
