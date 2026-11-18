@@ -2,6 +2,7 @@ import { createId } from './ids';
 import { FORMAT_VERSION, effectDirections, transitionDirections } from './schema';
 import type {
   Animations,
+  ZoomRegionObject,
   Transition,
   TransitionKind,
   Effect,
@@ -279,6 +280,24 @@ export function createAudioObject(
     a11y: { altText: '', visibleToAssistiveTech: false },
     type: 'audio',
     props: { asset, length, volume: 1, startOn: 'timeline', captions: [] },
+  };
+}
+
+/**
+ * A zoom region (docs/briefs/P6.7-zoom-and-cues.md): half the stage's size in
+ * its middle unless `frame` says otherwise, zooming in and out over 0.5 s.
+ */
+export function createZoomRegion(
+  stage: { width: number; height: number },
+  frame: FrameInput = {},
+  name = 'Zoom Region',
+): ZoomRegionObject {
+  const width = stage.width / 2;
+  const height = stage.height / 2;
+  return {
+    ...objectBase(name, { x: width / 2, y: height / 2, width, height, ...frame }),
+    type: 'zoomRegion',
+    props: { speed: 0.5 },
   };
 }
 

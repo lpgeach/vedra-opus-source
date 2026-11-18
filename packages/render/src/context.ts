@@ -27,9 +27,9 @@ export interface RenderContext {
    */
   idPrefix: string;
   /**
-   * Draw a marker where sound sits, so the author can select it. Only the
-   * editor's stage wants these; a course and a thumbnail draw nothing for
-   * sound.
+   * Draw markers for what has no look of its own, sound and zoom regions, so
+   * the author can select them. Only the editor's stage wants these; a course
+   * and a thumbnail draw nothing for them.
    */
   mediaMarkers: boolean;
   /**

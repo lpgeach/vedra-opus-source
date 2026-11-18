@@ -134,6 +134,11 @@ export interface EngineView {
    * seconds in, and the slide it comes from, which a player keeps drawing.
    */
   transition?: Transition & { time: number; fromSlideId: string };
+  /**
+   * The part of the stage the learner sees, in stage units and the stage's
+   * shape, while a zoom region has zoomed in; absent when it is all of it.
+   */
+  camera?: { x: number; y: number; width: number; height: number };
 }
 
 /** What a slide needs remembered so that it can be resumed. */

@@ -18,6 +18,7 @@ import type {
   Stroke,
   TextObject,
   VideoObject,
+  ZoomRegionObject,
 } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
@@ -376,6 +377,38 @@ function renderVideo(object: VideoObject, context: RenderContext): RenderNode {
   ]);
 }
 
+/**
+ * A zoom region (docs/briefs/P6.7-zoom-and-cues.md) has no look: a course
+ * draws nothing, and the editor's stage a dashed frame to pick it up by.
+ */
+function renderZoomRegion(object: ZoomRegionObject, context: RenderContext): RenderNode {
+  if (!context.mediaMarkers) return wrapper(object, { 'pointer-events': 'none' }, []);
+  return wrapper(
+    object,
+    {
+      border: `2px dashed ${MARKER.line}`,
+      'box-sizing': 'border-box',
+      background: 'rgba(86, 99, 122, 0.08)',
+    },
+    [
+      h(
+        'span',
+        {
+          attrs: { class: 'elo-zoom-label' },
+          style: {
+            position: 'absolute',
+            left: '6px',
+            top: '4px',
+            font: '600 13px sans-serif',
+            color: MARKER.line,
+          },
+        },
+        ['Zoom'],
+      ),
+    ],
+  );
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
@@ -404,6 +437,8 @@ export function renderObject(object: SceneObject, context: RenderContext): Rende
       return renderAudio(object, context);
     case 'video':
       return renderVideo(object, context);
+    case 'zoomRegion':
+      return renderZoomRegion(object, context);
     case 'group':
       return renderGroup(object, context);
   }

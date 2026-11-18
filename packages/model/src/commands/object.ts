@@ -57,6 +57,9 @@ export const objectCommands: ObjectCommands = {
       if (siblings !== layer.objects && (entrance || exit || motionPaths.length > 0)) {
         throw new CommandError('An object inside a group cannot have animations');
       }
+      if (object.type === 'zoomRegion' && (entrance || exit || motionPaths.length > 0)) {
+        throw new CommandError('A zoom region cannot have animations');
+      }
       const kept = new Set(motionPaths.map((motion) => motion.id));
       const removedPaths = new Set(
         object.animations.motionPaths.map((motion) => motion.id).filter((id) => !kept.has(id)),

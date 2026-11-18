@@ -11,6 +11,7 @@ import {
   createShapeObject,
   createTextObject,
   createVideoObject,
+  createZoomRegion,
   forEachObject,
 } from '@eloquent/model';
 import type { AssetHash, Frame, GroupObject, SceneObject, ShapeGeometry } from '@eloquent/model';
@@ -149,6 +150,23 @@ export const stage = {
 
   insertButton(): void {
     stage.insert(createButtonObject('Button'));
+  },
+
+  /**
+   * A zoom region (docs/briefs/P6.7-zoom-and-cues.md): half the stage's size
+   * in its middle, from the playhead for 3 s, or to the timeline's end if sooner.
+   */
+  insertZoomRegion(): void {
+    const context = editing();
+    if (!context) return;
+    const region = createZoomRegion(context.project.stage);
+    const { duration } = context.layer.timeline;
+    const start = Math.min(
+      Math.round(getEditorState().playhead * 10) / 10,
+      Math.max(0, duration - 0.5),
+    );
+    region.timing = { start, duration: Math.max(0.5, Math.min(3, duration - start)) };
+    stage.insert(region);
   },
 
   /** Put a picture from the project's media on the slide at its natural size, if it fits. */

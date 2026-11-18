@@ -92,8 +92,17 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         report([...path, 'animations', phase, 'byParagraph'], 'only text can animate by paragraph');
       }
     }
+    if (
+      object.type === 'zoomRegion' &&
+      (animations.entrance || animations.exit || animations.motionPaths.length > 0)
+    ) {
+      report([...path, 'animations'], 'a zoom region cannot have animations');
+    }
     if (object.type === 'group') {
       object.children.forEach((child, index) => {
+        if (child.type === 'zoomRegion') {
+          report([...path, 'children', index, 'type'], 'a zoom region cannot be in a group');
+        }
         const { entrance, exit, motionPaths } = child.animations;
         if (entrance || exit || motionPaths.length > 0) {
           report(
