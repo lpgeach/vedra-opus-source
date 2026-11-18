@@ -622,6 +622,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         else animated.delete(object.id);
       }
     }
+    // Drag questions' tiles: which can be picked up, and the one being carried.
+    for (const layer of view.layers) {
+      for (const object of layer.objects) {
+        const element = dom.objects.get(object.id);
+        if (!element) continue;
+        if (object.draggable) element.dataset['draggable'] = 'true';
+        else delete element.dataset['draggable'];
+      }
+    }
+    placeCarried();
     if (variablesChanged) {
       variablesChanged = false;
       for (const [id, drawn] of dom.drawn) {
@@ -786,10 +796,104 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const released = chainOf(event.target)[0] ?? null;
     const wasPressed = pressed;
     pressed = null;
+    // A tile carried and let go is a drop, not a click.
+    const wasDropped = dropped;
+    dropped = false;
     if (event.button !== 0 || !wasPressed) return;
     press('up', wasPressed);
-    if (released === wasPressed) press('click', wasPressed);
+    if (released === wasPressed && !wasDropped) press('click', wasPressed);
   });
+
+  // ---------------------------------------------------------------- dragging (P7.2)
+  // A drag question's tile follows the pointer once it has moved a few pixels,
+  // and is dropped where it is let go (`engine.drop`); a press that does not move
+  // is still a click. Pointer events, so that touch can drag too. There is no
+  // keyboard dragging: the dropdown kinds are the accessible way for now (P10.1).
+  const DRAG_FROM_PX = 4;
+  let carried: {
+    id: string;
+    pointerId: number;
+    fromX: number;
+    fromY: number;
+    /** How far it has come, in stage units. */
+    dx: number;
+    dy: number;
+    moving: boolean;
+  } | null = null;
+  /** Set when a drag ends, so the mouseup that follows does not also click. */
+  let dropped = false;
+
+  const objectView = (id: string) =>
+    engine
+      .getView()
+      .layers.flatMap((layer) => layer.objects)
+      .find((object) => object.id === id);
+
+  /** Draw the carried tile where the pointer has taken it, over its place in the course. */
+  const placeCarried = () => {
+    if (!carried?.moving) return;
+    const element = dom?.objects.get(carried.id);
+    if (!element) return;
+    const offset = objectView(carried.id)?.offset ?? { x: 0, y: 0 };
+    element.style.translate = `${offset.x + carried.dx}px ${offset.y + carried.dy}px`;
+  };
+
+  listen<PointerEvent>(stage, 'pointerdown', (event) => {
+    if (event.button !== 0 || carried) return;
+    const id = chainOf(event.target).find((each) => objectView(each)?.draggable);
+    if (!id) return;
+    carried = {
+      id,
+      pointerId: event.pointerId,
+      fromX: event.clientX,
+      fromY: event.clientY,
+      dx: 0,
+      dy: 0,
+      moving: false,
+    };
+  });
+  listen<PointerEvent>(document, 'pointermove', (event) => {
+    if (!carried || event.pointerId !== carried.pointerId) return;
+    const element = dom?.objects.get(carried.id);
+    if (!element) return;
+    const screenX = event.clientX - carried.fromX;
+    const screenY = event.clientY - carried.fromY;
+    if (!carried.moving && Math.hypot(screenX, screenY) < DRAG_FROM_PX) return;
+    carried.moving = true;
+    element.dataset['dragging'] = 'true';
+    // Screen pixels per stage unit, as drawn: the stage's fit and any camera zoom.
+    const shown = element.getBoundingClientRect().width / (element.offsetWidth || 1) || scale;
+    carried.dx = screenX / shown;
+    carried.dy = screenY / shown;
+    placeCarried();
+  });
+  const letGo = (event: PointerEvent, drop: boolean) => {
+    if (!carried || event.pointerId !== carried.pointerId) return;
+    const { id, dx, dy, moving } = carried;
+    carried = null;
+    if (!moving) return;
+    dropped = true;
+    const element = dom?.objects.get(id);
+    if (element) {
+      delete element.dataset['dragging'];
+      element.style.translate = '';
+    }
+    const object = dom?.drawn.get(id)?.object;
+    const offset = objectView(id)?.offset ?? { x: 0, y: 0 };
+    if (drop && object) {
+      // The tile's middle, where it was let go.
+      const x = object.frame.x + object.frame.width / 2 + offset.x + dx;
+      const y = object.frame.y + object.frame.height / 2 + offset.y + dy;
+      engine.drop(id, x, y);
+    }
+    draw();
+  };
+  // The browser's own drag of a tile's words or picture would take the pointer away.
+  listen<DragEvent>(stage, 'dragstart', (event) => {
+    if (chainOf(event.target).some((id) => objectView(id)?.draggable)) event.preventDefault();
+  });
+  listen<PointerEvent>(document, 'pointerup', (event) => letGo(event, true));
+  listen<PointerEvent>(document, 'pointercancel', (event) => letGo(event, false));
   listen<MouseEvent>(stage, 'dblclick', (event) => {
     const id = chainOf(event.target)[0];
     if (id) press('doubleClick', id);

@@ -167,3 +167,17 @@
   position: absolute;
   inset: 0;
 }
+
+/* A drag question's tiles (P7.2): picked up by mouse or touch, so a touch drag
+   does not scroll the page; the one being carried goes over everything else. */
+.elo-player-stage [data-draggable='true'] {
+  cursor: grab;
+  touch-action: none;
+  /* Selected words would start the browser's own drag of the text instead. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.elo-player-stage [data-dragging='true'] {
+  cursor: grabbing;
+  z-index: 1000;
+}

@@ -93,3 +93,128 @@ test('typed and chosen answers: fill in the blank, numeric and matching, marked 
   await expect(field(browserPage, blank.entry!)).toHaveValue('paris');
   await expect(field(browserPage, blank.entry!)).toBeDisabled();
 });
+
+/** A word bank, a drag matching and a drag sequence question, then an end slide. */
+function dragCourse() {
+  const project: Project = createEmptyProject('Dragging');
+  const bank = createQuestionSlide('wordBank', project.stage);
+  const matching = createQuestionSlide('matchingDrag', project.stage);
+  const sequence = createQuestionSlide('sequenceDrag', project.stage);
+  project.scenes = [{ ...createScene(), slides: [bank, matching, sequence, createSlide('End')] }];
+  /** The middle of an object as its slide places it, in stage units. */
+  const middle = (slide: typeof bank, id: string) => {
+    const { frame } = slide.baseLayer.objects.find((object) => object.id === id)!;
+    return { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+  };
+  return {
+    project,
+    bank: { slide: bank, question: bank.question as Extract<Question, { kind: 'wordBank' }> },
+    matching: {
+      slide: matching,
+      question: matching.question as Extract<Question, { kind: 'matchingDrag' }>,
+    },
+    sequence: {
+      slide: sequence,
+      question: sequence.question as Extract<Question, { kind: 'sequenceDrag' }>,
+    },
+    middle,
+  };
+}
+
+/** A point on the stage, in stage units, as a point on the screen. */
+async function onScreen(browserPage: Page, point: { x: number; y: number }) {
+  const box = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const scale = box.width / 1280;
+  return { x: box.x + point.x * scale, y: box.y + point.y * scale };
+}
+
+/** The middle of an object as the learner sees it now. */
+async function middleShown(browserPage: Page, id: string) {
+  const box = (await browserPage.locator(`[data-object-id="${id}"]`).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Press on a tile, carry it to `to` (screen pixels) in small moves, and let go. */
+async function dragTo(browserPage: Page, id: string, to: { x: number; y: number }) {
+  const from = await middleShown(browserPage, id);
+  await browserPage.mouse.move(from.x, from.y);
+  await browserPage.mouse.down();
+  await browserPage.mouse.move(to.x, to.y, { steps: 8 });
+  await browserPage.mouse.up();
+}
+
+test('drag questions: a word into the blank, items onto targets, steps into order; then fixed', async ({
+  page: browserPage,
+}) => {
+  const { project, bank, matching, sequence, middle } = dragCourse();
+  await mount(browserPage, project);
+  // The page is larger than the window, and clicking Submit scrolls it, which would
+  // leave tiles out of the mouse's reach: fit the course to the window (it refits).
+  await browserPage.evaluate(() => {
+    document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
+  });
+  await expect
+    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .toBeLessThanOrEqual(960);
+  const [right, wrong] = bank.question.words.map((word) => word.object);
+  const tile = (id: string) => browserPage.locator(`[data-object-id="${id}"]`);
+  await expect(tile(right!)).toHaveAttribute('data-draggable', 'true');
+
+  // A press that does not move is a click, not a drag: the word stays home.
+  const home = await middleShown(browserPage, wrong!);
+  await tile(wrong!).click();
+  expect(await middleShown(browserPage, wrong!)).toEqual(home);
+
+  // Carried part way, the tile follows the pointer.
+  const blank = await onScreen(browserPage, middle(bank.slide, bank.question.blank!));
+  await browserPage.mouse.move(home.x, home.y);
+  await browserPage.mouse.down();
+  await browserPage.mouse.move(home.x + 40, home.y - 30, { steps: 4 });
+  const carried = await middleShown(browserPage, wrong!);
+  expect(Math.abs(carried.x - (home.x + 40))).toBeLessThan(2);
+  expect(Math.abs(carried.y - (home.y - 30))).toBeLessThan(2);
+  // Let go short of the blank: it goes back.
+  await browserPage.mouse.up();
+  expect(await middleShown(browserPage, wrong!)).toEqual(home);
+
+  // Into the blank; then the right word takes its place and the wrong one goes back.
+  await dragTo(browserPage, wrong!, blank);
+  const inBlank = await middleShown(browserPage, wrong!);
+  expect(Math.abs(inBlank.x - blank.x)).toBeLessThan(2);
+  expect(Math.abs(inBlank.y - blank.y)).toBeLessThan(2);
+  await dragTo(browserPage, right!, blank);
+  expect(await middleShown(browserPage, wrong!)).toEqual(home);
+  await submit(browserPage, bank.question);
+  await expect(position(browserPage)).toHaveText('Slide 2 of 4');
+
+  // Matching: each item onto its own target, from wherever the shuffle put it.
+  for (const pair of matching.question.pairs) {
+    await dragTo(
+      browserPage,
+      pair.item,
+      await onScreen(browserPage, middle(matching.slide, pair.target)),
+    );
+  }
+  await submit(browserPage, matching.question);
+  await expect(position(browserPage)).toHaveText('Slide 3 of 4');
+
+  // Sequence: step i dropped on place i (where step i's tile stands in the slide) swaps it in.
+  for (const step of sequence.question.steps) {
+    await dragTo(
+      browserPage,
+      step.object,
+      await onScreen(browserPage, middle(sequence.slide, step.object)),
+    );
+  }
+  await submit(browserPage, sequence.question);
+  await expect(position(browserPage)).toHaveText('Slide 4 of 4');
+
+  // Back on the word bank: the answer is shown, and the tiles no longer move.
+  for (let i = 0; i < 3; i++) await browserPage.getByRole('button', { name: 'Previous' }).click();
+  await expect(position(browserPage)).toHaveText('Slide 1 of 4');
+  await expect(tile(right!)).not.toHaveAttribute('data-draggable', 'true');
+  const answered = await middleShown(browserPage, right!);
+  expect(Math.abs(answered.x - blank.x)).toBeLessThan(2);
+  await dragTo(browserPage, right!, home);
+  expect(await middleShown(browserPage, right!)).toEqual(answered);
+});
