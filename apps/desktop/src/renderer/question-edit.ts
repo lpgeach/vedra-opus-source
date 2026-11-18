@@ -1,14 +1,19 @@
 import {
   createChoiceObject,
   createDropdownObject,
+  createDropTarget,
   createId,
   createTextObject,
+  createTile,
   plainRichText,
 } from '@eloquent/model';
 import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
 
 type Matching = Extract<Question, { kind: 'matchingDropdown' }>;
 type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
+type WordBank = Extract<Question, { kind: 'wordBank' }>;
+type DragMatching = Extract<Question, { kind: 'matchingDrag' }>;
+type DragSequence = Extract<Question, { kind: 'sequenceDrag' }>;
 import { editor } from './project-store';
 import type { OpenProject } from './project-store';
 
@@ -42,10 +47,11 @@ export function setQuestion(open: OpenProject, slide: Slide, question: Question,
   step(label, () => open.history.execute('slide.setQuestion', { slideId: slide.id, question }));
 }
 
-/** Set an object's words (a prompt or a choice), unless they are already those. */
+/** Set an object's words (a prompt, a choice, a tile or a target), unless they are already those. */
 export function setWords(open: OpenProject, slide: Slide, objectId: string | null, text: string) {
   const object = objectOn(slide, objectId);
-  if (!object || (object.type !== 'text' && object.type !== 'choice')) return;
+  if (!object || (object.type !== 'text' && object.type !== 'choice' && object.type !== 'shape'))
+    return;
   if (plainWords(object.props.text) === text) return;
   step('Change question text', () =>
     open.history.execute('object.update', {
@@ -370,5 +376,146 @@ export function deleteStep(open: OpenProject, slide: Slide, question: Sequence, 
       rest.map((each) => each.select),
       rest.map((each) => each.text),
     );
+  });
+}
+
+// ---------------------------------------------------------------- drag kinds (P7.2 step B)
+
+/** Add objects to the slide's base layer, shown for the whole slide, then set the question. */
+function addParts(
+  open: OpenProject,
+  slide: Slide,
+  objects: SceneObject[],
+  question: Question,
+  label: string,
+) {
+  for (const object of objects) object.timing = { start: 0, duration: 'untilEnd' };
+  step(label, () => {
+    for (const object of objects) {
+      open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
+    }
+    open.history.execute('slide.setQuestion', { slideId: slide.id, question });
+  });
+}
+
+/** Delete answer parts' objects; the question loses the parts that named them. */
+export function deleteParts(open: OpenProject, objectIds: string[], label: string) {
+  step(label, () => open.history.execute('object.remove', { objectIds }));
+}
+
+/** Where the next tile goes: beside the last one if there is room on the stage, else under it. */
+function nextFrame(open: OpenProject, last: SceneObject | undefined, across: boolean) {
+  if (!last) return { x: 100, y: 300 };
+  const { x, y, width, height } = last.frame;
+  const room = x + 2 * width + 40 <= open.project.stage.width;
+  return across && room
+    ? { x: x + width + 40, y, width, height }
+    : { x, y: y + height + 16, width, height };
+}
+
+/** Add a word tile to a word bank, beside the last. */
+export function addWord(open: OpenProject, slide: Slide, question: WordBank) {
+  const last = objectOn(slide, question.words.at(-1)?.object ?? null);
+  const n = question.words.length + 1;
+  const tile = createTile('another word', nextFrame(open, last, true), `Word ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    {
+      ...question,
+      words: [...question.words, { id: createId('choice'), object: tile.id, correct: false }],
+    },
+    'Add word',
+  );
+}
+
+/** Mark a word right or not in the blank (any number may be right). */
+export function setWordCorrect(
+  open: OpenProject,
+  slide: Slide,
+  question: WordBank,
+  index: number,
+  correct: boolean,
+) {
+  const words = question.words.map((word, i) => (i === index ? { ...word, correct } : word));
+  setQuestion(open, slide, { ...question, words }, 'Change correct answer');
+}
+
+/** Add a pair to a drag matching question: an item tile and its target, under the last pair. */
+export function addDragPair(open: OpenProject, slide: Slide, question: DragMatching) {
+  const last = question.pairs.at(-1);
+  const n = question.pairs.length + 1;
+  const item = createTile(
+    `Item ${n}`,
+    nextFrame(open, objectOn(slide, last?.item ?? null), false),
+    `Item ${n}`,
+  );
+  const target = createDropTarget(
+    `Match ${n}`,
+    nextFrame(open, objectOn(slide, last?.target ?? null), false),
+    `Target ${n}`,
+  );
+  addParts(
+    open,
+    slide,
+    [item, target],
+    {
+      ...question,
+      pairs: [...question.pairs, { id: createId('choice'), item: item.id, target: target.id }],
+    },
+    'Add pair',
+  );
+}
+
+/** Add a step tile to a drag sequence, under the last. */
+export function addDragStep(open: OpenProject, slide: Slide, question: DragSequence) {
+  const last = objectOn(slide, question.steps.at(-1)?.object ?? null);
+  const n = question.steps.length + 1;
+  const tile = createTile(`Step ${n}`, nextFrame(open, last, false), `Step ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    { ...question, steps: [...question.steps, { id: createId('choice'), object: tile.id }] },
+    'Add step',
+  );
+}
+
+/**
+ * Move a step of a drag sequence up or down the right order. The two tiles swap
+ * places on the slide too, so the slide reads in the right order (the learner
+ * sees them shuffled).
+ */
+export function moveDragStep(
+  open: OpenProject,
+  slide: Slide,
+  question: DragSequence,
+  from: number,
+  to: number,
+) {
+  const a = question.steps[from];
+  const b = question.steps[to];
+  if (!a || !b) return;
+  const first = objectOn(slide, a.object);
+  const second = objectOn(slide, b.object);
+  const steps = [...question.steps];
+  steps[from] = b;
+  steps[to] = a;
+  step('Move step', () => {
+    if (first && second) {
+      open.history.execute('object.update', {
+        objectId: first.id,
+        changes: { frame: { x: second.frame.x, y: second.frame.y } },
+      });
+      open.history.execute('object.update', {
+        objectId: second.id,
+        changes: { frame: { x: first.frame.x, y: first.frame.y } },
+      });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
   });
 }
