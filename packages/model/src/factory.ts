@@ -1,7 +1,9 @@
 import { createId } from './ids';
-import { FORMAT_VERSION, effectDirections } from './schema';
+import { FORMAT_VERSION, effectDirections, transitionDirections } from './schema';
 import type {
   Animations,
+  Transition,
+  TransitionKind,
   Effect,
   EffectKind,
   MotionPath,
@@ -69,8 +71,14 @@ export function createLayer(name: string): Layer {
       blockBaseClicks: false,
       allowSeek: true,
       onRevisit: 'auto',
+      transition: null,
     },
   };
+}
+
+/** A transition of this kind with its default direction, half a second long. */
+export function createTransition(kind: TransitionKind, duration = 0.5): Transition {
+  return { kind, duration, direction: transitionDirections[kind][0] ?? null };
 }
 
 export function createSlide(title = 'Untitled Slide'): Slide {
@@ -81,7 +89,12 @@ export function createSlide(title = 'Untitled Slide'): Slide {
     baseLayer: createLayer('Base Layer'),
     layers: [],
     notes: emptyRichText(),
-    properties: { advance: 'user', onRevisit: 'auto', controls: { previous: true, next: true } },
+    properties: {
+      advance: 'user',
+      onRevisit: 'auto',
+      controls: { previous: true, next: true },
+      transition: null,
+    },
     triggers: [],
   };
 }

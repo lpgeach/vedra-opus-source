@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions) and P6.5 (animations) done. Next is P6.6 Slide and layer transitions.
-- **Saved format**: version 9 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations).
-- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #44, all with CI not run). **Unmerged work**: `wp/p6.5-animations` until its PR is merged. Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations) and P6.6 (transitions) done. Next is P6.7 Zoom regions and cue-point workflow.
+- **Saved format**: version 9 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations, 10 transitions).
+- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #45, all with CI not run). **Unmerged work**: `wp/p6.6-transitions` until its PR is merged. Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -357,6 +357,10 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **Watch (engine)**: a run started by an event gets credited the playhead time since that event (`eventTime`), and a path that finished mid-tick reports `lateBy`, so chained paths and seeks land exactly. Only the new run gets that credit: crediting every run on the layer was a bug the unit tests caught. Seeking forward advances runs; seeking back leaves them.
 **Ids**: captions and motion paths have project-wide ids. Copies go through `renewObjectIds` (clone and paste); `idsInObject` lists them, so `object.add` refuses duplicates. Before session 40 a duplicated slide or pasted sound kept its caption ids and made the project invalid.
 
+### 92. Transitions: the player draws each slide in its own container
+**How**: the engine reports `EngineView.transition` (a slide's, from the slide left) and `LayerView.transition` (`in` or `out`) with seconds in, on its clock; a layer being hidden stays in `view.layers` with `shown: false` and the objects it showed until its transition ends. `render/src/transition.ts` gives the keyframes (`transitionKeyframes`, `layerTransitionKeyframes`). The player draws a slide inside `.elo-player-slide`; on arrival with a transition it keeps the old one as `.elo-player-leaving` (media paused, `data-media-id` removed so the sound board ignores it) until the transition ends.
+**Watch**: layer containers (`.elo-player-layer`) are now the stage's size so a wipe, split, iris or zoom works on them; they take no clicks themselves (`pointer-events: none`, their children `auto`), and `.elo-player-closing` turns their children off while they leave. Tests that read the published page must look inside `.elo-player-slide:not(.elo-player-leaving)`. The editor's Preview draws a copy over the stage (`stage/transition-preview.ts`) rather than touching what React draws: many e2e tests rely on `.stage-slide > [data-object-id]`.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -376,6 +380,7 @@ These cost time more than once in sessions 10 to 22. Each has a rule.
 13. **Skipping the start-of-package steps when moving straight on.** In session 33, going from one merged package to the next in the same sitting, I wrote P5.5's code on `master`, and before its brief. **Rule:** the first two actions of every package are `git switch -c wp/<id>-<slug>` and writing `docs/briefs/<id>-….md`; check `git branch --show-current` before the first edit.
 14. **A wildcard removal after `cd`.** In session 37 I ran `cd "$T" && rm -rf *` to empty a scratch folder; had the `cd` failed, it would have deleted the repository's files. The safety check stopped it. **Rule:** never `rm` with a wildcard or a variable path after `cd`. Make a fresh folder with `mktemp -d` and leave old scratch folders alone, or remove one named path you have just checked exists.
 15. **Names that match by substring, again.** Pitfall #17 bit twice in sessions 39 and 40: `getByRole('status')` found two regions, `getByLabel('Motion path')` found the overlay's "Motion paths". **Rule:** in Playwright, pass `{ exact: true }` to every `getByLabel`/`getByRole` name that is a word or two, and give status messages their own test id.
+16. **Changing a structure without looking for who reads it.** In session 41 the player's slides moved into a container, and the golden e2e test, which reads `:scope > .elo-player-layer`, failed in the full run. **Rule:** before changing the DOM a package produces, `grep -rn` the class or selector across `e2e/`, `packages/*/browser/` and the other packages, and fix the readers in the same change.
 
 ## Ways of Working
 
@@ -425,6 +430,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-18 - Transitions (P6.6)
+- Format 10: slide and overlay-layer transitions (eight kinds); the engine reports their times on its clock and keeps a hiding layer drawn but closed; the player keeps the old slide drawn; the Transitions tab with Preview and Apply to all (#92).
 
 ### 2026-11-18 - Animations (P6.5)
 - Format 9: entrance and exit effects and motion paths on top-level objects; engine effect times, path runs on its clock, `animationComplete`; render keyframes and the animator; the Animations tab, paths on the stage, timeline shading, the wizard's new action and event (#91).

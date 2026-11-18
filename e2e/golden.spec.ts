@@ -35,7 +35,12 @@ const names: Record<string, string> = Object.fromEntries([
 async function readPage(page: Page, expected: GoldenSnapshot): Promise<GoldenSnapshot> {
   const raw = await page.evaluate(() => {
     const stage = document.querySelector('[data-testid="player-stage"]')!;
-    const containers = [...stage.querySelectorAll<HTMLElement>(':scope > .elo-player-layer')];
+    // Each slide is drawn in its own container (P6.6), the one being left marked as leaving.
+    const containers = [
+      ...stage.querySelectorAll<HTMLElement>(
+        ':scope > .elo-player-slide:not(.elo-player-leaving) > .elo-player-layer',
+      ),
+    ];
     const shown = containers.filter((c) => c.style.display !== 'none');
     const objects = (container: HTMLElement) => [
       ...container.querySelectorAll<HTMLElement>(':scope > [data-object-id]'),

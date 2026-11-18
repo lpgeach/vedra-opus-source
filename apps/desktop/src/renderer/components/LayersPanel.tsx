@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { editor, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
-const PROPERTIES: { key: keyof Omit<Layer['properties'], 'onRevisit'>; label: string }[] = [
+const PROPERTIES: {
+  key: keyof Omit<Layer['properties'], 'onRevisit' | 'transition'>;
+  label: string;
+}[] = [
   { key: 'hideOtherLayers', label: 'Hide other layers when shown' },
   { key: 'hideBaseObjects', label: 'Hide the base layer’s objects' },
   { key: 'pauseBaseTimeline', label: 'Pause the base layer’s timeline' },

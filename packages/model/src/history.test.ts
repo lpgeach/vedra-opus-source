@@ -7,6 +7,8 @@ import {
   createButtonObject,
   createAudioObject,
   createEffect,
+  createTransition,
+  transitionKinds,
   createMotionPath,
   createEmptyProject,
   createVideoObject,
@@ -907,6 +909,7 @@ describe('slide properties and links', () => {
       advance: 'auto',
       onRevisit: 'resume',
       controls: { previous: true, next: false },
+      transition: null,
     });
     history.undo();
     expect(stored().controls.next).toBe(true);
@@ -1890,8 +1893,20 @@ function runStep(history: History, step: Step): void {
             advance: step.number % 2 ? 'auto' : 'user',
             onRevisit: (['auto', 'reset', 'resume'] as const)[step.number % 3],
             controls: { next: step.number % 4 !== 0 },
+            transition:
+              step.number % 5 === 0
+                ? null
+                : createTransition(transitionKinds[step.number % transitionKinds.length]!),
           },
         });
+        // And an overlay's transition, when the slide has one.
+        const overlay = slide.layers[0];
+        if (overlay) {
+          history.execute('layer.setProperties', {
+            layerId: overlay.id,
+            properties: { transition: step.number % 2 ? createTransition('fade', 0.3) : null },
+          });
+        }
       }
       return;
     case 'duration':

@@ -315,9 +315,20 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                   <button
                     className="slide-item"
                     aria-current={selected ? 'true' : undefined}
+                    data-transition={slide.properties.transition?.kind}
                     onClick={() => editor.selectSlide(slide.id)}
                   >
                     <span className="slide-number">{numbers.get(slide.id)}</span>
+                    {slide.properties.transition && (
+                      <span
+                        className="slide-transition-mark"
+                        data-testid="slide-transition-mark"
+                        title={`Transition: ${slide.properties.transition.kind}`}
+                        aria-hidden="true"
+                      >
+                        ⇢
+                      </span>
+                    )}
                     <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
                     <span className="slide-name">{slide.title}</span>
                   </button>

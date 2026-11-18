@@ -14,6 +14,7 @@ import type {
   SceneObject,
   Slide,
   Trigger,
+  Transition,
   TriggerAction,
   VariableValue,
 } from '@eloquent/model';
@@ -56,6 +57,11 @@ interface LayerRuntime {
   masterReported: boolean;
   /** Seconds its master has been reporting without moving on: past MAX_STALL the clock takes over. */
   stalledFor: number;
+  /**
+   * Its transition under way (docs/briefs/P6.6-transitions.md): seconds in,
+   * and for a hide, what was on stage, which stays drawn until it ends.
+   */
+  transition: { phase: 'in' | 'out'; time: number; onStage: Set<string> } | null;
 }
 
 /** One audio object's playback (docs/briefs/P6.1-audio.md). */
@@ -185,6 +191,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     onStage: new Set(),
     masterReported: false,
     stalledFor: 0,
+    transition: null,
   });
 
   const layersOf = (rt: SlideRuntime) => [rt.base, ...rt.overlays];
@@ -611,9 +618,54 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     settle(rt, rt.base, 0, true, true);
   };
 
+  /** The slide transition under way, if any: it plays on the engine clock, from the slide left. */
+  let slideTransition: { transition: Transition; time: number; from: string } | null = null;
+
   const goTo = (slide: Slide, forcedResume = false) => {
+    const from = current?.slide.id ?? null;
     leaveSlide();
     enterSlide(slide, forcedResume);
+    const transition = slide.properties.transition;
+    slideTransition =
+      transition && from !== null && from !== slide.id ? { transition, time: 0, from } : null;
+  };
+
+  /**
+   * Move transitions on by `seconds`, whatever the timelines are doing. One
+   * that has played out ends; a layer that was being hidden then goes.
+   */
+  const advanceTransitions = (rt: SlideRuntime | null, seconds: number) => {
+    if (slideTransition) {
+      slideTransition.time += seconds;
+      if (slideTransition.time >= slideTransition.transition.duration) slideTransition = null;
+    }
+    if (!rt) return;
+    for (const layer of rt.overlays) {
+      const { transition } = layer;
+      const own = layer.layer.properties.transition;
+      if (!transition) continue;
+      transition.time += seconds;
+      if (!own || transition.time >= own.duration) layer.transition = null;
+    }
+  };
+
+  /**
+   * Start a layer's transition in or out. Turned round part way, it starts as
+   * far into the new direction as it had got in the old, so it does not jump.
+   */
+  const startLayerTransition = (layer: LayerRuntime, phase: 'in' | 'out') => {
+    const own = layer.layer.properties.transition;
+    if (!own) {
+      layer.transition = null;
+      return;
+    }
+    const was = layer.transition;
+    const time = was && was.phase !== phase ? Math.max(0, own.duration - was.time) : 0;
+    layer.transition = {
+      phase,
+      time,
+      onStage: phase === 'out' ? new Set(layer.onStage) : new Set(),
+    };
   };
 
   // -------------------------------------------------------------------- time
@@ -642,7 +694,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         value: Math.floor(elapsed),
       });
     }
-    if (!rt) return flush();
+    if (!rt) {
+      advanceTransitions(null, seconds);
+      return flush();
+    }
     const baseWasEnded = rt.base.ended;
     for (const layer of shownLayers(rt)) {
       // A layer whose time-master audio is reporting moves with the audio, not the clock.
@@ -661,6 +716,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
     }
     advanceRuns(rt, seconds);
+    advanceTransitions(rt, seconds);
     checkMediaEnds(rt);
     flush();
     if (
@@ -694,6 +750,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   const hideOverlay = (rt: SlideRuntime, layer: LayerRuntime) => {
     if (!layer.shown) return;
+    startLayerTransition(layer, 'out');
     layer.shown = false;
     for (const id of layer.onStage) {
       emit({ type: 'objectLeave', slideId: rt.slide.id, layerId: layer.layer.id, objectId: id });
@@ -721,6 +778,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         rt.offsets.delete(object.id);
       }
     }
+    startLayerTransition(layer, 'in');
     layer.shown = true;
     rt.everShown.add(layerId);
     emit({ type: 'layerShow', slideId: rt.slide.id, layerId });
@@ -1162,6 +1220,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // --------------------------------------------------------------------- API
 
+  const transitionView = (layer: LayerRuntime): Pick<LayerView, 'transition'> => {
+    const own = layer.layer.properties.transition;
+    const now = layer.transition;
+    return own && now ? { transition: { ...own, phase: now.phase, time: now.time } } : {};
+  };
+
   const viewLayer = (rt: SlideRuntime, layer: LayerRuntime): LayerView => {
     const baseHidden =
       layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.hideBaseObjects);
@@ -1173,11 +1237,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       duration: layer.layer.timeline.duration,
       paused: isPaused(rt, layer),
       ended: layer.ended,
-      blocksBase: !layer.isBase && layer.layer.properties.blockBaseClicks,
+      blocksBase: !layer.isBase && layer.shown && layer.layer.properties.blockBaseClicks,
+      ...transitionView(layer),
       media: viewMedia(rt, layer),
       objects: layer.layer.objects.map((object) => {
         const state = shownState(rt, object);
-        const onStage = layer.onStage.has(object.id);
+        // A layer being hidden keeps drawing what it showed until its transition ends.
+        const leaving = layer.transition?.phase === 'out' ? layer.transition.onStage : null;
+        const onStage = layer.onStage.has(object.id) || (leaving?.has(object.id) ?? false);
         const visible =
           onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id);
         const motion: Pick<ObjectView, 'effect' | 'offset'> = {};
@@ -1215,7 +1282,21 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       canNext: index >= 0 && index < order.length - 1,
       canPrevious: index > 0,
       controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
-      layers: current ? shownLayers(current).map((layer) => viewLayer(current!, layer)) : [],
+      // Shown layers, and those still playing their way out, in document order.
+      layers: current
+        ? layersOf(current)
+            .filter((layer) => layer.shown || layer.transition?.phase === 'out')
+            .map((layer) => viewLayer(current!, layer))
+        : [],
+      ...(slideTransition
+        ? {
+            transition: {
+              ...slideTransition.transition,
+              time: slideTransition.time,
+              fromSlideId: slideTransition.from,
+            },
+          }
+        : {}),
       variables,
     };
   };

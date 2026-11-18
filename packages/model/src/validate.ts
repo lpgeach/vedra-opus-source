@@ -126,17 +126,25 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   };
 
   claimId(project.id, []);
+  /** Only overlay layers are shown and hidden, so only they can have a transition. */
+  const noTransition = (layer: Layer, path: Path) => {
+    if (layer.properties.transition !== null) {
+      report([...path, 'properties', 'transition'], 'only an overlay layer can have a transition');
+    }
+  };
 
   const layoutIds = new Set<string>();
   project.masters.forEach((master, masterIndex) => {
     const masterPath: Path = ['masters', masterIndex];
     claimId(master.id, masterPath);
     checkLayer(master.layer, [...masterPath, 'layer']);
+    noTransition(master.layer, [...masterPath, 'layer']);
     master.layouts.forEach((layout, layoutIndex) => {
       const layoutPath: Path = [...masterPath, 'layouts', layoutIndex];
       claimId(layout.id, layoutPath);
       layoutIds.add(layout.id);
       checkLayer(layout.layer, [...layoutPath, 'layer']);
+      noTransition(layout.layer, [...layoutPath, 'layer']);
     });
   });
 
@@ -164,6 +172,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     for (const { layer, path: layerPath } of slideLayers(slide)) {
       checkLayer(layer, [...path, ...layerPath]);
     }
+    noTransition(slide.baseLayer, [...path, 'baseLayer']);
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);

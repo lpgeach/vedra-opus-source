@@ -2347,3 +2347,25 @@ fieldset p.muted {
   right: 0;
   border-radius: 0 3px 3px 0;
 }
+
+/* ---------- Transitions (P6.6) ---------- */
+.stage-transition-preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  z-index: 6;
+  pointer-events: none;
+}
+.slide-item[data-transition] {
+  position: relative;
+}
+/* Under the slide's number, so the thumbnails stay in line. */
+.slide-transition-mark {
+  position: absolute;
+  left: 12px;
+  bottom: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1;
+}

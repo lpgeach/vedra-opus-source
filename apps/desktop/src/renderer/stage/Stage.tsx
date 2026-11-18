@@ -51,6 +51,7 @@ import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
 import { ObjectView, toReact } from './RenderTree';
 import { previewAt } from '../timeline-preview';
 import { MotionPaths } from './MotionPaths';
+import { offerTransitionPreview, playOnStage } from './transition-preview';
 import { Selection } from './Selection';
 import { leavesOf, selectionFrame, transformObjects } from './transform';
 
@@ -255,6 +256,49 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
   // the engine says, through the same animator as a course. Otherwise none is.
   const animator = useMemo(() => createAnimator(size), [size]);
   const slideRef = useRef<HTMLDivElement>(null);
+
+  // The Transitions tab's Preview: the slide's own transition, or the edited layer's.
+  const playTransition = useEffectEvent((target: 'slide' | 'layer') => {
+    const canvasElement = canvasRef.current;
+    const slideElement = slideRef.current;
+    if (!canvasElement || !slideElement || !current || current.isMaster) return;
+    const stored = project.scenes
+      .flatMap((scene) => scene.slides)
+      .find((slide) => slide.id === current.slide.id);
+    if (target === 'slide') {
+      if (!stored?.properties.transition) return;
+      stopPreview.current?.();
+      stopPreview.current = playOnStage({
+        canvas: canvasElement,
+        zoom,
+        what: { slide: stored },
+        transition: stored.properties.transition,
+        context,
+        hide: [slideElement],
+      });
+      return;
+    }
+    // Editing an overlay, `current.slide.baseLayer` is that layer.
+    const layer = current.layerId ? current.slide.baseLayer : null;
+    if (!layer?.properties.transition) return;
+    stopPreview.current?.();
+    stopPreview.current = playOnStage({
+      canvas: canvasElement,
+      zoom,
+      what: { layer },
+      transition: layer.properties.transition,
+      context,
+      hide: [...slideElement.querySelectorAll<HTMLElement>(':scope > [data-object-id]')],
+    });
+  });
+  const stopPreview = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const withdraw = offerTransitionPreview((target) => playTransition(target));
+    return () => {
+      withdraw();
+      stopPreview.current?.();
+    };
+  }, []);
   useLayoutEffect(() => {
     const root = slideRef.current;
     if (!root) return;
