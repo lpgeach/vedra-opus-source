@@ -3,6 +3,7 @@ import type { Variable } from '@eloquent/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
+import { takeFocus } from './dialog-focus';
 
 const DEFAULTS: Record<Variable['type'], Variable['default']> = {
   text: '',
@@ -62,6 +63,8 @@ export function VariablesDialog({ open, onClose }: { open: OpenProject; onClose:
     <div className="dialog-backdrop" role="presentation">
       <div
         className="dialog variables-dialog"
+        ref={takeFocus}
+        tabIndex={-1}
         role="dialog"
         aria-label="Variables"
         data-testid="variables-dialog"

@@ -2397,3 +2397,8 @@ fieldset p.muted {
 .speech-said {
   margin: 0 0 4px;
 }
+
+/* A dialog takes the focus as it opens (dialog-focus.ts); the box itself needs no ring. */
+.dialog:focus {
+  outline: none;
+}

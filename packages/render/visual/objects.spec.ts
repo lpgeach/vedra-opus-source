@@ -1,5 +1,6 @@
 import {
   createAudioObject,
+  createZoomRegion,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -247,6 +248,19 @@ test('audio draws nothing in a course', async ({ page }) => {
   const box = page.locator('[data-object-type="audio"]');
   await expect(box).toHaveCount(1);
   expect(await box.evaluate((element) => element.childElementCount)).toBe(0);
+});
+
+test('zoom-region-marker', async ({ page }) => {
+  // The editor's stage frames a zoom region (P6.7); a course draws nothing for it.
+  const region = createZoomRegion(
+    { width: 960, height: 540 },
+    { x: 20, y: 20, width: 240, height: 135 },
+  );
+  const marked = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(region, marked))}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('zoom-region-marker.png');
 });
 
 test('two renderings in one page with different id prefixes both paint', async ({ page }) => {

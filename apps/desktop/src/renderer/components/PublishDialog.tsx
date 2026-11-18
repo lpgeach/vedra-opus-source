@@ -4,6 +4,7 @@ import { checkPublishSettings, defaultIdentifier, settingsFields } from '@eloque
 import { useEffect, useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { REPORTING } from './TrackingDialog';
+import { takeFocus } from './dialog-focus';
 
 type Phase =
   | { kind: 'form' }
@@ -111,6 +112,8 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
     <div className="dialog-backdrop" role="presentation">
       <div
         className="dialog publish-dialog"
+        ref={takeFocus}
+        tabIndex={-1}
         role="dialog"
         aria-label="Publish"
         data-testid="publish-dialog"

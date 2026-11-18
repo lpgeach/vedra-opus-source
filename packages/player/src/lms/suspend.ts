@@ -26,6 +26,8 @@ interface CompactSlide {
   t?: [number, number][];
   /** Objects a script hid. */
   h?: number[];
+  /** [object, x, y]: where motion paths left objects, in whole stage units (P6.5). */
+  m?: [number, number, number][];
 }
 
 interface Compact {
@@ -123,6 +125,10 @@ function compact(project: Project, state: SessionState): Compact {
     if (t.length) one.t = t;
     const h = (saved.h ?? []).map(at).filter((i) => i >= 0);
     if (h.length) one.h = h;
+    const m = Object.entries(saved.m ?? {}).flatMap(([id, [x, y]]): [number, number, number][] =>
+      at(id) >= 0 ? [[at(id), x, y]] : [],
+    );
+    if (m.length) one.m = m;
     if (Object.keys(one).length > 0) r[index.get(slideId)!] = one;
   }
   if (Object.keys(r).length > 0) out.r = r;
@@ -172,6 +178,9 @@ function expand(project: Project, data: Compact): SessionState {
     if (Object.keys(t).length) saved.t = t;
     const h = (one.h ?? []).map((i) => objects[i]?.id).filter((id): id is string => !!id);
     if (h.length) saved.h = h;
+    const m: Record<string, [number, number]> = {};
+    for (const [i, x, y] of one.m ?? []) if (objects[i]) m[objects[i].id] = [x, y];
+    if (Object.keys(m).length) saved.m = m;
     sv[slide.id] = saved;
   }
   if (Object.keys(sv).length) state.sv = sv;

@@ -95,9 +95,15 @@ export function worstCaseSuspendLength(project: Project): number {
         const t = Object.fromEntries(
           [slide.baseLayer, ...slide.layers].map((l) => [l.id, l.timeline.duration / 2]),
         );
+        // Every object moved by a motion path, as far as the stage goes (P6.5).
+        const m = Object.fromEntries(
+          objects
+            .filter((ob) => ob.animations.motionPaths.length > 0)
+            .map((ob) => [ob.id, [-project.stage.width, project.stage.height] as [number, number]]),
+        );
         return [
           slide.id,
-          { o, f, l: slide.layers.map((l) => l.id), t, h: objects.map((ob) => ob.id) },
+          { o, f, l: slide.layers.map((l) => l.id), t, h: objects.map((ob) => ob.id), m },
         ];
       }),
     ),

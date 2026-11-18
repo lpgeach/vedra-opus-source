@@ -99,11 +99,37 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   },
   7: (doc) => {
     const copy = structuredCloneJson(doc);
-    eachSavedObject(copy, (object) => {
-      if ((object['type'] === 'audio' || object['type'] === 'video') && isRecord(object['props'])) {
-        object['props']['captions'] ??= [];
+    const fix = (objects: unknown): void => {
+      if (!Array.isArray(objects)) return;
+      for (const object of objects) {
+        if (!isRecord(object)) continue;
+        if (
+          (object['type'] === 'audio' || object['type'] === 'video') &&
+          isRecord(object['props'])
+        ) {
+          object['props']['captions'] ??= [];
+        }
+        fix(object['children']);
       }
-    });
+    };
+    const fixLayer = (layer: unknown) => {
+      if (isRecord(layer)) fix(layer['objects']);
+    };
+    for (const scene of Array.isArray(copy['scenes']) ? copy['scenes'] : []) {
+      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+      for (const slide of scene['slides']) {
+        if (!isRecord(slide)) continue;
+        fixLayer(slide['baseLayer']);
+        for (const layer of Array.isArray(slide['layers']) ? slide['layers'] : []) fixLayer(layer);
+      }
+    }
+    for (const master of Array.isArray(copy['masters']) ? copy['masters'] : []) {
+      if (!isRecord(master)) continue;
+      fixLayer(master['layer']);
+      for (const layout of Array.isArray(master['layouts']) ? master['layouts'] : []) {
+        if (isRecord(layout)) fixLayer(layout['layer']);
+      }
+    }
     return copy;
   },
   // v7 added video objects: nothing to change.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { stage } from '../stage/actions';
+import { takeFocus } from './dialog-focus';
 
 type Phase =
   | { kind: 'ready' }
@@ -135,6 +136,8 @@ export function RecordDialog({ open, onClose }: { open: OpenProject; onClose: ()
     <div className="dialog-backdrop" role="presentation">
       <div
         className="dialog record-dialog"
+        ref={takeFocus}
+        tabIndex={-1}
         role="dialog"
         aria-label="Record audio"
         data-testid="record-dialog"
