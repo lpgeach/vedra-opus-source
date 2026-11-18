@@ -41,6 +41,19 @@ export type EngineEvent =
       /** For a path: how many seconds ago it finished (within the last tick). */
       lateBy?: number;
     }
+  /**
+   * The slide's question was submitted (docs/briefs/P7.1-question-model.md):
+   * `tryAgain` while attempts remain, otherwise the final result.
+   */
+  | {
+      type: 'questionSubmit';
+      slideId: string;
+      result: 'correct' | 'incorrect' | 'tryAgain';
+      score: number;
+      attempt: number;
+    }
+  /** Submit was pressed with nothing chosen. */
+  | { type: 'questionUnanswered'; slideId: string }
   /** Something the author should know about in preview, such as a stopped trigger loop. */
   | { type: 'warning'; message: string };
 
@@ -175,6 +188,22 @@ export interface SessionState {
   c?: 1;
   /** Saved slides, for resuming. */
   sv?: Record<string, SavedSlide>;
+  /** Questions answered or begun, by slide id. */
+  q?: Record<string, SavedQuestion>;
+}
+
+/** A question as far as the learner has got with it (docs/briefs/P7.1-question-model.md). */
+export interface SavedQuestion {
+  /** Attempts used. */
+  a: number;
+  /** Finished: correct (`c`) or incorrect (`i`). Absent while it can still be answered. */
+  r?: 'c' | 'i';
+  /** Points earned, once finished. */
+  s?: number;
+  /** The chosen choices, by position in the question, once finished. */
+  c?: number[];
+  /** The shuffled order, by position in the question, when shuffled. */
+  o?: number[];
 }
 
 export interface Engine {
@@ -231,6 +260,8 @@ export interface EngineOptions {
    * regions without travel. Times and events are unchanged.
    */
   reducedMotion?: boolean;
+  /** Random numbers (0 ≤ r < 1) for shuffling choices. Default `Math.random`. */
+  random?: () => number;
   /**
    * Runs the code of an "execute JavaScript" action, at its place among the
    * triggers. The engine never runs code itself: the player supplies this, and

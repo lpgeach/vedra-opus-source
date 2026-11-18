@@ -1,5 +1,5 @@
 {
-  "formatVersion": 12,
+  "formatVersion": 13,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -1055,7 +1055,8 @@
               },
               "enabled": true
             }
-          ]
+          ],
+          "question": null
         },
         {
           "id": "slide_fixture_done00",
@@ -1149,7 +1150,8 @@
             },
             "transition": null
           },
-          "triggers": []
+          "triggers": [],
+          "question": null
         }
       ]
     }

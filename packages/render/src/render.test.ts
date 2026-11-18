@@ -1,6 +1,7 @@
 import {
   createAudioObject,
   createButtonObject,
+  createChoiceObject,
   createEmptyProject,
   createGroupObject,
   createHistory,
@@ -707,5 +708,32 @@ describe('zoom regions', () => {
     );
     expect(editor.style['border']).toContain('dashed');
     expect(JSON.stringify(editor.children)).toContain('Zoom');
+  });
+});
+
+describe('choice objects (P7.1)', () => {
+  it('draw a round or square mark beside their words, filled when selected', () => {
+    const project = createEmptyProject();
+    const context = createRenderContext(project, { assetUrl: () => undefined });
+    const radio = createChoiceObject('Paris', 'radio');
+    const mark = (node: ReturnType<typeof renderObject>) =>
+      node.children.find((child) => typeof child !== 'string' && child.tag === 'svg') as Exclude<
+        (typeof node.children)[number],
+        string
+      >;
+    const plain = renderObject(radio, context);
+    expect(mark(plain).children.map((child) => typeof child !== 'string' && child.tag)).toEqual([
+      'circle',
+    ]);
+    expect(mark(plain).attrs['data-selected']).toBeUndefined();
+    const picked = renderObject(radio, context, 'selected');
+    expect(mark(picked).children).toHaveLength(2);
+    expect(mark(picked).attrs['data-selected']).toBe('true');
+    expect(JSON.stringify(picked)).toContain('Paris');
+    const box = renderObject(createChoiceObject('Rome', 'checkbox'), context, 'selected');
+    expect(mark(box).children.map((child) => typeof child !== 'string' && child.tag)).toEqual([
+      'rect',
+      'path',
+    ]);
   });
 });

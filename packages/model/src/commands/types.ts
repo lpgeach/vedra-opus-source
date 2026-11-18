@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import type {
   Animations,
+  Question,
   AssetHash,
   AssetMeta,
   CuePoint,
@@ -100,6 +101,8 @@ export interface CommandMap {
   /** Also removes triggers on other slides that jump to this one. */
   'slide.remove': { slideId: string };
   'slide.rename': { slideId: string; title: string };
+  /** Make the slide a question, change its question, or (null) make it an ordinary slide again. */
+  'slide.setQuestion': { slideId: string; question: Question | null };
   /** Advance, revisit behaviour and the player buttons it shows; parts left out stay as they are. */
   'slide.setProperties': {
     slideId: string;

@@ -19,6 +19,7 @@ import type {
   TextObject,
   VideoObject,
   ZoomRegionObject,
+  ChoiceObject,
 } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
@@ -283,6 +284,90 @@ function renderButton(object: ButtonObject, context: RenderContext): RenderNode 
   ]);
 }
 
+/**
+ * A question's answer (docs/briefs/P7.1-question-model.md): a round or square
+ * mark, filled when the choice is drawn selected, beside its words.
+ */
+function renderChoice(object: ChoiceObject, context: RenderContext, selected: boolean): RenderNode {
+  const { text, mark, padding } = object.props;
+  const { height } = object.frame;
+  const size = Math.max(10, Math.min(22, height - 2 * padding));
+  const line = context.theme.colors.text;
+  const fill = context.theme.colors.accent1;
+  const top = (height - size) / 2;
+  const half = size / 2;
+  const shape =
+    mark === 'radio'
+      ? [
+          h('circle', {
+            attrs: {
+              cx: half,
+              cy: half,
+              r: half - 1,
+              fill: 'none',
+              stroke: line,
+              'stroke-width': 2,
+            },
+          }),
+          selected && h('circle', { attrs: { cx: half, cy: half, r: half * 0.5, fill } }),
+        ]
+      : [
+          h('rect', {
+            attrs: {
+              x: 1,
+              y: 1,
+              width: size - 2,
+              height: size - 2,
+              rx: 3,
+              fill: selected ? fill : 'none',
+              stroke: selected ? fill : line,
+              'stroke-width': 2,
+            },
+          }),
+          selected &&
+            h('path', {
+              attrs: {
+                d: `M${num(size * 0.25)} ${num(size * 0.52)} L${num(size * 0.43)} ${num(size * 0.7)} L${num(size * 0.76)} ${num(size * 0.32)}`,
+                fill: 'none',
+                stroke: '#ffffff',
+                'stroke-width': 2.5,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round',
+              },
+            }),
+        ];
+  return wrapper(object, { cursor: 'pointer' }, [
+    h(
+      'svg',
+      {
+        attrs: {
+          class: 'elo-choice-mark',
+          'data-selected': selected ? 'true' : false,
+          width: size,
+          height: size,
+          viewBox: `0 0 ${num(size)} ${num(size)}`,
+          'aria-hidden': 'true',
+        },
+        style: { position: 'absolute', left: px(padding), top: px(top), overflow: 'visible' },
+      },
+      shape,
+    ),
+    h(
+      'div',
+      {
+        style: {
+          position: 'absolute',
+          left: px(padding + size),
+          top: '0',
+          right: '0',
+          bottom: '0',
+        },
+      },
+      [renderTextBlock(text, context, { padding, align: 'center' })],
+    ),
+  ]);
+}
+
 function renderText(object: TextObject, context: RenderContext): RenderNode {
   const { text, padding, autofit } = object.props;
   return wrapper(object, {}, [
@@ -422,9 +507,19 @@ function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
 
 // -------------------------------------------------------------------- public
 
-/** Draw one object in its normal look. */
-export function renderObject(object: SceneObject, context: RenderContext): RenderNode {
+/**
+ * Draw one object. Its look is its own (or a state's, resolved by the caller);
+ * `state` says which state it is drawn in, for the few objects whose drawing
+ * depends on it (a choice's mark is filled when `selected`).
+ */
+export function renderObject(
+  object: SceneObject,
+  context: RenderContext,
+  state = 'normal',
+): RenderNode {
   switch (object.type) {
+    case 'choice':
+      return renderChoice(object, context, state === 'selected');
     case 'shape':
       return renderShape(object, context);
     case 'image':

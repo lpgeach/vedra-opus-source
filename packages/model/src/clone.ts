@@ -62,6 +62,12 @@ export function cloneSlides(slides: readonly Slide[], titleSuffix = ''): Slide[]
     }
   }
   for (const slide of copies) {
+    // The question names the copies of its objects, with new choice ids.
+    if (slide.question) {
+      const question = remap(slide.question, ids) as NonNullable<Slide['question']>;
+      question.choices = question.choices.map((choice) => ({ ...choice, id: createId('choice') }));
+      slide.question = question;
+    }
     slide.triggers = slide.triggers.map((trigger) => {
       const mapped = remap(trigger, ids) as Slide['triggers'][number];
       return { ...mapped, id: createId('trigger') };

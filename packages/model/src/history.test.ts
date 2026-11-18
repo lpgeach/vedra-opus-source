@@ -9,6 +9,7 @@ import {
   createEffect,
   createTransition,
   createZoomRegion,
+  createQuestionSlide,
   transitionKinds,
   createMotionPath,
   createEmptyProject,
@@ -1524,6 +1525,8 @@ const stepArbitrary = fc.record({
     'animate',
     'pathRemove',
     'zoomAdd',
+    'questionAdd',
+    'questionEdit',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1817,6 +1820,40 @@ function runStep(history: History, step: Step): void {
         });
       }
       return;
+    case 'questionAdd':
+      // A question slide, as Insert → Question… makes it.
+      history.execute('slide.add', {
+        sceneId: scene.id,
+        slide: createQuestionSlide(
+          step.number % 2 ? 'multipleChoice' : 'multipleResponse',
+          project.stage,
+        ),
+        index: b % (scene.slides.length + 1),
+      });
+      return;
+    case 'questionEdit': {
+      // As Form View changes it: settings, and sometimes a choice object deleted on the stage.
+      const quiz = slide?.question
+        ? slide
+        : project.scenes.flatMap((each) => each.slides).find((each) => each.question);
+      if (!quiz?.question) return;
+      history.execute('slide.setQuestion', {
+        slideId: quiz.id,
+        question: {
+          ...quiz.question,
+          attempts: step.number % 4 === 0 ? null : (step.number % 10) + 1,
+          shuffle: step.number % 2 === 0,
+          required: step.number % 3 !== 0,
+          scoring:
+            step.number % 2 ? { by: 'choice' } : { by: 'question', points: step.number % 100 },
+        },
+      });
+      const victim = quiz.question.choices[c % (quiz.question.choices.length || 1)];
+      if (victim && step.number % 5 === 0) {
+        history.execute('object.remove', { objectIds: [victim.object] });
+      }
+      return;
+    }
     case 'zoomAdd':
       if (slide) {
         const region = createZoomRegion(project.stage);

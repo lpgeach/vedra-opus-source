@@ -15,6 +15,8 @@ import { PublishDialog } from './PublishDialog';
 import { RecordDialog } from './RecordDialog';
 import { SpeechDialog } from './SpeechDialog';
 import { VariablesDialog } from './VariablesDialog';
+import { QuestionForm } from './QuestionForm';
+import { allSlides } from '@eloquent/model';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -209,7 +211,7 @@ function SlideView({
           )}
           {splitter('left')}
           <div className="centre">
-            <Stage open={open} current={current} />
+            <QuestionOrStage open={open} current={current} master={master} />
             {splitter('bottom')}
             <BottomPanel open={open} current={current} size={sizes.bottom} />
           </div>
@@ -217,6 +219,38 @@ function SlideView({
           <RightPanel open={open} current={current} size={sizes.right} />
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * A question slide shows its form or the slide, by the switch above them
+ * (docs/briefs/P7.1-question-model.md); any other slide shows the stage.
+ */
+function QuestionOrStage({
+  open,
+  current,
+  master,
+}: Pick<Parameters<typeof Stage>[0], 'open' | 'current'> & { master: boolean }) {
+  const { questionView } = useEditor();
+  // The slide as stored: while a layer is edited, `current.slide` stands in for it.
+  const slide =
+    !master && current
+      ? allSlides(open.project).find((each) => each.slide.id === current.slide.id)?.slide
+      : undefined;
+  if (!slide?.question) return <Stage open={open} current={current} />;
+  const form = questionView === 'form';
+  return (
+    <div className="question-view">
+      <div className="question-view-switch" role="group" aria-label="Question view">
+        <button type="button" aria-pressed={form} onClick={() => editor.setQuestionView('form')}>
+          Form
+        </button>
+        <button type="button" aria-pressed={!form} onClick={() => editor.setQuestionView('slide')}>
+          Slide
+        </button>
+      </div>
+      {form ? <QuestionForm open={open} slide={slide} /> : <Stage open={open} current={current} />}
     </div>
   );
 }

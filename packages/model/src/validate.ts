@@ -182,6 +182,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
       checkLayer(layer, [...path, ...layerPath]);
     }
     noTransition(slide.baseLayer, [...path, 'baseLayer']);
+    if (slide.question) checkQuestion(slide, [...path, 'question'], claimId, report);
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);
@@ -190,6 +191,35 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   }
 
   return issues;
+}
+
+/**
+ * A question's parts are objects of the right type on its slide's own base
+ * layer, each used once (docs/briefs/P7.1-question-model.md).
+ */
+function checkQuestion(
+  slide: Slide,
+  path: Path,
+  claimId: (id: string, path: Path) => void,
+  report: (path: Path, message: string) => void,
+): void {
+  const question = slide.question!;
+  const onBase = new Map(slide.baseLayer.objects.map((object) => [object.id, object]));
+  const used = new Set<string>();
+  const need = (id: string | null, type: SceneObject['type'], at: Path, what: string) => {
+    if (id === null) return;
+    const object = onBase.get(id);
+    if (!object) report(at, `no ${what} with id "${id}" on the slide's base layer`);
+    else if (object.type !== type) report(at, `the ${what} must be a ${type} object`);
+    if (used.has(id)) report(at, `object "${id}" is used twice in the question`);
+    used.add(id);
+  };
+  need(question.prompt, 'text', [...path, 'prompt'], 'prompt');
+  need(question.submit, 'button', [...path, 'submit'], 'submit button');
+  question.choices.forEach((choice, index) => {
+    claimId(choice.id, [...path, 'choices', index]);
+    need(choice.object, 'choice', [...path, 'choices', index, 'object'], 'choice');
+  });
 }
 
 /** Triggers may only refer to things on their own slide, plus variables and other slides. */

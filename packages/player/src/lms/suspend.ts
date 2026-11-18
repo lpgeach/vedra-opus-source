@@ -8,7 +8,7 @@
  */
 import { allSlides, forEachObject } from '@eloquent/model';
 import type { Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
-import type { SavedSlide, SessionState } from '@eloquent/engine';
+import type { SavedQuestion, SavedSlide, SessionState } from '@eloquent/engine';
 
 const PREFIX = 'E1.';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -41,6 +41,11 @@ interface Compact {
   /** Visited slides as a bitset. */
   b?: string;
   r?: Record<string, CompactSlide>;
+  /**
+   * Questions by slide position (P7.1): [attempts, result (0 unfinished, 1
+   * correct, 2 incorrect), score, chosen choices, shuffled order].
+   */
+  q?: Record<string, [number, number, number, number[], number[]]>;
 }
 
 /** FNV-1a over the slide ids, in base 36: changes when slides are added, removed or reordered. */
@@ -132,6 +137,19 @@ function compact(project: Project, state: SessionState): Compact {
     if (Object.keys(one).length > 0) r[index.get(slideId)!] = one;
   }
   if (Object.keys(r).length > 0) out.r = r;
+  const q: NonNullable<Compact['q']> = {};
+  for (const [slideId, record] of Object.entries(state.q ?? {})) {
+    const at = index.get(slideId);
+    if (at === undefined) continue;
+    q[at] = [
+      record.a,
+      record.r === 'c' ? 1 : record.r === 'i' ? 2 : 0,
+      record.s ?? 0,
+      record.c ?? [],
+      record.o ?? [],
+    ];
+  }
+  if (Object.keys(q).length > 0) out.q = q;
   return out;
 }
 
@@ -184,6 +202,20 @@ function expand(project: Project, data: Compact): SessionState {
     sv[slide.id] = saved;
   }
   if (Object.keys(sv).length) state.sv = sv;
+  const q: NonNullable<SessionState['q']> = {};
+  for (const [key, [a, r, s, c, o]] of Object.entries(data.q ?? {})) {
+    const slide = slides[Number(key)];
+    if (!slide || !slide.question) continue;
+    const record: SavedQuestion = { a };
+    if (r === 1 || r === 2) {
+      record.r = r === 1 ? 'c' : 'i';
+      record.s = s;
+      record.c = c;
+    }
+    if (o.length > 0) record.o = o;
+    q[slide.id] = record;
+  }
+  if (Object.keys(q).length) state.q = q;
   return state;
 }
 
@@ -337,6 +369,8 @@ export function encodeSession(project: Project, state: SessionState, limit = 409
     ['the current slide’s resume detail', (value) => delete value.r],
     ['the slides visited', (value) => delete value.b],
     ['variables', (value) => delete value.x],
+    // Last of all: what the learner answered, which the score depends on.
+    ['question answers', (value) => delete value.q],
   ];
   const dropped: string[] = [];
   let text = pack(data);

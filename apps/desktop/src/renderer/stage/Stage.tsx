@@ -111,7 +111,14 @@ function boxAround(selected: readonly SceneObject[]): Frame | null {
  * calls to them. See docs/briefs/P2.2-stage.md.
  */
 export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
-  const { selection, zoom: zoomSetting, editingTextId, playhead, timelinePreview } = useEditor();
+  const {
+    selection,
+    zoom: zoomSetting,
+    editingTextId,
+    playhead,
+    timelinePreview,
+    stateEdit,
+  } = useEditor();
   // While the timeline plays or is scrubbed, draw only what the engine shows at that time.
   const slideForPreview = current?.isMaster ? undefined : current?.slide;
   const preview = useMemo(
@@ -977,6 +984,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                         object={object}
                         context={context}
                         editingText={editingTextId === object.id}
+                        // Drawn in the state being edited (a choice's mark fills when selected).
+                        state={stateEdit?.objectId === object.id ? stateEdit.stateId : 'normal'}
                       />
                     ),
                 )}

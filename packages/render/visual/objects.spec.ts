@@ -1,5 +1,6 @@
 import {
   createAudioObject,
+  createChoiceObject,
   createZoomRegion,
   createButtonObject,
   createEmptyProject,
@@ -250,6 +251,24 @@ test('audio draws nothing in a course', async ({ page }) => {
   expect(await box.evaluate((element) => element.childElementCount)).toBe(0);
 });
 
+test('choices', async ({ page }) => {
+  // A question's answers (P7.1): round and square marks, picked and not. No words: this file
+  // has no text (fonts differ between systems); render.test.ts checks the words.
+  const choices = [
+    createChoiceObject('', 'radio', { x: 20, y: 20, width: 280, height: 40 }),
+    createChoiceObject('', 'radio', { x: 20, y: 70, width: 280, height: 40 }),
+    createChoiceObject('', 'checkbox', { x: 20, y: 120, width: 280, height: 40 }),
+    createChoiceObject('', 'checkbox', { x: 20, y: 170, width: 280, height: 40 }),
+  ];
+  const markup = choices
+    .map((choice, i) => toMarkup(renderObject(choice, context, i % 2 ? 'selected' : 'normal')))
+    .join('');
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${markup}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('choices.png');
+});
+
 test('zoom-region-marker', async ({ page }) => {
   // The editor's stage frames a zoom region (P6.7); a course draws nothing for it.
   const region = createZoomRegion(
@@ -258,7 +277,8 @@ test('zoom-region-marker', async ({ page }) => {
   );
   const marked = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
   await page.setContent(
-    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(region, marked))}</body></html>`,
+    // Its label is text, which this file leaves out (fonts differ between systems).
+    `<!doctype html><html><head><style>.elo-zoom-label{visibility:hidden}</style></head><body style="margin:0;background:#ffffff">${toMarkup(renderObject(region, marked))}</body></html>`,
   );
   await expect(page).toHaveScreenshot('zoom-region-marker.png');
 });
