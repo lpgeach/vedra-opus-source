@@ -472,7 +472,7 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ## Evolution Log
 
 ### 2026-11-18 - Graded types (P7.2), steps A and part of B; handover
-- Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every step-A kind marked and answerable; the drag kinds in the model and marking only (#97). `docs/HANDOVER.md` for carrying on from another computer.
+- Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every step-A kind marked and answerable; the drag kinds in the model and marking only (#101). `docs/HANDOVER.md` for carrying on from another computer.
 
 ### 2026-11-18 - Question model and Form View (P7.1)
 - Format 13: `slide.question` naming its prompt, `choice` objects and Submit; marking, attempts, branching, required, shuffle and answers in the session and suspend data; Insert → Multiple Choice / Multiple Response; Form View with a Form/Slide switch (#96).

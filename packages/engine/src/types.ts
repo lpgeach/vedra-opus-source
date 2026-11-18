@@ -95,6 +95,8 @@ export interface ObjectView {
   options?: string[];
   /** Part of a finished question: it shows its answer and takes no more. */
   locked?: true;
+  /** A drag question's tile the learner can pick up now (P7.2); see `Engine.drop`. */
+  draggable?: true;
 }
 
 export interface LayerView {
@@ -250,6 +252,14 @@ export interface Engine {
    * Returns false when it takes no input (off stage, or a finished question's).
    */
   input(objectId: string, value: string): boolean;
+  /**
+   * The learner let go of a drag question's tile with its middle at (x, y), in
+   * stage units (P7.2). On a place that takes it, it goes there: a word into
+   * the blank, an item onto a target, a step into another's place (the two
+   * swap); whatever was there goes back. Anywhere else it goes back.
+   * Returns false when the object is not a tile that can be dragged now.
+   */
+  drop(objectId: string, x: number, y: number): boolean;
   /** A key the learner pressed, for key-press triggers. */
   key(key: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */

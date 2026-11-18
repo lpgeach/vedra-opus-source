@@ -236,3 +236,29 @@ it('keeps what was typed and chosen in graded questions (P7.2)', () => {
   const back = decodeSession(project, encodeSession(project, state).text)!;
   expect(back.q).toEqual(state.q);
 });
+
+it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () => {
+  const project = createEmptyProject();
+  const matching = createQuestionSlide('matchingDrag', project.stage);
+  project.scenes = [{ ...createScene(), slides: [matching, createSlide('End')] }];
+  const engine = createEngine(project, { random: () => 0 });
+  engine.tick(0);
+  const pairs = (matching.question as { pairs: { item: string; target: string }[] }).pairs;
+  const target = matching.baseLayer.objects.find((object) => object.id === pairs[1]!.target)!;
+  const middle = [
+    target.frame.x + target.frame.width / 2,
+    target.frame.y + target.frame.height / 2,
+  ] as const;
+  expect(engine.drop(pairs[0]!.item, ...middle)).toBe(true);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[matching.id]).toEqual({ a: 0, o: [1, 2, 0], v: [pairs[1]!.target, '', ''] });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  // A course resumed from it shows the item where it was left.
+  const resumed = createEngine(project, { random: () => 0, restore: back });
+  resumed.tick(0);
+  const offsetOf = (e: typeof engine) =>
+    e.getView().layers[0]!.objects.find((object) => object.id === pairs[0]!.item)!.offset;
+  expect(offsetOf(resumed)).toEqual(offsetOf(engine));
+  expect(offsetOf(resumed)).toBeDefined();
+});

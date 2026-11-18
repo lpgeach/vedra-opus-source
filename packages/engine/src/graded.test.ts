@@ -1,5 +1,5 @@
 import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Question } from '@eloquent/model';
+import type { Question, SceneObject } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import { markAnswer, readNumber } from './quiz';
@@ -84,6 +84,119 @@ describe('marking the graded kinds', () => {
   });
 });
 
+describe('dragging the drag kinds', () => {
+  /** The middle of an object as the slide places it, in stage units. */
+  const middleIn = (slide: { baseLayer: { objects: readonly SceneObject[] } }, id: string) => {
+    const { frame } = slide.baseLayer.objects.find((object) => object.id === id)!;
+    return [frame.x + frame.width / 2, frame.y + frame.height / 2] as const;
+  };
+
+  it('puts a word in the blank, sends back the one there, and marks the word left in it', () => {
+    const { quiz, start } = course('wordBank');
+    const q = quiz.question as Extract<Question, { kind: 'wordBank' }>;
+    const [right, wrong] = q.words.map((word) => word.object);
+    const { engine, events, view } = start();
+    expect(view(right!)!.draggable).toBe(true);
+    expect(view(q.blank!)!.draggable).toBeUndefined();
+    // Nothing in the blank yet.
+    engine.pointer('click', q.submit!);
+    expect(events.some((event) => event.type === 'questionUnanswered')).toBe(true);
+    // Dropped short of the blank: it stays home.
+    expect(engine.drop(wrong!, 5, 5)).toBe(true);
+    expect(view(wrong!)!.offset).toBeUndefined();
+    expect(engine.drop(wrong!, ...middleIn(quiz, q.blank!))).toBe(true);
+    const [blankX, blankY] = middleIn(quiz, q.blank!);
+    const [wrongX, wrongY] = middleIn(quiz, wrong!);
+    expect(view(wrong!)!.offset).toEqual({ x: blankX - wrongX, y: blankY - wrongY });
+    // The right word takes its place; the wrong one goes back.
+    engine.drop(right!, ...middleIn(quiz, q.blank!));
+    expect(view(wrong!)!.offset).toBeUndefined();
+    expect(view(right!)!.offset).toBeDefined();
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionSubmit')).toEqual([
+      expect.objectContaining({ result: 'correct', score: 10 }),
+    ]);
+    // Finished: shown where it was left, and fixed there.
+    engine.previous();
+    expect(view(right!)!.offset).toBeDefined();
+    expect(view(right!)!.draggable).toBeUndefined();
+    expect(engine.drop(right!, 5, 5)).toBe(false);
+    expect(view(right!)!.offset).toBeDefined();
+  });
+
+  it('matches items to targets one each, from shuffled homes, and keeps them on resume', () => {
+    // With random always 0 the order of three is [1, 2, 0] (see quiz.test.ts): item i
+    // starts in the home of item order.indexOf(i), so item 0 starts in item 2's.
+    const { quiz, start } = course('matchingDrag', { random: () => 0 });
+    const q = quiz.question as Extract<Question, { kind: 'matchingDrag' }>;
+    const [first, second, third] = q.pairs;
+    const { engine, view } = start();
+    // Items stand 76 apart (createQuestionSlide): item 2's home is 2 × 76 = 152 below item 0's.
+    expect(view(first!.item)!.offset).toEqual({ x: 0, y: 152 });
+    engine.drop(first!.item, ...middleIn(quiz, first!.target));
+    // Margin round(1280 × 0.08) = 102, so the layout is 1280 − 2 × 102 = 1076 wide.
+    // Item 200 × 48 at x; target 220 × 56 at x + 1076 / 2 = x + 538, 4 higher.
+    // Middles: item (x + 100, y + 24), target (x + 538 + 110, y − 4 + 28): offset (548, 0).
+    expect(view(first!.item)!.offset).toEqual({ x: 548, y: 0 });
+    // A target holds one item: the second sends the first home.
+    engine.drop(second!.item, ...middleIn(quiz, first!.target));
+    expect(view(first!.item)!.offset).toEqual({ x: 0, y: 152 });
+    expect(engine.getState().q![quiz.id]).toEqual({
+      a: 0,
+      o: [1, 2, 0],
+      v: ['', first!.target, ''],
+    });
+    // Resumed as left; saved nonsense goes home.
+    const resumed = start(engine.getState());
+    expect(resumed.view(second!.item)!.offset).toEqual(view(second!.item)!.offset);
+    const nonsense = start({
+      ...engine.getState(),
+      q: { [quiz.id]: { a: 0, o: [1, 2, 0], v: ['obj_none', first!.target, first!.target] } },
+    });
+    expect(nonsense.engine.getState().q![quiz.id]!.v).toEqual([
+      'obj_none',
+      first!.target,
+      first!.target,
+    ]);
+    nonsense.engine.drop(third!.item, 5, 5);
+    expect(nonsense.engine.getState().q![quiz.id]!.v).toEqual(['', first!.target, '']);
+    // Each on its own: correct.
+    q.pairs.forEach((pair) => engine.drop(pair.item, ...middleIn(quiz, pair.target)));
+    engine.pointer('click', q.submit!);
+    expect(engine.getView().slideIndex).toBe(1);
+  });
+
+  it('starts a sequence shuffled, swaps two steps on a drop, and marks the order left', () => {
+    // Order [1, 2, 0]: place 0 holds step 1, place 1 holds step 2, place 2 holds step 0.
+    const { quiz, start } = course('sequenceDrag', { random: () => 0 });
+    const q = quiz.question as Extract<Question, { kind: 'sequenceDrag' }>;
+    q.attempts = 2;
+    const [s0, s1, s2] = q.steps.map((step) => step.object);
+    const { engine, events, view } = start();
+    expect(engine.getState().q![quiz.id]).toEqual({ a: 0, o: [1, 2, 0] });
+    // Places stand 64 apart: step 1 in place 0 is (0 − 1) × 64 = −64 from its own;
+    // step 0 in place 2 is (2 − 0) × 64 = 128.
+    expect(view(s1!)!.offset).toEqual({ x: 0, y: -64 });
+    expect(view(s0!)!.offset).toEqual({ x: 0, y: 128 });
+    // Dropped on place 0 (where step 0's tile stands in the slide): steps 0 and 1
+    // swap, giving [s0, s2, s1]. Step 1 is now in place 2: (2 − 1) × 64 = 64.
+    engine.drop(s0!, ...middleIn(quiz, s0!));
+    expect(view(s0!)!.offset).toBeUndefined();
+    expect(view(s1!)!.offset).toEqual({ x: 0, y: 64 });
+    expect(engine.getState().q![quiz.id]!.v).toEqual([s0, s2, s1]);
+    // Wrong, with a try left.
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionSubmit')).toEqual([
+      expect.objectContaining({ result: 'tryAgain' }),
+    ]);
+    // Step 1 dropped on place 1: it swaps with step 2, giving [s0, s1, s2].
+    engine.drop(s1!, ...middleIn(quiz, s1!));
+    expect([s0, s1, s2].map((id) => view(id!)!.offset)).toEqual([undefined, undefined, undefined]);
+    engine.pointer('click', q.submit!);
+    expect(engine.getView().slideIndex).toBe(1);
+  });
+});
+
 /** A question slide of `kind`, then an ordinary slide. */
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Graded');
@@ -158,7 +271,7 @@ describe('answering the graded kinds', () => {
   });
 });
 
-describe('marking the drag kinds (P7.2 step B, marking only so far)', () => {
+describe('marking the drag kinds', () => {
   it('marks a word bank by the word dropped in the blank', () => {
     const q = question('wordBank');
     const [right, wrong] = q.words;

@@ -124,6 +124,21 @@ describe('question commands', () => {
     );
   });
 
+  it('makes a true/false question with a choice deleted multiple choice, and undo brings it back', () => {
+    // Found by the random undo/redo test: the deletion left an invalid true/false.
+    const project = createEmptyProject('Quiz');
+    const slide = createQuestionSlide('trueFalse', project.stage);
+    project.scenes[0]!.slides = [slide];
+    const question = slide.question as ChoiceQuestion;
+    const history = createHistory(parseProject(project), { validate: true });
+    history.execute('object.remove', { objectIds: [question.choices[1]!.object] });
+    const after = history.project.scenes[0]!.slides[0]!.question as ChoiceQuestion;
+    expect(after.kind).toBe('multipleChoice');
+    expect(after.choices).toEqual([question.choices[0]]);
+    history.undo();
+    expect(history.project.scenes[0]!.slides[0]!.question).toEqual(question);
+  });
+
   it('gives a copied question new choice ids, naming the copied objects', () => {
     const { project, slide, question } = quizProject();
     const copy = cloneSlide(slide);

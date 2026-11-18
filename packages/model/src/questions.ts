@@ -90,8 +90,14 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
   switch (base.kind) {
     case 'multipleChoice':
     case 'multipleResponse':
-    case 'trueFalse':
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'trueFalse': {
+      // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
+      const choices = base.choices.filter((choice) => !removed.has(choice.object));
+      return choices.length === base.choices.length
+        ? base
+        : { ...base, kind: 'multipleChoice', choices };
+    }
     case 'fillInBlank':
     case 'numeric':
       return { ...base, entry: keep(base.entry) };
