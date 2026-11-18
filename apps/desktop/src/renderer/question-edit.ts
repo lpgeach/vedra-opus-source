@@ -1,5 +1,14 @@
-import { createChoiceObject, createId, plainRichText } from '@eloquent/model';
-import type { Question, RichText, SceneObject, Slide } from '@eloquent/model';
+import {
+  createChoiceObject,
+  createDropdownObject,
+  createId,
+  createTextObject,
+  plainRichText,
+} from '@eloquent/model';
+import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
+
+type Matching = Extract<Question, { kind: 'matchingDropdown' }>;
+type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
 import { editor } from './project-store';
 import type { OpenProject } from './project-store';
 
@@ -47,7 +56,7 @@ export function setWords(open: OpenProject, slide: Slide, objectId: string | nul
 }
 
 /** Add a choice: an object under the last one, and its entry in the question. */
-export function addChoice(open: OpenProject, slide: Slide, question: Question) {
+export function addChoice(open: OpenProject, slide: Slide, question: ChoiceQuestion) {
   const objects = question.choices
     .map((choice) => objectOn(slide, choice.object))
     .filter((object): object is SceneObject => !!object);
@@ -96,7 +105,7 @@ export function deleteChoice(open: OpenProject, objectId: string) {
 export function moveChoice(
   open: OpenProject,
   slide: Slide,
-  question: Question,
+  question: ChoiceQuestion,
   from: number,
   to: number,
 ) {
@@ -134,8 +143,8 @@ export function moveChoice(
 export function setKind(
   open: OpenProject,
   slide: Slide,
-  question: Question,
-  kind: Question['kind'],
+  question: ChoiceQuestion,
+  kind: 'multipleChoice' | 'multipleResponse',
 ) {
   if (kind === question.kind) return;
   const single = kind === 'multipleChoice';
@@ -168,7 +177,7 @@ export function setKind(
 export function setCorrect(
   open: OpenProject,
   slide: Slide,
-  question: Question,
+  question: ChoiceQuestion,
   index: number,
   on: boolean,
 ) {
@@ -180,4 +189,186 @@ export function setCorrect(
         : choice,
   );
   setQuestion(open, slide, { ...question, choices }, 'Change correct answer');
+}
+
+/** Give dropdowns the same options (a matching or sequence question's, kept in step with its words). */
+function setOptions(
+  open: OpenProject,
+  slide: Slide,
+  selects: readonly string[],
+  options: string[],
+) {
+  for (const id of selects) {
+    const object = objectOn(slide, id);
+    if (object?.type !== 'dropdown') continue;
+    if (JSON.stringify(object.props.options) === JSON.stringify(options)) continue;
+    open.history.execute('object.update', { objectId: id, changes: { props: { options } } });
+  }
+}
+
+/** Change a matching pair's match: the question, and every dropdown's options. */
+export function setMatch(
+  open: OpenProject,
+  slide: Slide,
+  question: Matching,
+  index: number,
+  match: string,
+) {
+  const words = match.trim();
+  if (!words) return;
+  const pairs = question.pairs.map((pair, i) => (i === index ? { ...pair, match: words } : pair));
+  step('Change match', () => {
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, pairs },
+    });
+    setOptions(
+      open,
+      slide,
+      pairs.map((pair) => pair.select),
+      pairs.map((pair) => pair.match),
+    );
+  });
+}
+
+/** Add a pair: an item's text box and its dropdown, under the last pair. */
+export function addPair(open: OpenProject, slide: Slide, question: Matching) {
+  const last = question.pairs.at(-1);
+  const lastItem = last && objectOn(slide, last.item);
+  const lastSelect = last && objectOn(slide, last.select);
+  const y = (lastItem?.frame.y ?? 140) + 60;
+  const match = `Match ${question.pairs.length + 1}`;
+  const item = createTextObject(
+    `Item ${question.pairs.length + 1}`,
+    { x: lastItem?.frame.x ?? 100, y, width: lastItem?.frame.width ?? 400, height: 44 },
+    `Item ${question.pairs.length + 1}`,
+  );
+  const pairs = [...question.pairs];
+  const select = createDropdownObject(
+    [...pairs.map((pair) => pair.match), match],
+    { x: lastSelect?.frame.x ?? 540, y, width: lastSelect?.frame.width ?? 400 },
+    `Match ${question.pairs.length + 1}`,
+  );
+  for (const object of [item, select]) object.timing = { start: 0, duration: 'untilEnd' };
+  const next = [...pairs, { id: createId('choice'), item: item.id, select: select.id, match }];
+  step('Add pair', () => {
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: item });
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: select });
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, pairs: next },
+    });
+    setOptions(
+      open,
+      slide,
+      next.map((pair) => pair.select),
+      next.map((pair) => pair.match),
+    );
+  });
+}
+
+/** Delete a pair and both its objects; the other dropdowns lose its match. */
+export function deletePair(open: OpenProject, slide: Slide, question: Matching, index: number) {
+  const pair = question.pairs[index];
+  if (!pair) return;
+  const rest = question.pairs.filter((_, i) => i !== index);
+  step('Delete pair', () => {
+    open.history.execute('object.remove', { objectIds: [pair.item, pair.select] });
+    setOptions(
+      open,
+      slide,
+      rest.map((each) => each.select),
+      rest.map((each) => each.match),
+    );
+  });
+}
+
+/** Set a sequence step's words (its place is its position): the question, and every dropdown's options. */
+export function setStep(
+  open: OpenProject,
+  slide: Slide,
+  question: Sequence,
+  index: number,
+  text: string,
+) {
+  const words = text.trim();
+  if (!words) return;
+  const steps = question.steps.map((each, i) => (i === index ? { ...each, text: words } : each));
+  step('Change step', () => {
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
+    setOptions(
+      open,
+      slide,
+      steps.map((each) => each.select),
+      steps.map((each) => each.text),
+    );
+  });
+}
+
+/** Swap two steps' words, so the right order changes; the dropdowns stay where they are. */
+export function moveStep(
+  open: OpenProject,
+  slide: Slide,
+  question: Sequence,
+  from: number,
+  to: number,
+) {
+  const a = question.steps[from];
+  const b = question.steps[to];
+  if (!a || !b) return;
+  const steps = question.steps.map((each, i) =>
+    i === from ? { ...each, text: b.text } : i === to ? { ...each, text: a.text } : each,
+  );
+  setQuestion(open, slide, { ...question, steps }, 'Move step');
+}
+
+/** Add a step: a dropdown under the last one. */
+export function addStep(open: OpenProject, slide: Slide, question: Sequence) {
+  const last = question.steps.at(-1);
+  const lastSelect = last && objectOn(slide, last.select);
+  const text = `Step ${question.steps.length + 1}`;
+  const texts = [...question.steps.map((each) => each.text), text];
+  const select = createDropdownObject(
+    texts,
+    {
+      x: lastSelect?.frame.x ?? 100,
+      y: (lastSelect?.frame.y ?? 140) + 60,
+      width: lastSelect?.frame.width ?? 400,
+    },
+    `Step ${question.steps.length + 1}`,
+  );
+  select.timing = { start: 0, duration: 'untilEnd' };
+  const steps = [...question.steps, { id: createId('choice'), select: select.id, text }];
+  step('Add step', () => {
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: select });
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
+    setOptions(
+      open,
+      slide,
+      steps.map((each) => each.select),
+      texts,
+    );
+  });
+}
+
+/** Delete a step and its dropdown; the others lose its words. */
+export function deleteStep(open: OpenProject, slide: Slide, question: Sequence, index: number) {
+  const gone = question.steps[index];
+  if (!gone) return;
+  const rest = question.steps.filter((_, i) => i !== index);
+  step('Delete step', () => {
+    open.history.execute('object.remove', { objectIds: [gone.select] });
+    setOptions(
+      open,
+      slide,
+      rest.map((each) => each.select),
+      rest.map((each) => each.text),
+    );
+  });
 }

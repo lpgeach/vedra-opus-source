@@ -8,7 +8,7 @@ import {
   createScene,
   createSlide,
 } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import type { ChoiceQuestion, Project } from '@eloquent/model';
 import { createEngine } from '@eloquent/engine';
 import type { SessionState } from '@eloquent/engine';
 import { describe, expect, it } from 'vitest';
@@ -195,15 +195,15 @@ describe('suspend data and questions (P7.1)', () => {
     const project = createEmptyProject();
     const answered = createQuestionSlide('multipleChoice', project.stage);
     const pending = createQuestionSlide('multipleResponse', project.stage);
-    pending.question!.shuffle = true;
+    (pending.question as ChoiceQuestion).shuffle = true;
     pending.question!.attempts = 3;
     project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
     const engine = createEngine(project, { random: () => 0 });
     engine.tick(0);
-    engine.pointer('click', answered.question!.choices[0]!.object);
+    engine.pointer('click', (answered.question as ChoiceQuestion).choices[0]!.object);
     engine.pointer('click', answered.question!.submit!);
     // On the second question: one wrong try.
-    engine.pointer('click', pending.question!.choices[1]!.object);
+    engine.pointer('click', (pending.question as ChoiceQuestion).choices[1]!.object);
     engine.pointer('click', pending.question!.submit!);
     const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
     expect(state.q).toEqual({
@@ -216,4 +216,23 @@ describe('suspend data and questions (P7.1)', () => {
     const { dropped } = encodeSession(project, state, 10);
     expect(dropped.at(-1)).toBe('question answers');
   });
+});
+
+it('keeps what was typed and chosen in graded questions (P7.2)', () => {
+  const project = createEmptyProject();
+  const blank = createQuestionSlide('fillInBlank', project.stage);
+  const matching = createQuestionSlide('matchingDropdown', project.stage);
+  project.scenes = [{ ...createScene(), slides: [blank, matching, createSlide('End')] }];
+  const engine = createEngine(project, { random: () => 0 });
+  engine.tick(0);
+  const entry = (blank.question as { entry: string }).entry;
+  engine.input(entry, 'answer');
+  engine.pointer('click', blank.question!.submit!);
+  const pairs = (matching.question as { pairs: { select: string; match: string }[] }).pairs;
+  engine.input(pairs[0]!.select, pairs[0]!.match);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[blank.id]).toEqual({ a: 1, r: 'c', s: 10, v: ['answer'] });
+  expect(state.q?.[matching.id]?.v).toEqual([pairs[0]!.match, '', '']);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
 });

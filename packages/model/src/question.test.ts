@@ -9,7 +9,7 @@ import {
   parseProject,
   ProjectValidationError,
 } from './index';
-import type { Project } from './index';
+import type { ChoiceQuestion, Project } from './index';
 
 const issues = (project: Project): string[] => {
   try {
@@ -26,7 +26,7 @@ function quizProject() {
   const project = createEmptyProject('Quiz');
   const slide = createQuestionSlide('multipleChoice', project.stage);
   project.scenes[0]!.slides = [slide];
-  return { project, slide, question: slide.question! };
+  return { project, slide, question: slide.question as ChoiceQuestion };
 }
 
 describe('questions in the saved format', () => {
@@ -108,7 +108,7 @@ describe('question commands', () => {
     history.execute('object.remove', {
       objectIds: [question.choices[1]!.object, question.prompt!],
     });
-    const after = history.project.scenes[0]!.slides[0]!.question!;
+    const after = history.project.scenes[0]!.slides[0]!.question as ChoiceQuestion;
     expect(after.choices.map((choice) => choice.id)).toEqual([
       question.choices[0]!.id,
       question.choices[2]!.id,
@@ -119,13 +119,15 @@ describe('question commands', () => {
     const extra = createButtonObject('Extra');
     history.execute('object.add', { layerId: slide.baseLayer.id, object: extra });
     history.execute('object.remove', { objectIds: [extra.id] });
-    expect(history.project.scenes[0]!.slides[0]!.question!.choices).toHaveLength(2);
+    expect((history.project.scenes[0]!.slides[0]!.question as ChoiceQuestion).choices).toHaveLength(
+      2,
+    );
   });
 
   it('gives a copied question new choice ids, naming the copied objects', () => {
     const { project, slide, question } = quizProject();
     const copy = cloneSlide(slide);
-    const copied = copy.question!;
+    const copied = copy.question as ChoiceQuestion;
     expect(copied.choices.map((choice) => choice.id)).not.toContain(question.choices[0]!.id);
     expect(copied.choices.map((choice) => choice.object)).toEqual(
       copy.baseLayer.objects

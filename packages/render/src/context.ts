@@ -33,9 +33,9 @@ export interface RenderContext {
    */
   mediaMarkers: boolean;
   /**
-   * Video plays here (a course): it gets the browser's controls when it asks
-   * for them and takes the pointer. Elsewhere (the editor, thumbnails) a video
-   * is a still picture of itself.
+   * Live in a course: video plays here, getting the browser's controls when
+   * it asks for them, and text entries and dropdowns (P7.2) are real inputs.
+   * Elsewhere (the editor, thumbnails) they are pictures of themselves.
    */
   liveMedia: boolean;
 }

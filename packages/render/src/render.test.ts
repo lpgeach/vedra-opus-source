@@ -2,6 +2,8 @@ import {
   createAudioObject,
   createButtonObject,
   createChoiceObject,
+  createDropdownObject,
+  createTextEntryObject,
   createEmptyProject,
   createGroupObject,
   createHistory,
@@ -735,5 +737,23 @@ describe('choice objects (P7.1)', () => {
       'rect',
       'path',
     ]);
+  });
+});
+
+describe('text entries and dropdowns (P7.2)', () => {
+  it('are real inputs in a course, and boxes in the editor', () => {
+    const project = createEmptyProject();
+    const course = createRenderContext(project, { assetUrl: () => undefined, liveMedia: true });
+    const editor = createRenderContext(project, { assetUrl: () => undefined });
+    const entry = createTextEntryObject({}, true);
+    const live = toMarkup(renderObject(entry, course));
+    expect(live).toContain('<input type="text" class="elo-entry" placeholder="Type a number"');
+    expect(live).toContain('inputmode="decimal"');
+    expect(toMarkup(renderObject(entry, editor))).not.toContain('<input');
+    const dropdown = createDropdownObject(['Red', 'Green']);
+    const select = toMarkup(renderObject(dropdown, course));
+    expect(select).toContain('<option value="">Choose…</option><option value="Red">Red</option>');
+    expect(toMarkup(renderObject(dropdown, editor))).toContain('Choose…');
+    expect(toMarkup(renderObject(dropdown, editor))).not.toContain('<select');
   });
 });

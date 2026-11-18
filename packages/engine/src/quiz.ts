@@ -1,4 +1,4 @@
-import type { Question } from '@eloquent/model';
+import type { NumericCondition, Question } from '@eloquent/model';
 
 /**
  * Marking a question's answer (docs/briefs/P7.1-question-model.md). Pure: the
@@ -6,42 +6,125 @@ import type { Question } from '@eloquent/model';
  */
 
 export interface Marked {
+  /** Something was given: a choice, words or a number, every dropdown chosen. */
+  answered: boolean;
   correct: boolean;
   /** Points earned, never below 0. */
   score: number;
 }
 
 /**
- * Whether the choices `chosen` (choice ids) answer `question` correctly, and
- * what they score. Multiple choice: the correct choice alone. Multiple
- * response: exactly the correct ones. By question, the points if correct;
- * by choice, the chosen choices' points added up.
+ * What the learner gave: the chosen choices (choice kinds), or what was typed
+ * or chosen in each part, by position (text entry: one; matching: a dropdown
+ * per pair; sequence: a dropdown per step).
  */
-export function markAnswer(question: Question, chosen: readonly string[]): Marked {
-  const picked = new Set(chosen);
-  const correctIds = question.choices.filter((choice) => choice.correct).map((choice) => choice.id);
-  const correct =
-    correctIds.length > 0 &&
-    correctIds.every((id) => picked.has(id)) &&
-    [...picked].every((id) => correctIds.includes(id)) &&
-    (question.kind === 'multipleResponse' || picked.size === 1);
-  const score =
-    question.scoring.by === 'question'
-      ? correct
-        ? question.scoring.points
-        : 0
-      : Math.max(
-          0,
-          question.choices
-            .filter((choice) => picked.has(choice.id))
-            .reduce((sum, choice) => sum + choice.points, 0),
-        );
-  return { correct, score };
+export interface Answer {
+  chosen: readonly string[];
+  values: readonly string[];
+}
+
+/** A number as a learner might type it: `3.5`, or `3,5` where a comma is the decimal mark. */
+export function readNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed.includes('.') ? trimmed : trimmed.replace(',', '.'));
+  return Number.isFinite(value) ? value : null;
+}
+
+const meets = (condition: NumericCondition, n: number): boolean => {
+  switch (condition.op) {
+    case 'equal':
+      return n === condition.value;
+    case 'notEqual':
+      return n !== condition.value;
+    case 'less':
+      return n < condition.value;
+    case 'lessOrEqual':
+      return n <= condition.value;
+    case 'greater':
+      return n > condition.value;
+    case 'greaterOrEqual':
+      return n >= condition.value;
+    case 'between':
+      return (
+        n >= Math.min(condition.from, condition.to) && n <= Math.max(condition.from, condition.to)
+      );
+  }
+};
+
+/**
+ * Whether `answer` answers `question`, and what it scores
+ * (docs/briefs/P7.1-question-model.md, P7.2-graded-types.md).
+ */
+export function markAnswer(question: Question, answer: Answer): Marked {
+  const whole = (answered: boolean, correct: boolean): Marked => ({
+    answered,
+    correct: answered && correct,
+    score: answered && correct && question.scoring.by === 'question' ? question.scoring.points : 0,
+  });
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse': {
+      const picked = new Set(answer.chosen);
+      const right = question.choices.filter((choice) => choice.correct).map((choice) => choice.id);
+      const correct =
+        right.length > 0 &&
+        right.every((id) => picked.has(id)) &&
+        [...picked].every((id) => right.includes(id)) &&
+        (question.kind === 'multipleResponse' || picked.size === 1);
+      const score =
+        question.scoring.by === 'question'
+          ? correct
+            ? question.scoring.points
+            : 0
+          : Math.max(
+              0,
+              question.choices
+                .filter((choice) => picked.has(choice.id))
+                .reduce((sum, choice) => sum + choice.points, 0),
+            );
+      return { answered: picked.size > 0, correct, score };
+    }
+    case 'fillInBlank': {
+      const typed = (answer.values[0] ?? '').trim();
+      const fold = (text: string) =>
+        question.caseSensitive ? text.trim() : text.trim().toLowerCase();
+      return whole(
+        typed !== '',
+        question.answers.some((each) => fold(each) === fold(typed)),
+      );
+    }
+    case 'numeric': {
+      const typed = answer.values[0] ?? '';
+      const n = readNumber(typed);
+      return whole(
+        typed.trim() !== '',
+        n !== null && question.answers.some((each) => meets(each, n)),
+      );
+    }
+    case 'matchingDropdown': {
+      const values = question.pairs.map((_, i) => answer.values[i] ?? '');
+      return whole(
+        question.pairs.length > 0 && values.every((value) => value !== ''),
+        question.pairs.every((pair, i) => values[i] === pair.match),
+      );
+    }
+    case 'sequenceDropdown': {
+      const values = question.steps.map((_, i) => answer.values[i] ?? '');
+      return whole(
+        question.steps.length > 0 && values.every((value) => value !== ''),
+        question.steps.every((step, i) => values[i] === step.text),
+      );
+    }
+  }
 }
 
 /** The most points the question can give: what a correct answer is worth. */
 export function bestScore(question: Question): number {
-  if (question.scoring.by === 'question') return question.scoring.points;
+  if (question.scoring.by === 'question' || !('choices' in question)) {
+    return question.scoring.by === 'question' ? question.scoring.points : 0;
+  }
   const points = question.choices.filter((choice) => choice.correct).map((choice) => choice.points);
   return Math.max(
     0,

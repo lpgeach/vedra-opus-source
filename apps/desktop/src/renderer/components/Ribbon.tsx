@@ -5,7 +5,7 @@ import {
   shapePresetLabel,
   shapePresetNames,
 } from '@eloquent/model';
-import type { RichText, ShapeGeometry } from '@eloquent/model';
+import type { Question, RichText, ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -780,6 +780,17 @@ interface MenuItem {
 }
 
 /** A ribbon command that opens a list of related commands. */
+/** The question slides Insert → Question makes (docs/briefs/P7.2-graded-types.md). */
+const QUESTION_KINDS: [Question['kind'], string][] = [
+  ['multipleChoice', 'Multiple Choice'],
+  ['multipleResponse', 'Multiple Response'],
+  ['trueFalse', 'True or False'],
+  ['fillInBlank', 'Fill in the Blank'],
+  ['numeric', 'Numeric'],
+  ['matchingDropdown', 'Matching (Dropdowns)'],
+  ['sequenceDropdown', 'Sequence (Dropdowns)'],
+];
+
 function CommandMenu({
   icon,
   label,
@@ -894,15 +905,13 @@ function InsertTab() {
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
       </Group>
       <Group label="Questions">
-        <Command
+        <CommandMenu
           icon="question"
-          label="Multiple Choice"
-          onClick={() => editor.addQuestionSlide('multipleChoice')}
-        />
-        <Command
-          icon="question"
-          label="Multiple Response"
-          onClick={() => editor.addQuestionSlide('multipleResponse')}
+          label="Question"
+          items={QUESTION_KINDS.map(([kind, label]) => ({
+            label,
+            onClick: () => editor.addQuestionSlide(kind),
+          }))}
         />
       </Group>
       <Group label="Interactivity">

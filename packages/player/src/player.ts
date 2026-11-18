@@ -413,6 +413,43 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
 
   /**
+   * Keep text entries and dropdowns as the engine says (P7.2): their values
+   * (not while the learner is typing in one), a dropdown's shuffled options,
+   * and closed once their question is finished.
+   */
+  const drawFields = (view: EngineView, slideDom: SlideDom) => {
+    for (const layer of view.layers) {
+      for (const object of layer.objects) {
+        if (object.value === undefined) continue;
+        const field = slideDom.objects
+          .get(object.id)
+          ?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
+        if (!field) continue;
+        if (field instanceof window.HTMLSelectElement && object.options) {
+          const shown = [...field.options].slice(1).map((option) => option.value);
+          if (shown.join('\n') !== object.options.join('\n')) {
+            const first = field.options[0]!;
+            field.replaceChildren(
+              first,
+              ...object.options.map((option) => {
+                const element = document.createElement('option');
+                element.value = option;
+                element.textContent = option;
+                return element;
+              }),
+            );
+          }
+        }
+        if (field !== document.activeElement && field.value !== object.value) {
+          field.value = object.value;
+        }
+        const locked = object.locked === true;
+        if (field.disabled !== locked) field.disabled = locked;
+      }
+    }
+  };
+
+  /**
    * Zoom the slide to the engine's camera (docs/briefs/P6.7-zoom-and-cues.md),
    * with the `scale` and `translate` properties, which apply outside the
    * `transform` a slide transition animates. Scaling about the middle, the
@@ -572,6 +609,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (captionBand.parentElement !== stage) stage.append(captionBand);
     drawTransitions(view, dom);
     drawCamera(view, dom);
+    drawFields(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
       for (const object of layer.objects) {
@@ -763,8 +801,28 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     press('rightClick', id);
   });
 
+  // What the learner types or chooses in a text entry or dropdown (P7.2).
+  const typed = (event: Event) => {
+    const field = event.target;
+    if (!(field instanceof window.HTMLInputElement || field instanceof window.HTMLSelectElement))
+      return;
+    const id = chainOf(field)[0];
+    if (id) engine.input(id, field.value);
+  };
+  listen<Event>(stage, 'input', typed);
+  listen<Event>(stage, 'change', typed);
+
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
+    // Typing an answer is not pressing keys for triggers or for moving between slides.
+    const target = event.target;
+    if (
+      target instanceof window.HTMLInputElement ||
+      target instanceof window.HTMLSelectElement ||
+      target instanceof window.HTMLTextAreaElement
+    ) {
+      return;
+    }
     options.onInput?.({ type: 'keyPress', key: event.key });
     // Key-press triggers first; the built-in keys still move between slides.
     engine.key(event.key);

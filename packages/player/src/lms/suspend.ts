@@ -6,7 +6,7 @@
  * 2. The JSON of that is compressed with LZW and written in URL-safe base64.
  * 3. If it is still too long, detail is dropped in a fixed order.
  */
-import { allSlides, forEachObject } from '@eloquent/model';
+import { allSlides, forEachObject, isChoiceQuestion } from '@eloquent/model';
 import type { Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
 import type { SavedQuestion, SavedSlide, SessionState } from '@eloquent/engine';
 
@@ -43,9 +43,10 @@ interface Compact {
   r?: Record<string, CompactSlide>;
   /**
    * Questions by slide position (P7.1): [attempts, result (0 unfinished, 1
-   * correct, 2 incorrect), score, chosen choices, shuffled order].
+   * correct, 2 incorrect), score, chosen choices, shuffled order, and (P7.2)
+   * what was typed or chosen in its parts].
    */
-  q?: Record<string, [number, number, number, number[], number[]]>;
+  q?: Record<string, [number, number, number, number[], number[], string[]?]>;
 }
 
 /** FNV-1a over the slide ids, in base 36: changes when slides are added, removed or reordered. */
@@ -141,13 +142,15 @@ function compact(project: Project, state: SessionState): Compact {
   for (const [slideId, record] of Object.entries(state.q ?? {})) {
     const at = index.get(slideId);
     if (at === undefined) continue;
-    q[at] = [
+    const packed: NonNullable<Compact['q']>[string] = [
       record.a,
       record.r === 'c' ? 1 : record.r === 'i' ? 2 : 0,
       record.s ?? 0,
       record.c ?? [],
       record.o ?? [],
     ];
+    if (record.v) packed.push(record.v);
+    q[at] = packed;
   }
   if (Object.keys(q).length > 0) out.q = q;
   return out;
@@ -203,16 +206,18 @@ function expand(project: Project, data: Compact): SessionState {
   }
   if (Object.keys(sv).length) state.sv = sv;
   const q: NonNullable<SessionState['q']> = {};
-  for (const [key, [a, r, s, c, o]] of Object.entries(data.q ?? {})) {
+  for (const [key, [a, r, s, c, o, v]] of Object.entries(data.q ?? {})) {
     const slide = slides[Number(key)];
     if (!slide || !slide.question) continue;
     const record: SavedQuestion = { a };
     if (r === 1 || r === 2) {
       record.r = r === 1 ? 'c' : 'i';
       record.s = s;
-      record.c = c;
+      // Only a choice question has chosen choices.
+      if (isChoiceQuestion(slide.question)) record.c = c;
     }
     if (o.length > 0) record.o = o;
+    if (v && v.length > 0) record.v = v;
     q[slide.id] = record;
   }
   if (Object.keys(q).length) state.q = q;

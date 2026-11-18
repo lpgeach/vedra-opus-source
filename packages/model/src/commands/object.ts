@@ -1,5 +1,6 @@
 import { findLayer, findObject, idsInObject, triggerReferencesAny } from '../find';
 import { noAnimations } from '../factory';
+import { withoutObjects } from '../questions';
 import { objectStateSchema, sceneObjectSchema } from '../schema';
 import type { Animations, Trigger } from '../schema';
 import { CommandError } from './types';
@@ -43,13 +44,8 @@ export const objectCommands: ObjectCommands = {
         slide.triggers = slide.triggers.filter(
           (trigger) => !triggerReferencesAny(trigger, removedIds),
         );
-        // A removed object leaves its question: a choice goes, a prompt or Submit is unset.
-        const { question } = slide;
-        if (question) {
-          question.choices = question.choices.filter((choice) => !removedIds.has(choice.object));
-          if (question.prompt && removedIds.has(question.prompt)) question.prompt = null;
-          if (question.submit && removedIds.has(question.submit)) question.submit = null;
-        }
+        // A removed object leaves its question: a part that names it goes, a prompt or Submit is unset.
+        if (slide.question) slide.question = withoutObjects(slide.question, removedIds);
       }
     }
   },

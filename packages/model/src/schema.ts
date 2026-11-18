@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 13;
+export const FORMAT_VERSION = 14;
 
 // ---------------------------------------------------------------- primitives
 
@@ -465,6 +465,28 @@ export const choiceObjectSchema = z.strictObject({
 });
 export type ChoiceObject = z.infer<typeof choiceObjectSchema>;
 
+/** Where the learner types an answer (P7.2): an input in a course, a box elsewhere. */
+export const textEntryObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('textEntry'),
+  props: z.strictObject({
+    placeholder: z.string().max(200),
+    /** Asks for a number (a numeric keyboard where there is one). */
+    numeric: z.boolean(),
+  }),
+});
+export type TextEntryObject = z.infer<typeof textEntryObjectSchema>;
+
+/** Where the learner chooses one of `options` (P7.2): a select in a course. */
+export const dropdownObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('dropdown'),
+  props: z.strictObject({
+    options: z.array(z.string().min(1).max(200)).max(20),
+  }),
+});
+export type DropdownObject = z.infer<typeof dropdownObjectSchema>;
+
 /**
  * Part of the slide the learner's view zooms in to while it is on stage
  * (docs/briefs/P6.7-zoom-and-cues.md). It draws nothing in a course.
@@ -494,6 +516,8 @@ export type SceneObject =
   | VideoObject
   | ZoomRegionObject
   | ChoiceObject
+  | TextEntryObject
+  | DropdownObject
   | GroupObject;
 export type SceneObjectType = SceneObject['type'];
 
@@ -515,6 +539,8 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     videoObjectSchema,
     zoomRegionObjectSchema,
     choiceObjectSchema,
+    textEntryObjectSchema,
+    dropdownObjectSchema,
     groupObjectSchema,
   ]),
 );
@@ -727,46 +753,139 @@ export const questionChoiceSchema = z.strictObject({
 });
 export type QuestionChoice = z.infer<typeof questionChoiceSchema>;
 
+/** A condition a numeric answer can meet (P7.2); `between` includes both ends. */
+export const numericConditionSchema = z.discriminatedUnion('op', [
+  z.strictObject({
+    op: z.enum(['equal', 'notEqual', 'less', 'lessOrEqual', 'greater', 'greaterOrEqual']),
+    value: finite,
+  }),
+  z.strictObject({ op: z.literal('between'), from: finite, to: finite }),
+]);
+export type NumericCondition = z.infer<typeof numericConditionSchema>;
+
+const feedbackTexts = {
+  correct: z.string().max(2000),
+  incorrect: z.string().max(2000),
+  tryAgain: z.string().max(2000),
+};
+const byQuestion = z.strictObject({ by: z.literal('question'), points: finite.min(0).max(1000) });
+
+/** What every kind of question has (docs/briefs/P7.1-question-model.md, P7.2-graded-types.md). */
+const questionCommon = {
+  /** A text object showing the question. */
+  prompt: idSchema.nullable(),
+  /** A button that submits the answer. */
+  submit: idSchema.nullable(),
+  /** Tries the learner gets; null for unlimited. */
+  attempts: finite.int().min(1).max(10).nullable(),
+  /** Where the learner goes once it is finished; null is the next slide. */
+  branch: z.strictObject({
+    correct: jumpTargetSchema.nullable(),
+    incorrect: jumpTargetSchema.nullable(),
+  }),
+  /** The learner cannot go on with Next until it is finished. */
+  required: z.boolean(),
+};
+/** The kinds other than the choice kinds score and give feedback by question only. */
+const wholeQuestion = {
+  ...questionCommon,
+  scoring: byQuestion,
+  feedback: z.strictObject({ by: z.enum(['question', 'none']), ...feedbackTexts }),
+};
+
+/** The kinds answered by choosing among choice objects. */
+export const choiceKinds = ['multipleChoice', 'multipleResponse', 'trueFalse'] as const;
+export type ChoiceKind = (typeof choiceKinds)[number];
+
+const choiceQuestion = <K extends ChoiceKind>(kind: K) =>
+  z.strictObject({
+    kind: z.literal(kind),
+    ...questionCommon,
+    choices: z.array(questionChoiceSchema).max(20),
+    scoring: z.discriminatedUnion('by', [byQuestion, z.strictObject({ by: z.literal('choice') })]),
+    shuffle: z.boolean(),
+    feedback: z.strictObject({ by: z.enum(['question', 'choice', 'none']), ...feedbackTexts }),
+  });
+
+const pairSchema = z.strictObject({
+  id: idSchema,
+  /** A text object showing the item to match. */
+  item: idSchema,
+  /** A dropdown the learner chooses its match in. */
+  select: idSchema,
+  /** The words of its match, one of the dropdown's options. */
+  match: z.string().min(1).max(200),
+});
+const stepSchema = z.strictObject({
+  id: idSchema,
+  /** The dropdown standing in this step's place. */
+  select: idSchema,
+  /** The step's words, one of the dropdowns' options. */
+  text: z.string().min(1).max(200),
+});
+
 /**
- * What makes a slide a question (docs/briefs/P7.1-question-model.md). Its
- * parts are ordinary objects on the slide's base layer, named by id.
+ * What makes a slide a question. Its parts are ordinary objects on the slide's
+ * base layer, named by id; the kinds differ in which parts they have.
  */
 export const questionSchema = z
-  .strictObject({
-    kind: z.enum(['multipleChoice', 'multipleResponse']),
-    /** A text object showing the question. */
-    prompt: idSchema.nullable(),
-    /** A button that submits the answer. */
-    submit: idSchema.nullable(),
-    choices: z.array(questionChoiceSchema).max(20),
-    scoring: z.discriminatedUnion('by', [
-      z.strictObject({ by: z.literal('question'), points: finite.min(0).max(1000) }),
-      z.strictObject({ by: z.literal('choice') }),
-    ]),
-    /** Tries the learner gets; null for unlimited. */
-    attempts: finite.int().min(1).max(10).nullable(),
-    shuffle: z.boolean(),
-    feedback: z.strictObject({
-      by: z.enum(['question', 'choice', 'none']),
-      correct: z.string().max(2000),
-      incorrect: z.string().max(2000),
-      tryAgain: z.string().max(2000),
+  .discriminatedUnion('kind', [
+    choiceQuestion('multipleChoice'),
+    choiceQuestion('multipleResponse'),
+    choiceQuestion('trueFalse'),
+    z.strictObject({
+      kind: z.literal('fillInBlank'),
+      ...wholeQuestion,
+      /** The text entry the learner types in. */
+      entry: idSchema.nullable(),
+      /** What counts as right. */
+      answers: z.array(z.string().min(1).max(200)).max(20),
+      caseSensitive: z.boolean(),
     }),
-    /** Where the learner goes once it is finished; null is the next slide. */
-    branch: z.strictObject({
-      correct: jumpTargetSchema.nullable(),
-      incorrect: jumpTargetSchema.nullable(),
+    z.strictObject({
+      kind: z.literal('numeric'),
+      ...wholeQuestion,
+      entry: idSchema.nullable(),
+      /** Right when any one of them is met. */
+      answers: z.array(numericConditionSchema).max(10),
     }),
-    /** The learner cannot go on with Next until it is finished. */
-    required: z.boolean(),
-  })
-  .refine(
-    (question) =>
-      question.kind !== 'multipleChoice' ||
-      question.choices.filter((choice) => choice.correct).length <= 1,
-    { path: ['choices'], message: 'a multiple-choice question has at most one correct answer' },
-  );
+    z.strictObject({
+      kind: z.literal('matchingDropdown'),
+      ...wholeQuestion,
+      pairs: z.array(pairSchema).max(10),
+      shuffle: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('sequenceDropdown'),
+      ...wholeQuestion,
+      /** In the right order. */
+      steps: z.array(stepSchema).max(10),
+    }),
+  ])
+  .superRefine((question, context) => {
+    if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {
+      if (question.choices.filter((choice) => choice.correct).length > 1) {
+        context.addIssue({
+          code: 'custom',
+          path: ['choices'],
+          message: `a ${question.kind === 'trueFalse' ? 'true/false' : 'multiple-choice'} question has at most one correct answer`,
+        });
+      }
+    }
+    if (question.kind === 'trueFalse' && question.choices.length !== 2) {
+      context.addIssue({
+        code: 'custom',
+        path: ['choices'],
+        message: 'a true/false question has two choices',
+      });
+    }
+  });
 export type Question = z.infer<typeof questionSchema>;
+export type ChoiceQuestion = Extract<Question, { kind: ChoiceKind }>;
+
+/** Whether a question is answered with choice objects. */
+export const isChoiceQuestion = (question: Question): question is ChoiceQuestion =>
+  (choiceKinds as readonly string[]).includes(question.kind);
 
 export const slideSchema = z.strictObject({
   id: idSchema,

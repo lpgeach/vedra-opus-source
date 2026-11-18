@@ -2,6 +2,8 @@ import { createId } from './ids';
 import { FORMAT_VERSION, effectDirections, transitionDirections } from './schema';
 import type {
   Animations,
+  DropdownObject,
+  TextEntryObject,
   ChoiceObject,
   Question,
   ZoomRegionObject,
@@ -363,41 +365,192 @@ export function createChoiceObject(
   };
 }
 
+/** A box the learner types an answer in (P7.2). */
+export function createTextEntryObject(
+  frame: FrameInput = {},
+  numeric = false,
+  name = 'Text Entry',
+): TextEntryObject {
+  return {
+    ...objectBase(name, { width: 360, height: 44, ...frame }),
+    type: 'textEntry',
+    props: { placeholder: numeric ? 'Type a number' : 'Type your answer', numeric },
+  };
+}
+
+/** A list the learner chooses one of `options` from (P7.2). */
+export function createDropdownObject(
+  options: string[],
+  frame: FrameInput = {},
+  name = 'Dropdown',
+): DropdownObject {
+  return {
+    ...objectBase(name, { width: 280, height: 40, ...frame }),
+    type: 'dropdown',
+    props: { options },
+  };
+}
+
+const KIND_TITLES: Record<Question['kind'], string> = {
+  multipleChoice: 'Multiple Choice',
+  multipleResponse: 'Multiple Response',
+  trueFalse: 'True or False',
+  fillInBlank: 'Fill in the Blank',
+  numeric: 'Numeric',
+  matchingDropdown: 'Matching',
+  sequenceDropdown: 'Sequence',
+};
+
 /**
- * A new question slide (docs/briefs/P7.1-question-model.md): a prompt, three
- * choices (the first correct), and a Submit button with the trigger that
- * submits, laid out for a stage of `stage`'s size.
+ * A new question slide of `kind` (docs/briefs/P7.1-question-model.md,
+ * P7.2-graded-types.md): a prompt, the kind's parts with a right answer
+ * already set, and a Submit button with the trigger that submits, laid out
+ * for a stage of `stage`'s size.
  */
 export function createQuestionSlide(
   kind: Question['kind'],
   stage: { width: number; height: number },
-  title = kind === 'multipleChoice' ? 'Multiple Choice' : 'Multiple Response',
+  title = KIND_TITLES[kind],
 ): Slide {
   const slide = createSlide(title);
   const margin = Math.round(stage.width * 0.08);
   const width = stage.width - 2 * margin;
+  const top = Math.round(stage.height * 0.3);
   const prompt = createTextObject(
     'Type the question here',
     { x: margin, y: Math.round(stage.height * 0.1), width, height: 80 },
     'Question',
-  );
-  const mark = kind === 'multipleChoice' ? 'radio' : 'checkbox';
-  const choiceObjects = ['First answer', 'Second answer', 'Third answer'].map((words, index) =>
-    createChoiceObject(
-      words,
-      mark,
-      { x: margin, y: Math.round(stage.height * 0.3) + index * 60, width, height: 44 },
-      `Choice ${index + 1}`,
-    ),
   );
   const submit = createButtonObject(
     'Submit',
     { x: stage.width - margin - 160, y: stage.height - margin - 48 },
     'Submit',
   );
-  const set = kind === 'multipleChoice' ? createId('obj') : null;
-  for (const choice of choiceObjects) choice.buttonSet = set;
-  slide.baseLayer.objects.push(prompt, ...choiceObjects, submit);
+  const parts: SceneObject[] = [];
+  const common = {
+    prompt: prompt.id,
+    submit: submit.id,
+    attempts: 1,
+    branch: { correct: null, incorrect: null },
+    required: true,
+  };
+  const feedback = {
+    by: 'question' as const,
+    correct: 'That’s right.',
+    incorrect: 'That’s not right.',
+    tryAgain: 'That’s not right. Try again.',
+  };
+  let question: Question;
+  switch (kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse': {
+      const mark = kind === 'multipleResponse' ? 'checkbox' : 'radio';
+      const words =
+        kind === 'trueFalse'
+          ? ['True', 'False']
+          : ['First answer', 'Second answer', 'Third answer'];
+      const set = kind === 'multipleResponse' ? null : createId('obj');
+      const choices = words.map((each, index) => {
+        const choice = createChoiceObject(
+          each,
+          mark,
+          { x: margin, y: top + index * 60, width, height: 44 },
+          `Choice ${index + 1}`,
+        );
+        choice.buttonSet = set;
+        return choice;
+      });
+      parts.push(...choices);
+      question = {
+        kind,
+        ...common,
+        choices: choices.map((object, index) => ({
+          id: createId('choice'),
+          object: object.id,
+          correct: index === 0,
+          points: index === 0 ? 10 : 0,
+          feedback: '',
+        })),
+        scoring: { by: 'question', points: 10 },
+        shuffle: false,
+        feedback,
+      };
+      break;
+    }
+    case 'fillInBlank':
+    case 'numeric': {
+      const entry = createTextEntryObject({ x: margin, y: top }, kind === 'numeric');
+      parts.push(entry);
+      question =
+        kind === 'fillInBlank'
+          ? {
+              kind,
+              ...common,
+              scoring: { by: 'question', points: 10 },
+              feedback,
+              entry: entry.id,
+              answers: ['answer'],
+              caseSensitive: false,
+            }
+          : {
+              kind,
+              ...common,
+              scoring: { by: 'question', points: 10 },
+              feedback,
+              entry: entry.id,
+              answers: [{ op: 'equal', value: 10 }],
+            };
+      break;
+    }
+    case 'matchingDropdown': {
+      const matches = ['First match', 'Second match', 'Third match'];
+      const pairs = ['First item', 'Second item', 'Third item'].map((words, index) => {
+        const item = createTextObject(
+          words,
+          { x: margin, y: top + index * 60, width: Math.round(width / 2) - 20, height: 44 },
+          `Item ${index + 1}`,
+        );
+        const select = createDropdownObject(
+          matches,
+          { x: margin + Math.round(width / 2), y: top + index * 60, width: Math.round(width / 2) },
+          `Match ${index + 1}`,
+        );
+        parts.push(item, select);
+        return { id: createId('choice'), item: item.id, select: select.id, match: matches[index]! };
+      });
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        pairs,
+        shuffle: true,
+      };
+      break;
+    }
+    case 'sequenceDropdown': {
+      const texts = ['First step', 'Second step', 'Third step'];
+      const steps = texts.map((text, index) => {
+        const select = createDropdownObject(
+          texts,
+          { x: margin, y: top + index * 60, width: Math.round(width / 2) },
+          `Step ${index + 1}`,
+        );
+        parts.push(select);
+        return { id: createId('choice'), select: select.id, text };
+      });
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        steps,
+      };
+      break;
+    }
+  }
+  slide.baseLayer.objects.push(prompt, ...parts, submit);
   for (const object of slide.baseLayer.objects) object.timing = { start: 0, duration: 'untilEnd' };
   slide.triggers.push({
     id: createId('trigger'),
@@ -408,29 +561,7 @@ export function createQuestionSlide(
     otherwise: null,
     enabled: true,
   });
-  slide.question = {
-    kind,
-    prompt: prompt.id,
-    submit: submit.id,
-    choices: choiceObjects.map((object, index) => ({
-      id: createId('choice'),
-      object: object.id,
-      correct: index === 0,
-      points: index === 0 ? 10 : 0,
-      feedback: '',
-    })),
-    scoring: { by: 'question', points: 10 },
-    attempts: 1,
-    shuffle: false,
-    feedback: {
-      by: 'question',
-      correct: 'That’s right.',
-      incorrect: 'That’s not right.',
-      tryAgain: 'That’s not right. Try again.',
-    },
-    branch: { correct: null, incorrect: null },
-    required: true,
-  };
+  slide.question = question;
   return slide;
 }
 

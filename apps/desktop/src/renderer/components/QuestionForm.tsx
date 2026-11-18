@@ -1,17 +1,10 @@
-import { allSlides } from '@eloquent/model';
+import { allSlides, isChoiceQuestion } from '@eloquent/model';
 import type { JumpTarget, Question, Slide } from '@eloquent/model';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';
-import {
-  addChoice,
-  deleteChoice,
-  moveChoice,
-  plainWords,
-  setCorrect,
-  setKind,
-  setQuestion,
-  setWords,
-} from '../question-edit';
+import { plainWords, setKind, setQuestion, setWords } from '../question-edit';
+import { Answers } from './QuestionAnswers';
+import { Words } from './QuestionWords';
 import { NumericInput } from './NumericInput';
 
 /**
@@ -22,7 +15,7 @@ import { NumericInput } from './NumericInput';
 export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide }) {
   const question = slide.question!;
   const set = (patch: Partial<Question>, label: string) =>
-    setQuestion(open, slide, { ...question, ...patch }, label);
+    setQuestion(open, slide, { ...question, ...patch } as Question, label);
   const words = (objectId: string | null) => {
     const object = objectId
       ? slide.baseLayer.objects.find((each) => each.id === objectId)
@@ -31,24 +24,33 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
       ? plainWords(object.props.text)
       : '';
   };
-  const single = question.kind === 'multipleChoice';
-  const byChoice = question.scoring.by === 'choice';
+  const choice = isChoiceQuestion(question);
   const slides = allSlides(open.history.project).map(({ slide: each }) => each);
-  const noCorrect = !question.choices.some((choice) => choice.correct);
 
   return (
     <section className="question-form" data-testid="question-form" aria-label="Question form">
       <Row label="Type">
-        <select
-          aria-label="Question type"
-          value={question.kind}
-          onChange={(event) =>
-            setKind(open, slide, question, event.target.value as Question['kind'])
-          }
-        >
-          <option value="multipleChoice">Multiple choice (one answer)</option>
-          <option value="multipleResponse">Multiple response (any number of answers)</option>
-        </select>
+        {choice && question.kind !== 'trueFalse' ? (
+          <select
+            aria-label="Question type"
+            value={question.kind}
+            onChange={(event) =>
+              setKind(
+                open,
+                slide,
+                question,
+                event.target.value as 'multipleChoice' | 'multipleResponse',
+              )
+            }
+          >
+            <option value="multipleChoice">Multiple choice (one answer)</option>
+            <option value="multipleResponse">Multiple response (any number of answers)</option>
+          </select>
+        ) : (
+          <p className="question-kind" data-testid="question-kind">
+            {KIND_NAMES[question.kind]}
+          </p>
+        )}
       </Row>
 
       <Row label="Question">
@@ -65,102 +67,7 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
       </Row>
 
       <Row label="Answers">
-        <ol className="question-choices">
-          {question.choices.map((choice, index) => {
-            const n = index + 1;
-            return (
-              <li key={choice.id} data-testid="question-choice">
-                <input
-                  type={single ? 'radio' : 'checkbox'}
-                  name={`correct-${slide.id}`}
-                  aria-label={`Choice ${n} is correct`}
-                  checked={choice.correct}
-                  onChange={(event) =>
-                    setCorrect(open, slide, question, index, event.target.checked)
-                  }
-                />
-                <Words
-                  label={`Choice ${n} text`}
-                  value={words(choice.object)}
-                  onCommit={(text) => setWords(open, slide, choice.object, text)}
-                />
-                {byChoice && (
-                  <NumericInput
-                    aria-label={`Choice ${n} points`}
-                    className="question-points"
-                    value={String(choice.points)}
-                    min={-1000}
-                    max={1000}
-                    undoLabel="Change points"
-                    onValue={(points) =>
-                      points !== null &&
-                      set(
-                        {
-                          choices: question.choices.map((each, i) =>
-                            i === index ? { ...each, points } : each,
-                          ),
-                        },
-                        'Change points',
-                      )
-                    }
-                  />
-                )}
-                <button
-                  type="button"
-                  aria-label={`Move choice ${n} up`}
-                  disabled={index === 0}
-                  onClick={() => moveChoice(open, slide, question, index, index - 1)}
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move choice ${n} down`}
-                  disabled={index === question.choices.length - 1}
-                  onClick={() => moveChoice(open, slide, question, index, index + 1)}
-                >
-                  ▼
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete choice ${n}`}
-                  onClick={() => deleteChoice(open, choice.object)}
-                >
-                  Delete
-                </button>
-                {question.feedback.by === 'choice' && (
-                  <Words
-                    label={`Choice ${n} feedback`}
-                    value={choice.feedback}
-                    placeholder="Feedback when this is chosen"
-                    onCommit={(feedback) =>
-                      set(
-                        {
-                          choices: question.choices.map((each, i) =>
-                            i === index ? { ...each, feedback } : each,
-                          ),
-                        },
-                        'Change feedback',
-                      )
-                    }
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        <button
-          type="button"
-          disabled={question.choices.length >= 20}
-          onClick={() => addChoice(open, slide, question)}
-        >
-          Add choice
-        </button>
-        {noCorrect && (
-          <p className="field-problem" role="status" data-testid="question-warning">
-            No answer is marked correct yet.
-          </p>
-        )}
+        <Answers open={open} slide={slide} question={question} words={words} />
       </Row>
 
       <Row label="Score">
@@ -180,7 +87,7 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
           }
         >
           <option value="question">By question</option>
-          <option value="choice">By choice</option>
+          {choice && <option value="choice">By choice</option>}
         </select>
         {question.scoring.by === 'question' && (
           <label className="question-inline">
@@ -217,14 +124,16 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
           ))}
           <option value="unlimited">Unlimited</option>
         </select>
-        <label className="question-inline">
-          <input
-            type="checkbox"
-            checked={question.shuffle}
-            onChange={(event) => set({ shuffle: event.target.checked }, 'Change shuffle')}
-          />
-          Shuffle answers
-        </label>
+        {'shuffle' in question && (
+          <label className="question-inline">
+            <input
+              type="checkbox"
+              checked={question.shuffle}
+              onChange={(event) => set({ shuffle: event.target.checked }, 'Change shuffle')}
+            />
+            Shuffle answers
+          </label>
+        )}
         <label className="question-inline">
           <input
             type="checkbox"
@@ -252,7 +161,7 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
           }
         >
           <option value="question">By question</option>
-          <option value="choice">By choice</option>
+          {choice && <option value="choice">By choice</option>}
           <option value="none">None</option>
         </select>
         {question.feedback.by === 'question' &&
@@ -307,6 +216,16 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
   );
 }
 
+const KIND_NAMES: Record<Question['kind'], string> = {
+  multipleChoice: 'Multiple choice',
+  multipleResponse: 'Multiple response',
+  trueFalse: 'True or false',
+  fillInBlank: 'Fill in the blank',
+  numeric: 'Numeric',
+  matchingDropdown: 'Matching (dropdowns)',
+  sequenceDropdown: 'Sequence (dropdowns)',
+};
+
 const targetValue = (target: JumpTarget | null) =>
   target === null || target.kind === 'next'
     ? 'next'
@@ -322,44 +241,5 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <h3 className="question-row-label">{label}</h3>
       <div className="question-row-body">{children}</div>
     </div>
-  );
-}
-
-/** Words typed in and kept on leaving the field (or Enter, for one line). */
-function Words({
-  label,
-  value,
-  rows,
-  placeholder,
-  onCommit,
-}: {
-  label: string;
-  value: string;
-  rows?: number;
-  placeholder?: string;
-  onCommit: (text: string) => void;
-}) {
-  const common = {
-    'aria-label': label,
-    defaultValue: value,
-    placeholder,
-    onBlur: (event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
-      if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
-    },
-  };
-  // Remount when the words change from elsewhere (undo, Slide View).
-  const key = `${label}/${value}`;
-  return rows ? (
-    <textarea key={key} {...common} rows={rows} className="question-words" />
-  ) : (
-    <input
-      key={key}
-      {...common}
-      className="question-words"
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === 'Enter') event.currentTarget.blur();
-      }}
-    />
   );
 }

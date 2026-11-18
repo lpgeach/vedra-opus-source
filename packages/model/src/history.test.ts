@@ -10,6 +10,8 @@ import {
   createTransition,
   createZoomRegion,
   createQuestionSlide,
+  isChoiceQuestion,
+  questionObjects,
   transitionKinds,
   createMotionPath,
   createEmptyProject,
@@ -1534,6 +1536,16 @@ const stepArbitrary = fc.record({
 });
 type Step = ReturnType<typeof stepArbitrary.generate>['value'];
 
+const QUESTION_KINDS = [
+  'multipleChoice',
+  'multipleResponse',
+  'trueFalse',
+  'fillInBlank',
+  'numeric',
+  'matchingDropdown',
+  'sequenceDropdown',
+] as const;
+
 function runStep(history: History, step: Step): void {
   const { project } = history;
   const [a, b, c] = step.pick;
@@ -1825,7 +1837,7 @@ function runStep(history: History, step: Step): void {
       history.execute('slide.add', {
         sceneId: scene.id,
         slide: createQuestionSlide(
-          step.number % 2 ? 'multipleChoice' : 'multipleResponse',
+          QUESTION_KINDS[step.number % QUESTION_KINDS.length]!,
           project.stage,
         ),
         index: b % (scene.slides.length + 1),
@@ -1837,20 +1849,30 @@ function runStep(history: History, step: Step): void {
         ? slide
         : project.scenes.flatMap((each) => each.slides).find((each) => each.question);
       if (!quiz?.question) return;
+      const question = quiz.question;
+      const settings = {
+        attempts: step.number % 4 === 0 ? null : (step.number % 10) + 1,
+        required: step.number % 3 !== 0,
+      };
       history.execute('slide.setQuestion', {
         slideId: quiz.id,
-        question: {
-          ...quiz.question,
-          attempts: step.number % 4 === 0 ? null : (step.number % 10) + 1,
-          shuffle: step.number % 2 === 0,
-          required: step.number % 3 !== 0,
-          scoring:
-            step.number % 2 ? { by: 'choice' } : { by: 'question', points: step.number % 100 },
-        },
+        question: isChoiceQuestion(question)
+          ? {
+              ...question,
+              ...settings,
+              shuffle: step.number % 2 === 0,
+              scoring:
+                step.number % 2 ? { by: 'choice' } : { by: 'question', points: step.number % 100 },
+            }
+          : { ...question, ...settings, scoring: { by: 'question', points: step.number % 100 } },
       });
-      const victim = quiz.question.choices[c % (quiz.question.choices.length || 1)];
+      // One of its answer parts deleted on the stage, now and then.
+      const parts = questionObjects(question).filter(
+        (part) => part.role !== 'prompt' && part.role !== 'submit button',
+      );
+      const victim = parts[c % (parts.length || 1)];
       if (victim && step.number % 5 === 0) {
-        history.execute('object.remove', { objectIds: [victim.object] });
+        history.execute('object.remove', { objectIds: [victim.id] });
       }
       return;
     }

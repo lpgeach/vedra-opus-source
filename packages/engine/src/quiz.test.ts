@@ -1,5 +1,5 @@
 import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Question, Slide } from '@eloquent/model';
+import type { ChoiceQuestion, Question, Slide } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import { markAnswer, shuffled } from './quiz';
@@ -8,12 +8,12 @@ import type { EngineEvent, SessionState } from './types';
 /** A question slide (changed by `edit`), then two ordinary slides. */
 function setup(
   kind: Question['kind'],
-  edit: (question: Question, slide: Slide) => void = () => undefined,
+  edit: (question: ChoiceQuestion, slide: Slide) => void = () => undefined,
   options: { random?: () => number; restore?: SessionState } = {},
 ) {
   const project = createEmptyProject('Quiz');
   const quiz = createQuestionSlide(kind, project.stage);
-  edit(quiz.question!, quiz);
+  edit(quiz.question as ChoiceQuestion, quiz);
   const after = createSlide('After');
   const end = createSlide('End');
   project.scenes = [{ ...createScene(), slides: [quiz, after, end] }];
@@ -22,7 +22,7 @@ function setup(
     const events: EngineEvent[] = [];
     engine.on((event) => events.push(event));
     engine.tick(0);
-    const choice = (n: number) => quiz.question!.choices[n]!.object;
+    const choice = (n: number) => (quiz.question as ChoiceQuestion).choices[n]!.object;
     const pick = (...n: number[]) => n.forEach((each) => engine.pointer('click', choice(each)));
     const submit = () => engine.pointer('click', quiz.question!.submit!);
     const submits = () =>
@@ -41,28 +41,36 @@ describe('marking', () => {
     const { quiz } = setup('multipleResponse', (question) => {
       question.choices[2]!.correct = true;
     });
-    const question = quiz.question!;
+    const question = quiz.question as ChoiceQuestion;
     const [a, b, c] = question.choices.map((choice) => choice.id);
-    expect(markAnswer(question, [a!, c!])).toEqual({ correct: true, score: 10 });
-    expect(markAnswer(question, [a!])).toEqual({ correct: false, score: 0 });
-    expect(markAnswer(question, [a!, b!, c!])).toEqual({ correct: false, score: 0 });
+    expect(markAnswer(question, { chosen: [a!, c!], values: [] })).toEqual({
+      answered: true,
+      correct: true,
+      score: 10,
+    });
+    expect(markAnswer(question, { chosen: [a!], values: [] })).toEqual({
+      answered: true,
+      correct: false,
+      score: 0,
+    });
+    expect(markAnswer(question, { chosen: [a!, b!, c!], values: [] })).toEqual({
+      answered: true,
+      correct: false,
+      score: 0,
+    });
     // By choice: 5 − 3 + 4 = 6 for all three, and −3 alone is floored at 0.
-    const byChoice: Question = {
+    const byChoice: ChoiceQuestion = {
       ...question,
       scoring: { by: 'choice' },
       choices: question.choices.map((choice, i) => ({ ...choice, points: [5, -3, 4][i]! })),
     };
-    expect(markAnswer(byChoice, [a!, b!, c!]).score).toBe(6);
-    expect(markAnswer(byChoice, [b!]).score).toBe(0);
+    expect(markAnswer(byChoice, { chosen: [a!, b!, c!], values: [] }).score).toBe(6);
+    expect(markAnswer(byChoice, { chosen: [b!], values: [] }).score).toBe(0);
     // Multiple choice takes one answer only.
-    const single = setup('multipleChoice').quiz.question!;
-    expect(markAnswer(single, [single.choices[0]!.id]).correct).toBe(true);
-    expect(
-      markAnswer(
-        single,
-        single.choices.map((choice) => choice.id),
-      ).correct,
-    ).toBe(false);
+    const single = setup('multipleChoice').quiz.question as ChoiceQuestion;
+    expect(markAnswer(single, { chosen: [single.choices[0]!.id], values: [] }).correct).toBe(true);
+    const all = single.choices.map((choice) => choice.id);
+    expect(markAnswer(single, { chosen: all, values: [] }).correct).toBe(false);
   });
 
   it('shuffles by Fisher–Yates', () => {

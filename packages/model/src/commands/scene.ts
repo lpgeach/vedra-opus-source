@@ -1,5 +1,6 @@
 import { idsInScene, idsInSlide, triggerReferencesAny } from '../find';
 import type { Project } from '../schema';
+import { questionPartIds } from '../questions';
 import { sceneSchema, slideSchema } from '../schema';
 import { allSlides } from '../traverse';
 import { CommandError } from './types';
@@ -83,10 +84,10 @@ export const sceneCommands: SceneCommands = {
   'slide.setQuestion': (draft, { slideId, question }) => {
     const { slide } = requireSlide(draft, slideId);
     if (question) {
-      const before = new Set(slide.question?.choices.map((choice) => choice.id) ?? []);
+      const before = new Set(slide.question ? questionPartIds(slide.question) : []);
       assertIdsAreNew(
         draft,
-        question.choices.map((choice) => choice.id).filter((id) => !before.has(id)),
+        questionPartIds(question).filter((id) => !before.has(id)),
       );
     }
     slide.question = question;

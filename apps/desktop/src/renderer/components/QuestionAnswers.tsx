@@ -1,0 +1,424 @@
+import { isChoiceQuestion } from '@eloquent/model';
+import type { ChoiceQuestion, NumericCondition, Question, Slide } from '@eloquent/model';
+import type { OpenProject } from '../project-store';
+import {
+  addChoice,
+  addPair,
+  addStep,
+  deleteChoice,
+  deletePair,
+  deleteStep,
+  moveChoice,
+  moveStep,
+  setCorrect,
+  setMatch,
+  setQuestion,
+  setStep,
+  setWords,
+} from '../question-edit';
+import { NumericInput } from './NumericInput';
+import { Words } from './QuestionWords';
+
+interface AnswersProps<Q extends Question = Question> {
+  open: OpenProject;
+  slide: Slide;
+  question: Q;
+  /** The words of an object on the slide. */
+  words: (objectId: string | null) => string;
+}
+
+/** Form View's answers, by kind (docs/briefs/P7.2-graded-types.md). */
+export function Answers(props: AnswersProps) {
+  const { question } = props;
+  if (isChoiceQuestion(question)) return <ChoiceAnswers {...props} question={question} />;
+  switch (question.kind) {
+    case 'fillInBlank':
+      return <BlankAnswers {...props} question={question} />;
+    case 'numeric':
+      return <NumericAnswers {...props} question={question} />;
+    case 'matchingDropdown':
+      return <MatchingAnswers {...props} question={question} />;
+    case 'sequenceDropdown':
+      return <SequenceAnswers {...props} question={question} />;
+  }
+}
+
+function Move({
+  what,
+  n,
+  count,
+  onMove,
+  onDelete,
+}: {
+  what: string;
+  n: number;
+  count: number;
+  onMove: (to: number) => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Move ${what} ${n} up`}
+        disabled={n === 1}
+        onClick={() => onMove(n - 2)}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        aria-label={`Move ${what} ${n} down`}
+        disabled={n === count}
+        onClick={() => onMove(n)}
+      >
+        ▼
+      </button>
+      {onDelete && (
+        <button type="button" aria-label={`Delete ${what} ${n}`} onClick={onDelete}>
+          Delete
+        </button>
+      )}
+    </>
+  );
+}
+
+function ChoiceAnswers({ open, slide, question, words }: AnswersProps<ChoiceQuestion>) {
+  const single = question.kind !== 'multipleResponse';
+  const fixed = question.kind === 'trueFalse';
+  const byChoice = question.scoring.by === 'choice';
+  const set = (choices: ChoiceQuestion['choices'], label: string) =>
+    setQuestion(open, slide, { ...question, choices }, label);
+  return (
+    <>
+      <ol className="question-choices">
+        {question.choices.map((choice, index) => {
+          const n = index + 1;
+          return (
+            <li key={choice.id} data-testid="question-choice">
+              <input
+                type={single ? 'radio' : 'checkbox'}
+                name={`correct-${slide.id}`}
+                aria-label={`Choice ${n} is correct`}
+                checked={choice.correct}
+                onChange={(event) => setCorrect(open, slide, question, index, event.target.checked)}
+              />
+              <Words
+                label={`Choice ${n} text`}
+                value={words(choice.object)}
+                onCommit={(text) => setWords(open, slide, choice.object, text)}
+              />
+              {byChoice && (
+                <NumericInput
+                  aria-label={`Choice ${n} points`}
+                  className="question-points"
+                  value={String(choice.points)}
+                  min={-1000}
+                  max={1000}
+                  undoLabel="Change points"
+                  onValue={(points) =>
+                    points !== null &&
+                    set(
+                      question.choices.map((each, i) => (i === index ? { ...each, points } : each)),
+                      'Change points',
+                    )
+                  }
+                />
+              )}
+              {!fixed && (
+                <Move
+                  what="choice"
+                  n={n}
+                  count={question.choices.length}
+                  onMove={(to) => moveChoice(open, slide, question, index, to)}
+                  onDelete={() => deleteChoice(open, choice.object)}
+                />
+              )}
+              {question.feedback.by === 'choice' && (
+                <Words
+                  label={`Choice ${n} feedback`}
+                  value={choice.feedback}
+                  placeholder="Feedback when this is chosen"
+                  onCommit={(feedback) =>
+                    set(
+                      question.choices.map((each, i) =>
+                        i === index ? { ...each, feedback } : each,
+                      ),
+                      'Change feedback',
+                    )
+                  }
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {!fixed && (
+        <button
+          type="button"
+          disabled={question.choices.length >= 20}
+          onClick={() => addChoice(open, slide, question)}
+        >
+          Add choice
+        </button>
+      )}
+      {!question.choices.some((each) => each.correct) && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No answer is marked correct yet.
+        </p>
+      )}
+    </>
+  );
+}
+
+type Blank = Extract<Question, { kind: 'fillInBlank' }>;
+
+function BlankAnswers({ open, slide, question }: AnswersProps<Blank>) {
+  const set = (patch: Partial<Blank>, label: string) =>
+    setQuestion(open, slide, { ...question, ...patch }, label);
+  return (
+    <>
+      <p className="muted">Answers that count as right (any one of them):</p>
+      <ol className="question-choices">
+        {question.answers.map((answer, index) => (
+          <li key={`${index}/${answer}`} data-testid="question-answer">
+            <Words
+              label={`Answer ${index + 1}`}
+              value={answer}
+              onCommit={(text) =>
+                text.trim() &&
+                set(
+                  {
+                    answers: question.answers.map((each, i) => (i === index ? text.trim() : each)),
+                  },
+                  'Change answer',
+                )
+              }
+            />
+            <button
+              type="button"
+              aria-label={`Delete answer ${index + 1}`}
+              onClick={() =>
+                set({ answers: question.answers.filter((_, i) => i !== index) }, 'Delete answer')
+              }
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.answers.length >= 20}
+        onClick={() => set({ answers: [...question.answers, 'another answer'] }, 'Add answer')}
+      >
+        Add answer
+      </button>
+      <label className="question-inline">
+        <input
+          type="checkbox"
+          checked={question.caseSensitive}
+          onChange={(event) => set({ caseSensitive: event.target.checked }, 'Change case')}
+        />
+        Capitals matter
+      </label>
+      {question.answers.length === 0 && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No answer counts as right yet.
+        </p>
+      )}
+    </>
+  );
+}
+
+type Numeric = Extract<Question, { kind: 'numeric' }>;
+const OPERATORS: [NumericCondition['op'], string][] = [
+  ['equal', 'equal to'],
+  ['notEqual', 'not equal to'],
+  ['less', 'less than'],
+  ['lessOrEqual', 'at most'],
+  ['greater', 'more than'],
+  ['greaterOrEqual', 'at least'],
+  ['between', 'between'],
+];
+
+function NumericAnswers({ open, slide, question }: AnswersProps<Numeric>) {
+  const replace = (index: number, condition: NumericCondition | null, label: string) =>
+    setQuestion(
+      open,
+      slide,
+      {
+        ...question,
+        answers:
+          condition === null
+            ? question.answers.filter((_, i) => i !== index)
+            : question.answers.map((each, i) => (i === index ? condition : each)),
+      },
+      label,
+    );
+  const number = (label: string, value: number, onValue: (n: number) => void) => (
+    <NumericInput
+      aria-label={label}
+      className="question-points"
+      value={String(value)}
+      undoLabel="Change number"
+      onValue={(n) => n !== null && onValue(n)}
+    />
+  );
+  return (
+    <>
+      <p className="muted">Right when the number is (any one of these):</p>
+      <ol className="question-choices">
+        {question.answers.map((condition, index) => {
+          const n = index + 1;
+          return (
+            <li key={index} data-testid="question-answer">
+              <select
+                aria-label={`Condition ${n}`}
+                value={condition.op}
+                onChange={(event) => {
+                  const op = event.target.value as NumericCondition['op'];
+                  const value = condition.op === 'between' ? condition.from : condition.value;
+                  replace(
+                    index,
+                    op === 'between' ? { op, from: value, to: value + 10 } : { op, value },
+                    'Change condition',
+                  );
+                }}
+              >
+                {OPERATORS.map(([op, name]) => (
+                  <option key={op} value={op}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              {condition.op === 'between' ? (
+                <>
+                  {number(`Condition ${n} from`, condition.from, (from) =>
+                    replace(index, { ...condition, from }, 'Change condition'),
+                  )}
+                  <span>and</span>
+                  {number(`Condition ${n} to`, condition.to, (to) =>
+                    replace(index, { ...condition, to }, 'Change condition'),
+                  )}
+                </>
+              ) : (
+                number(`Condition ${n} value`, condition.value, (value) =>
+                  replace(index, { ...condition, value }, 'Change condition'),
+                )
+              )}
+              <button
+                type="button"
+                aria-label={`Delete condition ${n}`}
+                onClick={() => replace(index, null, 'Delete condition')}
+              >
+                Delete
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        disabled={question.answers.length >= 10}
+        onClick={() =>
+          setQuestion(
+            open,
+            slide,
+            { ...question, answers: [...question.answers, { op: 'equal', value: 0 }] },
+            'Add condition',
+          )
+        }
+      >
+        Add condition
+      </button>
+      {question.answers.length === 0 && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No number counts as right yet.
+        </p>
+      )}
+    </>
+  );
+}
+
+type Matching = Extract<Question, { kind: 'matchingDropdown' }>;
+
+function MatchingAnswers({ open, slide, question, words }: AnswersProps<Matching>) {
+  return (
+    <>
+      <p className="muted">Each item, and the match the learner chooses for it:</p>
+      <ol className="question-choices">
+        {question.pairs.map((pair, index) => {
+          const n = index + 1;
+          return (
+            <li key={pair.id} data-testid="question-pair">
+              <Words
+                label={`Item ${n} text`}
+                value={words(pair.item)}
+                onCommit={(text) => setWords(open, slide, pair.item, text)}
+              />
+              <span aria-hidden="true">→</span>
+              <Words
+                label={`Item ${n} match`}
+                value={pair.match}
+                onCommit={(text) => setMatch(open, slide, question, index, text)}
+              />
+              <button
+                type="button"
+                aria-label={`Delete pair ${n}`}
+                onClick={() => deletePair(open, slide, question, index)}
+              >
+                Delete
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        disabled={question.pairs.length >= 10}
+        onClick={() => addPair(open, slide, question)}
+      >
+        Add pair
+      </button>
+    </>
+  );
+}
+
+type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
+
+function SequenceAnswers({ open, slide, question }: AnswersProps<Sequence>) {
+  return (
+    <>
+      <p className="muted">The steps in their right order (the learner sees them shuffled):</p>
+      <ol className="question-choices">
+        {question.steps.map((step, index) => {
+          const n = index + 1;
+          return (
+            <li key={step.id} data-testid="question-step">
+              <Words
+                label={`Step ${n} text`}
+                value={step.text}
+                onCommit={(text) => setStep(open, slide, question, index, text)}
+              />
+              <Move
+                what="step"
+                n={n}
+                count={question.steps.length}
+                onMove={(to) => moveStep(open, slide, question, index, to)}
+                onDelete={() => deleteStep(open, slide, question, index)}
+              />
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        disabled={question.steps.length >= 10}
+        onClick={() => addStep(open, slide, question)}
+      >
+        Add step
+      </button>
+    </>
+  );
+}

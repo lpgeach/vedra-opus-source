@@ -4,6 +4,7 @@
  * can splice.
  */
 import type { Layer, Project, Scene, SceneObject, Slide, Trigger } from './schema';
+import { questionPartIds } from './questions';
 import { forEachObject, slideLayers } from './traverse';
 
 export interface SceneLocation {
@@ -121,7 +122,7 @@ export function idsInSlide(slide: Slide): string[] {
     slide.id,
     ...slideLayers(slide).flatMap(({ layer }) => idsInLayer(layer)),
     ...slide.triggers.map((trigger) => trigger.id),
-    ...(slide.question?.choices.map((choice) => choice.id) ?? []),
+    ...(slide.question ? questionPartIds(slide.question) : []),
   ];
 }
 

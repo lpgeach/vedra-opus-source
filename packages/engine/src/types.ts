@@ -89,6 +89,12 @@ export interface ObjectView {
   effect?: { phase: 'entrance' | 'exit'; time: number };
   /** How far motion paths have moved the object, in stage units; absent when not at all. */
   offset?: { x: number; y: number };
+  /** A text entry's or dropdown's value: what the learner typed or chose (P7.2). */
+  value?: string;
+  /** A question's dropdown: its options, in the order to show them (shuffled). */
+  options?: string[];
+  /** Part of a finished question: it shows its answer and takes no more. */
+  locked?: true;
 }
 
 export interface LayerView {
@@ -204,6 +210,8 @@ export interface SavedQuestion {
   c?: number[];
   /** The shuffled order, by position in the question, when shuffled. */
   o?: number[];
+  /** What was typed or chosen in its parts, by position (P7.2). */
+  v?: string[];
 }
 
 export interface Engine {
@@ -237,6 +245,11 @@ export interface Engine {
    * or under a layer that blocks the base), in which case nothing changed.
    */
   pointer(kind: PointerKind, objectId: string): boolean;
+  /**
+   * What the learner typed or chose in a text entry or dropdown (P7.2).
+   * Returns false when it takes no input (off stage, or a finished question's).
+   */
+  input(objectId: string, value: string): boolean;
   /** A key the learner pressed, for key-press triggers. */
   key(key: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */
