@@ -13,6 +13,7 @@ import { forEachObject, resolveObjectState, variableValueText } from '@eloquent/
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
   applyTextAutofit,
+  createAnimator,
   createRenderContext,
   renderInheritedLayers,
   renderObject,
@@ -277,6 +278,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ----------------------------------------------------------- slide drawing
   let dom: SlideDom | null = null;
+  const animator = createAnimator(project.stage);
+  /** Objects the animator has moved or animated, so it can put them back. */
+  const animated = new Set<string>();
   let dirty = true;
   let lastSignature = '';
   /** A variable changed: text that refers to variables must be drawn again. */
@@ -288,6 +292,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   const build = (slide: Slide): SlideDom => {
     stage.replaceChildren();
+    animated.clear();
     const result: SlideDom = {
       slideId: slide.id,
       layers: new Map(),
@@ -399,6 +404,18 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (captionBand.textContent !== caption) captionBand.textContent = caption;
     captionBand.hidden = !captionsOn || caption === '';
     if (captionBand.parentElement !== stage) stage.append(captionBand);
+    // Entrances, exits and motion paths move with the engine's time on every frame.
+    for (const layer of view.layers) {
+      for (const object of layer.objects) {
+        const element = dom.objects.get(object.id);
+        const drawn = dom.drawn.get(object.id);
+        if (!element || !drawn) continue;
+        if (!object.effect && !object.offset && !animated.has(object.id)) continue;
+        animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
+        if (object.effect || object.offset) animated.add(object.id);
+        else animated.delete(object.id);
+      }
+    }
     if (variablesChanged) {
       variablesChanged = false;
       for (const [id, drawn] of dom.drawn) {
