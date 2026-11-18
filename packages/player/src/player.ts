@@ -86,6 +86,8 @@ interface SlideDom {
     string,
     { object: SceneObject; state: string; refersToVariables: boolean; parts: string }
   >;
+  /** The learner's hotspot mark, drawn over the picture. */
+  mark: HTMLElement;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -413,6 +415,53 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
 
   /**
+   * Keep text entries and dropdowns as the engine says (P7.2): their values
+   * (not while the learner is typing in one), a dropdown's shuffled options,
+   * and closed once their question is finished.
+   */
+  const drawFields = (view: EngineView, slideDom: SlideDom) => {
+    for (const layer of view.layers) {
+      for (const object of layer.objects) {
+        if (object.value === undefined) continue;
+        const field = slideDom.objects
+          .get(object.id)
+          ?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
+        if (!field) continue;
+        if (field instanceof window.HTMLSelectElement && object.options) {
+          const shown = [...field.options].slice(1).map((option) => option.value);
+          if (shown.join('\n') !== object.options.join('\n')) {
+            const first = field.options[0]!;
+            field.replaceChildren(
+              first,
+              ...object.options.map((option) => {
+                const element = document.createElement('option');
+                element.value = option;
+                element.textContent = option;
+                return element;
+              }),
+            );
+          }
+        }
+        if (field !== document.activeElement && field.value !== object.value) {
+          field.value = object.value;
+        }
+        const locked = object.locked === true;
+        if (field.disabled !== locked) field.disabled = locked;
+      }
+    }
+  };
+
+  /** Show the learner's hotspot mark where the engine says it is. */
+  const drawMark = (view: EngineView, slideDom: SlideDom) => {
+    const marked = view.layers.flatMap((layer) => layer.objects).find((object) => object.mark);
+    slideDom.mark.hidden = !marked?.mark;
+    if (marked?.mark) {
+      slideDom.mark.style.left = `${marked.mark.x}px`;
+      slideDom.mark.style.top = `${marked.mark.y}px`;
+    }
+  };
+
+  /**
    * Zoom the slide to the engine's camera (docs/briefs/P6.7-zoom-and-cues.md),
    * with the `scale` and `translate` properties, which apply outside the
    * `transform` a slide transition animates. Scaling about the middle, the
@@ -460,6 +509,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       layers: new Map(),
       objects: new Map(),
       drawn: new Map(),
+      mark: el(document, 'div', 'elo-hotspot-mark'),
     };
     // What the slide inherits from its master and layout, beneath everything.
     for (const node of renderInheritedLayers(slide, context)) {
@@ -487,6 +537,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       root.append(container);
       result.layers.set(layer.id, container);
     }
+    // Above every layer, so the learner's mark is never hidden behind one.
+    result.mark.hidden = true;
+    root.append(result.mark);
     applyTextAutofit(stage);
     return result;
   };
@@ -572,6 +625,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (captionBand.parentElement !== stage) stage.append(captionBand);
     drawTransitions(view, dom);
     drawCamera(view, dom);
+    drawFields(view, dom);
+    drawMark(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
       for (const object of layer.objects) {
@@ -584,6 +639,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         else animated.delete(object.id);
       }
     }
+    // Drag questions' tiles: which can be picked up, and the one being carried.
+    for (const layer of view.layers) {
+      for (const object of layer.objects) {
+        const element = dom.objects.get(object.id);
+        if (!element) continue;
+        if (object.draggable) element.dataset['draggable'] = 'true';
+        else delete element.dataset['draggable'];
+      }
+    }
+    placeCarried();
     if (variablesChanged) {
       variablesChanged = false;
       for (const [id, drawn] of dom.drawn) {
@@ -719,13 +784,32 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (!stage.contains(event.relatedTarget as Node | null)) pointerAt(null);
   });
 
+  /** A click on a hotspot picture places the learner's mark at that point on the slide. */
+  const markHotspot = (objectId: string, at: MouseEvent) => {
+    const slide = engine.getView().slideId;
+    const source = slide ? slideById.get(slide) : undefined;
+    const question = source?.question;
+    if (!source || !question || question.kind !== 'hotspot' || question.picture !== objectId)
+      return;
+    const object = source.baseLayer.objects.find((each) => each.id === objectId);
+    const element = dom?.objects.get(objectId);
+    if (!object || !element) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const x = object.frame.x + ((at.clientX - rect.left) / rect.width) * object.frame.width;
+    const y = object.frame.y + ((at.clientY - rect.top) / rect.height) * object.frame.height;
+    engine.mark(x, y);
+  };
+
   /** A press, release or click on the innermost object; the engine passes it out through its groups. */
   const press = (
     kind: 'down' | 'up' | 'click' | 'doubleClick' | 'rightClick',
     objectId: string,
+    at?: MouseEvent,
   ) => {
     const slideId = engine.getView().slideId;
     if (!engine.pointer(kind, objectId)) return;
+    if (kind === 'click' && at) markHotspot(objectId, at);
     const reported = {
       click: 'click',
       doubleClick: 'doubleClick',
@@ -748,10 +832,104 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const released = chainOf(event.target)[0] ?? null;
     const wasPressed = pressed;
     pressed = null;
+    // A tile carried and let go is a drop, not a click.
+    const wasDropped = dropped;
+    dropped = false;
     if (event.button !== 0 || !wasPressed) return;
     press('up', wasPressed);
-    if (released === wasPressed) press('click', wasPressed);
+    if (released === wasPressed && !wasDropped) press('click', wasPressed, event);
   });
+
+  // ---------------------------------------------------------------- dragging (P7.2)
+  // A drag question's tile follows the pointer once it has moved a few pixels,
+  // and is dropped where it is let go (`engine.drop`); a press that does not move
+  // is still a click. Pointer events, so that touch can drag too. There is no
+  // keyboard dragging: the dropdown kinds are the accessible way for now (P10.1).
+  const DRAG_FROM_PX = 4;
+  let carried: {
+    id: string;
+    pointerId: number;
+    fromX: number;
+    fromY: number;
+    /** How far it has come, in stage units. */
+    dx: number;
+    dy: number;
+    moving: boolean;
+  } | null = null;
+  /** Set when a drag ends, so the mouseup that follows does not also click. */
+  let dropped = false;
+
+  const objectView = (id: string) =>
+    engine
+      .getView()
+      .layers.flatMap((layer) => layer.objects)
+      .find((object) => object.id === id);
+
+  /** Draw the carried tile where the pointer has taken it, over its place in the course. */
+  const placeCarried = () => {
+    if (!carried?.moving) return;
+    const element = dom?.objects.get(carried.id);
+    if (!element) return;
+    const offset = objectView(carried.id)?.offset ?? { x: 0, y: 0 };
+    element.style.translate = `${offset.x + carried.dx}px ${offset.y + carried.dy}px`;
+  };
+
+  listen<PointerEvent>(stage, 'pointerdown', (event) => {
+    if (event.button !== 0 || carried) return;
+    const id = chainOf(event.target).find((each) => objectView(each)?.draggable);
+    if (!id) return;
+    carried = {
+      id,
+      pointerId: event.pointerId,
+      fromX: event.clientX,
+      fromY: event.clientY,
+      dx: 0,
+      dy: 0,
+      moving: false,
+    };
+  });
+  listen<PointerEvent>(document, 'pointermove', (event) => {
+    if (!carried || event.pointerId !== carried.pointerId) return;
+    const element = dom?.objects.get(carried.id);
+    if (!element) return;
+    const screenX = event.clientX - carried.fromX;
+    const screenY = event.clientY - carried.fromY;
+    if (!carried.moving && Math.hypot(screenX, screenY) < DRAG_FROM_PX) return;
+    carried.moving = true;
+    element.dataset['dragging'] = 'true';
+    // Screen pixels per stage unit, as drawn: the stage's fit and any camera zoom.
+    const shown = element.getBoundingClientRect().width / (element.offsetWidth || 1) || scale;
+    carried.dx = screenX / shown;
+    carried.dy = screenY / shown;
+    placeCarried();
+  });
+  const letGo = (event: PointerEvent, drop: boolean) => {
+    if (!carried || event.pointerId !== carried.pointerId) return;
+    const { id, dx, dy, moving } = carried;
+    carried = null;
+    if (!moving) return;
+    dropped = true;
+    const element = dom?.objects.get(id);
+    if (element) {
+      delete element.dataset['dragging'];
+      element.style.translate = '';
+    }
+    const object = dom?.drawn.get(id)?.object;
+    const offset = objectView(id)?.offset ?? { x: 0, y: 0 };
+    if (drop && object) {
+      // The tile's middle, where it was let go.
+      const x = object.frame.x + object.frame.width / 2 + offset.x + dx;
+      const y = object.frame.y + object.frame.height / 2 + offset.y + dy;
+      engine.drop(id, x, y);
+    }
+    draw();
+  };
+  // The browser's own drag of a tile's words or picture would take the pointer away.
+  listen<DragEvent>(stage, 'dragstart', (event) => {
+    if (chainOf(event.target).some((id) => objectView(id)?.draggable)) event.preventDefault();
+  });
+  listen<PointerEvent>(document, 'pointerup', (event) => letGo(event, true));
+  listen<PointerEvent>(document, 'pointercancel', (event) => letGo(event, false));
   listen<MouseEvent>(stage, 'dblclick', (event) => {
     const id = chainOf(event.target)[0];
     if (id) press('doubleClick', id);
@@ -763,8 +941,28 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     press('rightClick', id);
   });
 
+  // What the learner types or chooses in a text entry or dropdown (P7.2).
+  const typed = (event: Event) => {
+    const field = event.target;
+    if (!(field instanceof window.HTMLInputElement || field instanceof window.HTMLSelectElement))
+      return;
+    const id = chainOf(field)[0];
+    if (id) engine.input(id, field.value);
+  };
+  listen<Event>(stage, 'input', typed);
+  listen<Event>(stage, 'change', typed);
+
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
+    // Typing an answer is not pressing keys for triggers or for moving between slides.
+    const target = event.target;
+    if (
+      target instanceof window.HTMLInputElement ||
+      target instanceof window.HTMLSelectElement ||
+      target instanceof window.HTMLTextAreaElement
+    ) {
+      return;
+    }
     options.onInput?.({ type: 'keyPress', key: event.key });
     // Key-press triggers first; the built-in keys still move between slides.
     engine.key(event.key);

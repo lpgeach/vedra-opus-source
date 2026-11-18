@@ -51,6 +51,11 @@ test('a Run JavaScript trigger made in the wizard runs in preview, not in the ed
     const errors: string[] = [];
     preview.on('pageerror', (error) => errors.push(error.message));
     preview.on('console', (message) => {
+      // Electron's own notice about the preview's 'unsafe-eval', which this
+      // trigger needs. Unpackaged builds print it (seen on Windows); the
+      // packaged app never does. Anything else is still a failure.
+      if (message.text().startsWith('Electron Security Warning (Insecure Content-Security-Policy)'))
+        return;
       if (message.type() === 'warning' || message.type() === 'error') errors.push(message.text());
     });
     const text = preview.locator('[data-object-type="text"]');

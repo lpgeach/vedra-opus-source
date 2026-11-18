@@ -1,5 +1,21 @@
-import { createChoiceObject, createId, plainRichText } from '@eloquent/model';
-import type { Question, RichText, SceneObject, Slide } from '@eloquent/model';
+import {
+  createChoiceObject,
+  createDropdownObject,
+  createDropTarget,
+  createId,
+  createSpot,
+  createTextObject,
+  createTile,
+  plainRichText,
+} from '@eloquent/model';
+import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
+
+type Matching = Extract<Question, { kind: 'matchingDropdown' }>;
+type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
+type WordBank = Extract<Question, { kind: 'wordBank' }>;
+type DragMatching = Extract<Question, { kind: 'matchingDrag' }>;
+type DragSequence = Extract<Question, { kind: 'sequenceDrag' }>;
+type Hotspot = Extract<Question, { kind: 'hotspot' }>;
 import { editor } from './project-store';
 import type { OpenProject } from './project-store';
 
@@ -33,10 +49,11 @@ export function setQuestion(open: OpenProject, slide: Slide, question: Question,
   step(label, () => open.history.execute('slide.setQuestion', { slideId: slide.id, question }));
 }
 
-/** Set an object's words (a prompt or a choice), unless they are already those. */
+/** Set an object's words (a prompt, a choice, a tile or a target), unless they are already those. */
 export function setWords(open: OpenProject, slide: Slide, objectId: string | null, text: string) {
   const object = objectOn(slide, objectId);
-  if (!object || (object.type !== 'text' && object.type !== 'choice')) return;
+  if (!object || (object.type !== 'text' && object.type !== 'choice' && object.type !== 'shape'))
+    return;
   if (plainWords(object.props.text) === text) return;
   step('Change question text', () =>
     open.history.execute('object.update', {
@@ -47,7 +64,7 @@ export function setWords(open: OpenProject, slide: Slide, objectId: string | nul
 }
 
 /** Add a choice: an object under the last one, and its entry in the question. */
-export function addChoice(open: OpenProject, slide: Slide, question: Question) {
+export function addChoice(open: OpenProject, slide: Slide, question: ChoiceQuestion) {
   const objects = question.choices
     .map((choice) => objectOn(slide, choice.object))
     .filter((object): object is SceneObject => !!object);
@@ -96,7 +113,7 @@ export function deleteChoice(open: OpenProject, objectId: string) {
 export function moveChoice(
   open: OpenProject,
   slide: Slide,
-  question: Question,
+  question: ChoiceQuestion,
   from: number,
   to: number,
 ) {
@@ -134,8 +151,8 @@ export function moveChoice(
 export function setKind(
   open: OpenProject,
   slide: Slide,
-  question: Question,
-  kind: Question['kind'],
+  question: ChoiceQuestion,
+  kind: 'multipleChoice' | 'multipleResponse',
 ) {
   if (kind === question.kind) return;
   const single = kind === 'multipleChoice';
@@ -168,7 +185,7 @@ export function setKind(
 export function setCorrect(
   open: OpenProject,
   slide: Slide,
-  question: Question,
+  question: ChoiceQuestion,
   index: number,
   on: boolean,
 ) {
@@ -180,4 +197,358 @@ export function setCorrect(
         : choice,
   );
   setQuestion(open, slide, { ...question, choices }, 'Change correct answer');
+}
+
+/** Give dropdowns the same options (a matching or sequence question's, kept in step with its words). */
+function setOptions(
+  open: OpenProject,
+  slide: Slide,
+  selects: readonly string[],
+  options: string[],
+) {
+  for (const id of selects) {
+    const object = objectOn(slide, id);
+    if (object?.type !== 'dropdown') continue;
+    if (JSON.stringify(object.props.options) === JSON.stringify(options)) continue;
+    open.history.execute('object.update', { objectId: id, changes: { props: { options } } });
+  }
+}
+
+/** Change a matching pair's match: the question, and every dropdown's options. */
+export function setMatch(
+  open: OpenProject,
+  slide: Slide,
+  question: Matching,
+  index: number,
+  match: string,
+) {
+  const words = match.trim();
+  if (!words) return;
+  const pairs = question.pairs.map((pair, i) => (i === index ? { ...pair, match: words } : pair));
+  step('Change match', () => {
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, pairs },
+    });
+    setOptions(
+      open,
+      slide,
+      pairs.map((pair) => pair.select),
+      pairs.map((pair) => pair.match),
+    );
+  });
+}
+
+/** Add a pair: an item's text box and its dropdown, under the last pair. */
+export function addPair(open: OpenProject, slide: Slide, question: Matching) {
+  const last = question.pairs.at(-1);
+  const lastItem = last && objectOn(slide, last.item);
+  const lastSelect = last && objectOn(slide, last.select);
+  const y = (lastItem?.frame.y ?? 140) + 60;
+  const match = `Match ${question.pairs.length + 1}`;
+  const item = createTextObject(
+    `Item ${question.pairs.length + 1}`,
+    { x: lastItem?.frame.x ?? 100, y, width: lastItem?.frame.width ?? 400, height: 44 },
+    `Item ${question.pairs.length + 1}`,
+  );
+  const pairs = [...question.pairs];
+  const select = createDropdownObject(
+    [...pairs.map((pair) => pair.match), match],
+    { x: lastSelect?.frame.x ?? 540, y, width: lastSelect?.frame.width ?? 400 },
+    `Match ${question.pairs.length + 1}`,
+  );
+  for (const object of [item, select]) object.timing = { start: 0, duration: 'untilEnd' };
+  const next = [...pairs, { id: createId('choice'), item: item.id, select: select.id, match }];
+  step('Add pair', () => {
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: item });
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: select });
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, pairs: next },
+    });
+    setOptions(
+      open,
+      slide,
+      next.map((pair) => pair.select),
+      next.map((pair) => pair.match),
+    );
+  });
+}
+
+/** Delete a pair and both its objects; the other dropdowns lose its match. */
+export function deletePair(open: OpenProject, slide: Slide, question: Matching, index: number) {
+  const pair = question.pairs[index];
+  if (!pair) return;
+  const rest = question.pairs.filter((_, i) => i !== index);
+  step('Delete pair', () => {
+    open.history.execute('object.remove', { objectIds: [pair.item, pair.select] });
+    setOptions(
+      open,
+      slide,
+      rest.map((each) => each.select),
+      rest.map((each) => each.match),
+    );
+  });
+}
+
+/** Set a sequence step's words (its place is its position): the question, and every dropdown's options. */
+export function setStep(
+  open: OpenProject,
+  slide: Slide,
+  question: Sequence,
+  index: number,
+  text: string,
+) {
+  const words = text.trim();
+  if (!words) return;
+  const steps = question.steps.map((each, i) => (i === index ? { ...each, text: words } : each));
+  step('Change step', () => {
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
+    setOptions(
+      open,
+      slide,
+      steps.map((each) => each.select),
+      steps.map((each) => each.text),
+    );
+  });
+}
+
+/** Swap two steps' words, so the right order changes; the dropdowns stay where they are. */
+export function moveStep(
+  open: OpenProject,
+  slide: Slide,
+  question: Sequence,
+  from: number,
+  to: number,
+) {
+  const a = question.steps[from];
+  const b = question.steps[to];
+  if (!a || !b) return;
+  const steps = question.steps.map((each, i) =>
+    i === from ? { ...each, text: b.text } : i === to ? { ...each, text: a.text } : each,
+  );
+  setQuestion(open, slide, { ...question, steps }, 'Move step');
+}
+
+/** Add a step: a dropdown under the last one. */
+export function addStep(open: OpenProject, slide: Slide, question: Sequence) {
+  const last = question.steps.at(-1);
+  const lastSelect = last && objectOn(slide, last.select);
+  const text = `Step ${question.steps.length + 1}`;
+  const texts = [...question.steps.map((each) => each.text), text];
+  const select = createDropdownObject(
+    texts,
+    {
+      x: lastSelect?.frame.x ?? 100,
+      y: (lastSelect?.frame.y ?? 140) + 60,
+      width: lastSelect?.frame.width ?? 400,
+    },
+    `Step ${question.steps.length + 1}`,
+  );
+  select.timing = { start: 0, duration: 'untilEnd' };
+  const steps = [...question.steps, { id: createId('choice'), select: select.id, text }];
+  step('Add step', () => {
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object: select });
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
+    setOptions(
+      open,
+      slide,
+      steps.map((each) => each.select),
+      texts,
+    );
+  });
+}
+
+/** Delete a step and its dropdown; the others lose its words. */
+export function deleteStep(open: OpenProject, slide: Slide, question: Sequence, index: number) {
+  const gone = question.steps[index];
+  if (!gone) return;
+  const rest = question.steps.filter((_, i) => i !== index);
+  step('Delete step', () => {
+    open.history.execute('object.remove', { objectIds: [gone.select] });
+    setOptions(
+      open,
+      slide,
+      rest.map((each) => each.select),
+      rest.map((each) => each.text),
+    );
+  });
+}
+
+// ---------------------------------------------------------------- drag kinds (P7.2 step B)
+
+/** Add objects to the slide's base layer, shown for the whole slide, then set the question. */
+function addParts(
+  open: OpenProject,
+  slide: Slide,
+  objects: SceneObject[],
+  question: Question,
+  label: string,
+) {
+  for (const object of objects) object.timing = { start: 0, duration: 'untilEnd' };
+  step(label, () => {
+    for (const object of objects) {
+      open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
+    }
+    open.history.execute('slide.setQuestion', { slideId: slide.id, question });
+  });
+}
+
+/** Delete answer parts' objects; the question loses the parts that named them. */
+export function deleteParts(open: OpenProject, objectIds: string[], label: string) {
+  step(label, () => open.history.execute('object.remove', { objectIds }));
+}
+
+/** Where the next tile goes: beside the last one if there is room on the stage, else under it. */
+function nextFrame(open: OpenProject, last: SceneObject | undefined, across: boolean) {
+  if (!last) return { x: 100, y: 300 };
+  const { x, y, width, height } = last.frame;
+  const room = x + 2 * width + 40 <= open.project.stage.width;
+  return across && room
+    ? { x: x + width + 40, y, width, height }
+    : { x, y: y + height + 16, width, height };
+}
+
+/** Add a word tile to a word bank, beside the last. */
+export function addWord(open: OpenProject, slide: Slide, question: WordBank) {
+  const last = objectOn(slide, question.words.at(-1)?.object ?? null);
+  const n = question.words.length + 1;
+  const tile = createTile('another word', nextFrame(open, last, true), `Word ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    {
+      ...question,
+      words: [...question.words, { id: createId('choice'), object: tile.id, correct: false }],
+    },
+    'Add word',
+  );
+}
+
+/** Mark a word right or not in the blank (any number may be right). */
+export function setWordCorrect(
+  open: OpenProject,
+  slide: Slide,
+  question: WordBank,
+  index: number,
+  correct: boolean,
+) {
+  const words = question.words.map((word, i) => (i === index ? { ...word, correct } : word));
+  setQuestion(open, slide, { ...question, words }, 'Change correct answer');
+}
+
+/** Add a pair to a drag matching question: an item tile and its target, under the last pair. */
+export function addDragPair(open: OpenProject, slide: Slide, question: DragMatching) {
+  const last = question.pairs.at(-1);
+  const n = question.pairs.length + 1;
+  const item = createTile(
+    `Item ${n}`,
+    nextFrame(open, objectOn(slide, last?.item ?? null), false),
+    `Item ${n}`,
+  );
+  const target = createDropTarget(
+    `Match ${n}`,
+    nextFrame(open, objectOn(slide, last?.target ?? null), false),
+    `Target ${n}`,
+  );
+  addParts(
+    open,
+    slide,
+    [item, target],
+    {
+      ...question,
+      pairs: [...question.pairs, { id: createId('choice'), item: item.id, target: target.id }],
+    },
+    'Add pair',
+  );
+}
+
+/** Add a step tile to a drag sequence, under the last. */
+export function addDragStep(open: OpenProject, slide: Slide, question: DragSequence) {
+  const last = objectOn(slide, question.steps.at(-1)?.object ?? null);
+  const n = question.steps.length + 1;
+  const tile = createTile(`Step ${n}`, nextFrame(open, last, false), `Step ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    { ...question, steps: [...question.steps, { id: createId('choice'), object: tile.id }] },
+    'Add step',
+  );
+}
+
+/**
+ * Move a step of a drag sequence up or down the right order. The two tiles swap
+ * places on the slide too, so the slide reads in the right order (the learner
+ * sees them shuffled).
+ */
+export function moveDragStep(
+  open: OpenProject,
+  slide: Slide,
+  question: DragSequence,
+  from: number,
+  to: number,
+) {
+  const a = question.steps[from];
+  const b = question.steps[to];
+  if (!a || !b) return;
+  const first = objectOn(slide, a.object);
+  const second = objectOn(slide, b.object);
+  const steps = [...question.steps];
+  steps[from] = b;
+  steps[to] = a;
+  step('Move step', () => {
+    if (first && second) {
+      open.history.execute('object.update', {
+        objectId: first.id,
+        changes: { frame: { x: second.frame.x, y: second.frame.y } },
+      });
+      open.history.execute('object.update', {
+        objectId: second.id,
+        changes: { frame: { x: first.frame.x, y: first.frame.y } },
+      });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, steps },
+    });
+  });
+}
+
+// ---------------------------------------------------------------- hotspot (P7.2 step C)
+
+/** Add a region to a hotspot question, beside the last one. */
+export function addSpot(open: OpenProject, slide: Slide, question: Hotspot) {
+  const last = objectOn(slide, question.spots.at(-1)?.object ?? null);
+  const n = question.spots.length + 1;
+  const spot = createSpot(nextFrame(open, last, true), `Spot ${n}`);
+  addParts(
+    open,
+    slide,
+    [spot],
+    {
+      ...question,
+      spots: [...question.spots, { id: createId('choice'), object: spot.id, correct: false }],
+    },
+    'Add spot',
+  );
+}
+
+/** Tick a hotspot region as one that counts as a correct answer. */
+export function setSpotCorrect(
+  open: OpenProject,
+  slide: Slide,
+  question: Hotspot,
+  index: number,
+  correct: boolean,
+) {
+  const spots = question.spots.map((spot, i) => (i === index ? { ...spot, correct } : spot));
+  setQuestion(open, slide, { ...question, spots }, 'Change correct answer');
 }

@@ -8,7 +8,7 @@ import {
   createScene,
   createSlide,
 } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import type { ChoiceQuestion, Project, Question } from '@eloquent/model';
 import { createEngine } from '@eloquent/engine';
 import type { SessionState } from '@eloquent/engine';
 import { describe, expect, it } from 'vitest';
@@ -195,15 +195,15 @@ describe('suspend data and questions (P7.1)', () => {
     const project = createEmptyProject();
     const answered = createQuestionSlide('multipleChoice', project.stage);
     const pending = createQuestionSlide('multipleResponse', project.stage);
-    pending.question!.shuffle = true;
+    (pending.question as ChoiceQuestion).shuffle = true;
     pending.question!.attempts = 3;
     project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
     const engine = createEngine(project, { random: () => 0 });
     engine.tick(0);
-    engine.pointer('click', answered.question!.choices[0]!.object);
+    engine.pointer('click', (answered.question as ChoiceQuestion).choices[0]!.object);
     engine.pointer('click', answered.question!.submit!);
     // On the second question: one wrong try.
-    engine.pointer('click', pending.question!.choices[1]!.object);
+    engine.pointer('click', (pending.question as ChoiceQuestion).choices[1]!.object);
     engine.pointer('click', pending.question!.submit!);
     const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
     expect(state.q).toEqual({
@@ -216,4 +216,72 @@ describe('suspend data and questions (P7.1)', () => {
     const { dropped } = encodeSession(project, state, 10);
     expect(dropped.at(-1)).toBe('question answers');
   });
+});
+
+it('keeps what was typed and chosen in graded questions (P7.2)', () => {
+  const project = createEmptyProject();
+  const blank = createQuestionSlide('fillInBlank', project.stage);
+  const matching = createQuestionSlide('matchingDropdown', project.stage);
+  project.scenes = [{ ...createScene(), slides: [blank, matching, createSlide('End')] }];
+  const engine = createEngine(project, { random: () => 0 });
+  engine.tick(0);
+  const entry = (blank.question as { entry: string }).entry;
+  engine.input(entry, 'answer');
+  engine.pointer('click', blank.question!.submit!);
+  const pairs = (matching.question as { pairs: { select: string; match: string }[] }).pairs;
+  engine.input(pairs[0]!.select, pairs[0]!.match);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[blank.id]).toEqual({ a: 1, r: 'c', s: 10, v: ['answer'] });
+  expect(state.q?.[matching.id]?.v).toEqual([pairs[0]!.match, '', '']);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
+it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () => {
+  const project = createEmptyProject();
+  const matching = createQuestionSlide('matchingDrag', project.stage);
+  project.scenes = [{ ...createScene(), slides: [matching, createSlide('End')] }];
+  const engine = createEngine(project, { random: () => 0 });
+  engine.tick(0);
+  const pairs = (matching.question as { pairs: { item: string; target: string }[] }).pairs;
+  const target = matching.baseLayer.objects.find((object) => object.id === pairs[1]!.target)!;
+  const middle = [
+    target.frame.x + target.frame.width / 2,
+    target.frame.y + target.frame.height / 2,
+  ] as const;
+  expect(engine.drop(pairs[0]!.item, ...middle)).toBe(true);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[matching.id]).toEqual({ a: 0, o: [1, 2, 0], v: [pairs[1]!.target, '', ''] });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  // A course resumed from it shows the item where it was left.
+  const resumed = createEngine(project, { random: () => 0, restore: back });
+  resumed.tick(0);
+  const offsetOf = (e: typeof engine) =>
+    e.getView().layers[0]!.objects.find((object) => object.id === pairs[0]!.item)!.offset;
+  expect(offsetOf(resumed)).toEqual(offsetOf(engine));
+  expect(offsetOf(resumed)).toBeDefined();
+});
+
+it('keeps where a hotspot was marked, as the spot and the point (P7.2)', () => {
+  const project = createEmptyProject();
+  const hotspot = createQuestionSlide('hotspot', project.stage);
+  project.scenes = [{ ...createScene(), slides: [hotspot, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const q = hotspot.question as Extract<Question, { kind: 'hotspot' }>;
+  const spot = hotspot.baseLayer.objects.find((object) => object.id === q.spots[1]!.object)!;
+  const mark = [spot.frame.x + spot.frame.width / 2, spot.frame.y + spot.frame.height / 2] as const;
+  expect(engine.mark(...mark)).toBe(true);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[hotspot.id]?.v).toEqual([q.spots[1]!.id, String(mark[0]), String(mark[1])]);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  const resumed = createEngine(project, { restore: back });
+  resumed.tick(0);
+  const view = resumed.getView().layers[0]!.objects.find((object) => object.id === q.picture)!;
+  expect(view.mark).toEqual({ x: mark[0], y: mark[1] });
+  expect(
+    resumed.getView().layers[0]!.objects.find((object) => object.id === spot.id)!.visible,
+  ).toBe(false);
 });

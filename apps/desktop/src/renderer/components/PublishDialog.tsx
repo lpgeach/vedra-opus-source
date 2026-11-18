@@ -2,6 +2,7 @@ import { serializeProject } from '@eloquent/model';
 import type { PublishSettings, Tracking } from '@eloquent/model';
 import { checkPublishSettings, defaultIdentifier, settingsFields } from '@eloquent/publish';
 import { useEffect, useState } from 'react';
+import { editor } from '../project-store';
 import type { OpenProject } from '../project-store';
 import { REPORTING } from './TrackingDialog';
 import { takeFocus } from './dialog-focus';
@@ -79,11 +80,12 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
     const settingsChanged = JSON.stringify(saved) !== JSON.stringify(project.publish);
     const reportingChanged = reporting !== project.tracking.reporting;
     if (settingsChanged || reportingChanged) {
-      open.history.beginGesture('Publish settings');
+      // Through `editor`, so main hears of the change and the project shows it unsaved.
+      editor.beginGesture('Publish settings');
       if (settingsChanged) open.history.execute('project.setPublishSettings', { settings: saved });
       if (reportingChanged)
         open.history.execute('project.setTracking', { tracking: { reporting } });
-      open.history.commitGesture();
+      editor.commitGesture();
     }
     setPhase({ kind: 'working', done: 0, total: 1 });
     try {

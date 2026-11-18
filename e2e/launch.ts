@@ -15,6 +15,15 @@ const appDir = join(import.meta.dirname, '../apps/desktop');
 export const windowsHidden =
   process.platform === 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
 
+/**
+ * Windows and macOS have no off-screen surface, so there the windows are real
+ * but transparent, click-through, out of the taskbar and never focused, and
+ * each app has a clipboard of its own (`transparent-windows.cjs`). Window
+ * geometry still works; two apps cannot share a copy.
+ */
+export const windowsTransparent =
+  process.platform !== 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
+
 export interface LaunchedApp {
   app: ElectronApplication;
   page: Page;
@@ -44,15 +53,37 @@ export async function launchApp(
   delete env['ELECTRON_RUN_AS_NODE'];
 
   const flags = windowsHidden ? ['--ozone-platform=headless'] : [];
+  // A Node option, so it goes before the app's folder. Electron takes `-r`
+  // (CommonJS), as Playwright's own hook does, but not `--import`.
+  const preload = windowsTransparent
+    ? ['-r', join(import.meta.dirname, 'transparent-windows.cjs')]
+    : [];
 
   const executablePath = process.env['ELOQUENT_E2E_EXECUTABLE'];
   const app = await electron.launch(
     executablePath
-      ? { executablePath, args: [...flags, ...(options.args ?? [])], env }
-      : { args: [appDir, ...flags, ...(options.args ?? [])], env },
+      ? { executablePath, args: [...preload, ...flags, ...(options.args ?? [])], env }
+      : { args: [...preload, appDir, ...flags, ...(options.args ?? [])], env },
   );
+  // Every window acts as the focused one, as Playwright does for browser pages:
+  // transparent windows never get the system's focus, and a page without it
+  // sends no focus events, which the text editor relies on.
+  app.on('window', (window) => {
+    // A window that closes at once (a preview the test is done with) is fine.
+    emulateFocus(window).catch(() => undefined);
+  });
   const page = await app.firstWindow();
+  await emulateFocus(page);
   return { app, page, userDataDir };
+}
+
+const focusEmulated = new WeakSet<Page>();
+
+async function emulateFocus(page: Page): Promise<void> {
+  if (focusEmulated.has(page)) return;
+  focusEmulated.add(page);
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 }
 
 /**

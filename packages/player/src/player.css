@@ -167,3 +167,33 @@
   position: absolute;
   inset: 0;
 }
+
+/* A drag question's tiles (P7.2): picked up by mouse or touch, so a touch drag
+   does not scroll the page; the one being carried goes over everything else. */
+.elo-player-stage [data-draggable='true'] {
+  cursor: grab;
+  touch-action: none;
+  /* Selected words would start the browser's own drag of the text instead. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.elo-player-stage [data-dragging='true'] {
+  cursor: grabbing;
+  z-index: 1000;
+}
+
+/* Where the learner marked a hotspot picture (P7.2): a crosshair at the point. */
+.elo-hotspot-mark {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 3px solid #e5484d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+  z-index: 1001;
+}
+.elo-hotspot-mark[hidden] {
+  display: none;
+}

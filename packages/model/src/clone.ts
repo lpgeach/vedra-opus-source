@@ -1,6 +1,7 @@
 import { createId } from './ids';
 import type { IdPrefix } from './ids';
 import type { Layer, Scene, SceneObject, Slide, Trigger } from './schema';
+import { renewPartIds } from './questions';
 import { forEachObject, slideLayers } from './traverse';
 
 /** Replace every string equal to a key of `ids`, anywhere inside `value`. */
@@ -64,9 +65,7 @@ export function cloneSlides(slides: readonly Slide[], titleSuffix = ''): Slide[]
   for (const slide of copies) {
     // The question names the copies of its objects, with new choice ids.
     if (slide.question) {
-      const question = remap(slide.question, ids) as NonNullable<Slide['question']>;
-      question.choices = question.choices.map((choice) => ({ ...choice, id: createId('choice') }));
-      slide.question = question;
+      slide.question = renewPartIds(remap(slide.question, ids) as NonNullable<Slide['question']>);
     }
     slide.triggers = slide.triggers.map((trigger) => {
       const mapped = remap(trigger, ids) as Slide['triggers'][number];

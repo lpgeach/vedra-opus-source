@@ -43,3 +43,5 @@ export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
 export { createHistory } from './history';
 export type { Change, History, HistoryOptions, Patch } from './history';
+export { questionObjects, questionPartIds, renewPartIds, withoutObjects } from './questions';
+export type { QuestionObject } from './questions';

@@ -89,6 +89,16 @@ export interface ObjectView {
   effect?: { phase: 'entrance' | 'exit'; time: number };
   /** How far motion paths have moved the object, in stage units; absent when not at all. */
   offset?: { x: number; y: number };
+  /** A text entry's or dropdown's value: what the learner typed or chose (P7.2). */
+  value?: string;
+  /** A question's dropdown: its options, in the order to show them (shuffled). */
+  options?: string[];
+  /** Part of a finished question: it shows its answer and takes no more. */
+  locked?: true;
+  /** A drag question's tile the learner can pick up now (P7.2); see `Engine.drop`. */
+  draggable?: true;
+  /** A hotspot picture: where the learner marked it, in stage units (P7.2). */
+  mark?: { x: number; y: number };
 }
 
 export interface LayerView {
@@ -204,6 +214,8 @@ export interface SavedQuestion {
   c?: number[];
   /** The shuffled order, by position in the question, when shuffled. */
   o?: number[];
+  /** What was typed or chosen in its parts, by position (P7.2). */
+  v?: string[];
 }
 
 export interface Engine {
@@ -237,6 +249,26 @@ export interface Engine {
    * or under a layer that blocks the base), in which case nothing changed.
    */
   pointer(kind: PointerKind, objectId: string): boolean;
+  /**
+   * What the learner typed or chose in a text entry or dropdown (P7.2).
+   * Returns false when it takes no input (off stage, or a finished question's).
+   */
+  input(objectId: string, value: string): boolean;
+  /**
+   * The learner let go of a drag question's tile with its middle at (x, y), in
+   * stage units (P7.2). On a place that takes it, it goes there: a word into
+   * the blank, an item onto a target, a step into another's place (the two
+   * swap); whatever was there goes back. Anywhere else it goes back.
+   * Returns false when the object is not a tile that can be dragged now.
+   */
+  drop(objectId: string, x: number, y: number): boolean;
+  /**
+   * The learner marked a hotspot question's picture at (x, y), in stage units
+   * (P7.2). The spot under the mark, if any, is remembered for Submit, and the
+   * mark itself is shown. Returns false unless it is an unfinished hotspot's
+   * picture.
+   */
+  mark(x: number, y: number): boolean;
   /** A key the learner pressed, for key-press triggers. */
   key(key: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */

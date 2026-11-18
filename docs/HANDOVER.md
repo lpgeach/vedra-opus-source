@@ -7,9 +7,10 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 ## 1. Where the work is
 
 - **`master`:** everything up to and including **P7.1** (the question model and Form View) and the reduced-motion follow-up. The last merged PR is **#51**.
-- **Open work:** branch **`wp/p7.2-graded-types`**, pushed to GitHub and **not merged**. P7.2's step A is done, and step B is started.
-  - **Exactly where it stopped,** and the next steps in order: `logs/2026-11-18-session-47.md`, section "Where this stopped".
-  - **Design:** `docs/briefs/P7.2-graded-types.md`.
+- **Open work:** branch **`wp/p7.2-graded-types`**, **not merged**. P7.2 is complete locally: steps A, B and C are implemented and tested.
+  - **Final state and verification:** `logs/2026-11-18-session-49.md`.
+  - **Design and acceptance:** `docs/briefs/P7.2-graded-types.md`.
+  - **PR and merge remain:** this Windows machine has no `gh`; open the PR and merge with `[skip ci]` from a machine that does.
 - **Still to come:** P7.3 to P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
 
 To pick up:

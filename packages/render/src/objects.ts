@@ -20,6 +20,8 @@ import type {
   VideoObject,
   ZoomRegionObject,
   ChoiceObject,
+  DropdownObject,
+  TextEntryObject,
 } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
@@ -368,6 +370,87 @@ function renderChoice(object: ChoiceObject, context: RenderContext, selected: bo
   ]);
 }
 
+/** How the learner's input fields look, in the editor and in a course. */
+const fieldStyle = (context: RenderContext, height: number): Record<string, string> => ({
+  position: 'absolute',
+  inset: '0',
+  width: '100%',
+  height: '100%',
+  'box-sizing': 'border-box',
+  margin: '0',
+  padding: `0 ${px(Math.min(12, height / 3))}`,
+  border: `2px solid ${context.theme.colors.text}`,
+  'border-radius': '6px',
+  background: context.theme.colors.background,
+  color: context.theme.colors.text,
+  font: `${px(Math.max(12, Math.min(20, height * 0.45)))} '${context.theme.fonts.body.replace(/['\\]/g, '')}', sans-serif`,
+});
+
+/**
+ * Where the learner types an answer (docs/briefs/P7.2-graded-types.md): an
+ * input in a course, a box showing its placeholder elsewhere.
+ */
+function renderTextEntry(object: TextEntryObject, context: RenderContext): RenderNode {
+  const { placeholder, numeric } = object.props;
+  const style = fieldStyle(context, object.frame.height);
+  if (context.liveMedia) {
+    return wrapper(object, {}, [
+      h('input', {
+        attrs: {
+          type: 'text',
+          class: 'elo-entry',
+          placeholder,
+          inputmode: numeric ? 'decimal' : false,
+          autocomplete: 'off',
+          'aria-label': object.a11y.altText || object.name,
+        },
+        style,
+      }),
+    ]);
+  }
+  return wrapper(object, {}, [
+    h('div', { style: { ...style, display: 'flex', 'align-items': 'center', opacity: '0.85' } }, [
+      h('span', { style: { opacity: '0.6' } }, [placeholder || ' ']),
+    ]),
+  ]);
+}
+
+/** Where the learner chooses one of its options: a select in a course, a box elsewhere. */
+function renderDropdown(object: DropdownObject, context: RenderContext): RenderNode {
+  const style = fieldStyle(context, object.frame.height);
+  if (context.liveMedia) {
+    return wrapper(object, {}, [
+      h(
+        'select',
+        {
+          attrs: { class: 'elo-dropdown', 'aria-label': object.a11y.altText || object.name },
+          style,
+        },
+        [
+          h('option', { attrs: { value: '' } }, ['Choose…']),
+          ...object.props.options.map((option) =>
+            h('option', { attrs: { value: option } }, [option]),
+          ),
+        ],
+      ),
+    ]);
+  }
+  return wrapper(object, {}, [
+    h(
+      'div',
+      {
+        style: {
+          ...style,
+          display: 'flex',
+          'align-items': 'center',
+          'justify-content': 'space-between',
+        },
+      },
+      [h('span', {}, ['Choose…']), h('span', { attrs: { 'aria-hidden': 'true' } }, ['▾'])],
+    ),
+  ]);
+}
+
 function renderText(object: TextObject, context: RenderContext): RenderNode {
   const { text, padding, autofit } = object.props;
   return wrapper(object, {}, [
@@ -520,6 +603,10 @@ export function renderObject(
   switch (object.type) {
     case 'choice':
       return renderChoice(object, context, state === 'selected');
+    case 'textEntry':
+      return renderTextEntry(object, context);
+    case 'dropdown':
+      return renderDropdown(object, context);
     case 'shape':
       return renderShape(object, context);
     case 'image':

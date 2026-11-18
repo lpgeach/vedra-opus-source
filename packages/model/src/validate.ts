@@ -1,4 +1,5 @@
 import { formatPath, ProjectValidationError } from './errors';
+import { questionObjects, questionPartIds } from './questions';
 import type { ProjectIssue } from './errors';
 import { migrateToCurrent } from './migrations';
 import { projectSchema } from './schema';
@@ -206,20 +207,17 @@ function checkQuestion(
   const question = slide.question!;
   const onBase = new Map(slide.baseLayer.objects.map((object) => [object.id, object]));
   const used = new Set<string>();
-  const need = (id: string | null, type: SceneObject['type'], at: Path, what: string) => {
-    if (id === null) return;
+  const need = (id: string, type: SceneObject['type'], at: Path, what: string) => {
     const object = onBase.get(id);
     if (!object) report(at, `no ${what} with id "${id}" on the slide's base layer`);
     else if (object.type !== type) report(at, `the ${what} must be a ${type} object`);
     if (used.has(id)) report(at, `object "${id}" is used twice in the question`);
     used.add(id);
   };
-  need(question.prompt, 'text', [...path, 'prompt'], 'prompt');
-  need(question.submit, 'button', [...path, 'submit'], 'submit button');
-  question.choices.forEach((choice, index) => {
-    claimId(choice.id, [...path, 'choices', index]);
-    need(choice.object, 'choice', [...path, 'choices', index, 'object'], 'choice');
-  });
+  for (const part of questionObjects(question)) {
+    need(part.id, part.type, [...path, part.role], part.role);
+  }
+  for (const id of questionPartIds(question)) claimId(id, [...path, 'parts']);
 }
 
 /** Triggers may only refer to things on their own slide, plus variables and other slides. */

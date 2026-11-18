@@ -37,7 +37,8 @@ test('a multiple-choice question: made in Form View, seen in Slide View, kept, a
 
     // Slide 2 is the question; slide 3 follows it.
     await ribbon(page, 'Insert');
-    await page.getByRole('button', { name: 'Multiple Choice', exact: true }).click();
+    await page.getByRole('button', { name: 'Question', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Multiple Choice', exact: true }).click();
     await expect(form(page)).toBeVisible();
     await expect(page.getByTestId('slide-question-mark')).toHaveCount(1);
     await type(page, 'Question text', 'What is the capital of France?');

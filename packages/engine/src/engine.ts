@@ -3,6 +3,8 @@ import {
   BUILT_IN_VARIABLES,
   forEachObject,
   isBuiltInVariableName,
+  isChoiceQuestion,
+  questionObjects,
 } from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
 import type {
@@ -10,6 +12,7 @@ import type {
   VideoObject,
   Layer,
   MotionPath,
+  Question,
   Project,
   SceneObject,
   Slide,
@@ -101,6 +104,8 @@ interface SlideRuntime {
   offsets: Map<string, Point>;
   /** The layer each top-level object is on. */
   layerOfObject: Map<string, LayerRuntime>;
+  /** What the learner typed or chose in text entries and dropdowns (P7.2), by object id. */
+  inputs: Map<string, string>;
 }
 
 /** One run of a motion path. */
@@ -573,6 +578,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       down: new Set(),
       everShown: new Set(),
       scriptHidden: new Set(),
+      inputs: new Map(),
       media: new Map(),
       runs: new Map(),
       offsets: new Map(),
@@ -628,7 +634,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return;
     }
 
-    enterQuestion(rt, false);
+    // A restored session continues its question even when the slide had nothing else to resume.
+    enterQuestion(rt, forcedResume);
     emit({ type: 'slideEnter', slideId: slide.id, resumed: false });
     emit({ type: 'timelineStart', slideId: slide.id, layerId: slide.baseLayer.id });
     settle(rt, rt.base, 0, true, true);
@@ -636,36 +643,264 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // ---------------------------------------------------------------- questions
 
-  /** How far the learner has got with each question, by slide id (docs/briefs/P7.1-question-model.md). */
+  /**
+   * How far the learner has got with each question, by slide id
+   * (docs/briefs/P7.1-question-model.md, P7.2-graded-types.md).
+   */
   const questions = new Map<string, SavedQuestion>();
   const random = options.random ?? Math.random;
 
-  /** The question's choice objects on the slide, in the question's order. */
+  /** The question's choice objects on the slide, in the question's order (choice kinds only). */
   const choiceObjects = (rt: SlideRuntime) => {
     const question = rt.slide.question;
-    if (!question) return [];
+    if (!question || !isChoiceQuestion(question)) return [];
     return question.choices.map((choice) =>
-      rt.slide.baseLayer.objects.find((object) => object.id === choice.object)!,
+      rt.slide.baseLayer.objects.find((object) => object.id === choice.object),
     );
   };
 
-  /** Arriving at a question slide: a finished question shows its answer; an unfinished one starts again unless resumed. */
+  /** The objects the learner answers in, by part position: a text entry, or a dropdown per pair or step. */
+  const inputObjects = (question: Question): string[] => {
+    switch (question.kind) {
+      case 'fillInBlank':
+      case 'numeric':
+        return question.entry ? [question.entry] : [];
+      case 'matchingDropdown':
+        return question.pairs.map((pair) => pair.select);
+      case 'sequenceDropdown':
+        return question.steps.map((step) => step.select);
+      default:
+        return [];
+    }
+  };
+
+  /** The objects that take the learner's answer, which a finished question closes. */
+  const answerObjects = (question: Question) =>
+    new Set(
+      questionObjects(question)
+        .filter((part) => part.role !== 'prompt' && part.role !== 'submit button')
+        .map((part) => part.id),
+    );
+
+  /** How many options are shuffled, for the kinds that shuffle: choices, matches, or steps. */
+  const shuffleCount = (question: Question): number => {
+    if (isChoiceQuestion(question)) return question.shuffle ? question.choices.length : 0;
+    if (question.kind === 'matchingDropdown') return question.shuffle ? question.pairs.length : 0;
+    if (question.kind === 'sequenceDropdown') return question.steps.length;
+    if (question.kind === 'matchingDrag') return question.shuffle ? question.pairs.length : 0;
+    if (question.kind === 'sequenceDrag') return question.steps.length;
+    return 0;
+  };
+
+  /** The tiles the learner drags, by part position (drag kinds only). */
+  const dragTiles = (question: Question): string[] => {
+    switch (question.kind) {
+      case 'wordBank':
+        return question.words.map((word) => word.object);
+      case 'matchingDrag':
+        return question.pairs.map((pair) => pair.item);
+      case 'sequenceDrag':
+        return question.steps.map((step) => step.object);
+      default:
+        return [];
+    }
+  };
+
+  /**
+   * Where a drag question's tiles are, by part position, as `markAnswer` takes
+   * it: the word in the blank; the target each item is on; the steps in the
+   * order they stand. Read from the question's record and checked, since a
+   * resumed session may hold anything: what does not fit goes back.
+   */
+  const placements = (rt: SlideRuntime, question: Question): string[] => {
+    const record = questions.get(rt.slide.id);
+    const saved = record?.v ?? [];
+    switch (question.kind) {
+      case 'wordBank': {
+        const placed = saved[0] ?? '';
+        return [question.words.some((word) => word.object === placed) ? placed : ''];
+      }
+      case 'matchingDrag': {
+        const targets = new Set(question.pairs.map((pair) => pair.target));
+        const taken = new Set<string>();
+        return question.pairs.map((_, index) => {
+          const target = saved[index] ?? '';
+          if (!targets.has(target) || taken.has(target)) return '';
+          taken.add(target);
+          return target;
+        });
+      }
+      case 'sequenceDrag': {
+        const ids = question.steps.map((step) => step.object);
+        const whole =
+          saved.length === ids.length &&
+          new Set(saved).size === ids.length &&
+          ids.every((id) => saved.includes(id));
+        if (whole) return [...saved];
+        // Not moved yet: the shuffled order; position i holds the step `o[i]`.
+        const order = record?.o;
+        if (order?.length === ids.length) return order.map((index) => ids[index]!);
+        return ids;
+      }
+      default:
+        return [];
+    }
+  };
+
+  /** A hotspot's remembered answer: the spot id, then the mark's position. */
+  const hotspotValues = (rt: SlideRuntime, question: Question): string[] =>
+    question.kind === 'hotspot' ? [...(questions.get(rt.slide.id)?.v ?? [])] : [];
+
+  const middleOf = (object: SceneObject): Point => ({
+    x: object.frame.x + object.frame.width / 2,
+    y: object.frame.y + object.frame.height / 2,
+  });
+
+  /**
+   * Where a drag question's tile is drawn: its middle on the middle of the
+   * place it is in, or in its home place (matching items' homes are shuffled
+   * when the question shuffles). Null for anything else, or a tile at home.
+   */
+  const placeOffset = (rt: SlideRuntime, objectId: string): Point | null => {
+    const question = rt.slide.question;
+    if (!question || !dragTiles(question).includes(objectId)) return null;
+    const objects = rt.slide.baseLayer.objects;
+    const own = objects.find((object) => object.id === objectId)!;
+    const moveTo = (id: string | null | undefined): Point | null => {
+      const there = id ? objects.find((object) => object.id === id) : undefined;
+      if (!there) return null;
+      const from = middleOf(own);
+      const to = middleOf(there);
+      return { x: to.x - from.x, y: to.y - from.y };
+    };
+    const now = placements(rt, question);
+    switch (question.kind) {
+      case 'wordBank':
+        return now[0] === objectId ? moveTo(question.blank) : null;
+      case 'matchingDrag': {
+        const index = question.pairs.findIndex((pair) => pair.item === objectId);
+        if (now[index]) return moveTo(now[index]);
+        const order = question.shuffle ? questions.get(rt.slide.id)?.o : undefined;
+        if (!order) return null;
+        return moveTo(question.pairs[order.indexOf(index)]?.item);
+      }
+      case 'sequenceDrag':
+        return moveTo(question.steps[now.indexOf(objectId)]?.object);
+      default:
+        return null;
+    }
+  };
+
+  /** See `Engine.drop`. False when the object is not a tile that can be dragged now. */
+  const dropTile = (objectId: string, x: number, y: number): boolean => {
+    const rt = current;
+    const question = rt?.slide.question;
+    if (!rt || !question || questionFinished(rt)) return false;
+    if (!dragTiles(question).includes(objectId)) return false;
+    const objects = rt.slide.baseLayer.objects;
+    const tile = objects.find((object) => object.id === objectId);
+    if (!tile || !acceptsInput(rt, tile)) return false;
+    /** Whether (x, y) is inside the object's frame, where it stands in the slide. */
+    const over = (id: string | null) => {
+      const frame = objects.find((object) => object.id === id)?.frame;
+      return (
+        !!frame &&
+        x >= frame.x &&
+        x <= frame.x + frame.width &&
+        y >= frame.y &&
+        y <= frame.y + frame.height
+      );
+    };
+    const now = placements(rt, question);
+    switch (question.kind) {
+      case 'wordBank':
+        if (over(question.blank)) now[0] = objectId;
+        else if (now[0] === objectId) now[0] = '';
+        break;
+      case 'matchingDrag': {
+        const index = question.pairs.findIndex((pair) => pair.item === objectId);
+        const target = question.pairs.map((pair) => pair.target).find((id) => over(id));
+        if (target) {
+          // A target holds one item: the one there goes back.
+          now.forEach((on, other) => {
+            if (on === target) now[other] = '';
+          });
+          now[index] = target;
+        } else {
+          now[index] = '';
+        }
+        break;
+      }
+      case 'sequenceDrag': {
+        // The places are where the steps' tiles stand in the slide.
+        const from = now.indexOf(objectId);
+        const to = question.steps.findIndex((step) => over(step.object));
+        if (to >= 0 && to !== from) [now[from], now[to]] = [now[to]!, now[from]!];
+        break;
+      }
+      default:
+        return false;
+    }
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    questions.set(rt.slide.id, { ...record, v: now });
+    return true;
+  };
+
+  /** Mark a hotspot picture: remember the spot under the point and the point itself. */
+  const markAt = (x: number, y: number): boolean => {
+    const rt = current;
+    const question = rt?.slide.question;
+    if (!rt || !question || question.kind !== 'hotspot' || questionFinished(rt)) return false;
+    const pictureId = question.picture;
+    const picture = rt.slide.baseLayer.objects.find((object) => object.id === pictureId);
+    if (!picture || !acceptsInput(rt, picture)) return false;
+    const inside = (object: SceneObject) =>
+      x >= object.frame.x &&
+      x <= object.frame.x + object.frame.width &&
+      y >= object.frame.y &&
+      y <= object.frame.y + object.frame.height;
+    if (!inside(picture)) return false;
+    const spot = question.spots.find((each) => {
+      const object = rt.slide.baseLayer.objects.find((item) => item.id === each.object);
+      return object && inside(object);
+    });
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    questions.set(rt.slide.id, {
+      ...record,
+      v: [spot?.id ?? '', String(Math.round(x)), String(Math.round(y))],
+    });
+    return true;
+  };
+
+  /**
+   * Arriving at a question slide: a finished question shows its answer; an
+   * unfinished one starts again, unless resumed.
+   */
   const enterQuestion = (rt: SlideRuntime, resumed: boolean) => {
     const question = rt.slide.question;
     if (!question) return;
     const record = questions.get(rt.slide.id);
+    const restoreValues = (values: readonly string[] | undefined) => {
+      inputObjects(question).forEach((id, index) => {
+        const value = values?.[index];
+        if (value) rt.inputs.set(id, value);
+      });
+    };
     if (record?.r) {
       const chosen = new Set(record.c ?? []);
       choiceObjects(rt).forEach((object, index) => {
         if (object) setMarks(rt, object, chosen.has(index) ? ['s'] : []);
       });
+      restoreValues(record.v);
       return;
     }
-    if (resumed && record) return;
-    const fresh: SavedQuestion = { a: 0 };
-    if (question.shuffle && question.choices.length > 1) {
-      fresh.o = shuffled(question.choices.length, random);
+    if (resumed && record) {
+      restoreValues(record.v);
+      return;
     }
+    const fresh: SavedQuestion = { a: 0 };
+    const count = shuffleCount(question);
+    if (count > 1) fresh.o = shuffled(count, random);
     questions.set(rt.slide.id, fresh);
   };
 
@@ -675,31 +910,52 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const holdsNext = (rt: SlideRuntime | null) =>
     !!rt?.slide.question?.required && !questionFinished(rt);
 
+  /** What the learner has given so far, as `markAnswer` takes it. */
+  const answerOf = (rt: SlideRuntime, question: Question) => {
+    const objects = choiceObjects(rt);
+    const chosenIndexes = isChoiceQuestion(question)
+      ? question.choices.flatMap((_, index) =>
+          objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
+        )
+      : [];
+    const values =
+      dragTiles(question).length > 0
+        ? placements(rt, question)
+        : question.kind === 'hotspot'
+          ? hotspotValues(rt, question)
+          : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+    return {
+      chosenIndexes,
+      values,
+      answer: {
+        chosen: isChoiceQuestion(question)
+          ? chosenIndexes.map((index) => question.choices[index]!.id)
+          : [],
+        values,
+      },
+    };
+  };
+
   /** Check the answer (the `submitInteraction` action). Returns true when it moved to another slide. */
   const submitQuestion = (rt: SlideRuntime): boolean => {
     const question = rt.slide.question;
     if (!question || questionFinished(rt)) return false;
     const record = questions.get(rt.slide.id) ?? { a: 0 };
-    const objects = choiceObjects(rt);
-    const chosenIndexes = question.choices.flatMap((_, index) =>
-      objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
-    );
-    if (chosenIndexes.length === 0) {
+    const { chosenIndexes, values, answer } = answerOf(rt, question);
+    const { answered, correct, score } = markAnswer(question, answer);
+    if (!answered) {
       emit({ type: 'questionUnanswered', slideId: rt.slide.id });
       return false;
     }
-    const { correct, score } = markAnswer(
-      question,
-      chosenIndexes.map((index) => question.choices[index]!.id),
-    );
     const attempt = record.a + 1;
     const last = correct || (question.attempts !== null && attempt >= question.attempts);
     const next: SavedQuestion = { ...record, a: attempt };
     if (last) {
       next.r = correct ? 'c' : 'i';
       next.s = score;
-      next.c = chosenIndexes;
+      if (isChoiceQuestion(question)) next.c = chosenIndexes;
     }
+    if (values.length > 0) next.v = values;
     questions.set(rt.slide.id, next);
     emit({
       type: 'questionSubmit',
@@ -716,8 +972,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
   const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
     const question = rt.slide.question;
-    const order = question?.shuffle ? questions.get(rt.slide.id)?.o : undefined;
-    if (!question || !order) return null;
+    if (!question || !isChoiceQuestion(question) || !question.shuffle) return null;
+    const order = questions.get(rt.slide.id)?.o;
+    if (!order) return null;
     const objects = choiceObjects(rt);
     const own = objects.findIndex((object) => object?.id === objectId);
     if (own < 0) return null;
@@ -725,6 +982,56 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const here = objects[own]!.frame;
     const there = objects[slot]?.frame;
     return there ? { x: there.x - here.x, y: there.y - here.y } : null;
+  };
+
+  /**
+   * What a text entry or dropdown shows: what the learner gave, a dropdown's
+   * options in their shuffled order, and whether a finished question has
+   * closed it.
+   */
+  const inputView = (
+    rt: SlideRuntime,
+    object: SceneObject,
+  ): Pick<ObjectView, 'value' | 'options' | 'locked' | 'draggable'> => {
+    if (object.type !== 'textEntry' && object.type !== 'dropdown') return {};
+    const view: Pick<ObjectView, 'value' | 'options' | 'locked'> = {
+      value: rt.inputs.get(object.id) ?? '',
+    };
+    const question = rt.slide.question;
+    if (question && answerObjects(question).has(object.id)) {
+      if (questionFinished(rt)) view.locked = true;
+      const order = questions.get(rt.slide.id)?.o;
+      if (object.type === 'dropdown' && order) {
+        const options =
+          question.kind === 'matchingDropdown'
+            ? question.pairs.map((pair) => pair.match)
+            : question.kind === 'sequenceDropdown'
+              ? question.steps.map((step) => step.text)
+              : null;
+        if (options) view.options = order.map((i) => options[i]!).filter(Boolean);
+      }
+    }
+    return view;
+  };
+
+  /** What the learner typed or chose in a text entry or dropdown. False when it takes no input. */
+  const takeInput = (objectId: string, value: string): boolean => {
+    const rt = current;
+    const object = rt?.slide.baseLayer.objects.find((each) => each.id === objectId);
+    if (!rt || !object || (object.type !== 'textEntry' && object.type !== 'dropdown')) return false;
+    if (!acceptsInput(rt, object)) return false;
+    const text = value.slice(0, 1000);
+    if (text === '') rt.inputs.delete(objectId);
+    else rt.inputs.set(objectId, text);
+    const question = rt.slide.question;
+    if (question) {
+      const ids = inputObjects(question);
+      if (ids.includes(objectId)) {
+        const record = questions.get(rt.slide.id) ?? { a: 0 };
+        questions.set(rt.slide.id, { ...record, v: ids.map((id) => rt.inputs.get(id) ?? '') });
+      }
+    }
+    return true;
   };
 
   /** The slide transition under way, if any: it plays on the engine clock, from the slide left. */
@@ -1002,12 +1309,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     // After an exit has played out it is gone, though its time has not ended (`untilEnd`).
     if (hasExited(layer, outermost)) return false;
     // A finished question's answer can no longer be changed.
-    if (
-      questionFinished(rt) &&
-      rt.slide.question?.choices.some((choice) => choice.object === outermost.id)
-    ) {
-      return false;
-    }
+    if (questionFinished(rt) && answerObjects(rt.slide.question!).has(outermost.id)) return false;
     // A disabled or hidden group takes the input of everything inside it.
     for (const each of chain) {
       const explicit = explicitOf(rt, each);
@@ -1367,21 +1669,49 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         // A layer being hidden keeps drawing what it showed until its transition ends.
         const leaving = layer.transition?.phase === 'out' ? layer.transition.onStage : null;
         const onStage = layer.onStage.has(object.id) || (leaving?.has(object.id) ?? false);
+        const question = rt.slide.question;
+        // Hotspot spots are the author's guides: the learner sees the picture, not them.
+        const isSpot =
+          question?.kind === 'hotspot' && question.spots.some((spot) => spot.object === object.id);
         const visible =
-          onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id);
+          onStage &&
+          state !== 'hidden' &&
+          !baseHidden &&
+          !rt.scriptHidden.has(object.id) &&
+          !isSpot;
         const motion: Pick<ObjectView, 'effect' | 'offset'> = {};
         const effect = onStage
           ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
           : null;
         if (effect) motion.effect = effect;
         const moved = shownOffsetOf(rt, object.id);
-        const swapped = shuffleOffset(rt, object.id);
+        const swapped = shuffleOffset(rt, object.id) ?? placeOffset(rt, object.id);
         const offset =
           moved || swapped
             ? { x: (moved?.x ?? 0) + (swapped?.x ?? 0), y: (moved?.y ?? 0) + (swapped?.y ?? 0) }
             : null;
         if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
-        if (object.type !== 'group') return { id: object.id, onStage, state, visible, ...motion };
+        const input: Pick<ObjectView, 'value' | 'options' | 'locked' | 'draggable' | 'mark'> =
+          inputView(rt, object);
+        if (
+          question &&
+          layer.isBase &&
+          !questionFinished(rt) &&
+          dragTiles(question).includes(object.id)
+        ) {
+          input.draggable = true;
+        }
+        if (question?.kind === 'hotspot' && question.picture === object.id) {
+          const [spot, x, y] = hotspotValues(rt, question);
+          if (spot !== undefined && x !== undefined && y !== undefined) {
+            const px = Number(x);
+            const py = Number(y);
+            if (Number.isFinite(px) && Number.isFinite(py)) input.mark = { x: px, y: py };
+          }
+        }
+        if (object.type !== 'group') {
+          return { id: object.id, onStage, state, visible, ...motion, ...input };
+        }
         const parts: Record<string, { state: string; visible: boolean }> = {};
         const walk = (children: readonly SceneObject[], shown: boolean) => {
           for (const child of children) {
@@ -1534,6 +1864,24 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       flush();
     },
 
+    input(objectId, value) {
+      const taken = takeInput(objectId, value);
+      flush();
+      return taken;
+    },
+
+    drop(objectId, x, y) {
+      const taken = dropTile(objectId, x, y);
+      flush();
+      return taken;
+    },
+
+    mark(x, y) {
+      const taken = markAt(x, y);
+      flush();
+      return taken;
+    },
+
     pointer(kind, objectId) {
       const rt = current;
       const object = rt && objectsOf(rt).find((each) => each.id === objectId);
@@ -1653,7 +2001,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (Object.keys(sv).length > 0) state.sv = sv;
       const q: Record<string, SavedQuestion> = {};
       for (const [id, record] of questions) {
-        if (record.a > 0 || record.o) q[id] = { ...record };
+        if (record.a > 0 || record.o || record.v) q[id] = { ...record };
       }
       if (Object.keys(q).length > 0) state.q = q;
       return state;

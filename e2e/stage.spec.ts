@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { answerDialogs, launchApp, windowsHidden } from './launch';
+import { answerDialogs, launchApp, windowsHidden, windowsTransparent } from './launch';
 
 const DONT_SAVE = 1;
 const fixtureAssets = join(import.meta.dirname, '../fixtures/projects/two-slides/assets');
@@ -950,6 +950,8 @@ test('paste reaches another running copy of the app through the system clipboard
   // Windows drawn to the off-screen surface have no shared X/Wayland clipboard,
   // so two hidden app instances cannot see each other's copy. CI has a display.
   test.skip(windowsHidden, 'hidden windows have no shared system clipboard');
+  // Elsewhere each app gets a clipboard of its own, to leave the developer's alone.
+  test.skip(windowsTransparent, 'each app has its own clipboard; run with ELOQUENT_E2E_SHOW=1');
   const first = await start();
   const second = await start();
   try {

@@ -1,0 +1,183 @@
+import { createId } from './ids';
+import type { Question, SceneObject } from './schema';
+
+/**
+ * What each kind of question is made of (docs/briefs/P7.2-graded-types.md), so
+ * validation, deleting, copying and the id checks need not know the kinds.
+ */
+
+/** An object a question names, the part it plays, and the type it must be. */
+export interface QuestionObject {
+  id: string;
+  role: string;
+  type: SceneObject['type'];
+}
+
+/** Every object the question names, with the type each must be. */
+export function questionObjects(question: Question): QuestionObject[] {
+  const out: QuestionObject[] = [];
+  if (question.prompt) out.push({ id: question.prompt, role: 'prompt', type: 'text' });
+  if (question.submit) out.push({ id: question.submit, role: 'submit button', type: 'button' });
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse':
+      for (const choice of question.choices) {
+        out.push({ id: choice.object, role: 'choice', type: 'choice' });
+      }
+      break;
+    case 'fillInBlank':
+    case 'numeric':
+      if (question.entry) out.push({ id: question.entry, role: 'text entry', type: 'textEntry' });
+      break;
+    case 'matchingDropdown':
+      for (const pair of question.pairs) {
+        out.push({ id: pair.item, role: 'item', type: 'text' });
+        out.push({ id: pair.select, role: 'dropdown', type: 'dropdown' });
+      }
+      break;
+    case 'sequenceDropdown':
+      for (const step of question.steps) {
+        out.push({ id: step.select, role: 'dropdown', type: 'dropdown' });
+      }
+      break;
+    case 'wordBank':
+      if (question.blank) out.push({ id: question.blank, role: 'blank', type: 'shape' });
+      for (const word of question.words) out.push({ id: word.object, role: 'word', type: 'shape' });
+      break;
+    case 'matchingDrag':
+      for (const pair of question.pairs) {
+        out.push({ id: pair.item, role: 'item', type: 'shape' });
+        out.push({ id: pair.target, role: 'target', type: 'shape' });
+      }
+      break;
+    case 'sequenceDrag':
+      for (const step of question.steps) out.push({ id: step.object, role: 'step', type: 'shape' });
+      break;
+    case 'hotspot':
+      if (question.picture) out.push({ id: question.picture, role: 'picture', type: 'shape' });
+      for (const spot of question.spots) out.push({ id: spot.object, role: 'spot', type: 'shape' });
+      break;
+  }
+  return out;
+}
+
+/** The ids of the question's own parts (choices, pairs, steps), unique project-wide. */
+export function questionPartIds(question: Question): string[] {
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse':
+      return question.choices.map((choice) => choice.id);
+    case 'matchingDropdown':
+      return question.pairs.map((pair) => pair.id);
+    case 'sequenceDropdown':
+    case 'sequenceDrag':
+      return question.steps.map((step) => step.id);
+    case 'wordBank':
+      return question.words.map((word) => word.id);
+    case 'matchingDrag':
+      return question.pairs.map((pair) => pair.id);
+    case 'hotspot':
+      return question.spots.map((spot) => spot.id);
+    case 'fillInBlank':
+    case 'numeric':
+      return [];
+  }
+}
+
+/**
+ * The question without the objects in `removed`: a part that names one goes,
+ * and the prompt, Submit or text entry is unset.
+ */
+export function withoutObjects(question: Question, removed: ReadonlySet<string>): Question {
+  const keep = (id: string | null) => (id !== null && removed.has(id) ? null : id);
+  const base = { ...question, prompt: keep(question.prompt), submit: keep(question.submit) };
+  switch (base.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+      return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'trueFalse': {
+      // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
+      const choices = base.choices.filter((choice) => !removed.has(choice.object));
+      return choices.length === base.choices.length
+        ? base
+        : { ...base, kind: 'multipleChoice', choices };
+    }
+    case 'fillInBlank':
+    case 'numeric':
+      return { ...base, entry: keep(base.entry) };
+    case 'matchingDropdown':
+      return {
+        ...base,
+        pairs: base.pairs.filter((pair) => !removed.has(pair.item) && !removed.has(pair.select)),
+      };
+    case 'sequenceDropdown':
+      return { ...base, steps: base.steps.filter((step) => !removed.has(step.select)) };
+    case 'wordBank':
+      return {
+        ...base,
+        blank: keep(base.blank),
+        words: base.words.filter((word) => !removed.has(word.object)),
+      };
+    case 'matchingDrag':
+      return {
+        ...base,
+        pairs: base.pairs.filter((pair) => !removed.has(pair.item) && !removed.has(pair.target)),
+      };
+    case 'sequenceDrag':
+      return { ...base, steps: base.steps.filter((step) => !removed.has(step.object)) };
+    case 'hotspot':
+      return {
+        ...base,
+        picture: keep(base.picture),
+        spots: base.spots.filter((spot) => !removed.has(spot.object)),
+      };
+  }
+}
+
+/** The question with new ids for its parts (for a copy). */
+export function renewPartIds(question: Question): Question {
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse':
+      return {
+        ...question,
+        choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
+      };
+    case 'matchingDropdown':
+      return {
+        ...question,
+        pairs: question.pairs.map((pair) => ({ ...pair, id: createId('choice') })),
+      };
+    case 'sequenceDropdown':
+      return {
+        ...question,
+        steps: question.steps.map((step) => ({ ...step, id: createId('choice') })),
+      };
+    case 'sequenceDrag':
+      return {
+        ...question,
+        steps: question.steps.map((step) => ({ ...step, id: createId('choice') })),
+      };
+    case 'wordBank':
+      return {
+        ...question,
+        words: question.words.map((word) => ({ ...word, id: createId('choice') })),
+      };
+    case 'matchingDrag':
+      return {
+        ...question,
+        pairs: question.pairs.map((pair) => ({ ...pair, id: createId('choice') })),
+      };
+    case 'hotspot':
+      return {
+        ...question,
+        spots: question.spots.map((spot) => ({ ...spot, id: createId('choice') })),
+      };
+    case 'fillInBlank':
+    case 'numeric':
+      return question;
+  }
+}
