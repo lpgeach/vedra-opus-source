@@ -224,6 +224,9 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   numeric: 'Numeric',
   matchingDropdown: 'Matching (dropdowns)',
   sequenceDropdown: 'Sequence (dropdowns)',
+  wordBank: 'Word bank',
+  matchingDrag: 'Matching (drag and drop)',
+  sequenceDrag: 'Sequence (drag and drop)',
 };
 
 const targetValue = (target: JumpTarget | null) =>

@@ -861,6 +861,29 @@ export const questionSchema = z
       /** In the right order. */
       steps: z.array(stepSchema).max(10),
     }),
+    z.strictObject({
+      kind: z.literal('wordBank'),
+      ...wholeQuestion,
+      /** Word tiles (shapes) the learner drags; the correct ones may go in the blank. */
+      words: z
+        .array(z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() }))
+        .max(10),
+      /** The shape the word is dropped on. */
+      blank: idSchema.nullable(),
+    }),
+    z.strictObject({
+      kind: z.literal('matchingDrag'),
+      ...wholeQuestion,
+      /** Each item tile (a shape) and the target shape it belongs on. */
+      pairs: z.array(z.strictObject({ id: idSchema, item: idSchema, target: idSchema })).max(10),
+      shuffle: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('sequenceDrag'),
+      ...wholeQuestion,
+      /** Tiles (shapes) in the right order; the learner sees them shuffled and drags them into place. */
+      steps: z.array(z.strictObject({ id: idSchema, object: idSchema })).max(10),
+    }),
   ])
   .superRefine((question, context) => {
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {

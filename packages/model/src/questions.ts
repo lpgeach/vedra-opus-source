@@ -41,6 +41,19 @@ export function questionObjects(question: Question): QuestionObject[] {
         out.push({ id: step.select, role: 'dropdown', type: 'dropdown' });
       }
       break;
+    case 'wordBank':
+      if (question.blank) out.push({ id: question.blank, role: 'blank', type: 'shape' });
+      for (const word of question.words) out.push({ id: word.object, role: 'word', type: 'shape' });
+      break;
+    case 'matchingDrag':
+      for (const pair of question.pairs) {
+        out.push({ id: pair.item, role: 'item', type: 'shape' });
+        out.push({ id: pair.target, role: 'target', type: 'shape' });
+      }
+      break;
+    case 'sequenceDrag':
+      for (const step of question.steps) out.push({ id: step.object, role: 'step', type: 'shape' });
+      break;
   }
   return out;
 }
@@ -55,7 +68,12 @@ export function questionPartIds(question: Question): string[] {
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
     case 'sequenceDropdown':
+    case 'sequenceDrag':
       return question.steps.map((step) => step.id);
+    case 'wordBank':
+      return question.words.map((word) => word.id);
+    case 'matchingDrag':
+      return question.pairs.map((pair) => pair.id);
     case 'fillInBlank':
     case 'numeric':
       return [];
@@ -84,6 +102,19 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
       };
     case 'sequenceDropdown':
       return { ...base, steps: base.steps.filter((step) => !removed.has(step.select)) };
+    case 'wordBank':
+      return {
+        ...base,
+        blank: keep(base.blank),
+        words: base.words.filter((word) => !removed.has(word.object)),
+      };
+    case 'matchingDrag':
+      return {
+        ...base,
+        pairs: base.pairs.filter((pair) => !removed.has(pair.item) && !removed.has(pair.target)),
+      };
+    case 'sequenceDrag':
+      return { ...base, steps: base.steps.filter((step) => !removed.has(step.object)) };
   }
 }
 
@@ -106,6 +137,21 @@ export function renewPartIds(question: Question): Question {
       return {
         ...question,
         steps: question.steps.map((step) => ({ ...step, id: createId('choice') })),
+      };
+    case 'sequenceDrag':
+      return {
+        ...question,
+        steps: question.steps.map((step) => ({ ...step, id: createId('choice') })),
+      };
+    case 'wordBank':
+      return {
+        ...question,
+        words: question.words.map((word) => ({ ...word, id: createId('choice') })),
+      };
+    case 'matchingDrag':
+      return {
+        ...question,
+        pairs: question.pairs.map((pair) => ({ ...pair, id: createId('choice') })),
       };
     case 'fillInBlank':
     case 'numeric':

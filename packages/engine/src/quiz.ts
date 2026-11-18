@@ -116,6 +116,28 @@ export function markAnswer(question: Question, answer: Answer): Marked {
         question.steps.length > 0 && values.every((value) => value !== ''),
         question.steps.every((step, i) => values[i] === step.text),
       );
+    } // The drag kinds (P7.2 step B): `values` are where things were dropped.
+    case 'wordBank': {
+      // The word (object id) in the blank, or ''.
+      const placed = answer.values[0] ?? '';
+      const word = question.words.find((each) => each.object === placed);
+      return whole(placed !== '', word?.correct ?? false);
+    }
+    case 'matchingDrag': {
+      // For each pair, the target (object id) its item is on, or ''.
+      const on = question.pairs.map((_, i) => answer.values[i] ?? '');
+      return whole(
+        question.pairs.length > 0 && on.some((target) => target !== ''),
+        question.pairs.every((pair, i) => on[i] === pair.target),
+      );
+    }
+    case 'sequenceDrag': {
+      // The step objects in the order the learner left them.
+      const order = question.steps.map((_, i) => answer.values[i] ?? '');
+      return whole(
+        question.steps.length > 0,
+        question.steps.every((step, i) => order[i] === step.object),
+      );
     }
   }
 }

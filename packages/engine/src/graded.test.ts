@@ -157,3 +157,30 @@ describe('answering the graded kinds', () => {
     ]);
   });
 });
+
+describe('marking the drag kinds (P7.2 step B, marking only so far)', () => {
+  it('marks a word bank by the word dropped in the blank', () => {
+    const q = question('wordBank');
+    const [right, wrong] = q.words;
+    expect(markAnswer(q, typed(right!.object))).toMatchObject({ answered: true, correct: true });
+    expect(markAnswer(q, typed(wrong!.object))).toMatchObject({ answered: true, correct: false });
+    expect(markAnswer(q, typed(''))).toMatchObject({ answered: false });
+  });
+
+  it('marks drag matching by each item’s target, and a sequence by the order left', () => {
+    const matching = question('matchingDrag');
+    const targets = matching.pairs.map((pair) => pair.target);
+    expect(markAnswer(matching, typed(...targets))).toMatchObject({ correct: true });
+    expect(markAnswer(matching, typed(targets[1]!, targets[0]!, targets[2]!))).toMatchObject({
+      answered: true,
+      correct: false,
+    });
+    expect(markAnswer(matching, typed('', '', ''))).toMatchObject({ answered: false });
+    const sequence = question('sequenceDrag');
+    const objects = sequence.steps.map((step) => step.object);
+    expect(markAnswer(sequence, typed(...objects))).toMatchObject({ correct: true });
+    expect(markAnswer(sequence, typed(...[...objects].reverse()))).toMatchObject({
+      correct: false,
+    });
+  });
+});

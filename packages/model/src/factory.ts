@@ -399,7 +399,41 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   numeric: 'Numeric',
   matchingDropdown: 'Matching',
   sequenceDropdown: 'Sequence',
+  wordBank: 'Word Bank',
+  matchingDrag: 'Matching',
+  sequenceDrag: 'Sequence',
 };
+
+/** A tile the learner drags (P7.2): a rounded shape holding words. */
+export function createTile(words: string, frame: FrameInput = {}, name = 'Tile'): ShapeObject {
+  const tile = createShapeObject(
+    { kind: 'roundRect', radius: 8 },
+    { width: 200, height: 48, ...frame },
+    name,
+  );
+  tile.props.text = plainRichText(words);
+  return tile;
+}
+
+/** Where a tile is dropped (P7.2): a rounded shape with a dashed outline, and optional words. */
+export function createDropTarget(
+  words: string,
+  frame: FrameInput = {},
+  name = 'Target',
+): ShapeObject {
+  const target = createShapeObject(
+    { kind: 'roundRect', radius: 8 },
+    { width: 220, height: 56, ...frame },
+    name,
+  );
+  target.props.appearance = {
+    ...target.props.appearance,
+    fill: { kind: 'none' },
+    stroke: { color: { theme: 'text' }, width: 2, dash: 'dash' },
+  };
+  target.props.text = words ? plainRichText(words) : null;
+  return target;
+}
 
 /**
  * A new question slide of `kind` (docs/briefs/P7.1-question-model.md,
@@ -539,6 +573,70 @@ export function createQuestionSlide(
         );
         parts.push(select);
         return { id: createId('choice'), select: select.id, text };
+      });
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        steps,
+      };
+      break;
+    }
+    case 'wordBank': {
+      const blank = createDropTarget('', { x: margin, y: top, width: 240, height: 56 }, 'Blank');
+      const words = ['right word', 'wrong word', 'other word'].map((each, index) =>
+        createTile(each, { x: margin + index * 240, y: top + 120 }, `Word ${index + 1}`),
+      );
+      parts.push(blank, ...words);
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        blank: blank.id,
+        words: words.map((object, index) => ({
+          id: createId('choice'),
+          object: object.id,
+          correct: index === 0,
+        })),
+      };
+      break;
+    }
+    case 'matchingDrag': {
+      const pairs = ['First', 'Second', 'Third'].map((each, index) => {
+        const item = createTile(
+          `${each} item`,
+          { x: margin, y: top + index * 76 },
+          `Item ${index + 1}`,
+        );
+        const target = createDropTarget(
+          `${each} match`,
+          { x: margin + Math.round(width / 2), y: top + index * 76 - 4 },
+          `Target ${index + 1}`,
+        );
+        parts.push(item, target);
+        return { id: createId('choice'), item: item.id, target: target.id };
+      });
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        pairs,
+        shuffle: true,
+      };
+      break;
+    }
+    case 'sequenceDrag': {
+      const steps = ['First step', 'Second step', 'Third step'].map((each, index) => {
+        const tile = createTile(
+          each,
+          { x: margin, y: top + index * 64, width: 320 },
+          `Step ${index + 1}`,
+        );
+        parts.push(tile);
+        return { id: createId('choice'), object: tile.id };
       });
       question = {
         kind,

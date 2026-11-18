@@ -40,6 +40,16 @@ export function Answers(props: AnswersProps) {
       return <MatchingAnswers {...props} question={question} />;
     case 'sequenceDropdown':
       return <SequenceAnswers {...props} question={question} />;
+    case 'wordBank':
+    case 'matchingDrag':
+    case 'sequenceDrag':
+      // P7.2 step B: these kinds are in the model and marked by the engine, but
+      // dragging in the player and their answers here come next (logs/2026-11-18-session-47.md).
+      return (
+        <p className="muted" data-testid="question-unfinished">
+          Drag-and-drop answers are not editable here yet.
+        </p>
+      );
   }
 }
 

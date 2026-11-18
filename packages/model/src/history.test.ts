@@ -1544,6 +1544,9 @@ const QUESTION_KINDS = [
   'numeric',
   'matchingDropdown',
   'sequenceDropdown',
+  'wordBank',
+  'matchingDrag',
+  'sequenceDrag',
 ] as const;
 
 function runStep(history: History, step: Step): void {
