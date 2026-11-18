@@ -24,6 +24,7 @@ import type { Editor as TextEditorInstance } from '@tiptap/core';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
 import {
+  focusTextNow,
   getActiveTextEditor,
   getTextEditorVersion,
   subscribeActiveTextEditor,
@@ -149,6 +150,7 @@ function useTextTarget() {
   const apply = (run: (chain: Chain) => Chain, refocus = true) => {
     if (active) {
       run(refocus ? active.chain().focus() : active.chain()).run();
+      if (refocus) focusTextNow(active);
       return;
     }
     const open = getEditorState().open;
@@ -174,7 +176,12 @@ function useTextTarget() {
     });
     forgetWholeText();
   };
-  return { ed, obj, editing: !!active, apply, refocus: () => active?.commands.focus() };
+  const refocus = () => {
+    if (!active) return;
+    active.commands.focus();
+    focusTextNow(active);
+  };
+  return { ed, obj, editing: !!active, apply, refocus };
 }
 
 /**

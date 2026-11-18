@@ -127,6 +127,8 @@ test('preview shows variables’ values, built-in ones included', async () => {
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Text Format', exact: true }).click();
     await page.getByRole('button', { name: 'Insert variable', exact: true }).click();
     await page.getByRole('menuitemcheckbox', { name: '%SlideCount%', exact: true }).click();
+    // As in `boxShowing`: the edit starts on the next render, so wait for it before Escape.
+    await expect(page.getByTestId('text-editor')).toContainText('%SlideCount%');
     await page.keyboard.press('Escape');
     const box = page.locator('.stage-slide > [data-object-type="text"]').last();
     await expect(box).toContainText('%Learner%%SlideCount%');

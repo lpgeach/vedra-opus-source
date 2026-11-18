@@ -152,6 +152,8 @@ test('importing the same file twice stores it once', async () => {
     await page.getByRole('button', { name: 'New Project' }).click();
     await importMedia(page);
     await expect(thumbnails(page)).toHaveCount(1);
+    // The import is the only change, and it counts as one.
+    await expect(status(page)).toContainText('Unsaved changes');
     await importMedia(page);
     // The second import is a no-op for the document, so there is no change to wait for.
     await page.getByRole('button', { name: 'Undo' }).click();

@@ -25,7 +25,20 @@ export function forgetPendingTextFormat(): void {
   pending = null;
 }
 
+/** Editors already watched for being destroyed. */
+const watched = new WeakSet<Editor>();
+
 export function setActiveTextEditor(editor: Editor | null): void {
+  // A closing editor can still report a last transaction (its blur) after the
+  // edit has ended. It must not become the active one again: the ribbon would
+  // send its next change into an editor that is about to go, and lose it.
+  if (editor?.isDestroyed) return;
+  if (editor && !watched.has(editor)) {
+    watched.add(editor);
+    editor.on('destroy', () => {
+      if (current === editor) setActiveTextEditor(null);
+    });
+  }
   if (editor && pending && !appliedTo.has(editor)) {
     appliedTo.add(editor);
     const change = pending;
@@ -39,6 +52,16 @@ export function setActiveTextEditor(editor: Editor | null): void {
   current = editor;
   version += 1;
   for (const listener of listeners) listener();
+}
+
+/**
+ * Give the editor keyboard focus now. The editor library's `focus` command
+ * places the caret at once but moves focus only on the next frame, so a key
+ * pressed straight after editing starts, or straight after a ribbon tool,
+ * went to whatever had focus before. Call it after that command, outside render.
+ */
+export function focusTextNow(editor: Editor): void {
+  if (!editor.isDestroyed && !editor.view.hasFocus()) editor.view.focus();
 }
 
 export function getActiveTextEditor(): Editor | null {

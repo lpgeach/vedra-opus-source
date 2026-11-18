@@ -245,14 +245,16 @@ export const editor = {
     if (!open) return [];
     const { imported, rejected } = await window.eloquent.project.importAssets();
     if (imported.length > 0) {
-      open.history.beginGesture('Import media');
+      // Through `editor`, not the history, so main hears of the change (and the
+      // project shows unsaved changes) when the gesture ends.
+      editor.beginGesture('Import media');
       for (const asset of imported) {
         open.history.execute('asset.add', { hash: asset.hash, meta: asset.meta });
         // A video's poster frame, made by the media pipeline, comes in beside it.
         if (asset.poster)
           open.history.execute('asset.add', { hash: asset.poster.hash, meta: asset.poster.meta });
       }
-      open.history.commitGesture();
+      editor.commitGesture();
       // Show the author what they just brought in.
       ui.showLeftTab('media');
     }

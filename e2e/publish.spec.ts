@@ -183,7 +183,8 @@ test('publishes a SCORM 1.2 zip, refuses a bad identifier, and remembers the set
     );
     await expect(dialog.getByRole('button', { name: 'Show zip file' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
-    // The settings are part of the project now: save it.
+    // The settings are part of the project now, not yet saved: save it.
+    await expect(page.getByTestId('project-status')).toContainText('Unsaved changes');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('Saved');
   } finally {
