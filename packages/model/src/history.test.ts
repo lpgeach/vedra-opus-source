@@ -1746,7 +1746,27 @@ function runStep(history: History, step: Step): void {
         });
         const audio = createAudioObject(hash, (step.number % 50) / 10 + 0.5);
         audio.props.startOn = step.number % 2 ? 'timeline' : 'trigger';
+        audio.props.captions = [
+          {
+            id: createId('caption'),
+            start: 0,
+            end: Math.min(0.4, audio.props.length),
+            text: step.text,
+          },
+        ];
         history.execute('object.add', { layerId: slide.baseLayer.id, object: audio });
+        // And edited, as the Captions tab does: the whole list at once.
+        history.execute('object.update', {
+          objectId: audio.id,
+          changes: {
+            props: {
+              captions: [
+                ...audio.props.captions,
+                { id: createId('caption'), start: 0.1, end: audio.props.length, text: 'Later' },
+              ],
+            },
+          },
+        });
         history.execute('trigger.add', {
           slideId: slide.id,
           trigger: {

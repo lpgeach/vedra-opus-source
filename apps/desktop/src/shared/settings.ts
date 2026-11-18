@@ -11,7 +11,7 @@ export type PanelName = (typeof PANELS)[number];
 export const LEFT_TABS = ['slides', 'media'] as const;
 export type LeftTab = (typeof LEFT_TABS)[number];
 
-export const BOTTOM_TABS = ['timeline', 'states', 'notes'] as const;
+export const BOTTOM_TABS = ['timeline', 'states', 'notes', 'captions'] as const;
 export type BottomTab = (typeof BOTTOM_TABS)[number];
 
 export const THEMES = ['system', 'light', 'dark'] as const;

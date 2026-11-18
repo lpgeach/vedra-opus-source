@@ -9,7 +9,7 @@ import type {
 } from '@eloquent/engine';
 
 type Parts = NonNullable<ObjectView['parts']>;
-import { resolveObjectState, variableValueText } from '@eloquent/model';
+import { forEachObject, resolveObjectState, variableValueText } from '@eloquent/model';
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
   applyTextAutofit,
@@ -202,7 +202,35 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const position = el(document, 'span', 'elo-player-position');
   previous.type = 'button';
   next.type = 'button';
-  footer.append(previous, position, next);
+  // Closed captions (P6.4): a CC button when the course has any, off until pressed.
+  const hasCaptions = project.scenes.some((scene) =>
+    scene.slides.some((slide) =>
+      [slide.baseLayer, ...slide.layers].some((layer) => {
+        let found = false;
+        forEachObject(layer.objects, (object) => {
+          if (
+            (object.type === 'audio' || object.type === 'video') &&
+            object.props.captions.length > 0
+          ) {
+            found = true;
+          }
+        });
+        return found;
+      }),
+    ),
+  );
+  const captionsButton = el(document, 'button', 'elo-player-cc', 'CC');
+  captionsButton.type = 'button';
+  captionsButton.setAttribute('aria-label', 'Captions');
+  captionsButton.setAttribute('aria-pressed', 'false');
+  captionsButton.hidden = !hasCaptions;
+  footer.append(previous, position, captionsButton, next);
+  /** Where captions show: on the stage, so they scale with it. For the eye only; screen readers have the media. */
+  const captionBand = el(document, 'div', 'elo-player-captions');
+  captionBand.setAttribute('aria-hidden', 'true');
+  captionBand.dataset['testid'] = 'player-captions';
+  captionBand.hidden = true;
+  let captionsOn = false;
   root.append(bar, viewport, footer);
   container.append(root);
 
@@ -362,6 +390,15 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       lastSignature = '';
       fit();
     }
+    // Captions follow the media's time, which the drawing signature does not.
+    const caption = view.layers
+      .flatMap((layer) => layer.media)
+      .map((media) => media.caption)
+      .filter((text): text is string => text !== null)
+      .join('\n');
+    if (captionBand.textContent !== caption) captionBand.textContent = caption;
+    captionBand.hidden = !captionsOn || caption === '';
+    if (captionBand.parentElement !== stage) stage.append(captionBand);
     if (variablesChanged) {
       variablesChanged = false;
       for (const [id, drawn] of dom.drawn) {
@@ -568,6 +605,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     // Inside the learner's click, so the browser now lets it play.
     sound.retry(engine.getView());
     root.focus();
+    draw();
+  });
+  listen(captionsButton, 'click', () => {
+    captionsOn = !captionsOn;
+    captionsButton.setAttribute('aria-pressed', String(captionsOn));
     draw();
   });
   listen(previous, 'click', () => {

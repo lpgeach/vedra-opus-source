@@ -308,6 +308,27 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     }
   };
 
+  /** Media under way: playing, or paused part way. Not stopped, not finished, not waiting for its time. */
+  const mediaUnderWay = (media: MediaRuntime): boolean => {
+    if (media.completed || media.mode === 'stopped') return false;
+    if (media.mode === 'follow') {
+      return (
+        isOnStage(media.object, media.layer.playhead) &&
+        mediaPosition(media) < playedLength(media.object)
+      );
+    }
+    return true;
+  };
+
+  /** The captions at the media's place in its file (a video's trim start counts). */
+  const captionOf = (media: MediaRuntime): string | null => {
+    if (!mediaUnderWay(media) || media.object.props.captions.length === 0) return null;
+    const offset = media.object.type === 'video' ? media.object.props.trimStart : 0;
+    const at = offset + mediaPosition(media);
+    const showing = media.object.props.captions.filter((cue) => cue.start <= at && at < cue.end);
+    return showing.length > 0 ? showing.map((cue) => cue.text).join('\n') : null;
+  };
+
   const viewMedia = (rt: SlideRuntime, layer: LayerRuntime): MediaView[] =>
     [...rt.media.values()]
       .filter((media) => media.layer === layer)
@@ -316,6 +337,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         playing: mediaPlaying(rt, media),
         time: mediaPosition(media),
         volume: media.object.props.volume,
+        caption: captionOf(media),
       }));
 
   // ------------------------------------------------------------- slide enter

@@ -80,6 +80,11 @@ export interface MediaView {
   time: number;
   /** 0–1. */
   volume: number;
+  /**
+   * The captions showing now, overlapping ones joined by line breaks; null
+   * when none is, or the media is stopped or finished (docs/briefs/P6.4-captions.md).
+   */
+  caption: string | null;
 }
 
 export interface EngineView {

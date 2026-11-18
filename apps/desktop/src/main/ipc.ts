@@ -1,5 +1,8 @@
 import { app, clipboard, dialog, ipcMain, shell } from 'electron';
-import { join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
+
+/** Captions files are text; anything bigger than this is not one. */
+const MAX_CAPTION_FILE = 2 * 1024 * 1024;
 import { parseProject } from '@eloquent/model';
 import { pathToFileURL } from 'node:url';
 import type { BrowserWindow } from 'electron';
@@ -10,7 +13,7 @@ import type { PublishFolders } from './publish-folders';
 import { workspaceDir } from './project/workspace';
 import type { ProjectSessions } from './project/session';
 import type { Previews } from './preview';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import type { SettingsStore } from './settings';
 
 type Handlers = {
@@ -51,6 +54,42 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:saveAs': (json) => sessions.saveAs(json),
     'project:importAssets': () => sessions.importAssets(),
     'project:storeRecording': (bytes) => sessions.storeRecording(bytes),
+    'project:openCaptions': async () => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Import captions',
+        properties: ['openFile' as const],
+        filters: [{ name: 'Captions', extensions: ['vtt', 'srt'] }],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      const path = result.canceled ? undefined : result.filePaths[0];
+      if (!path) return null;
+      const { size } = await stat(path);
+      if (size > MAX_CAPTION_FILE) throw new Error('That captions file is too large (over 2 MB).');
+      return { fileName: basename(path), text: await readFile(path, 'utf8') };
+    },
+    'project:saveCaptions': async ({ defaultName, vtt, srt }) => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Export captions',
+        defaultPath: defaultName,
+        filters: [
+          { name: 'WebVTT', extensions: ['vtt'] },
+          { name: 'SubRip', extensions: ['srt'] },
+        ],
+      };
+      const result = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      const chosen = result.filePath;
+      const srtFile = extname(chosen).toLowerCase() === '.srt';
+      const path = srtFile || extname(chosen).toLowerCase() === '.vtt' ? chosen : `${chosen}.vtt`;
+      await writeFile(path, srtFile ? srt : vtt, 'utf8');
+      return path;
+    },
     'project:listRecent': () => sessions.listRecent(),
     'project:listRecoverable': () => sessions.listRecoverable(),
     'project:recover': (workspaceId) => sessions.recover(workspaceId),
