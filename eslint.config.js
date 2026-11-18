@@ -103,6 +103,12 @@ export default tseslint.config(
     ],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Loaded into Electron's main process with `-r`, which takes CommonJS only.
+    files: ['e2e/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
   ...boundaryConfigs,
   prettier,
 );

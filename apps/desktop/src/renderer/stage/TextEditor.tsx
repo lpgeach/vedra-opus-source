@@ -4,7 +4,7 @@ import type { RenderContext } from '@eloquent/render';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { richTextExtensions } from './textExtensions';
-import { getActiveTextEditor, setActiveTextEditor } from './text-editor-state';
+import { focusTextNow, getActiveTextEditor, setActiveTextEditor } from './text-editor-state';
 
 interface TextEditorProps {
   object: SceneObject & { type: 'text' | 'shape' | 'button' };
@@ -87,6 +87,7 @@ export function TextEditor({
     if (!editor) return;
     setActiveTextEditor(editor);
     editor.commands.focus('end');
+    focusTextNow(editor);
     return () => {
       if (getActiveTextEditor() === editor) setActiveTextEditor(null);
     };
