@@ -3,6 +3,7 @@ import {
   createDropdownObject,
   createDropTarget,
   createId,
+  createSpot,
   createTextObject,
   createTile,
   plainRichText,
@@ -14,6 +15,7 @@ type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
 type WordBank = Extract<Question, { kind: 'wordBank' }>;
 type DragMatching = Extract<Question, { kind: 'matchingDrag' }>;
 type DragSequence = Extract<Question, { kind: 'sequenceDrag' }>;
+type Hotspot = Extract<Question, { kind: 'hotspot' }>;
 import { editor } from './project-store';
 import type { OpenProject } from './project-store';
 
@@ -518,4 +520,35 @@ export function moveDragStep(
       question: { ...question, steps },
     });
   });
+}
+
+// ---------------------------------------------------------------- hotspot (P7.2 step C)
+
+/** Add a region to a hotspot question, beside the last one. */
+export function addSpot(open: OpenProject, slide: Slide, question: Hotspot) {
+  const last = objectOn(slide, question.spots.at(-1)?.object ?? null);
+  const n = question.spots.length + 1;
+  const spot = createSpot(nextFrame(open, last, true), `Spot ${n}`);
+  addParts(
+    open,
+    slide,
+    [spot],
+    {
+      ...question,
+      spots: [...question.spots, { id: createId('choice'), object: spot.id, correct: false }],
+    },
+    'Add spot',
+  );
+}
+
+/** Tick a hotspot region as one that counts as a correct answer. */
+export function setSpotCorrect(
+  open: OpenProject,
+  slide: Slide,
+  question: Hotspot,
+  index: number,
+  correct: boolean,
+) {
+  const spots = question.spots.map((spot, i) => (i === index ? { ...spot, correct } : spot));
+  setQuestion(open, slide, { ...question, spots }, 'Change correct answer');
 }

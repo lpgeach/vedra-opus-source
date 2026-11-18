@@ -120,14 +120,18 @@ async function middle(element: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Carry one element onto another with real pointer moves, as a learner would. */
-async function drag(page: Page, from: Locator, to: Locator) {
+/** Carry one element to a screen point with real pointer moves, as a learner would. */
+async function dragToPoint(page: Page, from: Locator, end: { x: number; y: number }) {
   const start = await middle(from);
-  const end = await middle(to);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 8 });
   await page.mouse.up();
+}
+
+/** Carry one element onto another with real pointer moves, as a learner would. */
+async function drag(page: Page, from: Locator, to: Locator) {
+  await dragToPoint(page, from, await middle(to));
 }
 
 test('drag question types: set up in Form View, kept, and answered in the course', async () => {
@@ -242,6 +246,92 @@ test('drag question types: set up in Form View, kept, and answered in the course
     await drag(page, item('Spain'), target('Madrid'));
     await page.getByText('Submit', { exact: true }).click();
     await expect(position).toHaveText('Slide 4 of 5');
+
+    // Sequence: each tile onto the place its step occupies in the factory layout.
+    // Dropping on a place swaps the tile there, so all three in order are right.
+    const stage = (await page.locator('.elo-player-stage').boundingBox())!;
+    const at = (x: number, y: number) => ({
+      x: stage.x + x * (stage.width / 1280),
+      y: stage.y + y * (stage.height / 720),
+    });
+    const steps = ['First', 'Second', 'Third step'];
+    for (const [index, text] of steps.entries()) {
+      const tile = page.locator('[data-draggable="true"]').filter({ hasText: text });
+      await dragToPoint(page, tile, at(102 + 160, 216 + index * 64 + 24));
+    }
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 5 of 5');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('hotspot: set up in Form View, kept, and answered in the course', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-hotspot-'));
+  const file = join(work, 'hotspot.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+
+    await insertQuestion(page, 'Hotspot');
+    await expect(page.getByTestId('question-kind')).toHaveText('Hotspot');
+    await type(page, 'Question text', 'Click the right region.');
+    await expect(page.getByTestId('question-spot')).toHaveCount(3);
+    await expect(form(page).getByLabel('Spot 1 is correct', { exact: true })).toBeChecked();
+    await form(page).getByRole('button', { name: 'Add spot' }).click();
+    await expect(page.getByTestId('question-spot')).toHaveCount(4);
+
+    await page.getByRole('button', { name: 'Slide', exact: true }).click();
+    await expect(page.getByTestId('stage-canvas')).toContainText('Click the right region.');
+    await page.getByRole('button', { name: 'Form', exact: true }).click();
+
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 2).click();
+    await expect(page.getByTestId('question-spot')).toHaveCount(4);
+    await expect(form(page).getByLabel('Spot 1 is correct', { exact: true })).toBeChecked();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    await page.getByRole('button', { name: 'Next' }).click();
+    const position = page.locator('.elo-player-position');
+    await expect(position).toHaveText('Slide 2 of 3');
+    // The middle of the first region in the factory's default layout, in stage units.
+    const stage = (await page.locator('.elo-player-stage').boundingBox())!;
+    await page.mouse.click(
+      stage.x + 302 * (stage.width / 1280),
+      stage.y + 376 * (stage.height / 720),
+    );
+    await expect(page.locator('.elo-hotspot-mark')).toBeVisible();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 3 of 3');
   } finally {
     await browser.close();
   }

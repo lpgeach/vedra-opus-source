@@ -86,6 +86,8 @@ interface SlideDom {
     string,
     { object: SceneObject; state: string; refersToVariables: boolean; parts: string }
   >;
+  /** The learner's hotspot mark, drawn over the picture. */
+  mark: HTMLElement;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -449,6 +451,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
   };
 
+  /** Show the learner's hotspot mark where the engine says it is. */
+  const drawMark = (view: EngineView, slideDom: SlideDom) => {
+    const marked = view.layers.flatMap((layer) => layer.objects).find((object) => object.mark);
+    slideDom.mark.hidden = !marked?.mark;
+    if (marked?.mark) {
+      slideDom.mark.style.left = `${marked.mark.x}px`;
+      slideDom.mark.style.top = `${marked.mark.y}px`;
+    }
+  };
+
   /**
    * Zoom the slide to the engine's camera (docs/briefs/P6.7-zoom-and-cues.md),
    * with the `scale` and `translate` properties, which apply outside the
@@ -497,6 +509,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       layers: new Map(),
       objects: new Map(),
       drawn: new Map(),
+      mark: el(document, 'div', 'elo-hotspot-mark'),
     };
     // What the slide inherits from its master and layout, beneath everything.
     for (const node of renderInheritedLayers(slide, context)) {
@@ -524,6 +537,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       root.append(container);
       result.layers.set(layer.id, container);
     }
+    // Above every layer, so the learner's mark is never hidden behind one.
+    result.mark.hidden = true;
+    root.append(result.mark);
     applyTextAutofit(stage);
     return result;
   };
@@ -610,6 +626,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     drawTransitions(view, dom);
     drawCamera(view, dom);
     drawFields(view, dom);
+    drawMark(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
       for (const object of layer.objects) {
@@ -767,13 +784,32 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (!stage.contains(event.relatedTarget as Node | null)) pointerAt(null);
   });
 
+  /** A click on a hotspot picture places the learner's mark at that point on the slide. */
+  const markHotspot = (objectId: string, at: MouseEvent) => {
+    const slide = engine.getView().slideId;
+    const source = slide ? slideById.get(slide) : undefined;
+    const question = source?.question;
+    if (!source || !question || question.kind !== 'hotspot' || question.picture !== objectId)
+      return;
+    const object = source.baseLayer.objects.find((each) => each.id === objectId);
+    const element = dom?.objects.get(objectId);
+    if (!object || !element) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const x = object.frame.x + ((at.clientX - rect.left) / rect.width) * object.frame.width;
+    const y = object.frame.y + ((at.clientY - rect.top) / rect.height) * object.frame.height;
+    engine.mark(x, y);
+  };
+
   /** A press, release or click on the innermost object; the engine passes it out through its groups. */
   const press = (
     kind: 'down' | 'up' | 'click' | 'doubleClick' | 'rightClick',
     objectId: string,
+    at?: MouseEvent,
   ) => {
     const slideId = engine.getView().slideId;
     if (!engine.pointer(kind, objectId)) return;
+    if (kind === 'click' && at) markHotspot(objectId, at);
     const reported = {
       click: 'click',
       doubleClick: 'doubleClick',
@@ -801,7 +837,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     dropped = false;
     if (event.button !== 0 || !wasPressed) return;
     press('up', wasPressed);
-    if (released === wasPressed && !wasDropped) press('click', wasPressed);
+    if (released === wasPressed && !wasDropped) press('click', wasPressed, event);
   });
 
   // ---------------------------------------------------------------- dragging (P7.2)

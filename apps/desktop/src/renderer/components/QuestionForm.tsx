@@ -227,6 +227,7 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   wordBank: 'Word bank',
   matchingDrag: 'Matching (drag and drop)',
   sequenceDrag: 'Sequence (drag and drop)',
+  hotspot: 'Hotspot',
 };
 
 const targetValue = (target: JumpTarget | null) =>

@@ -143,6 +143,64 @@ async function dragTo(browserPage: Page, id: string, to: { x: number; y: number 
   await browserPage.mouse.up();
 }
 
+/** A hotspot with two tries, then an end slide. */
+function hotspotCourse() {
+  const project: Project = createEmptyProject('Hotspot');
+  const slide = createQuestionSlide('hotspot', project.stage);
+  slide.question!.attempts = 2;
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  const question = slide.question as Extract<Question, { kind: 'hotspot' }>;
+  /** The middle of an object as its slide places it, in stage units. */
+  const centre = (id: string) => {
+    const { frame } = slide.baseLayer.objects.find((object) => object.id === id)!;
+    return { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+  };
+  return { project, question, centre };
+}
+
+test('hotspot: a mark on a spot is submitted and kept; the guides stay hidden', async ({
+  page: browserPage,
+}) => {
+  const { project, question, centre } = hotspotCourse();
+  await mount(browserPage, project);
+  // Fit the course to the window: a click on Submit otherwise scrolls the page,
+  // which moves the stage under a point measured beforehand.
+  await browserPage.evaluate(() => {
+    document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
+  });
+  await expect
+    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .toBeLessThanOrEqual(960);
+  const mark = browserPage.locator('.elo-hotspot-mark');
+  await expect(browserPage.locator(`[data-object-id="${question.picture!}"]`)).toBeVisible();
+  for (const spot of question.spots) {
+    await expect(browserPage.locator(`[data-object-id="${spot.object}"]`)).toBeHidden();
+  }
+  await expect(mark).toBeHidden();
+
+  // A wrong spot is a try again; the wrong answer is not the end of the question.
+  const wrong = await onScreen(browserPage, centre(question.spots[1]!.object));
+  await browserPage.mouse.click(wrong.x, wrong.y);
+  await expect(mark).toBeVisible();
+  await submit(browserPage, question);
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+
+  // The right spot moves on; coming back keeps the mark and locks the picture.
+  const right = await onScreen(browserPage, centre(question.spots[0]!.object));
+  await browserPage.mouse.click(right.x, right.y);
+  await submit(browserPage, question);
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+  await browserPage.getByRole('button', { name: 'Previous' }).click();
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+  await expect(mark).toBeVisible();
+  const shown = (await mark.boundingBox())!;
+  expect(Math.abs(shown.x + shown.width / 2 - right.x)).toBeLessThan(3);
+  expect(Math.abs(shown.y + shown.height / 2 - right.y)).toBeLessThan(3);
+  await browserPage.mouse.click(wrong.x, wrong.y);
+  const still = (await mark.boundingBox())!;
+  expect(Math.abs(still.x + still.width / 2 - right.x)).toBeLessThan(3);
+});
+
 test('drag questions: a word into the blank, items onto targets, steps into order; then fixed', async ({
   page: browserPage,
 }) => {

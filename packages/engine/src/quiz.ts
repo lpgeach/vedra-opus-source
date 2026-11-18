@@ -139,6 +139,12 @@ export function markAnswer(question: Question, answer: Answer): Marked {
         question.steps.every((step, i) => order[i] === step.object),
       );
     }
+    case 'hotspot': {
+      // The engine has worked out which spot the learner's mark is in: its id,
+      // then the mark's position in stage units. A mark outside every spot gets ''.
+      const spot = question.spots.find((each) => each.id === (answer.values[0] ?? ''));
+      return whole(answer.values.length >= 3, !!spot?.correct);
+    }
   }
 }
 

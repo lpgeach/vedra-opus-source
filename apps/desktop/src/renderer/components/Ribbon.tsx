@@ -799,6 +799,7 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
   ['wordBank', 'Word Bank'],
   ['matchingDrag', 'Matching (Drag and Drop)'],
   ['sequenceDrag', 'Sequence (Drag and Drop)'],
+  ['hotspot', 'Hotspot'],
 ];
 
 function CommandMenu({

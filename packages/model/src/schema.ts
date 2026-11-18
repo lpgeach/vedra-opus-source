@@ -884,6 +884,16 @@ export const questionSchema = z
       /** Tiles (shapes) in the right order; the learner sees them shuffled and drags them into place. */
       steps: z.array(z.strictObject({ id: idSchema, object: idSchema })).max(10),
     }),
+    z.strictObject({
+      kind: z.literal('hotspot'),
+      ...wholeQuestion,
+      /** The area the learner marks: a shape, so it needs no imported asset. */
+      picture: idSchema.nullable(),
+      /** Correct regions on the picture; shapes the author positions on the slide. */
+      spots: z
+        .array(z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() }))
+        .max(10),
+    }),
   ])
   .superRefine((question, context) => {
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {

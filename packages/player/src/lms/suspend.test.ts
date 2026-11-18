@@ -8,7 +8,7 @@ import {
   createScene,
   createSlide,
 } from '@eloquent/model';
-import type { ChoiceQuestion, Project } from '@eloquent/model';
+import type { ChoiceQuestion, Project, Question } from '@eloquent/model';
 import { createEngine } from '@eloquent/engine';
 import type { SessionState } from '@eloquent/engine';
 import { describe, expect, it } from 'vitest';
@@ -261,4 +261,27 @@ it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () 
     e.getView().layers[0]!.objects.find((object) => object.id === pairs[0]!.item)!.offset;
   expect(offsetOf(resumed)).toEqual(offsetOf(engine));
   expect(offsetOf(resumed)).toBeDefined();
+});
+
+it('keeps where a hotspot was marked, as the spot and the point (P7.2)', () => {
+  const project = createEmptyProject();
+  const hotspot = createQuestionSlide('hotspot', project.stage);
+  project.scenes = [{ ...createScene(), slides: [hotspot, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const q = hotspot.question as Extract<Question, { kind: 'hotspot' }>;
+  const spot = hotspot.baseLayer.objects.find((object) => object.id === q.spots[1]!.object)!;
+  const mark = [spot.frame.x + spot.frame.width / 2, spot.frame.y + spot.frame.height / 2] as const;
+  expect(engine.mark(...mark)).toBe(true);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q?.[hotspot.id]?.v).toEqual([q.spots[1]!.id, String(mark[0]), String(mark[1])]);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  const resumed = createEngine(project, { restore: back });
+  resumed.tick(0);
+  const view = resumed.getView().layers[0]!.objects.find((object) => object.id === q.picture)!;
+  expect(view.mark).toEqual({ x: mark[0], y: mark[1] });
+  expect(
+    resumed.getView().layers[0]!.objects.find((object) => object.id === spot.id)!.visible,
+  ).toBe(false);
 });

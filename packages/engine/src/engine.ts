@@ -747,6 +747,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     }
   };
 
+  /** A hotspot's remembered answer: the spot id, then the mark's position. */
+  const hotspotValues = (rt: SlideRuntime, question: Question): string[] =>
+    question.kind === 'hotspot' ? [...(questions.get(rt.slide.id)?.v ?? [])] : [];
+
   const middleOf = (object: SceneObject): Point => ({
     x: object.frame.x + object.frame.width / 2,
     y: object.frame.y + object.frame.height / 2,
@@ -842,6 +846,32 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return true;
   };
 
+  /** Mark a hotspot picture: remember the spot under the point and the point itself. */
+  const markAt = (x: number, y: number): boolean => {
+    const rt = current;
+    const question = rt?.slide.question;
+    if (!rt || !question || question.kind !== 'hotspot' || questionFinished(rt)) return false;
+    const pictureId = question.picture;
+    const picture = rt.slide.baseLayer.objects.find((object) => object.id === pictureId);
+    if (!picture || !acceptsInput(rt, picture)) return false;
+    const inside = (object: SceneObject) =>
+      x >= object.frame.x &&
+      x <= object.frame.x + object.frame.width &&
+      y >= object.frame.y &&
+      y <= object.frame.y + object.frame.height;
+    if (!inside(picture)) return false;
+    const spot = question.spots.find((each) => {
+      const object = rt.slide.baseLayer.objects.find((item) => item.id === each.object);
+      return object && inside(object);
+    });
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    questions.set(rt.slide.id, {
+      ...record,
+      v: [spot?.id ?? '', String(Math.round(x)), String(Math.round(y))],
+    });
+    return true;
+  };
+
   /**
    * Arriving at a question slide: a finished question shows its answer; an
    * unfinished one starts again, unless resumed.
@@ -891,7 +921,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
-        : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+        : question.kind === 'hotspot'
+          ? hotspotValues(rt, question)
+          : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
     return {
       chosenIndexes,
       values,
@@ -1637,8 +1669,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         // A layer being hidden keeps drawing what it showed until its transition ends.
         const leaving = layer.transition?.phase === 'out' ? layer.transition.onStage : null;
         const onStage = layer.onStage.has(object.id) || (leaving?.has(object.id) ?? false);
+        const question = rt.slide.question;
+        // Hotspot spots are the author's guides: the learner sees the picture, not them.
+        const isSpot =
+          question?.kind === 'hotspot' && question.spots.some((spot) => spot.object === object.id);
         const visible =
-          onStage && state !== 'hidden' && !baseHidden && !rt.scriptHidden.has(object.id);
+          onStage &&
+          state !== 'hidden' &&
+          !baseHidden &&
+          !rt.scriptHidden.has(object.id) &&
+          !isSpot;
         const motion: Pick<ObjectView, 'effect' | 'offset'> = {};
         const effect = onStage
           ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
@@ -1651,8 +1691,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             ? { x: (moved?.x ?? 0) + (swapped?.x ?? 0), y: (moved?.y ?? 0) + (swapped?.y ?? 0) }
             : null;
         if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
-        const input = inputView(rt, object);
-        const question = rt.slide.question;
+        const input: Pick<ObjectView, 'value' | 'options' | 'locked' | 'draggable' | 'mark'> =
+          inputView(rt, object);
         if (
           question &&
           layer.isBase &&
@@ -1660,6 +1700,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           dragTiles(question).includes(object.id)
         ) {
           input.draggable = true;
+        }
+        if (question?.kind === 'hotspot' && question.picture === object.id) {
+          const [spot, x, y] = hotspotValues(rt, question);
+          if (spot !== undefined && x !== undefined && y !== undefined) {
+            const px = Number(x);
+            const py = Number(y);
+            if (Number.isFinite(px) && Number.isFinite(py)) input.mark = { x: px, y: py };
+          }
         }
         if (object.type !== 'group') {
           return { id: object.id, onStage, state, visible, ...motion, ...input };
@@ -1824,6 +1872,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     drop(objectId, x, y) {
       const taken = dropTile(objectId, x, y);
+      flush();
+      return taken;
+    },
+
+    mark(x, y) {
+      const taken = markAt(x, y);
       flush();
       return taken;
     },

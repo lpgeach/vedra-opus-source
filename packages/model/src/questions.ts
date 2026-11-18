@@ -54,6 +54,10 @@ export function questionObjects(question: Question): QuestionObject[] {
     case 'sequenceDrag':
       for (const step of question.steps) out.push({ id: step.object, role: 'step', type: 'shape' });
       break;
+    case 'hotspot':
+      if (question.picture) out.push({ id: question.picture, role: 'picture', type: 'shape' });
+      for (const spot of question.spots) out.push({ id: spot.object, role: 'spot', type: 'shape' });
+      break;
   }
   return out;
 }
@@ -74,6 +78,8 @@ export function questionPartIds(question: Question): string[] {
       return question.words.map((word) => word.id);
     case 'matchingDrag':
       return question.pairs.map((pair) => pair.id);
+    case 'hotspot':
+      return question.spots.map((spot) => spot.id);
     case 'fillInBlank':
     case 'numeric':
       return [];
@@ -121,6 +127,12 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
       };
     case 'sequenceDrag':
       return { ...base, steps: base.steps.filter((step) => !removed.has(step.object)) };
+    case 'hotspot':
+      return {
+        ...base,
+        picture: keep(base.picture),
+        spots: base.spots.filter((spot) => !removed.has(spot.object)),
+      };
   }
 }
 
@@ -158,6 +170,11 @@ export function renewPartIds(question: Question): Question {
       return {
         ...question,
         pairs: question.pairs.map((pair) => ({ ...pair, id: createId('choice') })),
+      };
+    case 'hotspot':
+      return {
+        ...question,
+        spots: question.spots.map((spot) => ({ ...spot, id: createId('choice') })),
       };
     case 'fillInBlank':
     case 'numeric':

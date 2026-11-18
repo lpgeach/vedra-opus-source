@@ -7,7 +7,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations), P6.6 (transitions), P6.7 (zoom regions, cue points) and P6.8 (text-to-speech) done, so Phase 6 is complete (milestone M4) and was reviewed in session 44; courses follow reduced motion (session 45). Phase 7 (Quizzing): P7.1 (question model and Form View) done. **P7.2 Graded types is in progress** on `wp/p7.2-graded-types`, not merged: step A (true/false, fill in the blank, numeric, matching and sequence by dropdown) done; step B (drag and drop) has the model and marking only; step C (hotspot) not started. See `logs/2026-11-18-session-47.md` "Where this stopped" and `docs/HANDOVER.md`.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations), P6.6 (transitions), P6.7 (zoom regions, cue points) and P6.8 (text-to-speech) done, so Phase 6 is complete (milestone M4) and was reviewed in session 44; courses follow reduced motion (session 45). Phase 7 (Quizzing): P7.1 (question model and Form View) done. **P7.2 Graded types is complete on `wp/p7.2-graded-types`, not merged**: step A (dropdown kinds), step B (drag kinds) and step C (hotspot) are all implemented and tested. See `logs/2026-11-18-session-49.md` and `docs/HANDOVER.md`.
 - **Saved format**: version 9 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations, 10 transitions, 11 zoom regions, 12 speech, 13 questions; 14, on the unmerged P7.2 branch, more question kinds, text entries and dropdowns).
 - **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #47, all with CI not run). **Unmerged work**: `wp/p7.2-graded-types` (P7.2, unfinished). On Linux, install espeak-ng for text-to-speech (it is on Luke's machine). Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
 - **Windows** (session 48): the full checks also run on Windows now; see pitfalls #6a and #97 to #100.
@@ -399,6 +399,17 @@ The engine reports a tracking change *before* the slide change that caused it. `
 ### 101. Questions are a union on `kind`; `questions.ts` knows each kind's parts
 **How**: from format 14 (P7.2), `Question` is a discriminated union. The choice kinds (`multipleChoice`, `multipleResponse`, `trueFalse`) have `choices`, by-choice scoring and feedback; the others score and give feedback by question only. Code that is not about one kind should go through `model/src/questions.ts` (`questionObjects`, `questionPartIds`, `withoutObjects`, `renewPartIds`) and `isChoiceQuestion`, so a new kind is added in one place plus its own switch cases (the compiler lists them). The engine's `markAnswer(question, { chosen, values })` takes choice ids, or values by part position: typed and chosen text, and for the drag kinds the object ids where things were dropped. Text entries and dropdowns are live only with `liveMedia`; the player's `drawFields` keeps them in step, and typing in them is not a key press.
 
+### 102. A hotspot's mark is an answer, not an object state
+**How**: `engine.mark(x, y)` resolves the spot under the point and stores `[spot id, x, y]` in `SavedQuestion.v`; the suspend codec already carries `v`. `markAnswer` only checks the spot id, so the same mark survives resume and is drawn from the view's `ObjectView.mark`. The picture is a **shape** (the author can give it an image fill), and spots are shapes shown in the editor but hidden in the course through `ObjectView.visible = false` — they must stay on the base layer because they are answer objects. The player draws the mark as a sibling of the layers inside the slide root, so it follows the stage fit, transition and camera.
+
+### 103. Stage points in browser tests go stale when the page scrolls
+**Issue**: clicking Submit in the 1280×800 player page made the browser scroll; a point measured before the click was then negative and the click landed outside the stage. A hotspot test appeared to have the wrong spot id for this reason, though the engine was right.
+**Solution**: fit the player to the viewport (`#app` to `100vw`/`100vh`) and wait for the stage width before measuring points, as the drag browser test does. In an e2e published course, measure the stage box after the navigation that could scroll.
+
+### 104. The first dev-renderer e2e run can time out while Vite optimises
+**Issue**: with `ELECTRON_RENDERER_URL=http://127.0.0.1:5199`, the first `e2e/graded.spec.ts` run waited 30 s for New Project while Vite re-optimised dependencies; the two later tests passed.
+**Watch**: start Vite and let it become ready before running the spec, and rerun once from cold before calling a dev-renderer failure a product bug. The warm rerun passed all three graded tests.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -470,6 +481,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-18 - Graded types (P7.2), all three steps
+- Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every graded kind marked and answerable, drag placement with snapping and swapping, and hotspots with a click-placed mark (#101–#103). Insert and Form View cover all eleven kinds; e2e authors and plays them.
 
 ### 2026-11-18 - Graded types (P7.2), steps A and part of B; handover
 - Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every step-A kind marked and answerable; the drag kinds in the model and marking only (#101). `docs/HANDOVER.md` for carrying on from another computer.

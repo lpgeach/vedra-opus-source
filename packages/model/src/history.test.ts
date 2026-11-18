@@ -1547,6 +1547,7 @@ const QUESTION_KINDS = [
   'wordBank',
   'matchingDrag',
   'sequenceDrag',
+  'hotspot',
 ] as const;
 
 function runStep(history: History, step: Step): void {

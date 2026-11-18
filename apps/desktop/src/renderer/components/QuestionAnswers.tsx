@@ -6,6 +6,7 @@ import {
   addDragPair,
   addDragStep,
   addPair,
+  addSpot,
   addStep,
   addWord,
   deleteChoice,
@@ -18,6 +19,7 @@ import {
   setCorrect,
   setMatch,
   setQuestion,
+  setSpotCorrect,
   setStep,
   setWordCorrect,
   setWords,
@@ -52,6 +54,8 @@ export function Answers(props: AnswersProps) {
       return <DragMatchingAnswers {...props} question={question} />;
     case 'sequenceDrag':
       return <DragSequenceAnswers {...props} question={question} />;
+    case 'hotspot':
+      return <HotspotAnswers {...props} question={question} />;
   }
 }
 
@@ -555,6 +559,53 @@ function DragSequenceAnswers({ open, slide, question, words }: AnswersProps<Drag
       >
         Add step
       </button>
+    </>
+  );
+}
+
+type Hotspot = Extract<Question, { kind: 'hotspot' }>;
+
+function HotspotAnswers({ open, slide, question }: AnswersProps<Hotspot>) {
+  return (
+    <>
+      <p className="muted">
+        The picture is the object on the slide. Position the regions over it; the learner sees only
+        the picture. Tick the regions that count as right:
+      </p>
+      <ol className="question-choices">
+        {question.spots.map((spot, index) => (
+          <li key={spot.id} data-testid="question-spot">
+            <input
+              type="checkbox"
+              aria-label={`Spot ${index + 1} is correct`}
+              checked={spot.correct}
+              onChange={(event) =>
+                setSpotCorrect(open, slide, question, index, event.target.checked)
+              }
+            />
+            <span>{`Spot ${index + 1}`}</span>
+            <button
+              type="button"
+              aria-label={`Delete spot ${index + 1}`}
+              onClick={() => deleteParts(open, [spot.object], 'Delete spot')}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.spots.length >= 10}
+        onClick={() => addSpot(open, slide, question)}
+      >
+        Add spot
+      </button>
+      {!question.spots.some((spot) => spot.correct) && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No spot is marked right yet.
+        </p>
+      )}
     </>
   );
 }

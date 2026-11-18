@@ -402,6 +402,7 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   wordBank: 'Word Bank',
   matchingDrag: 'Matching',
   sequenceDrag: 'Sequence',
+  hotspot: 'Hotspot',
 };
 
 /** A tile the learner drags (P7.2): a rounded shape holding words. */
@@ -433,6 +434,22 @@ export function createDropTarget(
   };
   target.props.text = words ? plainRichText(words) : null;
   return target;
+}
+
+/** A hotspot region (P7.2): a translucent dashed shape the author places on the picture. */
+export function createSpot(frame: FrameInput = {}, name = 'Spot'): ShapeObject {
+  const spot = createShapeObject(
+    { kind: 'roundRect', radius: 12 },
+    { width: 160, height: 120, ...frame },
+    name,
+  );
+  spot.props.appearance = {
+    ...spot.props.appearance,
+    fill: { kind: 'solid', color: { theme: 'accent2' } },
+    stroke: { color: { theme: 'text' }, width: 2, dash: 'dash' },
+    opacity: 0.35,
+  };
+  return spot;
 }
 
 /**
@@ -644,6 +661,36 @@ export function createQuestionSlide(
         scoring: { by: 'question', points: 10 },
         feedback,
         steps,
+      };
+      break;
+    }
+    case 'hotspot': {
+      const height = Math.round(stage.height * 0.45);
+      const picture = createShapeObject(
+        { kind: 'roundRect', radius: 8 },
+        { x: margin, y: top, width, height },
+        'Picture',
+      );
+      picture.props.appearance = {
+        ...picture.props.appearance,
+        fill: { kind: 'solid', color: { theme: 'background' } },
+        stroke: { color: { theme: 'text' }, width: 2, dash: 'dash' },
+      };
+      const spots = [0, 1, 2].map((index) =>
+        createSpot({ x: margin + 120 + index * 300, y: top + 100 }, `Spot ${index + 1}`),
+      );
+      parts.push(picture, ...spots);
+      question = {
+        kind,
+        ...common,
+        scoring: { by: 'question', points: 10 },
+        feedback,
+        picture: picture.id,
+        spots: spots.map((object, index) => ({
+          id: createId('choice'),
+          object: object.id,
+          correct: index === 0,
+        })),
       };
       break;
     }

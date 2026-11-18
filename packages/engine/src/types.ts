@@ -97,6 +97,8 @@ export interface ObjectView {
   locked?: true;
   /** A drag question's tile the learner can pick up now (P7.2); see `Engine.drop`. */
   draggable?: true;
+  /** A hotspot picture: where the learner marked it, in stage units (P7.2). */
+  mark?: { x: number; y: number };
 }
 
 export interface LayerView {
@@ -260,6 +262,13 @@ export interface Engine {
    * Returns false when the object is not a tile that can be dragged now.
    */
   drop(objectId: string, x: number, y: number): boolean;
+  /**
+   * The learner marked a hotspot question's picture at (x, y), in stage units
+   * (P7.2). The spot under the mark, if any, is remembered for Submit, and the
+   * mark itself is shown. Returns false unless it is an unfinished hotspot's
+   * picture.
+   */
+  mark(x: number, y: number): boolean;
   /** A key the learner pressed, for key-press triggers. */
   key(key: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */

@@ -197,6 +197,57 @@ describe('dragging the drag kinds', () => {
   });
 });
 
+describe('answering a hotspot', () => {
+  /** The middle of an object as the slide places it, in stage units. */
+  const centre = (quiz: ReturnType<typeof course>['quiz'], id: string) => {
+    const { frame } = quiz.baseLayer.objects.find((object) => object.id === id)!;
+    return [frame.x + frame.width / 2, frame.y + frame.height / 2] as const;
+  };
+
+  it('marks the picture, submits the spot under the mark, and keeps it on resume', () => {
+    const { quiz, start } = course('hotspot');
+    const q = quiz.question as Extract<Question, { kind: 'hotspot' }>;
+    const [right, wrong] = q.spots;
+    const { engine, events, view } = start();
+    engine.pointer('click', q.submit!);
+    expect(events.some((event) => event.type === 'questionUnanswered')).toBe(true);
+    // The author's spots are guides: the learner sees only the picture.
+    expect(view(q.picture!)!.visible).toBe(true);
+    expect(view(right!.object)!.visible).toBe(false);
+    expect(engine.mark(1, 1)).toBe(false);
+    expect(view(q.picture!)!.mark).toBeUndefined();
+    const at = centre(quiz, right!.object);
+    expect(engine.mark(...at)).toBe(true);
+    expect(view(q.picture!)!.mark).toEqual({ x: at[0], y: at[1] });
+    expect(engine.getState().q![quiz.id]!.v).toEqual([right!.id, String(at[0]), String(at[1])]);
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionSubmit')).toEqual([
+      expect.objectContaining({ result: 'correct', score: 10 }),
+    ]);
+    expect(engine.getView().slideIndex).toBe(1);
+    engine.previous();
+    expect(view(q.picture!)!.mark).toEqual({ x: at[0], y: at[1] });
+    expect(engine.mark(...centre(quiz, wrong!.object))).toBe(false);
+    const resumed = start(engine.getState());
+    expect(resumed.view(q.picture!)!.mark).toEqual({ x: at[0], y: at[1] });
+  });
+
+  it('marks a wrong spot wrong, then accepts another try', () => {
+    const { quiz, start } = course('hotspot');
+    const q = quiz.question as Extract<Question, { kind: 'hotspot' }>;
+    q.attempts = 2;
+    const { engine, events } = start();
+    engine.mark(...centre(quiz, q.spots[1]!.object));
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionSubmit')).toEqual([
+      expect.objectContaining({ result: 'tryAgain' }),
+    ]);
+    engine.mark(...centre(quiz, q.spots[0]!.object));
+    engine.pointer('click', q.submit!);
+    expect(engine.getView().slideIndex).toBe(1);
+  });
+});
+
 /** A question slide of `kind`, then an ordinary slide. */
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Graded');
@@ -268,6 +319,28 @@ describe('answering the graded kinds', () => {
       s.steps[2]!.text,
       s.steps[0]!.text,
     ]);
+  });
+});
+
+describe('marking a hotspot', () => {
+  it('marks a mark in a correct spot, and a wrong or missing one as wrong', () => {
+    const q = question('hotspot');
+    const [right, wrong] = q.spots;
+    expect(markAnswer(q, typed(right!.id, '100', '200'))).toEqual({
+      answered: true,
+      correct: true,
+      score: 10,
+    });
+    expect(markAnswer(q, typed(wrong!.id, '100', '200'))).toMatchObject({
+      answered: true,
+      correct: false,
+    });
+    // Clicked the picture, but not a spot: an answer, just not the right one.
+    expect(markAnswer(q, typed('', '100', '200'))).toMatchObject({
+      answered: true,
+      correct: false,
+    });
+    expect(markAnswer(q, typed())).toMatchObject({ answered: false });
   });
 });
 
