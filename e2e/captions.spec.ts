@@ -1,10 +1,11 @@
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { wav } from '../fixtures/make-media';
+import { vendorFfmpeg, wav } from '../fixtures/make-media';
 import { answerDialogs, launchApp } from './launch';
 
 const ribbon = (page: Page, name: string) =>
@@ -158,5 +159,145 @@ test('captions: imported, edited against the waveform, exported, kept, and shown
     await expect(page.getByTestId('player-captions')).toHaveText('Third line', { timeout: 5000 });
   } finally {
     await browser.close();
+  }
+});
+
+/** Drag on the waveform from `from` to `to` seconds, through several moves. */
+async function dragWave(page: Page, from: number, to: number) {
+  const wave = page.getByTestId('captions-wave');
+  const box = (await wave.boundingBox())!;
+  const length = Number(await wave.getAttribute('aria-valuemax'));
+  const x = (seconds: number) => box.x + (box.width * seconds) / length;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x(from), y);
+  await page.mouse.down();
+  await page.mouse.move(x(to), y, { steps: 8 });
+  await page.mouse.up();
+}
+const time = async (page: Page, n: number, which: 'start' | 'end') =>
+  Number(await page.getByLabel(`Caption ${n} ${which}`, { exact: true }).inputValue());
+
+test('captions: dragged by their edges and bodies on the waveform, each drag one undo step; the cursor by keys', async () => {
+  test.setTimeout(90_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-captions-drag-'));
+  const sound = join(work, 'talk.wav');
+  writeFileSync(sound, wav(4));
+  const vtt = join(work, 'talk.vtt');
+  writeFileSync(vtt, VTT);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { open: [[sound], [vtt]], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Audio…', exact: true }).click();
+    await bottomTab(page, 'Captions');
+    // A sound has no picture to show.
+    await expect(page.getByTestId('captions-video')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Import captions…' }).click();
+    await expect(rows(page)).toHaveCount(3);
+
+    // Caption 1 is 0–1 s and caption 2 1–2 s. Pressed just inside caption 1, at 0.995 s,
+    // the shared edge at 1 s is caption 1's end; dragged 0.5 s on, it ends near 1.5 s.
+    await dragWave(page, 0.995, 1.495);
+    const end1 = await time(page, 1, 'end');
+    expect(end1).toBeGreaterThan(1.44);
+    expect(end1).toBeLessThan(1.56);
+    expect(await time(page, 1, 'start')).toBe(0);
+    expect(await time(page, 2, 'start')).toBe(1);
+    // The whole drag is one undo step.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    expect(await time(page, 1, 'end')).toBe(1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    // One more undo takes back the import.
+    await expect(rows(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(rows(page)).toHaveCount(3);
+
+    // Pressed just inside caption 2, at 1.005 s, the same edge is caption 2's start.
+    await dragWave(page, 1.005, 1.305);
+    const start2 = await time(page, 2, 'start');
+    expect(start2).toBeGreaterThan(1.25);
+    expect(start2).toBeLessThan(1.36);
+    expect(await time(page, 1, 'end')).toBe(1);
+    expect(await time(page, 2, 'end')).toBe(2);
+
+    // Caption 3 (2–3 s), taken by its middle and moved about 0.5 s later, keeps its 1 s.
+    await dragWave(page, 2.5, 3);
+    const start3 = await time(page, 3, 'start');
+    expect(start3).toBeGreaterThan(2.44);
+    expect(start3).toBeLessThan(2.56);
+    expect(await time(page, 3, 'end')).toBeCloseTo(start3 + 1, 5);
+    await expect(rows(page).nth(2)).toHaveClass('chosen');
+
+    // Dragged where there is no caption, only the cursor moves.
+    const wave = page.getByTestId('captions-wave');
+    await dragWave(page, 3.8, 3.7);
+    const at = Number(await wave.getAttribute('aria-valuenow'));
+    expect(at).toBeGreaterThan(3.64);
+    expect(at).toBeLessThan(3.76);
+    expect(await time(page, 3, 'start')).toBe(start3);
+
+    // The cursor by keys: Home, a tenth of a second, a second with Shift, End.
+    await wave.focus();
+    await page.keyboard.press('Home');
+    await expect(wave).toHaveAttribute('aria-valuenow', '0');
+    await page.keyboard.press('ArrowRight');
+    await expect(wave).toHaveAttribute('aria-valuenow', '0.1');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(wave).toHaveAttribute('aria-valuenow', '1.1');
+    await page.keyboard.press('End');
+    await expect(wave).toHaveAttribute(
+      'aria-valuenow',
+      (await wave.getAttribute('aria-valuemax')) ?? 'missing',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('captions for a video with no sound: its picture plays in the tab, and it says there is no waveform', async () => {
+  test.setTimeout(90_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-captions-silent-'));
+  const film = join(work, 'silent.webm');
+  const made = spawnSync(vendorFfmpeg(), [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=size=320x180:rate=15:duration=3',
+    '-an',
+    '-c:v',
+    'libvpx-vp9',
+    film,
+  ]);
+  expect(made.status).toBe(0);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { open: [[film]], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Video…', exact: true }).click();
+    await bottomTab(page, 'Captions');
+    await expect(page.getByTestId('captions-video')).toBeVisible();
+    await expect(page.getByTestId('captions-silent')).toContainText('no sound track');
+
+    // Played, the picture moves the cursor on, and a caption goes where it has got to.
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    const wave = page.getByTestId('captions-wave');
+    await expect
+      .poll(async () => Number(await wave.getAttribute('aria-valuenow')), { timeout: 5000 })
+      .toBeGreaterThan(0.5);
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    const at = Number(await wave.getAttribute('aria-valuenow'));
+    await page.getByRole('button', { name: 'Add caption' }).click();
+    await expect(rows(page)).toHaveCount(1);
+    expect(await time(page, 1, 'start')).toBeCloseTo(at, 1);
+  } finally {
+    await app.close();
   }
 });

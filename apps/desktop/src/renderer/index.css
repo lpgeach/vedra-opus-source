@@ -1365,13 +1365,52 @@ button.link {
   font-variant-numeric: tabular-nums;
   min-width: 11ch;
 }
+.captions-track {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.captions-video {
+  flex: none;
+  height: 72px;
+  max-width: 128px;
+  border-radius: 4px;
+  background: #000;
+}
 .captions-wave {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: 56px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface);
   cursor: text;
+  touch-action: none;
+}
+.captions-video + .captions-wave {
+  height: auto;
+}
+.captions-wave:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.captions-wave.grip-start,
+.captions-wave.grip-end {
+  cursor: ew-resize;
+}
+.captions-wave.grip-move {
+  cursor: grab;
+}
+.captions-wave-flat {
+  stroke: var(--muted, #8a93a0);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.captions-silent {
+  margin: 0;
+  font-size: 12px;
 }
 .captions-wave-shape {
   fill: var(--muted, #8a93a0);
