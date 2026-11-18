@@ -57,6 +57,14 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         report([...path, 'props', 'asset'], 'an audio object must use an audio asset');
       }
     }
+    if (object.type === 'audio' || object.type === 'video') {
+      object.props.captions.forEach((cue, index) => {
+        claimId(cue.id, [...path, 'props', 'captions', index]);
+        if (cue.end > object.props.length + 0.01) {
+          report([...path, 'props', 'captions', index, 'end'], 'caption ends after the media does');
+        }
+      });
+    }
     if (object.type === 'video') {
       checkAsset(object.props.asset, [...path, 'props', 'asset']);
       const kind = kindOf(object.props.asset);

@@ -112,7 +112,13 @@ const click = (engine: Engine, id: string) => engine.pointer('click', id);
 describe('audio with the timeline', () => {
   it('plays from where the playhead is, and stops at its end with one media-complete', () => {
     const { at, media, narration, completed } = setup();
-    expect(media(narration.id)).toEqual({ id: narration.id, playing: true, time: 0, volume: 1 });
+    expect(media(narration.id)).toEqual({
+      id: narration.id,
+      playing: true,
+      time: 0,
+      volume: 1,
+      caption: null,
+    });
     at(2.5);
     expect(media(narration.id)).toMatchObject({ playing: true, time: 2.5 });
     at(4);

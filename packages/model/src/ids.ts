@@ -16,6 +16,7 @@ export type IdPrefix =
   | 'trigger'
   | 'var'
   | 'cue'
+  | 'caption'
   | 'master'
   | 'layout';
 

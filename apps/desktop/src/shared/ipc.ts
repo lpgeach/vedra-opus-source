@@ -99,6 +99,21 @@ export const ipcChannels = {
   'project:saveAs': { args: projectJson },
   /** Shows the file dialog and copies the chosen files into the project. */
   'project:importAssets': { args: none },
+  /** Ask for a VTT or SRT file and return its text (P6.4); null when cancelled. */
+  'project:openCaptions': { args: none },
+  /**
+   * Ask where to save captions; write the SRT text if the chosen name ends in
+   * .srt, else the VTT text (adding .vtt). Returns the path, or null when cancelled.
+   */
+  'project:saveCaptions': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        vtt: z.string().max(4_000_000),
+        srt: z.string().max(4_000_000),
+      }),
+    ]),
+  },
   /** Keep a narration recorded in the editor (WebM/Opus bytes) as one of the project's media. */
   'project:storeRecording': {
     args: z.tuple([
@@ -182,6 +197,8 @@ export interface IpcResults {
   'project:saveAs': SaveResult;
   'project:importAssets': ImportResult;
   'project:storeRecording': ImportedAsset;
+  'project:openCaptions': { fileName: string; text: string } | null;
+  'project:saveCaptions': string | null;
   'project:listRecent': RecentFile[];
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
@@ -254,6 +271,8 @@ export interface EloquentApi {
     saveAs(projectJson: string): Promise<SaveResult>;
     importAssets(): Promise<ImportResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
+    openCaptions(): Promise<{ fileName: string; text: string } | null>;
+    saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;
     listRecent(): Promise<RecentFile[]>;
     listRecoverable(): Promise<RecoverableProject[]>;
     recover(workspaceId: string): Promise<OpenResult>;

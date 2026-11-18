@@ -7,9 +7,9 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. Next is P6.4 Closed captions.
-- **Saved format**: version 7 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video).
-- **Merged**: everything through P6.2 (PRs #8 to #39, all with CI not run). **Unmerged work**: `wp/p6.3-media-pipeline` until its PR is merged. Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions) done. Next is P6.5 Animations.
+- **Saved format**: version 8 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions).
+- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #42, all with CI not run). **Unmerged work**: `wp/p6.4-captions` until its PR is merged. Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -343,6 +343,11 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **On Linux only royalty-free formats are read** (Luke, after P6.3: "anything that requires a patent on linux should be refused"). It is an allow-list (`ROYALTY_FREE` in `normalise.ts`): VP8, VP9, AV1, Theora, Opus, Vorbis, FLAC, MP3, PCM. Everything else is refused through `refusePatented` in `planFor`, set on Linux in `main/index.ts`, with a message naming the format. Do not turn it into a deny-list. Windows and macOS are to read them through the OS decoders later (`docs/licences.md`). Tests that need a video conversion on Linux must use non-patented input, such as VP9 in mp4.
 **Watch**: `cpSync(..., { dereference: true })` on a symlink to a file failed in Node 26 (EISDIR); use `copyFileSync`, which follows links.
 
+### 90. Captions are in the file's time, and edited rows must not move
+**How**: `props.captions` on audio and video holds `{ id, start, end, text }` in the media file's own seconds, as VTT and SRT files are. The engine shows the cue at `trimStart + time played` for a video (`captionOf` in `engine.ts`), and `MediaView.caption` is null when the media is stopped, completed or waiting for its place. Parsing and formatting are in `model/src/captions.ts`. The player's CC button only appears when the course has captions. The caption band is `aria-hidden`.
+**Watch (any list sorted by a field a `NumericInput` edits)**: `NumericInput` applies on every keystroke. If the list re-sorts as it does, the row being typed in moves, React moves its DOM node, and the field loses focus mid-number. The Captions tab holds the rows' order while a time field has focus (`held`) and keeps the saved list sorted. Also make each field clamp only itself: clamping the *other* end to fit a half-typed number (the "2" of "2.5") throws its value away. `e2e/captions.spec.ts` fails without the hold.
+**Watch**: source text with a literal BOM or no-break space fails lint (`no-irregular-whitespace`). Write `\uFEFF` and `\u00a0`; heredocs pasted with such characters carry them in silently.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -410,6 +415,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-18 - Closed captions (P6.4)
+- Format 8 captions on audio and video; VTT/SRT parsing and writing; the Captions tab (waveform, cursor, rows, import, export); the player's CC button and caption band (#90).
 
 ### 2026-11-17 - Media pipeline (P6.3)
 - Pinned LGPL ffmpeg fetched into `vendor/` and packaged for Linux and Windows. Imports and recordings normalised to WebM (VP9, Opus) and MP3, with seek indexes, lengths and poster frames. `docs/licences.md` (#89).

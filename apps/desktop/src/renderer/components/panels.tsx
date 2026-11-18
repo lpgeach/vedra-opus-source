@@ -17,6 +17,7 @@ import type {
   VideoObject,
 } from '@eloquent/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
+import { CaptionsPanel } from './CaptionsPanel';
 import type { PanelName } from '../../shared/settings';
 import {
   assetUrl,
@@ -45,6 +46,7 @@ const TAB_LABELS = {
   timeline: 'Timeline',
   states: 'States',
   notes: 'Notes',
+  captions: 'Captions',
 } as const;
 const leftTabs = LEFT_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
 const bottomTabs = BOTTOM_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
@@ -425,6 +427,7 @@ export function BottomPanel({ open, current, size }: WithProject) {
         {bottomTab === 'notes' && (
           <Placeholder>Notes for {title} will be written here.</Placeholder>
         )}
+        {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
       </div>
     </Panel>
   );

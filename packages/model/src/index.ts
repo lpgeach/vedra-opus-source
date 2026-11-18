@@ -9,6 +9,15 @@ export * from './factory';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
+export {
+  formatSrt,
+  formatTimestamp,
+  formatVtt,
+  parseCaptions,
+  parseTimestamp,
+  plainCueText,
+} from './captions';
+export type { ParsedCaptions } from './captions';
 export type { IdPrefix } from './ids';
 export { ProjectValidationError } from './errors';
 export type { ProjectIssue } from './errors';

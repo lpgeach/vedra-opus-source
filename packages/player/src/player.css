@@ -124,3 +124,33 @@
 .elo-player-unblock[hidden] {
   display: none;
 }
+
+/* Closed captions: a band near the bottom of the stage, scaled with it. */
+.elo-player-captions {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  max-width: 86%;
+  padding: 0.35em 0.8em;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font:
+    500 26px/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+  z-index: 3;
+}
+.elo-player-captions[hidden] {
+  display: none;
+}
+.elo-player-cc[aria-pressed='true'] {
+  background: #e8edf3;
+  color: #1c2024;
+}
+.elo-player-cc[hidden] {
+  display: none;
+}

@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 7;
+export const FORMAT_VERSION = 8;
 
 // ---------------------------------------------------------------- primitives
 
@@ -280,6 +280,23 @@ export const buttonObjectSchema = z.strictObject({
 export type ButtonObject = z.infer<typeof buttonObjectSchema>;
 
 /**
+ * One closed caption: text shown from `start` to `end`, in seconds into the
+ * media file itself, as VTT and SRT files count (docs/briefs/P6.4-captions.md).
+ */
+export const captionCueSchema = z
+  .strictObject({
+    id: idSchema,
+    start: nonNegative,
+    end: finite.positive(),
+    text: z.string(),
+  })
+  .refine((cue) => cue.start < cue.end, {
+    message: 'a caption must end after it starts',
+    path: ['end'],
+  });
+export type CaptionCue = z.infer<typeof captionCueSchema>;
+
+/**
  * Sound on a slide. It is heard, not seen: the editor draws a marker at its
  * frame so it can be selected, and a player draws nothing (P6.1).
  */
@@ -294,6 +311,7 @@ export const audioObjectSchema = z.strictObject({
     volume: unitInterval,
     /** With the timeline when it reaches the object, or only when a trigger plays it. */
     startOn: z.enum(['timeline', 'trigger']),
+    captions: z.array(captionCueSchema),
   }),
 });
 export type AudioObject = z.infer<typeof audioObjectSchema>;
@@ -321,6 +339,7 @@ export const videoObjectSchema = z
       pictureInPicture: z.boolean(),
       /** An image asset shown before it plays; null shows the first frame. */
       poster: assetHashSchema.nullable(),
+      captions: z.array(captionCueSchema),
     }),
   })
   .refine(
