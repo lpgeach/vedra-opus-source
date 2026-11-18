@@ -139,3 +139,13 @@ describe('bounds', () => {
     expect(objectBounds(group)).toEqual({ left: 10, top: 5, width: 100, height: 55 });
   });
 });
+
+describe('reduced motion', () => {
+  it('draws every effect as a fade to the object’s own opacity', () => {
+    for (const kind of effectKinds) {
+      expect(
+        effectKeyframes(effect(kind), { ...options, opacity: 0.8, reduced: true }).keyframes,
+      ).toEqual([{ opacity: 0 }, { opacity: 0.8 }]);
+    }
+  });
+});

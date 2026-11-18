@@ -350,6 +350,17 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   /**
+   * Where to draw an object: where it is, or with less motion, where a running
+   * path will leave it. Only the view uses this; runs and saving use `offsetOf`.
+   */
+  const shownOffsetOf = (rt: SlideRuntime, objectId: string): Point | null => {
+    const run = rt.runs.get(objectId);
+    if (!run || !options.reducedMotion) return offsetOf(rt, objectId);
+    const end = pathPositionAt(run.path, run.path.duration);
+    return { x: run.base.x + end.x, y: run.base.y + end.y };
+  };
+
+  /**
    * Move running paths on by `seconds`: those `only` picks, or those on every
    * shown layer that is not paused. A run that reaches its end leaves the
    * object there and announces it.
@@ -1253,7 +1264,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
           : null;
         if (effect) motion.effect = effect;
-        const offset = offsetOf(rt, object.id);
+        const offset = shownOffsetOf(rt, object.id);
         if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
         if (object.type !== 'group') return { id: object.id, onStage, state, visible, ...motion };
         const parts: Record<string, { state: string; visible: boolean }> = {};
@@ -1285,7 +1296,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         .map((object) => ({
           start: object.timing.start,
           end: objectEnd(object, duration),
-          speed: object.type === 'zoomRegion' ? object.props.speed : 0,
+          // With less motion, the view cuts to a region rather than travelling.
+          speed: object.type === 'zoomRegion' && !options.reducedMotion ? object.props.speed : 0,
           frame: object.frame,
         }));
       if (regions.length === 0) continue;

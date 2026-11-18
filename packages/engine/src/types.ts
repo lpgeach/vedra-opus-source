@@ -226,6 +226,12 @@ export interface EngineOptions {
   /** A saved session to continue; the current slide is resumed. */
   restore?: SessionState;
   /**
+   * The learner asked for less motion (docs/briefs/reduced-motion.md). The view
+   * then shows a running motion path's object at the path's end, and zoom
+   * regions without travel. Times and events are unchanged.
+   */
+  reducedMotion?: boolean;
+  /**
    * Runs the code of an "execute JavaScript" action, at its place among the
    * triggers. The engine never runs code itself: the player supplies this, and
    * an engine without it (as in the editor) skips such actions. Anything it

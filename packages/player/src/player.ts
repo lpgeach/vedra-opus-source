@@ -41,6 +41,12 @@ export interface PlayerOptions {
   restore?: SessionState;
   /** Milliseconds from a steady clock. Default: `performance.now`. */
   clock?: () => number;
+  /**
+   * Draw effects, transitions, motion paths and zoom regions with less motion
+   * (docs/briefs/reduced-motion.md). Default: the learner's own setting
+   * (`prefers-reduced-motion: reduce`), read as the course starts.
+   */
+  reducedMotion?: boolean;
   /** Run the frame loop (requestAnimationFrame). Turn off to drive time with `tick`. Default true. */
   autoStart?: boolean;
   onInput?: (input: PlayerInput) => void;
@@ -168,9 +174,15 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const run = new window.Function('player', code) as (player: ScriptApi) => void;
     run(api);
   };
+  // Read once, so the engine and the drawing agree for the whole visit.
+  const reducedMotion =
+    options.reducedMotion ??
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
+    false;
   const engine = createEngine(project, {
     ...(options.restore ? { restore: options.restore } : {}),
     runScript,
+    reducedMotion,
   });
   const clock = options.clock ?? (() => window.performance.now());
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
@@ -189,6 +201,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ------------------------------------------------------------------ frame
   const root = el(document, 'div', 'elo-player');
+  // Says so, for styles and for tests.
+  if (reducedMotion) root.dataset['reducedMotion'] = 'true';
   root.tabIndex = 0;
   root.setAttribute('role', 'application');
   root.setAttribute('aria-label', project.title || 'Course');
@@ -337,7 +351,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       const key = `${transition.fromSlideId}>${view.slideId}`;
       if (key !== slideKey) {
         for (const animation of slideAnimations) animation.cancel();
-        const frames = transitionKeyframes(transition, project.stage);
+        const frames = transitionKeyframes(transition, project.stage, { reduced: reducedMotion });
         slideAnimations = [];
         if (frames.incoming) {
           slideAnimations.push(
@@ -378,7 +392,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       let held = was;
       if (!held || held.key !== key) {
         held?.animation.cancel();
-        const { keyframes, easing } = layerTransitionKeyframes(now, project.stage);
+        const { keyframes, easing } = layerTransitionKeyframes(now, project.stage, {
+          reduced: reducedMotion,
+        });
         held = {
           key,
           animation: hold(container, keyframes, now.duration, easing, now.phase === 'out'),
@@ -420,7 +436,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ----------------------------------------------------------- slide drawing
   let dom: SlideDom | null = null;
-  const animator = createAnimator(project.stage);
+  const animator = createAnimator(project.stage, { reduced: reducedMotion });
   /** Objects the animator has moved or animated, so it can put them back. */
   const animated = new Set<string>();
   let dirty = true;

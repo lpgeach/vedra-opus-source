@@ -62,3 +62,19 @@ describe('transition keyframes', () => {
     ]);
   });
 });
+
+describe('reduced motion', () => {
+  it('draws every transition as the new one fading in over the old, which stays still', () => {
+    for (const kind of transitionKinds) {
+      expect(transitionKeyframes(createTransition(kind), stage, { reduced: true })).toEqual({
+        incoming: [{ opacity: 0 }, { opacity: 1 }],
+        outgoing: null,
+        oldOnTop: false,
+        easing: expect.any(String),
+      });
+      expect(
+        layerTransitionKeyframes(createTransition(kind), stage, { reduced: true }).keyframes,
+      ).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    }
+  });
+});
