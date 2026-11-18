@@ -319,6 +319,16 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                     onClick={() => editor.selectSlide(slide.id)}
                   >
                     <span className="slide-number">{numbers.get(slide.id)}</span>
+                    {slide.question && (
+                      <span
+                        className="slide-question-mark"
+                        data-testid="slide-question-mark"
+                        title="A question"
+                        aria-hidden="true"
+                      >
+                        ?
+                      </span>
+                    )}
                     {slide.properties.transition && (
                       <span
                         className="slide-transition-mark"

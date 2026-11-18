@@ -893,6 +893,18 @@ function InsertTab() {
         <Command icon="button" label="Button" onClick={stage.insertButton} />
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
       </Group>
+      <Group label="Questions">
+        <Command
+          icon="question"
+          label="Multiple Choice"
+          onClick={() => editor.addQuestionSlide('multipleChoice')}
+        />
+        <Command
+          icon="question"
+          label="Multiple Response"
+          onClick={() => editor.addQuestionSlide('multipleResponse')}
+        />
+      </Group>
       <Group label="Interactivity">
         <Command icon="variable" label="Variables" onClick={() => editor.setVariablesOpen(true)} />
       </Group>

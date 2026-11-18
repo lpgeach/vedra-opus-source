@@ -14,6 +14,7 @@ import {
   findSlide,
   resolveObjectState,
   serializeProject,
+  createQuestionSlide,
 } from '@eloquent/model';
 import type {
   History,
@@ -23,6 +24,7 @@ import type {
   Scene,
   SceneObject,
   Slide,
+  Question,
 } from '@eloquent/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
@@ -96,6 +98,8 @@ export interface EditorState {
   selection: readonly string[];
   /** The object whose text is being edited in place on the stage, if any. */
   editingTextId: string | null;
+  /** A question slide shows its form or the slide itself (docs/briefs/P7.1-question-model.md). */
+  questionView: 'form' | 'slide';
   /** The motion path chosen for editing on the selected object (docs/briefs/P6.5-animations.md). */
   motionPath: string | null;
   /** The object a freeform motion path is being drawn for on the stage, if any. */
@@ -123,6 +127,7 @@ let state: EditorState = {
   speechDialog: null,
   selection: [],
   editingTextId: null,
+  questionView: 'form',
   motionPath: null,
   drawingPathFor: null,
   zoom: 'fit',
@@ -446,6 +451,20 @@ export const editor = {
     open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
     setState({ selectedSlideId: slide.id, selection: [] });
   },
+
+  /** Add a question slide after the current one, and show its form. */
+  addQuestionSlide(kind: Question['kind']): void {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    const sceneId = current?.scene.id ?? open.project.scenes[0]?.id;
+    if (!sceneId) return;
+    const slide = createQuestionSlide(kind, open.project.stage);
+    open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
+    setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
+  },
+
+  setQuestionView: (questionView: 'form' | 'slide') => setState({ questionView }),
 
   dismissError: () => setState({ error: null }),
 };
