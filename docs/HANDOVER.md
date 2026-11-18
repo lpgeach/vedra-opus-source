@@ -1,6 +1,6 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47, so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
@@ -37,6 +37,18 @@ gh pr list            # nothing open is expected
    ```
 
    On a machine short of memory, run e2e in two halves, and Firefox with `--workers=1` (see the session logs).
+
+### 2b. WSL Linux test bed on this machine
+
+This computer now has an Ubuntu 26.04.1 WSL 2 distribution with Node 22.22.1, npm 11.18.0, build tools, espeak-ng, the vendored ffmpeg, and Playwright Chromium, Firefox and WebKit. The repo clone is at `/home/lukeg/project-eloquent` on ext4, and WSL Git uses the Windows credential helper for the private remote.
+
+Run all Linux checks with:
+
+```bash
+~/eloquent-checks.sh
+```
+
+It writes a timestamped set of logs under `~/eloquent-logs/`. The first full Linux run is recorded in `logs/2026-11-18-session-50.md`; `~/ELOQUENT-WSL.md` in the WSL home has the environment details and the one known WebKit media-timing limitation.
 
 ## 3. Standing instructions from Luke
 
