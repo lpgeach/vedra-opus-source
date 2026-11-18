@@ -2369,3 +2369,31 @@ fieldset p.muted {
   font-size: 12px;
   line-height: 1;
 }
+
+/* ---------- Text to speech (P6.8) ---------- */
+.speech-dialog {
+  width: min(480px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.speech-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  resize: vertical;
+}
+.speech-dialog > button {
+  align-self: flex-start;
+}
+.speech-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.speech-row .field {
+  flex: 1;
+}
+.speech-said {
+  margin: 0 0 4px;
+}

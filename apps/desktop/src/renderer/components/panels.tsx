@@ -848,6 +848,17 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </select>
           </label>
           <p className="muted">Length {first.props.length.toFixed(2)} s</p>
+          {selected.length === 1 && first.props.speech && (
+            <div className="field">
+              <p className="muted speech-said" data-testid="speech-said">
+                Says: “{first.props.speech.text.slice(0, 120)}
+                {first.props.speech.text.length > 120 ? '…' : ''}”
+              </p>
+              <button type="button" onClick={() => editor.openSpeech(first.id)}>
+                Edit speech…
+              </button>
+            </div>
+          )}
         </section>
       )}
       {sameType && first.type === 'video' && selected.length === 1 && (

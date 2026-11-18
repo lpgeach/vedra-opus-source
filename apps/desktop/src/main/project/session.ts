@@ -25,6 +25,9 @@ import {
   UnsupportedAssetError,
 } from './assets';
 import type { MediaOptions } from './assets';
+import { makeSpeech } from '../speech/make';
+import type { SpeechRequest } from '../speech/make';
+import type { SpeechProvider } from '../speech/providers';
 import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
 import { FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
@@ -267,6 +270,15 @@ export class ProjectSessions {
     const session = this.requireSession();
     return storeRecording(session.workspace.dir, bytes, new Date(), this.media);
   }
+
+  /** Speak text and keep the sound in the open project (docs/briefs/P6.8-text-to-speech.md). */
+  makeSpeech(request: SpeechRequest): Promise<ImportedAsset> {
+    const session = this.requireSession();
+    return makeSpeech(session.workspace.dir, this.speech, request, this.media);
+  }
+
+  /** The system's speech, once main has looked for it; null when it has none. */
+  speech: SpeechProvider | null = null;
 
   /**
    * The media pipeline (P6.3), once main has found ffmpeg. Left unset where

@@ -30,13 +30,17 @@ export interface LaunchedApp {
  * tests against an installer's output instead.
  */
 export async function launchApp(
-  options: { userDataDir?: string; args?: string[] } = {},
+  options: { userDataDir?: string; args?: string[]; env?: Record<string, string> } = {},
 ): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'eloquent-e2e-'));
 
   // Editors built on Electron (VS Code and friends) export ELECTRON_RUN_AS_NODE
   // into their terminals, which would make our app start as plain Node.
-  const env = { ...process.env, ELOQUENT_USER_DATA: userDataDir } as Record<string, string>;
+  const env = {
+    ...process.env,
+    ...options.env,
+    ELOQUENT_USER_DATA: userDataDir,
+  } as Record<string, string>;
   delete env['ELECTRON_RUN_AS_NODE'];
 
   const flags = windowsHidden ? ['--ozone-platform=headless'] : [];

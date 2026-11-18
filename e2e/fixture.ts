@@ -21,3 +21,13 @@ export async function packFixture(dir: string, name: string): Promise<string> {
 
 /** The two-slides fixture as an `.eloquent` file in `dir`. */
 export const packTwoSlides = (dir: string): Promise<string> => packFixture(dir, 'two-slides');
+
+/** A project made in the test, as an `.eloquent` file named `name` in `dir`. */
+export async function packProject(dir: string, name: string, project: unknown): Promise<string> {
+  const target = join(dir, `${name}.eloquent`);
+  const zip = new ZipFile();
+  zip.addBuffer(Buffer.from(JSON.stringify(project)), 'project.json');
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream(target));
+  return target;
+}

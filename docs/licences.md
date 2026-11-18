@@ -63,3 +63,9 @@ Patent licences cover decoding as well as encoding. Converting a camera's H.264/
 - **Source:** Rustici Software's schema bundles (scorm.com), licensed **CC BY 3.0**; the schemas are ADL's and IMS Global's, with their copyright notices kept inside them.
 - **Asks:** credit (the header of each file, and the notices inside the schemas).
 - **Not shipped:** the SCORM 2004 3rd edition's sequencing schemas. Their IMS notice requires anyone distributing them to register with IMS, and Luke decided not to (2026-11-17).
+
+## Text-to-speech engines (P6.8): used, not shipped
+
+- **espeak-ng** (Linux): GPL-3.0-or-later. Eloquent does not ship it. If the system has it installed, Eloquent runs it as a separate program, giving it text on standard input and reading back a WAV file. Nothing of espeak-ng is linked into or distributed with Eloquent, so its licence asks nothing of us. The sounds it makes belong to the author.
+- **macOS `say`** and **Windows SAPI** are parts of the operating systems, used through their own command-line tools (not tested until December).
+- Cloud voices and bundled engines (such as Piper) are not used; adding one is Luke's decision (docs/briefs/P6.8-text-to-speech.md).

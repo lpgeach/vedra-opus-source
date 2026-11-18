@@ -1756,6 +1756,10 @@ function runStep(history: History, step: Step): void {
         });
         const audio = createAudioObject(hash, (step.number % 50) / 10 + 0.5);
         audio.props.startOn = step.number % 2 ? 'timeline' : 'trigger';
+        // Some made from text, as Text to Speech makes them.
+        if (step.number % 3 === 0) {
+          audio.props.speech = { text: step.text || 'Hello', voice: 'espeak-ng:en', rate: 1.2 };
+        }
         audio.props.captions = [
           {
             id: createId('caption'),

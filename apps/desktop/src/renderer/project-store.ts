@@ -82,6 +82,11 @@ export interface EditorState {
   variablesOpen: boolean;
   /** The Record Audio dialog. */
   recordingOpen: boolean;
+  /**
+   * The Text to Speech dialog: open to insert a new sound (`objectId` null),
+   * or to change the sound with that id; null when closed.
+   */
+  speechDialog: { objectId: string | null } | null;
   /** In Master View, the id of the master or layout being edited. */
   masterTargetId: string | null;
   /**
@@ -115,6 +120,7 @@ let state: EditorState = {
   publishOpen: false,
   variablesOpen: false,
   recordingOpen: false,
+  speechDialog: null,
   selection: [],
   editingTextId: null,
   motionPath: null,
@@ -263,6 +269,8 @@ export const editor = {
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
   setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
+  openSpeech: (objectId: string | null) => setState({ speechDialog: { objectId } }),
+  closeSpeech: () => setState({ speechDialog: null }),
 
   setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
   chooseMotionPath: (motionPath: string | null) => setState({ motionPath }),

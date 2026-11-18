@@ -35,7 +35,17 @@ test('renderer is sandboxed from Node', async () => {
     expect(exposure).toEqual({
       require: 'undefined',
       process: 'undefined',
-      bridgeKeys: ['app', 'project', 'publish', 'preview', 'settings', 'clipboard', 'events'],
+      // `speech` (P6.8): the system's voices, and making a sound from text.
+      bridgeKeys: [
+        'app',
+        'project',
+        'publish',
+        'speech',
+        'preview',
+        'settings',
+        'clipboard',
+        'events',
+      ],
     });
   } finally {
     await app.close();

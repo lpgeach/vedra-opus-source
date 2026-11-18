@@ -13,6 +13,7 @@ import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
 import { RecordDialog } from './RecordDialog';
+import { SpeechDialog } from './SpeechDialog';
 import { VariablesDialog } from './VariablesDialog';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
@@ -31,6 +32,7 @@ export function Editor({ open }: { open: OpenProject }) {
     publishOpen,
     variablesOpen,
     recordingOpen,
+    speechDialog,
   } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
@@ -47,6 +49,7 @@ export function Editor({ open }: { open: OpenProject }) {
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
       {recordingOpen && <RecordDialog open={open} onClose={() => editor.setRecordingOpen(false)} />}
+      {speechDialog && <SpeechDialog open={open} objectId={speechDialog.objectId} />}
       {variablesOpen && (
         <VariablesDialog open={open} onClose={() => editor.setVariablesOpen(false)} />
       )}

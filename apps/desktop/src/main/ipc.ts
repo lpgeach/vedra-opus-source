@@ -1,4 +1,5 @@
 import { app, clipboard, dialog, ipcMain, shell } from 'electron';
+import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 
 /** Captions files are text; anything bigger than this is not one. */
@@ -54,6 +55,17 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:saveAs': (json) => sessions.saveAs(json),
     'project:importAssets': () => sessions.importAssets(),
     'project:storeRecording': (bytes) => sessions.storeRecording(bytes),
+    'speech:voices': async () => {
+      const provider = sessions.speech;
+      if (!provider) return { provider: null, voices: [], hint: NO_VOICES_HINT };
+      const voices = await provider.voices();
+      return {
+        provider: { id: provider.id, name: provider.name },
+        voices: [...voices].sort((a, b) => a.name.localeCompare(b.name)),
+        hint: voices.length === 0 ? NO_VOICES_HINT : null,
+      };
+    },
+    'speech:make': (request) => sessions.makeSpeech(request),
     'project:openCaptions': async () => {
       const window = context.getWindow();
       const options = {

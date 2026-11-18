@@ -51,6 +51,16 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   },
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
+  11: (doc) => {
+    // v12: sounds remember the text they were spoken from; none were.
+    const copy = structuredCloneJson(doc);
+    eachSavedObject(copy, (object) => {
+      if (object['type'] === 'audio' && isRecord(object['props'])) {
+        object['props']['speech'] ??= null;
+      }
+    });
+    return copy;
+  },
   // v11 added zoom regions: nothing to change.
   10: (doc) => doc,
   9: (doc) => {
