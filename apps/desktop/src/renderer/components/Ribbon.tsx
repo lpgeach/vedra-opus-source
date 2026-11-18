@@ -34,6 +34,7 @@ import type { IconName } from './icons';
 import { AnimationsTab } from './AnimationsTab';
 import { Command, Group } from './ribbon-parts';
 import { Tabs } from './Tabs';
+import { TransitionsTab } from './TransitionsTab';
 import { TrackingDialog } from './TrackingDialog';
 
 const RIBBON_TABS = [
@@ -1084,14 +1085,6 @@ function StageSizeDialog({
         </div>
       </div>
     </div>
-  );
-}
-
-function TransitionsTab() {
-  return (
-    <Group label="Transition to This Slide">
-      <Command icon="transition" label="Transition" />
-    </Group>
   );
 }
 
