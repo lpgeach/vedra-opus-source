@@ -9,7 +9,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
 - **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations), P6.6 (transitions), P6.7 (zoom regions, cue points) and P6.8 (text-to-speech) done, so Phase 6 is complete (milestone M4) and was reviewed in session 44. Next is Phase 7, Quizzing: P7.1 Question model and Form View.
 - **Saved format**: version 9 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations, 10 transitions, 11 zoom regions, 12 speech).
-- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #47, all with CI not run). **Unmerged work**: `check/phase-6` until its PR is merged. On Linux, install espeak-ng for text-to-speech (it is on Luke's machine). Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
+- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #47, all with CI not run). **Unmerged work**: `fix/reduced-motion` until its PR is merged. On Linux, install espeak-ng for text-to-speech (it is on Luke's machine). Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -371,6 +371,10 @@ The engine reports a tracking change *before* the slide change that caused it. `
 **How**: `main/speech/providers.ts` has a provider per system (`espeakProvider`, `sayProvider`, `sapiProvider`) and `findSpeechProvider` picks one at start-up (`sessions.speech`); `ELOQUENT_SPEECH=none` hides it for tests. The text goes in on **standard input**, never as an argument, and nothing runs through a shell. `main/speech/make.ts` speaks into a WAV in the workspace and imports it through the media pipeline, so it becomes an MP3 with its length. Voice ids are `<provider>:<voice>`. The renderer's `SpeechDialog` inserts with `stage.insertAudio(hash, { name, speech })` inside one gesture, or swaps a sound's asset, length and speech.
 **Watch**: espeak-ng is GPL and not shipped: only run if installed (Luke's machine has it; CI installs it on Linux). macOS and Windows providers are untested until December. The bridge's group keys are listed in `e2e/shell.spec.ts`; a new group means updating that list on purpose.
 
+### 95. Reduced motion is read once, and changes only the drawing
+**How**: the player reads `prefers-reduced-motion: reduce` (or `PlayerOptions.reducedMotion`) as the course starts and passes it to the engine (`EngineOptions.reducedMotion`), the animator (`createAnimator(stage, { reduced })`) and the transition keyframes (`{ reduced }`). Effects and transitions become fades of the same length; a running path's object is *shown* at its end (`shownOffsetOf`); zoom regions cut (speed 0). The root says `data-reduced-motion="true"`. See `docs/briefs/reduced-motion.md`.
+**Watch**: only the view changes. `offsetOf` (runs, relative starts, saved `m`) stays the real position; a test checks the saved offset mid-run is the real one. Tests emulate the setting with `page.emulateMedia({ reducedMotion: 'reduce' })`. The editor's stage ignores it, so authors see the full effects.
+
 ## Mistakes I keep making (read before editing)
 
 These cost time more than once in sessions 10 to 22. Each has a rule.
@@ -441,6 +445,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
 ## Evolution Log
+
+### 2026-11-18 - Reduced motion in courses
+- Courses follow the learner's reduced-motion setting: fades for effects and transitions, paths shown at their end, zoom regions cut (#95).
 
 ### 2026-11-18 - Phase 6 review
 - Suspend data carries motion offsets; dialogs take the focus; Master View keeps animations and zoom regions off masters; a zoom-region visual test; migration 7 restored as written; `e2e/phase6-course.spec.ts`.

@@ -67,6 +67,8 @@ export interface EffectOptions {
   opacity: number;
   /** Set for an element whose box is not where it is drawn (a group): turn and scale about here. */
   origin?: { x: number; y: number };
+  /** The learner asked for less motion: every effect is a fade (docs/briefs/reduced-motion.md). */
+  reduced?: boolean;
 }
 
 /** How far to move an object from `direction` so that all of it is off the stage. */
@@ -99,6 +101,7 @@ function offStage(direction: EffectDirection | null, bounds: Box, stage: EffectO
 /** The keyframes of `effect` as an entrance. */
 export function effectKeyframes(effect: Effect, options: EffectOptions): EffectFrames {
   const { box, bounds, stage, rotation, opacity } = options;
+  if (options.reduced) return { keyframes: [{ opacity: 0 }, { opacity }], easing: EASE_OUT };
   const turn = rotation !== 0 ? ` rotate(${num(rotation)}deg)` : '';
   const origin = options.origin
     ? { transformOrigin: `${px(options.origin.x)} ${px(options.origin.y)}` }
@@ -257,7 +260,11 @@ export interface Animator {
   clear(element: HTMLElement): void;
 }
 
-export function createAnimator(stage: { width: number; height: number }): Animator {
+/** `reduced`: the learner asked for less motion, so every effect is drawn as a fade. */
+export function createAnimator(
+  stage: { width: number; height: number },
+  { reduced = false }: { reduced?: boolean } = {},
+): Animator {
   const held = new WeakMap<HTMLElement, Held>();
 
   const clear = (element: HTMLElement) => {
@@ -287,6 +294,7 @@ export function createAnimator(stage: { width: number; height: number }): Animat
           stage,
           rotation: 0,
           opacity: 1,
+          reduced,
         });
         // Each in its turn; held at its first frame before then.
         const animation = paragraph.animate(keyframes, {
@@ -309,6 +317,7 @@ export function createAnimator(stage: { width: number; height: number }): Animat
       stage,
       rotation: group ? 0 : object.frame.rotation,
       opacity: element.style.opacity === '' ? 1 : Number(element.style.opacity),
+      reduced,
       ...(group
         ? { origin: { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 } }
         : {}),

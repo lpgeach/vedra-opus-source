@@ -38,6 +38,7 @@ function side(direction: Transition['direction'], stage: { width: number; height
 export function transitionKeyframes(
   transition: Transition,
   stage: { width: number; height: number },
+  { reduced = false }: { reduced?: boolean } = {},
 ): TransitionFrames {
   const frames = (incoming: Keyframe[] | null, outgoing: Keyframe[] | null, oldOnTop = false) => ({
     incoming,
@@ -45,6 +46,8 @@ export function transitionKeyframes(
     oldOnTop,
     easing: EASE_IN_OUT,
   });
+  // Less motion: whatever the kind, the new one fades in over the old (docs/briefs/reduced-motion.md).
+  if (reduced) return frames([{ opacity: 0 }, { opacity: 1 }], null);
   const from = side(transition.direction, stage);
   switch (transition.kind) {
     case 'fade':
@@ -106,7 +109,8 @@ export function transitionKeyframes(
 export function layerTransitionKeyframes(
   transition: Transition,
   stage: { width: number; height: number },
+  options: { reduced?: boolean } = {},
 ): { keyframes: Keyframe[]; easing: string } {
-  const { incoming, outgoing, easing } = transitionKeyframes(transition, stage);
+  const { incoming, outgoing, easing } = transitionKeyframes(transition, stage, options);
   return { keyframes: incoming ?? [...(outgoing ?? [])].reverse(), easing };
 }
