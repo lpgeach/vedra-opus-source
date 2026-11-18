@@ -64,7 +64,8 @@ test('every part of the layout is present with its placeholder content', async (
     for (const name of ['Home', 'Insert', 'Design', 'Transitions', 'Animations', 'View']) {
       await tab(page, name).click();
       await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByTestId('ribbon').getByRole('button').first()).toBeVisible();
+      // Every tab has its groups (Animations shows a hint until an object is selected).
+      await expect(page.getByTestId('ribbon').getByRole('group').first()).toBeVisible();
     }
 
     await expect(slideItems(page)).toHaveCount(1);

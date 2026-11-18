@@ -16,3 +16,28 @@ describe('media trigger sentences', () => {
     );
   });
 });
+
+describe('animation trigger sentences', () => {
+  const animated = {
+    object: () => 'Ball',
+    path: (_: string, id: string) => (id === 'p' ? 'Drop' : 'a missing path'),
+  } as unknown as Names;
+
+  it('names the object and its path, and which animation finished', () => {
+    expect(describeAction({ type: 'moveAlongPath', object: 'b', path: 'p' }, animated)).toBe(
+      'Move Ball along Drop',
+    );
+    expect(
+      describeEvent(
+        { type: 'animationCompletes', object: 'b', animation: { kind: 'path', path: 'p' } },
+        animated,
+      ),
+    ).toBe('when Ball finishes moving along Drop');
+    expect(
+      describeEvent(
+        { type: 'animationCompletes', object: 'b', animation: { kind: 'entrance' } },
+        animated,
+      ),
+    ).toBe('when Ball finishes its entrance');
+  });
+});

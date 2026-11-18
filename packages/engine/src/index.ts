@@ -6,6 +6,7 @@
  * docs/briefs/P3.1-engine-core.md.
  */
 export { createEngine, isOnStage, playedLength } from './engine';
+export { effectLength, pathPolyline, paragraphCount } from './animation';
 export { MAX_CASCADE_DEPTH } from './triggers';
 export { reportStatus } from './tracking';
 export type { ReportedStatus, TrackingState } from './tracking';
