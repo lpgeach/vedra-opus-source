@@ -135,6 +135,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 **Issue**: Running one e2e test with `npx playwright test …` after changing app code tests the previous build in `apps/desktop/out`.
 **Solution**: `npm run build` first, or use `npm run e2e`, which builds.
 
+**Also**: Playwright strips TypeScript without checking it, so a spec with a type error still runs green. Run `npm run typecheck` before trusting a passing e2e run (session 39).
 ### 31. Hidden windows have no shared system clipboard
 **Issue**: Locally `e2e/launch.ts` passes `--ozone-platform=headless`, so two app instances have no shared X/Wayland clipboard: copying in one and pasting in the other cannot work. The Linux CI job runs under xvfb and macOS/Windows have a real session, so the test does run there.
 **Solution**: The cross-instance clipboard e2e skips when `windowsHidden` is true (`e2e/stage.spec.ts`). Do not "fix" it by making the test visible locally; confirm it in CI. Use `ELOQUENT_E2E_SHOW=1` only if Luke agrees to windows.
@@ -346,6 +347,8 @@ The engine reports a tracking change *before* the slide change that caused it. `
 ### 90. Captions are in the file's time, and edited rows must not move
 **How**: `props.captions` on audio and video holds `{ id, start, end, text }` in the media file's own seconds, as VTT and SRT files are. The engine shows the cue at `trimStart + time played` for a video (`captionOf` in `engine.ts`), and `MediaView.caption` is null when the media is stopped, completed or waiting for its place. Parsing and formatting are in `model/src/captions.ts`. The player's CC button only appears when the course has captions. The caption band is `aria-hidden`.
 **Watch (any list sorted by a field a `NumericInput` edits)**: `NumericInput` applies on every keystroke. If the list re-sorts as it does, the row being typed in moves, React moves its DOM node, and the field loses focus mid-number. The Captions tab holds the rows' order while a time field has focus (`held`) and keeps the saved list sorted. Also make each field clamp only itself: clamping the *other* end to fit a half-typed number (the "2" of "2.5") throws its value away. `e2e/captions.spec.ts` fails without the hold.
+**Waveform dragging**: `renderer/caption-drag.ts` (`gripAt`, `dragCue`) is pure and unit-tested; the panel only maps pixels to seconds. A drag opens one gesture on its first real move (3 px) and closes it on pointer up, cancel or lost capture; `setCaptions`' own gesture nests inside it. When choosing the grip, "the press landed inside this cue" must come before "this cue is chosen": with the chosen cue first, a press just inside the next cue took the chosen cue's end instead (found by the e2e test).
+**Silent media**: `useAudioAnalysisState` tells a decode failure (`failed`, for example a video with no sound track) from still decoding; `useAudioAnalysis` keeps returning null for both.
 **Watch**: source text with a literal BOM or no-break space fails lint (`no-irregular-whitespace`). Write `\uFEFF` and `\u00a0`; heredocs pasted with such characters carry them in silently.
 
 ## Mistakes I keep making (read before editing)

@@ -1,8 +1,10 @@
 import { createId, formatSrt, formatVtt, parseCaptions } from '@eloquent/model';
 import type { AudioObject, CaptionCue, VideoObject } from '@eloquent/model';
 import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
-import { PEAK_STEP, useAudioAnalysis, waveformPath } from '../audio-analysis';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { PEAK_STEP, useAudioAnalysisState, waveformPath } from '../audio-analysis';
+import { SHORTEST, dragCue, gripAt, hundredth } from '../caption-drag';
+import type { CueGrip } from '../caption-drag';
 import { assetUrl, editor, selectedObjects, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
@@ -10,9 +12,10 @@ import { NumericInput } from './NumericInput';
 type Media = AudioObject | VideoObject;
 /** How long a caption added at the cursor lasts, at most. */
 const NEW_CAPTION = 2;
-/** The shortest a caption can be made by editing its times. */
-const SHORTEST = 0.05;
-const hundredth = (seconds: number) => Math.round(seconds * 100) / 100;
+/** How near, in pixels, a press must be to a caption's edge to take hold of it. */
+const EDGE_REACH = 6;
+/** How far, in pixels, the pointer must move before a press becomes a drag. */
+const DRAG_START = 3;
 const clock = (seconds: number) => {
   const whole = Math.max(0, seconds);
   const m = Math.floor(whole / 60);
@@ -50,14 +53,15 @@ export function CaptionsPanel({
 
 function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
   const url = assetUrl(open.session, media.props.asset);
-  const analysis = useAudioAnalysis(url);
+  const { analysis, failed: silent } = useAudioAnalysisState(url);
+  const isVideo = media.type === 'video';
   const length = media.props.length;
   const cues = media.props.captions;
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const player = useRef<HTMLAudioElement | null>(null);
+  const player = useRef<HTMLMediaElement | null>(null);
   const focusNew = useRef<string | null>(null);
 
   const setCaptions = (next: CaptionCue[], label = 'Edit captions') => {
@@ -122,13 +126,98 @@ function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
     void element.play().catch(() => setPlaying(false));
   };
 
-  const pointAt = (event: ReactPointerEvent<SVGSVGElement>) => {
+  const moveCursor = (at: number) => {
+    const to = Math.min(length, Math.max(0, at));
+    setCursor(to);
+    if (player.current) player.current.currentTime = to;
+  };
+
+  // Pressing the waveform moves the cursor there. Pressed on a caption, it
+  // also chooses it; dragged, it moves the caption, or the edge pressed. A
+  // drag is one undo step. Dragged elsewhere, the cursor follows.
+  const drag = useRef<{
+    pointer: number;
+    fromX: number;
+    fromAt: number;
+    hold: { original: CaptionCue; grip: CueGrip } | null;
+    moved: boolean;
+  } | null>(null);
+  const [hover, setHover] = useState<CueGrip | null>(null);
+  const timeAt = (event: ReactPointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    const at = Math.min(length, Math.max(0, ((event.clientX - box.left) / box.width) * length));
-    setCursor(at);
-    if (player.current) player.current.currentTime = at;
-    const under = cues.find((cue) => cue.start <= at && at < cue.end);
-    setChosen(under?.id ?? null);
+    return {
+      at: Math.min(length, Math.max(0, ((event.clientX - box.left) / box.width) * length)),
+      reach: (EDGE_REACH / Math.max(1, box.width)) * length,
+    };
+  };
+  const endDrag = () => {
+    const was = drag.current;
+    drag.current = null;
+    if (was?.hold && was.moved) editor.commitGesture();
+  };
+  useEffect(() => () => endDrag(), []);
+
+  const pressWave = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0) return;
+    const { at, reach } = timeAt(event);
+    const grip = gripAt(cues, at, reach, chosen);
+    const original = grip ? cues.find((cue) => cue.id === grip.id) : undefined;
+    endDrag();
+    drag.current = {
+      pointer: event.pointerId,
+      fromX: event.clientX,
+      fromAt: at,
+      hold: original && grip ? { original, grip: grip.grip } : null,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    moveCursor(at);
+    setChosen(grip?.id ?? null);
+  };
+  const moveOnWave = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const { at, reach } = timeAt(event);
+    const now = drag.current;
+    if (!now || now.pointer !== event.pointerId) {
+      const grip = gripAt(cues, at, reach, chosen)?.grip ?? null;
+      if (grip !== hover) setHover(grip);
+      return;
+    }
+    if (!now.moved && Math.abs(event.clientX - now.fromX) < DRAG_START) return;
+    if (!now.hold) {
+      now.moved = true;
+      moveCursor(at);
+      return;
+    }
+    if (!now.moved) {
+      now.moved = true;
+      editor.beginGesture(
+        now.hold.grip === 'move'
+          ? 'Move caption'
+          : now.hold.grip === 'start'
+            ? 'Change caption start'
+            : 'Change caption end',
+      );
+    }
+    const { original, grip } = now.hold;
+    const next = dragCue(original, grip, at - now.fromAt, length);
+    setCaptions(cues.map((cue) => (cue.id === original.id ? next : cue)));
+    moveCursor(grip === 'end' ? next.end : next.start);
+  };
+  const keyOnWave = (event: ReactKeyboardEvent<SVGSVGElement>) => {
+    const step = event.shiftKey ? 1 : 0.1;
+    const to =
+      event.key === 'ArrowLeft'
+        ? cursor - step
+        : event.key === 'ArrowRight'
+          ? cursor + step
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? length
+              : null;
+    if (to === null) return;
+    event.preventDefault();
+    moveCursor(hundredth(to));
   };
 
   const add = () => {
@@ -181,15 +270,19 @@ function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
 
   return (
     <div className="captions" data-testid="captions-panel">
-      <audio
-        ref={player}
-        src={url}
-        preload="auto"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        hidden
-      />
+      {!isVideo && (
+        <audio
+          ref={(element) => {
+            player.current = element;
+          }}
+          src={url}
+          preload="auto"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          hidden
+        />
+      )}
       <div className="captions-toolbar" role="toolbar" aria-label="Captions">
         <button type="button" onClick={play} aria-pressed={playing}>
           {playing ? 'Pause' : 'Play'}
@@ -207,45 +300,79 @@ function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
           Export captions…
         </button>
       </div>
-      <svg
-        className="captions-wave"
-        data-testid="captions-wave"
-        viewBox={`0 0 ${width} 100`}
-        preserveAspectRatio="none"
-        role="slider"
-        aria-label="Caption position"
-        aria-valuemin={0}
-        aria-valuemax={length}
-        aria-valuenow={hundredth(cursor)}
-        onPointerDown={pointAt}
-      >
-        {wave && (
-          <path
-            className="captions-wave-shape"
-            d={wave.d}
-            transform={`scale(${width / Math.max(1, wave.points)} 1)`}
+      <div className="captions-track">
+        {isVideo && (
+          // The picture, to caption what is seen as well as heard; it is what plays.
+          <video
+            className="captions-video"
+            data-testid="captions-video"
+            ref={(element) => {
+              player.current = element;
+            }}
+            src={url}
+            poster={media.props.poster ? assetUrl(open.session, media.props.poster) : undefined}
+            preload="auto"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => setPlaying(false)}
           />
         )}
-        {cues.map((cue) => (
-          <rect
-            key={cue.id}
-            className="captions-block"
-            data-testid="captions-block"
-            aria-selected={cue.id === chosen}
-            x={cue.start / PEAK_STEP}
-            width={Math.max(1, (cue.end - cue.start) / PEAK_STEP)}
-            y={4}
-            height={92}
+        <svg
+          className={`captions-wave${hover ? ` grip-${hover}` : ''}`}
+          data-testid="captions-wave"
+          viewBox={`0 0 ${width} 100`}
+          preserveAspectRatio="none"
+          role="slider"
+          tabIndex={0}
+          aria-label="Caption position"
+          aria-valuemin={0}
+          aria-valuemax={length}
+          aria-valuenow={hundredth(cursor)}
+          aria-valuetext={clock(cursor)}
+          onPointerDown={pressWave}
+          onPointerMove={moveOnWave}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onLostPointerCapture={endDrag}
+          onPointerLeave={() => setHover(null)}
+          onKeyDown={keyOnWave}
+        >
+          {silent && <line className="captions-wave-flat" x1={0} x2={width} y1={50} y2={50} />}
+          {wave && (
+            <path
+              className="captions-wave-shape"
+              d={wave.d}
+              transform={`scale(${width / Math.max(1, wave.points)} 1)`}
+            />
+          )}
+          {cues.map((cue) => (
+            <rect
+              key={cue.id}
+              className="captions-block"
+              data-testid="captions-block"
+              aria-selected={cue.id === chosen}
+              x={cue.start / PEAK_STEP}
+              width={Math.max(1, (cue.end - cue.start) / PEAK_STEP)}
+              y={4}
+              height={92}
+            />
+          ))}
+          <line
+            className="captions-cursor"
+            x1={cursor / PEAK_STEP}
+            x2={cursor / PEAK_STEP}
+            y1={0}
+            y2={100}
           />
-        ))}
-        <line
-          className="captions-cursor"
-          x1={cursor / PEAK_STEP}
-          x2={cursor / PEAK_STEP}
-          y1={0}
-          y2={100}
-        />
-      </svg>
+        </svg>
+      </div>
+      {silent && (
+        <p className="muted captions-silent" data-testid="captions-silent">
+          {isVideo
+            ? 'This video has no sound track, so there is no waveform to show. Play it to see where each caption goes.'
+            : 'This sound could not be read to draw its waveform.'}
+        </p>
+      )}
       {notice && (
         <p className="captions-notice" role="status" data-testid="captions-notice">
           {notice}

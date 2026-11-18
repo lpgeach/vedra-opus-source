@@ -59,21 +59,35 @@ export function analyseAudio(url: string): Promise<AudioAnalysis> {
 
 /** The analysis of a sound once it is ready; null until then, or if it cannot be decoded. */
 export function useAudioAnalysis(url: string | null): AudioAnalysis | null {
-  const [analysis, setAnalysis] = useState<{ url: string; result: AudioAnalysis } | null>(null);
+  return useAudioAnalysisState(url).analysis;
+}
+
+/**
+ * The analysis of a sound, and whether it failed: a file with no sound in it
+ * (a silent video) cannot be decoded, which is not the same as still decoding.
+ */
+export function useAudioAnalysisState(url: string | null): {
+  analysis: AudioAnalysis | null;
+  failed: boolean;
+} {
+  const [state, setState] = useState<{ url: string; result: AudioAnalysis | null } | null>(null);
   useEffect(() => {
     if (!url) return;
     let live = true;
     analyseAudio(url).then(
       (result) => {
-        if (live) setAnalysis({ url, result });
+        if (live) setState({ url, result });
       },
-      () => undefined,
+      () => {
+        if (live) setState({ url, result: null });
+      },
     );
     return () => {
       live = false;
     };
   }, [url]);
-  return analysis && analysis.url === url ? analysis.result : null;
+  const known = state && state.url === url ? state : null;
+  return { analysis: known?.result ?? null, failed: known !== null && known.result === null };
 }
 
 /**
