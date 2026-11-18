@@ -20,7 +20,7 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
     const object = objectId
       ? slide.baseLayer.objects.find((each) => each.id === objectId)
       : undefined;
-    return object && (object.type === 'text' || object.type === 'choice')
+    return object && (object.type === 'text' || object.type === 'choice' || object.type === 'shape')
       ? plainWords(object.props.text)
       : '';
   };

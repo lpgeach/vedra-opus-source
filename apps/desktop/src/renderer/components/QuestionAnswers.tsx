@@ -3,17 +3,23 @@ import type { ChoiceQuestion, NumericCondition, Question, Slide } from '@eloquen
 import type { OpenProject } from '../project-store';
 import {
   addChoice,
+  addDragPair,
+  addDragStep,
   addPair,
   addStep,
+  addWord,
   deleteChoice,
   deletePair,
+  deleteParts,
   deleteStep,
   moveChoice,
+  moveDragStep,
   moveStep,
   setCorrect,
   setMatch,
   setQuestion,
   setStep,
+  setWordCorrect,
   setWords,
 } from '../question-edit';
 import { NumericInput } from './NumericInput';
@@ -41,15 +47,11 @@ export function Answers(props: AnswersProps) {
     case 'sequenceDropdown':
       return <SequenceAnswers {...props} question={question} />;
     case 'wordBank':
+      return <WordBankAnswers {...props} question={question} />;
     case 'matchingDrag':
+      return <DragMatchingAnswers {...props} question={question} />;
     case 'sequenceDrag':
-      // P7.2 step B: these kinds are in the model and marked by the engine, but
-      // dragging in the player and their answers here come next (logs/2026-11-18-session-47.md).
-      return (
-        <p className="muted" data-testid="question-unfinished">
-          Drag-and-drop answers are not editable here yet.
-        </p>
-      );
+      return <DragSequenceAnswers {...props} question={question} />;
   }
 }
 
@@ -426,6 +428,130 @@ function SequenceAnswers({ open, slide, question }: AnswersProps<Sequence>) {
         type="button"
         disabled={question.steps.length >= 10}
         onClick={() => addStep(open, slide, question)}
+      >
+        Add step
+      </button>
+    </>
+  );
+}
+
+type WordBank = Extract<Question, { kind: 'wordBank' }>;
+
+function WordBankAnswers({ open, slide, question, words }: AnswersProps<WordBank>) {
+  return (
+    <>
+      <p className="muted">Words the learner may put in the blank; tick the right ones:</p>
+      <ol className="question-choices">
+        {question.words.map((word, index) => (
+          <li key={word.id} data-testid="question-word">
+            <input
+              type="checkbox"
+              aria-label={`Word ${index + 1} is correct`}
+              checked={word.correct}
+              onChange={(event) =>
+                setWordCorrect(open, slide, question, index, event.target.checked)
+              }
+            />
+            <Words
+              label={`Word ${index + 1} text`}
+              value={words(word.object)}
+              onCommit={(text) => setWords(open, slide, word.object, text)}
+            />
+            <button
+              type="button"
+              aria-label={`Delete word ${index + 1}`}
+              onClick={() => deleteParts(open, [word.object], 'Delete word')}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.words.length >= 10}
+        onClick={() => addWord(open, slide, question)}
+      >
+        Add word
+      </button>
+      {!question.words.some((word) => word.correct) && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No word is marked right yet.
+        </p>
+      )}
+    </>
+  );
+}
+
+type DragMatching = Extract<Question, { kind: 'matchingDrag' }>;
+
+function DragMatchingAnswers({ open, slide, question, words }: AnswersProps<DragMatching>) {
+  return (
+    <>
+      <p className="muted">Each item tile and the target it belongs on:</p>
+      <ol className="question-choices">
+        {question.pairs.map((pair, index) => (
+          <li key={pair.id} data-testid="question-pair">
+            <Words
+              label={`Item ${index + 1} text`}
+              value={words(pair.item)}
+              onCommit={(text) => setWords(open, slide, pair.item, text)}
+            />
+            <span aria-hidden="true">→</span>
+            <Words
+              label={`Target ${index + 1} text`}
+              value={words(pair.target)}
+              onCommit={(text) => setWords(open, slide, pair.target, text)}
+            />
+            <button
+              type="button"
+              aria-label={`Delete pair ${index + 1}`}
+              onClick={() => deleteParts(open, [pair.item, pair.target], 'Delete pair')}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.pairs.length >= 10}
+        onClick={() => addDragPair(open, slide, question)}
+      >
+        Add pair
+      </button>
+    </>
+  );
+}
+
+type DragSequence = Extract<Question, { kind: 'sequenceDrag' }>;
+
+function DragSequenceAnswers({ open, slide, question, words }: AnswersProps<DragSequence>) {
+  return (
+    <>
+      <p className="muted">The steps in their right order (the learner sees them shuffled):</p>
+      <ol className="question-choices">
+        {question.steps.map((step, index) => (
+          <li key={step.id} data-testid="question-step">
+            <Words
+              label={`Step ${index + 1} text`}
+              value={words(step.object)}
+              onCommit={(text) => setWords(open, slide, step.object, text)}
+            />
+            <Move
+              what="step"
+              n={index + 1}
+              count={question.steps.length}
+              onMove={(to) => moveDragStep(open, slide, question, index, to)}
+              onDelete={() => deleteParts(open, [step.object], 'Delete step')}
+            />
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.steps.length >= 10}
+        onClick={() => addDragStep(open, slide, question)}
       >
         Add step
       </button>

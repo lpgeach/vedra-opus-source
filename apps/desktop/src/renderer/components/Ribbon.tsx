@@ -796,6 +796,9 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
   ['numeric', 'Numeric'],
   ['matchingDropdown', 'Matching (Dropdowns)'],
   ['sequenceDropdown', 'Sequence (Dropdowns)'],
+  ['wordBank', 'Word Bank'],
+  ['matchingDrag', 'Matching (Drag and Drop)'],
+  ['sequenceDrag', 'Sequence (Drag and Drop)'],
 ];
 
 function CommandMenu({
