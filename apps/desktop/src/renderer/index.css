@@ -2500,3 +2500,21 @@ fieldset p.muted {
   font-weight: 700;
   line-height: 1;
 }
+
+/* Draw slides and question banks (P7.6). */
+.draw-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+.bank-header {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 8px;
+}
+.bank-name {
+  flex: 1;
+  min-width: 0;
+}

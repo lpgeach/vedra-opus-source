@@ -13,6 +13,7 @@ import type {
   SceneObject,
   Shadow,
   ShapeObject,
+  Slide,
   Stroke,
   VideoObject,
 } from '@eloquent/model';
@@ -305,53 +306,99 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
       ),
     [theme, stage, assets, open.project.masters, open.session],
   );
+  const row = (slide: Slide) => {
+    const selected = slide.id === current?.slide.id;
+    return (
+      <li key={slide.id}>
+        <button
+          className="slide-item"
+          aria-current={selected ? 'true' : undefined}
+          data-transition={slide.properties.transition?.kind}
+          onClick={() => editor.selectSlide(slide.id)}
+        >
+          <span className="slide-number">{numbers.get(slide.id)}</span>
+          {slide.question && (
+            <span
+              className="slide-question-mark"
+              data-testid="slide-question-mark"
+              title="A question"
+              aria-hidden="true"
+            >
+              ?
+            </span>
+          )}
+          {slide.draw && (
+            <span
+              className="slide-question-mark"
+              data-testid="slide-draw-mark"
+              title="Questions drawn from a bank"
+              aria-hidden="true"
+            >
+              ⇉
+            </span>
+          )}
+          {slide.properties.transition && (
+            <span
+              className="slide-transition-mark"
+              data-testid="slide-transition-mark"
+              title={`Transition: ${slide.properties.transition.kind}`}
+              aria-hidden="true"
+            >
+              ⇢
+            </span>
+          )}
+          <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
+          <span className="slide-name">{slide.title}</span>
+        </button>
+      </li>
+    );
+  };
   return (
     <nav className="slide-list" data-testid="slide-list" aria-label="Scenes and slides">
       {open.project.scenes.map((scene) => (
         <section key={scene.id}>
           <h3 className="scene-title">{scene.title}</h3>
           {scene.slides.length === 0 && <Placeholder>No slides in this scene.</Placeholder>}
-          <ol>
-            {scene.slides.map((slide) => {
-              const selected = slide.id === current?.slide.id;
-              return (
-                <li key={slide.id}>
-                  <button
-                    className="slide-item"
-                    aria-current={selected ? 'true' : undefined}
-                    data-transition={slide.properties.transition?.kind}
-                    onClick={() => editor.selectSlide(slide.id)}
-                  >
-                    <span className="slide-number">{numbers.get(slide.id)}</span>
-                    {slide.question && (
-                      <span
-                        className="slide-question-mark"
-                        data-testid="slide-question-mark"
-                        title="A question"
-                        aria-hidden="true"
-                      >
-                        ?
-                      </span>
-                    )}
-                    {slide.properties.transition && (
-                      <span
-                        className="slide-transition-mark"
-                        data-testid="slide-transition-mark"
-                        title={`Transition: ${slide.properties.transition.kind}`}
-                        aria-hidden="true"
-                      >
-                        ⇢
-                      </span>
-                    )}
-                    <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
-                    <span className="slide-name">{slide.title}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <ol>{scene.slides.map(row)}</ol>
         </section>
       ))}
+      {/* Question banks (P7.6): question slides drawn from by draw slides, never played here. */}
+      <section aria-label="Question banks" data-testid="bank-list">
+        <h3 className="scene-title">Question Banks</h3>
+        {open.project.banks.map((bank) => (
+          <section key={bank.id} aria-label={bank.title || 'Untitled bank'} data-testid="bank">
+            <div className="bank-header">
+              <input
+                className="bank-name"
+                aria-label={`Name of ${bank.title || 'untitled bank'}`}
+                defaultValue={bank.title}
+                key={bank.title}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === 'Enter') event.currentTarget.blur();
+                }}
+                onBlur={(event) => {
+                  const title = event.currentTarget.value.trim();
+                  if (title && title !== bank.title) {
+                    open.history.execute('bank.rename', { bankId: bank.id, title });
+                  }
+                }}
+              />
+              <button
+                type="button"
+                aria-label={`Delete ${bank.title || 'untitled bank'}`}
+                onClick={() => open.history.execute('bank.remove', { bankId: bank.id })}
+              >
+                Delete
+              </button>
+            </div>
+            <ol>{bank.slides.map(row)}</ol>
+          </section>
+        ))}
+        <button type="button" onClick={() => editor.addBank()}>
+          New Question Bank
+        </button>
+      </section>
     </nav>
   );
 }

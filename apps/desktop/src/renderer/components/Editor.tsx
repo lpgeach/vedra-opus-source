@@ -15,8 +15,9 @@ import { PublishDialog } from './PublishDialog';
 import { RecordDialog } from './RecordDialog';
 import { SpeechDialog } from './SpeechDialog';
 import { VariablesDialog } from './VariablesDialog';
+import { DrawForm, describeDraw } from './DrawForm';
 import { QuestionForm } from './QuestionForm';
-import { allSlides } from '@eloquent/model';
+import { everySlide } from '@eloquent/model';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -236,9 +237,9 @@ function QuestionOrStage({
   // The slide as stored: while a layer is edited, `current.slide` stands in for it.
   const slide =
     !master && current
-      ? allSlides(open.project).find((each) => each.slide.id === current.slide.id)?.slide
+      ? everySlide(open.project).find((each) => each.slide.id === current.slide.id)?.slide
       : undefined;
-  if (!slide?.question) return <Stage open={open} current={current} />;
+  if (!slide?.question && !slide?.draw) return <Stage open={open} current={current} />;
   const form = questionView === 'form';
   return (
     <div className="question-view">
@@ -250,7 +251,22 @@ function QuestionOrStage({
           Slide
         </button>
       </div>
-      {form ? <QuestionForm open={open} slide={slide} /> : <Stage open={open} current={current} />}
+      {form ? (
+        slide.draw ? (
+          <DrawForm open={open} slide={slide} />
+        ) : (
+          <QuestionForm open={open} slide={slide} />
+        )
+      ) : (
+        <>
+          {slide.draw && (
+            <p className="draw-note" data-testid="draw-note" role="note">
+              {describeDraw(slide, open.project.banks)}
+            </p>
+          )}
+          <Stage open={open} current={current} />
+        </>
+      )}
     </div>
   );
 }
