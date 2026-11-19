@@ -54,6 +54,20 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  20: (doc) => {
+    // v21 (docs/briefs/P8.2-player-tabs.md): the player's tabs, all shown and none filled.
+    const copy = structuredCloneJson(doc);
+    const player = copy['player'];
+    if (player && typeof player === 'object' && !Array.isArray(player)) {
+      (player as Record<string, unknown>)['tabs'] ??= {
+        resources: { show: true, items: [] },
+        glossary: { show: true, terms: [] },
+        notes: { show: true },
+        custom: [],
+      };
+    }
+    return copy;
+  },
   19: (doc) => {
     // v20 (docs/briefs/P8.1-player-frame.md): the player frame, as a new course has it.
     const copy = structuredCloneJson(doc);

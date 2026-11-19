@@ -193,6 +193,18 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   // Every slide is checked, the banks' too (P7.6); jumps can only go to the scenes' slides.
   const slides = everySlide(project);
   const slideIds = new Set(allSlides(project).map(({ slide }) => slide.id));
+  // The player's tabs (P8.2): ids claimed, files kept with the course.
+  const { tabs } = project.player;
+  const tabIds = new Set(tabs.custom.map((tab) => tab.id));
+  tabs.custom.forEach((tab, index) => claimId(tab.id, ['player', 'tabs', 'custom', index]));
+  tabs.resources.items.forEach((item, index) => {
+    const at: Path = ['player', 'tabs', 'resources', 'items', index];
+    claimId(item.id, at);
+    if (item.target.kind === 'file') checkAsset(item.target.asset, [...at, 'target', 'asset']);
+  });
+  tabs.glossary.terms.forEach((term, index) =>
+    claimId(term.id, ['player', 'tabs', 'glossary', 'terms', index]),
+  );
   const bankSlides = new Map(
     project.banks.map((bank) => [bank.id, new Set(bank.slides.map((slide) => slide.id))]),
   );
@@ -291,7 +303,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);
-      checkTrigger(trigger, slide, triggerPath, { slideIds, variableIds }, report);
+      checkTrigger(trigger, slide, triggerPath, { slideIds, variableIds, tabIds }, report);
     });
   }
 
@@ -350,7 +362,7 @@ function checkTrigger(
   trigger: Trigger,
   slide: Slide,
   path: Path,
-  project: { slideIds: Set<string>; variableIds: Set<string> },
+  project: { slideIds: Set<string>; variableIds: Set<string>; tabIds: Set<string> },
   report: (path: Path, message: string) => void,
 ): void {
   const layers = new Map<string, Layer>();
@@ -399,6 +411,10 @@ function checkTrigger(
   const eventPath: Path = [...path, 'event'];
   switch (event.type) {
     case 'keyPress':
+      break;
+    case 'playerTab':
+      if (!project.tabIds.has(event.tab))
+        report([...eventPath, 'tab'], `no custom player tab "${event.tab}"`);
       break;
     case 'timelineStart':
     case 'timelineEnd':

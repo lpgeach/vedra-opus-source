@@ -108,6 +108,8 @@ export const ipcChannels = {
   'project:saveAs': { args: projectJson },
   /** Shows the file dialog and copies the chosen files into the project. */
   'project:importAssets': { args: none },
+  /** Shows the file dialog for the Resources tab and copies the chosen files in (P8.2). */
+  'project:importFiles': { args: none },
   /** Ask for a VTT or SRT file and return its text (P6.4); null when cancelled. */
   'project:openCaptions': { args: none },
   /**
@@ -217,6 +219,7 @@ export interface IpcResults {
   'project:save': SaveResult;
   'project:saveAs': SaveResult;
   'project:importAssets': ImportResult;
+  'project:importFiles': ImportResult;
   'project:storeRecording': ImportedAsset;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
@@ -293,6 +296,7 @@ export interface EloquentApi {
     save(projectJson: string): Promise<SaveResult>;
     saveAs(projectJson: string): Promise<SaveResult>;
     importAssets(): Promise<ImportResult>;
+    importFiles(): Promise<ImportResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     openCaptions(): Promise<{ fileName: string; text: string } | null>;
     saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;

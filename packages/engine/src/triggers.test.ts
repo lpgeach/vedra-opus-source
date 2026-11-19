@@ -187,6 +187,34 @@ describe('which triggers run', () => {
     expect(sameKey('Enter', 'enter')).toBe(false);
   });
 
+  it('a player tab runs its own triggers on the current slide only (P8.2)', () => {
+    const { engine, second } = setup(({ slide, vars }) => {
+      slide.triggers.push(
+        trigger(
+          slideOwner(slide),
+          { type: 'playerTab', tab: 'tab_help' },
+          set(vars.name!, 'append', 'help '),
+        ),
+        trigger(
+          slideOwner(slide),
+          { type: 'playerTab', tab: 'tab_jump' },
+          {
+            type: 'jumpToSlide',
+            target: { kind: 'next' },
+          },
+        ),
+      );
+    });
+    engine.playerTab('tab_help');
+    engine.playerTab('tab_other');
+    expect(engine.getVariable('Name')).toBe('help ');
+    engine.playerTab('tab_jump');
+    expect(engine.getView().slideId).toBe(second.id);
+    // The second slide has no tab triggers: nothing happens.
+    engine.playerTab('tab_help');
+    expect(engine.getVariable('Name')).toBe('help ');
+  });
+
   it('an object that refuses input wakes no triggers', () => {
     const { engine, button, box, stateOf } = setup(({ slide, button, box }) => {
       button.states.push({ id: 'disabled', name: 'Disabled', overrides: {} });

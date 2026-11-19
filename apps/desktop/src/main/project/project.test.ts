@@ -222,6 +222,33 @@ describe('asset import', () => {
     await expect(storeRecording(workspace, new Uint8Array(), at)).rejects.toThrow('empty');
   });
 
+  it('takes documents and pictures as resource files, and never pages or scripts (P8.2)', async () => {
+    const workspace = join(temp, 'fresh');
+    const pdf = join(temp, 'Guide.PDF');
+    await writeFile(pdf, '%PDF-1.4');
+    // Not as media for the stage.
+    await expect(importAsset(workspace, pdf)).rejects.toThrow(UnsupportedAssetError);
+    const imported = await importAsset(workspace, pdf, undefined, 'resource');
+    expect(imported.meta).toEqual({
+      kind: 'file',
+      fileName: 'Guide.PDF',
+      ext: 'pdf',
+      mimeType: 'application/pdf',
+      byteLength: 8,
+    });
+    const picture = join(temp, 'chart.gif');
+    await writeFile(picture, 'GIF89a');
+    expect((await importAsset(workspace, picture, undefined, 'resource')).meta.kind).toBe('image');
+    // SVG too: opened as a page, its scripts would run.
+    for (const name of ['page.html', 'run.js', 'drawing.svg', 'tune.mp3', 'setup.exe']) {
+      const source = join(temp, name);
+      await writeFile(source, 'x');
+      await expect(importAsset(workspace, source, undefined, 'resource')).rejects.toThrow(
+        UnsupportedAssetError,
+      );
+    }
+  });
+
   it('refuses file types that are not on the list', async () => {
     const source = join(temp, 'script.exe');
     await writeFile(source, 'MZ');

@@ -37,6 +37,7 @@ import type {
   Project,
   PublishSettings,
   RichText,
+  RichTextNode,
   VideoObject,
   Scene,
   SceneObject,
@@ -1460,5 +1461,27 @@ export function defaultPlayer(): PlayerSettings {
       fullscreen: true,
       accessibility: true,
     },
+    tabs: {
+      resources: { show: true, items: [] },
+      glossary: { show: true, terms: [] },
+      notes: { show: true },
+      custom: [],
+    },
   };
+}
+
+/** Slide notes from plain text: each line a paragraph (P8.2). Only blank lines is no notes. */
+export function notesFromText(text: string): RichText {
+  const lines = text.replace(/\r\n?/g, '\n');
+  return lines.trim() === '' ? emptyRichText() : plainRichText(lines);
+}
+
+/** Slide notes as plain text, a line for each paragraph: what `notesFromText` reads back. */
+export function notesText(notes: RichText): string {
+  const textOf = (node: RichTextNode): string => {
+    if (node.type === 'hardBreak') return '\n';
+    if (node.type === 'text') return node.text ?? '';
+    return (node.content ?? []).map(textOf).join('');
+  };
+  return notes.content.map(textOf).join('\n');
 }

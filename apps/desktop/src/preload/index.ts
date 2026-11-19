@@ -31,6 +31,7 @@ const api: EloquentApi = {
     save: (projectJson) => invoke('project:save', projectJson),
     saveAs: (projectJson) => invoke('project:saveAs', projectJson),
     importAssets: () => invoke('project:importAssets'),
+    importFiles: () => invoke('project:importFiles'),
     storeRecording: (bytes) => invoke('project:storeRecording', bytes),
     openCaptions: () => invoke('project:openCaptions'),
     saveCaptions: (files) => invoke('project:saveCaptions', files),

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 20,
+  "formatVersion": 21,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -71,6 +71,7 @@
       ]
     }
   ],
+  "banks": [],
   "masters": [
     {
       "id": "master_zgcvubpzczfr6yuu",
@@ -1100,16 +1101,6 @@
     "reporting": "completed-incomplete",
     "resume": "prompt"
   },
-  "publish": {
-    "target": "web",
-    "scorm2004Edition": 4,
-    "title": "",
-    "identifier": "",
-    "version": "1.0",
-    "description": "",
-    "zip": false
-  },
-  "banks": [],
   "player": {
     "title": true,
     "logo": null,
@@ -1126,6 +1117,29 @@
       "speed": true,
       "fullscreen": true,
       "accessibility": true
+    },
+    "tabs": {
+      "resources": {
+        "show": true,
+        "items": []
+      },
+      "glossary": {
+        "show": true,
+        "terms": []
+      },
+      "notes": {
+        "show": true
+      },
+      "custom": []
     }
+  },
+  "publish": {
+    "target": "web",
+    "scorm2004Edition": 4,
+    "title": "",
+    "identifier": "",
+    "version": "1.0",
+    "description": "",
+    "zip": false
   }
 }

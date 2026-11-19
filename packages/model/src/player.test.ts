@@ -37,6 +37,12 @@ describe('player settings', () => {
         fullscreen: true,
         accessibility: true,
       },
+      tabs: {
+        resources: { show: true, items: [] },
+        glossary: { show: true, terms: [] },
+        notes: { show: true },
+        custom: [],
+      },
     });
     expect(issues(project)).toEqual([]);
   });

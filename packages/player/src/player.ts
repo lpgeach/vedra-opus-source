@@ -30,6 +30,7 @@ import {
 } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
+import { createTabs } from './tabs';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -258,6 +259,20 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   );
   bar.append(...chrome.barStart);
   if (project.player.title) bar.append(el(document, 'span', 'elo-player-title', project.title));
+  // The player's tabs (P8.2), after the title.
+  const tabs = createTabs(document, project, assetUrl, (slideId) => slideById.get(slideId)?.notes, {
+    custom: (tabId) => {
+      engine.playerTab(tabId);
+      draw();
+    },
+  });
+  if (tabs.buttons.length > 0) {
+    const tabBar = el(document, 'div', 'elo-player-tabs');
+    tabBar.setAttribute('role', 'group');
+    tabBar.setAttribute('aria-label', 'Course tabs');
+    tabBar.append(...tabs.buttons);
+    bar.append(tabBar);
+  }
   // Under review (P7.5): the question slide's result, said in words.
   const timerLabel = el(document, 'span', 'elo-result-timer');
   timerLabel.setAttribute('role', 'timer');
@@ -309,7 +324,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   captionBand.dataset['testid'] = 'player-captions';
   captionBand.hidden = true;
   let captionsOn = false;
-  viewport.append(...chrome.overlays);
+  viewport.append(...chrome.overlays, tabs.panel);
   root.append(bar, viewport, footer);
   container.append(root);
 
@@ -725,6 +740,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     sound.sync(view);
     const slide = view.slideId ? slideById.get(view.slideId) : undefined;
     chrome.update(view, seen.visited, seen.draws, !!slide?.question);
+    tabs.update(view.slideId);
     if (!slide) {
       stage.replaceChildren();
       dom = null;
@@ -1172,6 +1188,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   listen<Event>(stage, 'change', typed);
 
   listen<KeyboardEvent>(root, 'keydown', (event) => {
+    // Escape closes an open tab panel (P8.2), and does nothing else.
+    if (event.key === 'Escape' && tabs.close()) {
+      event.preventDefault();
+      return;
+    }
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
     // Space or Enter on a question's choice chooses it, as a click does (the Phase 7 review).
     if (event.key === ' ' || event.key === 'Enter') {
