@@ -5,6 +5,7 @@ import type {
   ObjectView,
   ScriptApi,
   SessionState,
+  ResultSummary,
   TrackingState,
 } from '@eloquent/engine';
 
@@ -61,6 +62,11 @@ export interface PlayerOptions {
   onWarning?: (message: string) => void;
   /** Completion changed: LMS drivers report and commit on this. */
   onTrackingChange?: (tracking: TrackingState) => void;
+  /**
+   * The learner asked to print a result (P7.7), with the page to print. Default:
+   * a new window showing it, and the browser's print.
+   */
+  onPrintResults?: (summary: ResultSummary, page: string) => void;
   /**
    * The course is playing, on its first slide or the one resumed: at once, or
    * once the learner has said whether to continue. LMS drivers save here.
@@ -216,6 +222,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const bar = el(document, 'div', 'elo-player-bar');
   bar.append(el(document, 'span', 'elo-player-title', project.title));
   // Under review (P7.5): the question slide's result, said in words.
+  const timerLabel = el(document, 'span', 'elo-result-timer');
+  timerLabel.setAttribute('role', 'timer');
+  timerLabel.hidden = true;
+  bar.append(timerLabel);
   const reviewBanner = el(document, 'span', 'elo-review-banner');
   reviewBanner.setAttribute('role', 'status');
   reviewBanner.hidden = true;
@@ -616,6 +626,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       view.controls.previous,
       view.controls.next,
       view.review,
+      view.timer?.left,
       view.layers.map((l) => [
         l.id,
         l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts, o.text, o.review]),
@@ -718,6 +729,13 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         else delete element.dataset['review'];
       }
     }
+    // A running result timer (P7.7): the time left, as minutes and seconds.
+    timerLabel.hidden = !view.timer;
+    if (view.timer) {
+      const minutes = Math.floor(view.timer.left / 60);
+      const seconds = String(view.timer.left % 60).padStart(2, '0');
+      timerLabel.textContent = `Time left ${minutes}:${seconds}`;
+    }
     reviewBanner.hidden = !view.review;
     reviewBanner.dataset['result'] = view.review ?? '';
     reviewBanner.textContent = view.review
@@ -756,10 +774,29 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
   options.onWarning ??= (message) => window.console.warn(`[Eloquent] ${message}`);
 
+  /** A result as a page of its own, printed from a new window (P7.7). */
+  const printResults = (summary: ResultSummary) => {
+    const page = resultsPage(summary);
+    if (options.onPrintResults) {
+      options.onPrintResults(summary, page);
+      return;
+    }
+    const printed = window.open('', '_blank');
+    if (!printed) {
+      options.onWarning?.('The browser did not open a window to print the results in.');
+      return;
+    }
+    printed.document.write(page);
+    printed.document.close();
+    printed.focus();
+    printed.print();
+  };
+
   const stopEngineEvents = engine.on((event) => {
     if (event.type === 'variableChange') variablesChanged = true;
     if (event.type === 'openUrl') openUrl(event.url);
     if (event.type === 'warning') options.onWarning?.(event.message);
+    if (event.type === 'printResults') printResults(event.summary);
     if (event.type === 'trackingChange') options.onTrackingChange?.(event.tracking);
     if (event.type === 'slideEnter') {
       dirty = true;
@@ -1137,4 +1174,39 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       root.remove();
     },
   };
+}
+
+/** A result as a printable page: plain HTML, the learner's words escaped (P7.7). */
+export function resultsPage(summary: ResultSummary): string {
+  const escape = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  const said = {
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    answered: 'Answered',
+    unanswered: 'Not answered',
+  } as const;
+  const rows = summary.questions
+    .map(
+      (question, index) =>
+        `<tr><td>${index + 1}</td><td>${escape(question.title || `Question ${index + 1}`)}</td>` +
+        `<td>${said[question.result]}</td>` +
+        (summary.kind === 'graded' ? `<td>${question.score}</td>` : '') +
+        '</tr>',
+    )
+    .join('');
+  const outcome =
+    summary.kind === 'graded'
+      ? `<p>Score: ${summary.score} of ${summary.max} (${summary.percent}%). ` +
+        `Pass mark: ${summary.passPercent}%. ${summary.passed ? 'Passed' : 'Not passed'}.</p>`
+      : `<p>Answered: ${summary.score} of ${summary.max}.</p>`;
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    `<title>${escape(summary.course)}: ${escape(summary.result)}</title>` +
+    '<style>body{font:14px/1.5 sans-serif;margin:24px}table{border-collapse:collapse}' +
+    'td,th{border:1px solid #999;padding:4px 8px;text-align:left}</style></head><body>' +
+    `<h1>${escape(summary.course)}</h1><h2>${escape(summary.result)}</h2>${outcome}` +
+    '<table><thead><tr><th>#</th><th>Question</th><th>Result</th>' +
+    (summary.kind === 'graded' ? '<th>Points</th>' : '') +
+    `</tr></thead><tbody>${rows}</tbody></table></body></html>`
+  );
 }

@@ -49,6 +49,10 @@ interface Compact {
   q?: Record<string, [number, number, number, number[], number[], string[]?]>;
   /** Each draw (P7.6): draw slide position → the drawn slides' positions, in play order. */
   d?: Record<string, number[]>;
+  /** Results reached (P7.7): result slide position → [score, most]. */
+  res?: Record<string, [number, number]>;
+  /** Result timers (P7.7): result slide position → course time started, in tenths of a second. */
+  tm?: Record<string, number>;
 }
 
 /** FNV-1a over the slide ids, in base 36: changes when slides are added, removed or reordered. */
@@ -162,6 +166,16 @@ function compact(project: Project, state: SessionState): Compact {
     d[at] = drawn.flatMap((id) => (index.has(id) ? [index.get(id)!] : []));
   }
   if (Object.keys(d).length > 0) out.d = d;
+  const res: NonNullable<Compact['res']> = {};
+  for (const [id, { s, m }] of Object.entries(state.res ?? {})) {
+    if (index.has(id)) res[index.get(id)!] = [s, m];
+  }
+  if (Object.keys(res).length > 0) out.res = res;
+  const tm: NonNullable<Compact['tm']> = {};
+  for (const [id, at] of Object.entries(state.tm ?? {})) {
+    if (index.has(id)) tm[index.get(id)!] = Math.round(at * 10);
+  }
+  if (Object.keys(tm).length > 0) out.tm = tm;
   return out;
 }
 
@@ -241,6 +255,18 @@ function expand(project: Project, data: Compact): SessionState {
     d[slide.id] = drawn.flatMap((i) => (slides[i] ? [slides[i].id] : []));
   }
   if (Object.keys(d).length) state.d = d;
+  const res: NonNullable<SessionState['res']> = {};
+  for (const [key, pair] of Object.entries(data.res ?? {})) {
+    const slide = slides[Number(key)];
+    if (slide?.result && Array.isArray(pair)) res[slide.id] = { s: pair[0], m: pair[1] };
+  }
+  if (Object.keys(res).length) state.res = res;
+  const tm: NonNullable<SessionState['tm']> = {};
+  for (const [key, tenths] of Object.entries(data.tm ?? {})) {
+    const slide = slides[Number(key)];
+    if (slide?.result && typeof tenths === 'number') tm[slide.id] = tenths / 10;
+  }
+  if (Object.keys(tm).length) state.tm = tm;
   return state;
 }
 
@@ -394,8 +420,17 @@ export function encodeSession(project: Project, state: SessionState, limit = 409
     ['the current slide’s resume detail', (value) => delete value.r],
     ['the slides visited', (value) => delete value.b],
     ['variables', (value) => delete value.x],
-    // Last of all: what the learner answered, which the score depends on.
-    ['question answers', (value) => delete value.q],
+    // Last of all: what the learner answered, which the score depends on, with the
+    // draws, results and timers that go with it (P7.6, P7.7).
+    [
+      'question answers',
+      (value) => {
+        delete value.q;
+        delete value.d;
+        delete value.res;
+        delete value.tm;
+      },
+    ],
   ];
   const dropped: string[] = [];
   let text = pack(data);

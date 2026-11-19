@@ -199,8 +199,9 @@ describe('the SCORM 2004 driver', () => {
     driver.recordInteraction({
       id: 'q1',
       type: 'choice',
-      response: 'b',
-      correct: 'b',
+      // Parts, written in the standard's form (P7.7).
+      response: { kind: 'list', items: ['b'] },
+      correct: { kind: 'list', items: ['b'] },
       result: 'wrong',
       latency: 12,
     });

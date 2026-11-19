@@ -20,12 +20,21 @@ const RESUME: [Tracking['resume'], string][] = [
 export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: () => void }) {
   const stored = open.project.tracking;
   const slides = open.project.scenes.reduce((n, scene) => n + scene.slides.length, 0);
-  const [completion, setCompletion] = useState<'all' | 'count' | 'trigger'>(
+  // Graded result slides the course can pass or fail by (P7.7).
+  const resultSlides = open.project.scenes.flatMap((scene) =>
+    scene.slides.filter((slide) => slide.result?.kind === 'graded'),
+  );
+  const [completion, setCompletion] = useState<'all' | 'count' | 'trigger' | 'result'>(
     stored.completion.kind === 'trigger'
       ? 'trigger'
-      : stored.completion.count === null
-        ? 'all'
-        : 'count',
+      : stored.completion.kind === 'result'
+        ? 'result'
+        : stored.completion.count === null
+          ? 'all'
+          : 'count',
+  );
+  const [resultSlide, setResultSlide] = useState(
+    stored.completion.kind === 'result' ? stored.completion.slide : (resultSlides[0]?.id ?? ''),
   );
   const [count, setCount] = useState(
     stored.completion.kind === 'slidesViewed' && stored.completion.count !== null
@@ -41,7 +50,9 @@ export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: 
         completion:
           completion === 'trigger'
             ? { kind: 'trigger' }
-            : { kind: 'slidesViewed', count: completion === 'all' ? null : count },
+            : completion === 'result' && resultSlide
+              ? { kind: 'result', slide: resultSlide }
+              : { kind: 'slidesViewed', count: completion === 'all' ? null : count },
         reporting,
         resume,
       },
@@ -103,6 +114,31 @@ export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: 
             />
             Only when a trigger completes it
           </label>
+          <label>
+            <input
+              type="radio"
+              name="completion"
+              checked={completion === 'result'}
+              disabled={resultSlides.length === 0}
+              onChange={() => setCompletion('result')}
+            />
+            The learner reaches a result slide, passing or failing by it:
+            <select
+              aria-label="Result slide"
+              value={resultSlide}
+              disabled={completion !== 'result'}
+              onChange={(event) => setResultSlide(event.target.value)}
+            >
+              {resultSlides.map((slide) => (
+                <option key={slide.id} value={slide.id}>
+                  {slide.title || 'Untitled'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {resultSlides.length === 0 && (
+            <p className="muted">Insert a result slide to pass or fail the course by it.</p>
+          )}
           <p className="muted">A “Complete the course” trigger completes it in every case.</p>
         </fieldset>
         <label className="field">

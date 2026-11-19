@@ -951,6 +951,8 @@ function InsertTab() {
             })),
             // Questions drawn from a bank as the course plays (P7.6).
             { label: 'Draw from Question Bank', onClick: () => editor.addDrawSlide() },
+            // Adds up the questions, with a score and a pass mark (P7.7).
+            { label: 'Result Slide', onClick: () => editor.addResultSlide() },
           ]}
         />
         <CommandMenu

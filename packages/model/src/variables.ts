@@ -13,6 +13,13 @@ export const BUILT_IN_VARIABLES = [
   { name: 'SlidesViewed', type: 'number', description: 'How many slides have been visited' },
   { name: 'PercentComplete', type: 'number', description: 'Slides visited, as a percentage' },
   { name: 'ElapsedSeconds', type: 'number', description: 'Whole seconds spent in the course' },
+  // The result slide's, or elsewhere the tracked result's (docs/briefs/P7.7-result-slides.md).
+  { name: 'ResultScore', type: 'number', description: 'Points scored in the result' },
+  { name: 'ResultMaxScore', type: 'number', description: 'The most points the result can give' },
+  { name: 'ResultPercent', type: 'number', description: 'The result as a percentage' },
+  { name: 'ResultPassPercent', type: 'number', description: 'The percentage the result passes at' },
+  { name: 'ResultPassed', type: 'boolean', description: 'Whether the result is a pass' },
+  { name: 'ResultTimeLeft', type: 'number', description: 'Whole seconds left on the result timer' },
 ] as const;
 export type BuiltInVariableName = (typeof BUILT_IN_VARIABLES)[number]['name'];
 

@@ -1,7 +1,7 @@
 import { idsInScene, idsInSlide, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
 import { questionPartIds } from '../questions';
-import { drawSchema, sceneSchema, slideSchema } from '../schema';
+import { drawSchema, resultSchema, sceneSchema, slideSchema } from '../schema';
 import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -42,7 +42,25 @@ type SceneCommands = Pick<
   | 'bank.remove'
   | 'bank.rename'
   | 'slide.setDraw'
+  | 'slide.setResult'
 >;
+
+/**
+ * After slides are gone (P7.7): take them out of every result's included
+ * slides, and if the tracked result went, track by trigger instead.
+ */
+function forgetResultsOf(project: Project, removedIds: ReadonlySet<string>): void {
+  for (const { slide } of everySlide(project)) {
+    const include = slide.result?.include;
+    if (include?.kind === 'chosen' && include.slides.some((id) => removedIds.has(id))) {
+      include.slides = include.slides.filter((id) => !removedIds.has(id));
+    }
+  }
+  const completion = project.tracking.completion;
+  if (completion.kind === 'result' && removedIds.has(completion.slide)) {
+    project.tracking.completion = { kind: 'trigger' };
+  }
+}
 
 /** A bank holds question slides only, and never a draw slide (P7.6). */
 function assertFitsIn(bank: boolean | undefined, slide: Slide): void {
@@ -74,6 +92,8 @@ export const sceneCommands: SceneCommands = {
     const removedIds = new Set(idsInScene(scene));
     draft.scenes.splice(index, 1);
     removeTriggersReferencing(draft, removedIds);
+    unlockRemoved(draft, removedIds);
+    forgetResultsOf(draft, removedIds);
   },
 
   'scene.rename': (draft, { sceneId, title }) => {
@@ -100,6 +120,7 @@ export const sceneCommands: SceneCommands = {
     scene.slides.splice(index, 1);
     removeTriggersReferencing(draft, removedIds);
     unlockRemoved(draft, removedIds);
+    forgetResultsOf(draft, removedIds);
   },
 
   'slide.rename': (draft, { slideId, title }) => {
@@ -109,6 +130,9 @@ export const sceneCommands: SceneCommands = {
   'slide.setQuestion': (draft, { slideId, question }) => {
     const { slide, scene } = requireSlide(draft, slideId);
     if (question && slide.draw) throw new CommandError('A draw slide cannot also be a question');
+    if (question && slide.result) {
+      throw new CommandError('A result slide cannot also be a question');
+    }
     if (!question && draft.banks.includes(scene)) {
       throw new CommandError('A question bank holds question slides only');
     }
@@ -171,11 +195,27 @@ export const sceneCommands: SceneCommands = {
     bank.title = title;
   },
 
+  'slide.setResult': (draft, { slideId, result }) => {
+    const { slide } = requireSlide(draft, slideId);
+    if (result) {
+      assertValid(resultSchema, result, 'result');
+      if (slide.question || slide.draw) {
+        throw new CommandError('A question or draw slide cannot also be a result slide');
+      }
+      if (draft.banks.some((bank) => bank.slides.includes(slide))) {
+        throw new CommandError('A result slide belongs in a scene, not a bank');
+      }
+    }
+    slide.result = result;
+    if (!result) forgetResultsOf(draft, new Set([slideId]));
+  },
+
   'slide.setDraw': (draft, { slideId, draw }) => {
     const { slide } = requireSlide(draft, slideId);
     if (draw) {
       assertValid(drawSchema, draw, 'draw');
       if (slide.question) throw new CommandError('A question slide cannot also be a draw');
+      if (slide.result) throw new CommandError('A result slide cannot also be a draw');
       if (draft.banks.some((bank) => bank.slides.includes(slide))) {
         throw new CommandError('A draw slide belongs in a scene, not a bank');
       }

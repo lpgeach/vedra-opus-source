@@ -1,5 +1,6 @@
 import type { ReportedStatus } from '@eloquent/engine';
 import type { LmsDriver, LmsInteraction } from './driver';
+import { formatAnswer } from './driver';
 import { scorm2004Time as isoDuration, scaledScore } from './scorm2004';
 import { xapiActivityTypes, xapiVerbs } from './xapi-vocabulary';
 import type { XapiVerb } from './xapi-vocabulary';
@@ -547,14 +548,15 @@ export function lrsDriver(
             type: xapiActivityTypes.interaction,
             interactionType: interaction.type,
             ...(interaction.correct !== undefined
-              ? { correctResponsesPattern: [interaction.correct] }
+              ? { correctResponsesPattern: [formatAnswer(interaction.correct, 'scorm2004')] }
               : {}),
           },
         },
         {
           parent: true,
           result: {
-            response: interaction.response,
+            // xAPI writes responses as SCORM 2004 does.
+            response: formatAnswer(interaction.response, 'scorm2004'),
             ...(interaction.result === 'correct' || interaction.result === 'wrong'
               ? { success: interaction.result === 'correct' }
               : {}),

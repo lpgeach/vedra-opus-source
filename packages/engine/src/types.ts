@@ -56,7 +56,26 @@ export type EngineEvent =
   /** Submit was pressed with nothing chosen. */
   | { type: 'questionUnanswered'; slideId: string }
   /** Something the author should know about in preview, such as a stopped trigger loop. */
-  | { type: 'warning'; message: string };
+  | { type: 'warning'; message: string }
+  /** The learner asked to print a result (P7.7). */
+  | { type: 'printResults'; summary: ResultSummary };
+
+/** A result as `printResults` gives it, for a printable page (docs/briefs/P7.7-result-slides.md). */
+export interface ResultSummary {
+  course: string;
+  result: string;
+  kind: 'graded' | 'survey';
+  score: number;
+  max: number;
+  percent: number;
+  passPercent: number;
+  passed: boolean;
+  questions: {
+    title: string;
+    result: 'correct' | 'incorrect' | 'answered' | 'unanswered';
+    score: number;
+  }[];
+}
 
 export type ObjectInput = 'click' | 'doubleClick' | 'rightClick' | 'mouseEnter' | 'mouseLeave';
 
@@ -175,6 +194,8 @@ export interface EngineView {
   camera?: { x: number; y: number; width: number; height: number };
   /** A freeform hotspot's mark on the slide, in stage units (P7.4). */
   mark?: { x: number; y: number };
+  /** The running result timer: whole seconds left (P7.7). */
+  timer?: { left: number };
   /** Under review, the question slide's result (P7.5). */
   review?: 'correct' | 'incorrect' | 'answered' | 'unanswered';
 }
@@ -215,6 +236,10 @@ export interface SessionState {
   sv?: Record<string, SavedSlide>;
   /** Questions answered or begun, by slide id. */
   q?: Record<string, SavedQuestion>;
+  /** Each result slide reached: its score (`s`) out of the most (`m`), by slide id (P7.7). */
+  res?: Record<string, { s: number; m: number }>;
+  /** The course time (`e`) each result's timer started at, by result slide id (P7.7). */
+  tm?: Record<string, number>;
   /** The questions each draw slide drew, by draw slide id, in play order (P7.6). */
   d?: Record<string, string[]>;
 }

@@ -368,8 +368,9 @@ describe('the xAPI driver', () => {
     driver.recordInteraction({
       id: 'q 1',
       type: 'choice',
-      response: 'b',
-      correct: 'b',
+      // Parts, written in the standard's form (P7.7).
+      response: { kind: 'list', items: ['b'] },
+      correct: { kind: 'list', items: ['b'] },
       result: 'correct',
       latency: 12,
     });

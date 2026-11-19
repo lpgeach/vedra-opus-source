@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 18;
+export const FORMAT_VERSION = 19;
 
 // ---------------------------------------------------------------- primitives
 
@@ -633,6 +633,12 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('continueQuestion') }),
   /** Show every question's answers for review, from the first question (P7.5). */
   z.strictObject({ type: z.literal('reviewQuiz') }),
+  /** Leave review, back to the result slide it started from (P7.7). */
+  z.strictObject({ type: z.literal('exitReview') }),
+  /** Answer the result slide's questions again, from the first (P7.7). */
+  z.strictObject({ type: z.literal('retryQuiz') }),
+  /** Open a printable summary of the result slide's result (P7.7). */
+  z.strictObject({ type: z.literal('printResults') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
 ]);
@@ -1139,6 +1145,27 @@ export const drawSchema = z.strictObject({
 });
 export type Draw = z.infer<typeof drawSchema>;
 
+/**
+ * What makes a slide a result slide (docs/briefs/P7.7-result-slides.md): the
+ * questions it adds up, its pass mark, a time limit on them, and its Passed and
+ * Failed layers.
+ */
+export const resultSchema = z.strictObject({
+  kind: z.enum(['graded', 'survey']),
+  /** Every question of its kind in the course, or the slides named (questions, draws, results). */
+  include: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('all') }),
+    z.strictObject({ kind: z.literal('chosen'), slides: z.array(idSchema).max(500) }),
+  ]),
+  /** Passed at this percentage of the most it could score, or more (graded only). */
+  passPercent: finite.min(0).max(100),
+  /** A time limit on its questions, from the first reached; null for none. */
+  timer: z.strictObject({ seconds: finite.int().min(10).max(86400) }).nullable(),
+  /** Overlay layers of this slide shown with the result. */
+  layers: z.strictObject({ passed: idSchema.nullable(), failed: idSchema.nullable() }),
+});
+export type Result = z.infer<typeof resultSchema>;
+
 export const slideSchema = z.strictObject({
   id: idSchema,
   title: z.string(),
@@ -1162,6 +1189,8 @@ export const slideSchema = z.strictObject({
   question: questionSchema.nullable(),
   /** Present when the slide stands for questions drawn from a bank (P7.6). */
   draw: drawSchema.nullable(),
+  /** Present when the slide is a result slide (P7.7). */
+  result: resultSchema.nullable(),
 });
 export type Slide = z.infer<typeof slideSchema>;
 
@@ -1227,6 +1256,8 @@ export const trackingSchema = z.strictObject({
     z.strictObject({ kind: z.literal('slidesViewed'), count: finite.int().min(1).nullable() }),
     /** Only when a trigger completes it. */
     z.strictObject({ kind: z.literal('trigger') }),
+    /** When the learner reaches this graded result slide, passing or failing by it (P7.7). */
+    z.strictObject({ kind: z.literal('result'), slide: idSchema }),
   ]),
   /** The pair of statuses the LMS is given: once complete, then before (or on failing). */
   reporting: z.enum([

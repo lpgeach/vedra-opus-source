@@ -17,6 +17,7 @@ import { SpeechDialog } from './SpeechDialog';
 import { VariablesDialog } from './VariablesDialog';
 import { DrawForm, describeDraw } from './DrawForm';
 import { QuestionForm } from './QuestionForm';
+import { ResultForm } from './ResultForm';
 import { everySlide } from '@eloquent/model';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
@@ -239,7 +240,9 @@ function QuestionOrStage({
     !master && current
       ? everySlide(open.project).find((each) => each.slide.id === current.slide.id)?.slide
       : undefined;
-  if (!slide?.question && !slide?.draw) return <Stage open={open} current={current} />;
+  if (!slide?.question && !slide?.draw && !slide?.result) {
+    return <Stage open={open} current={current} />;
+  }
   const form = questionView === 'form';
   return (
     <div className="question-view">
@@ -254,6 +257,8 @@ function QuestionOrStage({
       {form ? (
         slide.draw ? (
           <DrawForm open={open} slide={slide} />
+        ) : slide.result ? (
+          <ResultForm open={open} slide={slide} />
         ) : (
           <QuestionForm open={open} slide={slide} />
         )

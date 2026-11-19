@@ -18,6 +18,7 @@ import {
   convertToQuestion,
   createBank,
   createDrawSlide,
+  createResultSlide,
   feedbackMasterOf,
 } from '@eloquent/model';
 import type {
@@ -546,6 +547,23 @@ export const editor = {
     } finally {
       editor.commitGesture();
     }
+    setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
+  },
+
+  /** A result slide after the current one, in its scene (or the last scene), P7.7. */
+  addResultSlide(): void {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    const inScene = current && open.project.scenes.some((scene) => scene.id === current.scene.id);
+    const scene = inScene ? current.scene : open.project.scenes.at(-1);
+    if (!scene) return;
+    const slide = createResultSlide(open.project.stage);
+    open.history.execute('slide.add', {
+      sceneId: scene.id,
+      slide,
+      index: inScene ? current.index + 1 : scene.slides.length,
+    });
     setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
   },
 

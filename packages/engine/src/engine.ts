@@ -39,8 +39,8 @@ import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
-import { drawAll } from './draw';
-import { freePlace, markAnswer, shuffled } from './quiz';
+import { drawAll, drawQuestions } from './draw';
+import { bestScore, freePlace, markAnswer, shuffled } from './quiz';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -663,6 +663,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     // A restored session continues its question even when the slide had nothing else to resume.
     enterQuestion(rt, forcedResume);
+    enterResult(rt);
+    startTimers(rt);
     emit({ type: 'slideEnter', slideId: slide.id, resumed: false });
     emit({ type: 'timelineStart', slideId: slide.id, layerId: slide.baseLayer.id });
     settle(rt, rt.base, 0, true, true);
@@ -1214,13 +1216,181 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** The `reviewQuiz` action: review mode on, from the course's first question. */
   const startReview = (rt: SlideRuntime): boolean => {
     reviewing = true;
-    const first = order.find((slide) => slide.question);
+    // From a result slide, its own questions only, and back to it at the end (P7.7).
+    reviewScope = rt.slide.result
+      ? { from: rt.slide.id, questions: resultQuestions(rt.slide) }
+      : null;
+    const firstId = reviewScope ? reviewScope.questions[0] : order.find((s) => s.question)?.id;
+    if (!firstId) return false;
+    const first = order[slideIndex.get(firstId) ?? -1];
     if (!first) return false;
     if (first.id === rt.slide.id) {
       hideFeedback(rt, first.question!);
       return false;
     }
     return perform(rt, { type: 'jumpToSlide', target: { kind: 'slide', slide: first.id } });
+  };
+
+  /** Review of one result's questions (P7.7): the result slide and its questions, in order. */
+  let reviewScope: { from: string; questions: string[] } | null = null;
+
+  /** The `exitReview` action: review off, back to the result slide it started from. */
+  const exitReview = (rt: SlideRuntime): boolean => {
+    if (!reviewing) return false;
+    reviewing = false;
+    const from = reviewScope?.from;
+    reviewScope = null;
+    if (!from || from === rt.slide.id) return false;
+    return perform(rt, { type: 'jumpToSlide', target: { kind: 'slide', slide: from } });
+  };
+
+  /** The course order made again from the draws (after a retry draws anew). */
+  const rebuildOrder = () => {
+    order.length = 0;
+    drawLands.clear();
+    for (const { slide } of allSlides(project)) {
+      if (!slide.draw) {
+        order.push(slide);
+        continue;
+      }
+      drawLands.set(slide.id, order.length);
+      for (const id of draws.get(slide.id) ?? []) order.push(bankSlides.get(id)!);
+    }
+    slideIndex.clear();
+    for (const [id, at] of drawLands) slideIndex.set(id, at);
+    order.forEach((slide, index) => slideIndex.set(slide.id, index));
+  };
+
+  /**
+   * The `retryQuiz` action (P7.7): the result's draws drawn again, its
+   * questions, their slides' memory, its result and its timer cleared, and the
+   * learner taken to its first question.
+   */
+  const retryQuiz = (rt: SlideRuntime): boolean => {
+    if (!rt.slide.result) return false;
+    const before = new Set(resultQuestions(rt.slide));
+    for (const [drawId, drawn] of draws) {
+      if (!drawn.some((id) => before.has(id))) continue;
+      const drawSlide = sceneSlideById.get(drawId)!;
+      const bank = project.banks.find((each) => each.id === drawSlide.draw!.bank);
+      const taken = new Set(
+        [...draws].filter(([other]) => other !== drawId).flatMap(([, ids]) => ids),
+      );
+      draws.set(
+        drawId,
+        drawQuestions(
+          drawSlide.draw!,
+          (bank?.slides ?? []).map((slide) => slide.id),
+          taken,
+          options.random ?? Math.random,
+        ),
+      );
+    }
+    rebuildOrder();
+    const after = resultQuestions(rt.slide);
+    for (const id of [...before, ...after]) {
+      questions.delete(id);
+      saved.delete(id);
+    }
+    results.delete(rt.slide.id);
+    timers.delete(rt.slide.id);
+    reviewing = false;
+    reviewScope = null;
+    const first = after[0];
+    if (!first) return false;
+    return perform(rt, { type: 'jumpToSlide', target: { kind: 'slide', slide: first } });
+  };
+
+  /** The `printResults` action (P7.7): the result as a summary, for the player to print. */
+  const printResults = (rt: SlideRuntime): boolean => {
+    const shown = shownResult();
+    if (!shown) return false;
+    emit({
+      type: 'printResults',
+      summary: {
+        course: project.title,
+        result: shown.slide.title,
+        kind: shown.slide.result!.kind,
+        score: shown.score,
+        max: shown.max,
+        percent: shown.percent,
+        passPercent: shown.slide.result!.passPercent,
+        passed: shown.passed,
+        questions: shown.questions.map((id) => {
+          const slide = order[slideIndex.get(id)!]!;
+          const record = questions.get(id);
+          return {
+            title: slide.title,
+            result:
+              record?.r === 'c'
+                ? 'correct'
+                : record?.r === 'i'
+                  ? 'incorrect'
+                  : record?.r === 'a'
+                    ? 'answered'
+                    : 'unanswered',
+            score: record?.s ?? 0,
+          } as const;
+        }),
+      },
+    });
+    void rt;
+    return false;
+  };
+
+  // ------------------------------------------------------------------- timers
+
+  /** When each result's timer started, in course time (P7.7). */
+  const timers = new Map<string, number>(Object.entries(options.restore?.tm ?? {}));
+
+  /** The timed results not yet reached whose questions include `slideId`. */
+  const timedFor = (slideId: string) =>
+    allSlides(project)
+      .map(({ slide }) => slide)
+      .filter(
+        (slide) =>
+          slide.result?.timer && !results.has(slide.id) && resultQuestions(slide).includes(slideId),
+      );
+
+  /** Arriving at a question of a timed result starts its timer, once. */
+  const startTimers = (rt: SlideRuntime) => {
+    if (reviewing) return;
+    for (const slide of timedFor(rt.slide.id)) {
+      if (!timers.has(slide.id)) timers.set(slide.id, elapsed);
+    }
+  };
+
+  /** Seconds left on a timer, rounded up; the whole time before it starts. */
+  const timeLeft = (slide: Slide) => {
+    const seconds = slide.result?.timer?.seconds ?? 0;
+    const started = timers.get(slide.id);
+    return started === undefined ? seconds : Math.max(0, Math.ceil(seconds - (elapsed - started)));
+  };
+
+  /** The running timer the learner is under now, if any. */
+  const runningTimer = () => {
+    if (!current || reviewing) return undefined;
+    return timedFor(current.slide.id).find((slide) => timers.has(slide.id));
+  };
+
+  /** After time moves on: a timer run out takes the learner to its result slide. */
+  const checkTimers = (secondsBefore: number) => {
+    const slide = runningTimer();
+    if (!slide) return;
+    const left = timeLeft(slide);
+    if (
+      Math.ceil(slide.result!.timer!.seconds - (secondsBefore - timers.get(slide.id)!)) !== left
+    ) {
+      emit({
+        type: 'variableChange',
+        variableId: 'builtin:ResultTimeLeft',
+        name: 'ResultTimeLeft',
+        value: left,
+      });
+    }
+    if (left <= 0 && current) {
+      goTo(order[slideIndex.get(slide.id) ?? -1] ?? current.slide);
+    }
   };
 
   /**
@@ -1503,7 +1673,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (delta === 0) return flush();
     const seconds = delta / 1000;
     const wholeBefore = Math.floor(elapsed);
+    const before = elapsed;
     elapsed += seconds;
+    checkTimers(before);
     if (Math.floor(elapsed) !== wholeBefore) {
       // Text showing %ElapsedSeconds% follows it like any other variable.
       emit({
@@ -1553,6 +1725,22 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   const navigate = (step: 1 | -1): boolean => {
     if (!current) return false;
+    // Reviewing one result (P7.7): among its questions, and on from the last back to it.
+    if (reviewing && reviewScope) {
+      const list = reviewScope.questions;
+      const id = list[list.indexOf(current.slide.id) + step];
+      if (id === undefined) {
+        if (step === 1) {
+          exitReview(current);
+          flush();
+          return true;
+        }
+        return false;
+      }
+      goTo(order[slideIndex.get(id)!]!);
+      flush();
+      return true;
+    }
     const target = order[(slideIndex.get(current.slide.id) ?? -1) + step];
     if (!target) return false;
     goTo(target);
@@ -1772,8 +1960,22 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // --------------------------------------------------------------- variables
 
-  const builtIn = (name: BuiltInVariableName): number => {
+  const builtIn = (name: BuiltInVariableName): number | boolean => {
     switch (name) {
+      case 'ResultScore':
+        return shownResult()?.score ?? 0;
+      case 'ResultMaxScore':
+        return shownResult()?.max ?? 0;
+      case 'ResultPercent':
+        return shownResult()?.percent ?? 0;
+      case 'ResultPassPercent':
+        return shownResult()?.slide.result!.passPercent ?? 0;
+      case 'ResultPassed':
+        return shownResult()?.passed ?? false;
+      case 'ResultTimeLeft': {
+        const slide = runningTimer() ?? shownResult()?.slide;
+        return slide?.result?.timer ? timeLeft(slide) : 0;
+      }
       case 'SlideNumber':
         return current ? (slideIndex.get(current.slide.id) ?? -1) + 1 : 0;
       case 'SlideCount':
@@ -1886,6 +2088,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return continueQuestion(rt);
       case 'reviewQuiz':
         return startReview(rt);
+      // P7.7 step B gives these their behaviour.
+      case 'exitReview':
+        return exitReview(rt);
+      case 'retryQuiz':
+        return retryQuiz(rt);
+      case 'printResults':
+        return printResults(rt);
       case 'moveAlongPath': {
         const layer = rt.layerOfObject.get(action.object);
         if (!layer) return false;
@@ -1920,11 +2129,22 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // ---------------------------------------------------------------- tracking
 
-  const tracking = (): TrackingState => ({
-    complete: completed,
-    success: 'unknown',
-    progress: order.length === 0 ? 0 : visited.size / order.length,
-  });
+  const tracking = (): TrackingState => {
+    const rule = project.tracking.completion;
+    const reached = rule.kind === 'result' ? results.get(rule.slide) : undefined;
+    const slide = rule.kind === 'result' ? sceneSlideById.get(rule.slide) : undefined;
+    const state: TrackingState = {
+      complete: completed,
+      success: 'unknown',
+      progress: order.length === 0 ? 0 : visited.size / order.length,
+    };
+    if (reached && slide?.result) {
+      state.success =
+        percentOf(reached.s, reached.m) >= slide.result.passPercent ? 'passed' : 'failed';
+      state.score = { raw: reached.s, max: reached.m };
+    }
+    return state;
+  };
   const complete = () => {
     if (completed) return;
     completed = true;
@@ -1935,6 +2155,118 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const rule = project.tracking.completion;
     if (rule.kind !== 'slidesViewed' || order.length === 0) return;
     if (visited.size >= Math.min(rule.count ?? order.length, order.length)) complete();
+  };
+
+  // ----------------------------------------------------------------- results
+
+  /** Each result slide reached, and what it came to then (docs/briefs/P7.7-result-slides.md). */
+  const results = new Map<string, { s: number; m: number }>(
+    Object.entries(options.restore?.res ?? {}),
+  );
+  const sceneSlideById = new Map(allSlides(project).map(({ slide }) => [slide.id, slide]));
+  const percentOf = (score: number, max: number) => (max > 0 ? Math.round((100 * score) / max) : 0);
+
+  /**
+   * A result's questions, by slide id, in course order: the included question
+   * slides, draws' drawn questions and other results' questions, each once, of
+   * the result's kind (graded or survey).
+   */
+  const resultQuestions = (slide: Slide, within = new Set<string>()): string[] => {
+    const result = slide.result;
+    if (!result || within.has(slide.id)) return [];
+    within.add(slide.id);
+    const fits = (id: string) => {
+      const question = order[slideIndex.get(id) ?? -1]?.question;
+      return !!question && isSurveyQuestion(question) === (result.kind === 'survey');
+    };
+    const ids = new Set<string>();
+    if (result.include.kind === 'all') {
+      for (const each of order) if (fits(each.id)) ids.add(each.id);
+    } else {
+      for (const id of result.include.slides) {
+        const named = sceneSlideById.get(id);
+        if (!named) continue;
+        const found = named.draw
+          ? (draws.get(id) ?? [])
+          : named.result
+            ? resultQuestions(named, within)
+            : [id];
+        for (const each of found) if (fits(each)) ids.add(each);
+      }
+    }
+    return [...ids].sort((a, b) => (slideIndex.get(a) ?? 0) - (slideIndex.get(b) ?? 0));
+  };
+
+  /** A result as it stands: points (or, for a survey, answers) out of the most. */
+  const scoreResult = (slide: Slide) => {
+    const ids = resultQuestions(slide);
+    let score = 0;
+    let max = 0;
+    for (const id of ids) {
+      const question = order[slideIndex.get(id)!]!.question!;
+      const record = questions.get(id);
+      if (slide.result!.kind === 'survey') {
+        max += 1;
+        if (record?.r) score += 1;
+      } else {
+        max += bestScore(question);
+        score += record?.s ?? 0;
+      }
+    }
+    const percent = percentOf(score, max);
+    return {
+      slide,
+      questions: ids,
+      score,
+      max,
+      percent,
+      passed: percent >= slide.result!.passPercent,
+    };
+  };
+
+  /** The result the built-in variables describe: this slide's, or the tracked one's. */
+  const shownResult = () => {
+    const here = current?.slide.result ? current.slide : undefined;
+    const rule = project.tracking.completion;
+    const slide = here ?? (rule.kind === 'result' ? sceneSlideById.get(rule.slide) : undefined);
+    if (!slide?.result) return undefined;
+    const reached = results.get(slide.id);
+    if (!reached) return scoreResult(slide);
+    const percent = percentOf(reached.s, reached.m);
+    return {
+      slide,
+      questions: resultQuestions(slide),
+      score: reached.s,
+      max: reached.m,
+      percent,
+      passed: percent >= slide.result.passPercent,
+    };
+  };
+
+  /**
+   * Reaching a result slide: it adds up its questions, keeps the result, shows
+   * its Passed or Failed layer, and, when it is the tracked result, completes
+   * the course with its success and score.
+   */
+  const enterResult = (rt: SlideRuntime) => {
+    const result = rt.slide.result;
+    if (!result || reviewing) return;
+    const scored = scoreResult(rt.slide);
+    results.set(rt.slide.id, { s: scored.score, m: scored.max });
+    const layer =
+      result.kind === 'graded'
+        ? scored.passed
+          ? result.layers.passed
+          : result.layers.failed
+        : result.layers.passed;
+    if (layer && rt.slide.layers.some((each) => each.id === layer)) {
+      perform(rt, { type: 'showLayer', layer });
+    }
+    const rule = project.tracking.completion;
+    if (rule.kind === 'result' && rule.slide === rt.slide.id) {
+      if (completed) emit({ type: 'trackingChange', tracking: tracking() });
+      else complete();
+    }
   };
 
   /** What a script may touch, bound to the slide its trigger is on. */
@@ -2196,8 +2528,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       slideId: current?.slide.id ?? null,
       slideIndex: index,
       slideCount: order.length,
-      canNext: index >= 0 && index < order.length - 1 && !holdsNext(current),
-      canPrevious: index > 0,
+      canNext:
+        reviewing && reviewScope
+          ? true
+          : index >= 0 && index < order.length - 1 && !holdsNext(current),
+      canPrevious:
+        reviewing && reviewScope
+          ? reviewScope.questions.indexOf(current?.slide.id ?? '') > 0
+          : index > 0,
+      ...timerView(),
       controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
       ...cameraView(),
       // Shown layers, and those still playing their way out, in document order.
@@ -2219,6 +2558,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       ...(review ? { review } : {}),
       variables,
     };
+  };
+
+  /** The running result timer, for the player to show (P7.7). */
+  const timerView = (): Pick<EngineView, 'timer'> => {
+    const slide = runningTimer();
+    return slide ? { timer: { left: timeLeft(slide) } } : {};
   };
 
   /** A freeform hotspot's mark, on the slide itself (P7.4). */
@@ -2460,6 +2805,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (record.a > 0 || record.o || record.v) q[id] = { ...record };
       }
       if (Object.keys(q).length > 0) state.q = q;
+      // Results reached (P7.7), so success and the score survive a resume.
+      if (results.size > 0) state.res = Object.fromEntries(results);
+      if (timers.size > 0) state.tm = Object.fromEntries(timers);
       // The session's draws, so a resumed course plays the same questions (P7.6).
       if (draws.size > 0) state.d = Object.fromEntries(draws);
       return state;

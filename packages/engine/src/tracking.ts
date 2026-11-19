@@ -7,6 +7,8 @@ export interface TrackingState {
   success: 'unknown' | 'passed' | 'failed';
   /** Slides seen, from 0 to 1. */
   progress: number;
+  /** The tracked result's score, once its slide is reached (P7.7). */
+  score?: { raw: number; max: number };
 }
 
 /** What an LMS is told, in the forms the standards use. */

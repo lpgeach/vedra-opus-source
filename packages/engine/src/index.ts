@@ -8,7 +8,7 @@
 export { createEngine, isOnStage, playedLength } from './engine';
 export { effectLength, pathPolyline, paragraphCount } from './animation';
 export { fitView, viewAt } from './camera';
-export { bestScore, markAnswer } from './quiz';
+export { bestScore, freePlace, markAnswer } from './quiz';
 export { MAX_CASCADE_DEPTH } from './triggers';
 export { reportStatus } from './tracking';
 export type { ReportedStatus, TrackingState } from './tracking';
@@ -24,6 +24,7 @@ export type {
   ObjectView,
   PointerKind,
   KeyModifiers,
+  ResultSummary,
   SavedQuestion,
   SavedSlide,
   ScriptApi,

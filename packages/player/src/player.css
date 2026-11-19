@@ -226,3 +226,13 @@
 .elo-review-banner[hidden] {
   display: none;
 }
+
+/* A running result timer (P7.7). */
+.elo-result-timer {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.elo-result-timer[hidden] {
+  display: none;
+}
