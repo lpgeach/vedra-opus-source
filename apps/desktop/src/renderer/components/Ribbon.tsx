@@ -802,6 +802,15 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
   ['hotspot', 'Hotspot'],
 ];
 
+/** The survey question slides Insert → Survey makes (docs/briefs/P7.3-survey-types.md). */
+const SURVEY_KINDS: [Question['kind'], string][] = [
+  ['pickOne', 'Pick One'],
+  ['pickMany', 'Pick Many'],
+  ['shortAnswer', 'Short Answer'],
+  ['essay', 'Essay'],
+  ['howMany', 'How Many'],
+];
+
 function CommandMenu({
   icon,
   label,
@@ -920,6 +929,14 @@ function InsertTab() {
           icon="question"
           label="Question"
           items={QUESTION_KINDS.map(([kind, label]) => ({
+            label,
+            onClick: () => editor.addQuestionSlide(kind),
+          }))}
+        />
+        <CommandMenu
+          icon="survey"
+          label="Survey"
+          items={SURVEY_KINDS.map(([kind, label]) => ({
             label,
             onClick: () => editor.addQuestionSlide(kind),
           }))}

@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 14;
+export const FORMAT_VERSION = 15;
 
 // ---------------------------------------------------------------- primitives
 
@@ -473,6 +473,8 @@ export const textEntryObjectSchema = z.strictObject({
     placeholder: z.string().max(200),
     /** Asks for a number (a numeric keyboard where there is one). */
     numeric: z.boolean(),
+    /** Takes several lines, for an essay (P7.3); a textarea in a course. */
+    multiline: z.boolean(),
   }),
 });
 export type TextEntryObject = z.infer<typeof textEntryObjectSchema>;
@@ -807,6 +809,45 @@ const choiceQuestion = <K extends ChoiceKind>(kind: K) =>
     feedback: z.strictObject({ by: z.enum(['question', 'choice', 'none']), ...feedbackTexts }),
   });
 
+/**
+ * What every survey question has (docs/briefs/P7.3-survey-types.md): nothing
+ * is right or wrong, so no attempts or score, and one feedback and one branch,
+ * both taken once it is answered.
+ */
+const surveyCommon = {
+  prompt: idSchema.nullable(),
+  submit: idSchema.nullable(),
+  required: z.boolean(),
+  /** Where the learner goes once it is answered; null is the next slide. */
+  branch: z.strictObject({ answered: jumpTargetSchema.nullable() }),
+  /** The thank-you shown once it is answered (P7.5). */
+  feedback: z.strictObject({ by: z.enum(['question', 'none']), answered: z.string().max(2000) }),
+};
+
+/** The survey kinds: nothing in them is right or wrong. */
+export const surveyKinds = ['pickOne', 'pickMany', 'shortAnswer', 'essay', 'howMany'] as const;
+export type SurveyKind = (typeof surveyKinds)[number];
+
+/** A survey choice: the choice object that shows it, and nothing right or wrong about it. */
+export const surveyChoiceSchema = z.strictObject({ id: idSchema, object: idSchema });
+export type SurveyChoice = z.infer<typeof surveyChoiceSchema>;
+
+const surveyPick = <K extends 'pickOne' | 'pickMany'>(kind: K) =>
+  z.strictObject({
+    kind: z.literal(kind),
+    ...surveyCommon,
+    choices: z.array(surveyChoiceSchema).max(20),
+    shuffle: z.boolean(),
+  });
+
+const surveyEntry = <K extends 'shortAnswer' | 'essay' | 'howMany'>(kind: K) =>
+  z.strictObject({
+    kind: z.literal(kind),
+    ...surveyCommon,
+    /** The text entry the learner types in. */
+    entry: idSchema.nullable(),
+  });
+
 const pairSchema = z.strictObject({
   id: idSchema,
   /** A text object showing the item to match. */
@@ -894,6 +935,11 @@ export const questionSchema = z
         .array(z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() }))
         .max(10),
     }),
+    surveyPick('pickOne'),
+    surveyPick('pickMany'),
+    surveyEntry('shortAnswer'),
+    surveyEntry('essay'),
+    surveyEntry('howMany'),
   ])
   .superRefine((question, context) => {
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {
@@ -916,9 +962,16 @@ export const questionSchema = z
 export type Question = z.infer<typeof questionSchema>;
 export type ChoiceQuestion = Extract<Question, { kind: ChoiceKind }>;
 
-/** Whether a question is answered with choice objects. */
+export type SurveyQuestion = Extract<Question, { kind: SurveyKind }>;
+export type GradedQuestion = Exclude<Question, SurveyQuestion>;
+
+/** Whether a question is a graded one answered with choice objects (and so has correct choices). */
 export const isChoiceQuestion = (question: Question): question is ChoiceQuestion =>
   (choiceKinds as readonly string[]).includes(question.kind);
+
+/** Whether a question is a survey question: nothing right or wrong, no score, one try. */
+export const isSurveyQuestion = (question: Question): question is SurveyQuestion =>
+  (surveyKinds as readonly string[]).includes(question.kind);
 
 export const slideSchema = z.strictObject({
   id: idSchema,

@@ -196,7 +196,7 @@ describe('suspend data and questions (P7.1)', () => {
     const answered = createQuestionSlide('multipleChoice', project.stage);
     const pending = createQuestionSlide('multipleResponse', project.stage);
     (pending.question as ChoiceQuestion).shuffle = true;
-    pending.question!.attempts = 3;
+    (pending.question as ChoiceQuestion).attempts = 3;
     project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
     const engine = createEngine(project, { random: () => 0 });
     engine.tick(0);
@@ -235,6 +235,39 @@ it('keeps what was typed and chosen in graded questions (P7.2)', () => {
   expect(state.q?.[matching.id]?.v).toEqual([pairs[0]!.match, '', '']);
   const back = decodeSession(project, encodeSession(project, state).text)!;
   expect(back.q).toEqual(state.q);
+});
+
+it('keeps answered survey questions: no score, picks and what was typed (P7.3)', () => {
+  const project = createEmptyProject();
+  const pick = createQuestionSlide('pickMany', project.stage);
+  const essay = createQuestionSlide('essay', project.stage);
+  project.scenes = [{ ...createScene(), slides: [pick, essay, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const choices = (pick.question as { choices: { object: string }[] }).choices;
+  engine.pointer('click', choices[1]!.object);
+  engine.pointer('click', choices[2]!.object);
+  engine.pointer('click', pick.question!.submit!);
+  const entry = (essay.question as { entry: string }).entry;
+  engine.input(entry, 'One.\nTwo.');
+  engine.pointer('click', essay.question!.submit!);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q).toEqual({
+    [pick.id]: { a: 1, r: 'a', c: [1, 2] },
+    [essay.id]: { a: 1, r: 'a', v: ['One.\nTwo.'] },
+  });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  // A course changed since, where the survey slide became a graded one: not answered there.
+  const changed = structuredClone(project);
+  changed.scenes[0]!.slides[0]!.question = createQuestionSlide(
+    'multipleResponse',
+    project.stage,
+  ).question;
+  const text = encodeSession(project, state).text;
+  const other = decodeSession(changed, text);
+  // The record is still read (same slides), but a survey result is not a graded one.
+  expect(other?.q?.[pick.id]).toEqual({ a: 1 });
 });
 
 it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () => {

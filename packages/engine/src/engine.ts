@@ -4,6 +4,8 @@ import {
   forEachObject,
   isBuiltInVariableName,
   isChoiceQuestion,
+  isSurveyQuestion,
+  pickedFrom,
   questionObjects,
 } from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
@@ -650,11 +652,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const questions = new Map<string, SavedQuestion>();
   const random = options.random ?? Math.random;
 
-  /** The question's choice objects on the slide, in the question's order (choice kinds only). */
+  /** The question's choice objects on the slide, in the question's order (graded or survey picks). */
   const choiceObjects = (rt: SlideRuntime) => {
     const question = rt.slide.question;
-    if (!question || !isChoiceQuestion(question)) return [];
-    return question.choices.map((choice) =>
+    if (!question) return [];
+    return pickedFrom(question).map((choice) =>
       rt.slide.baseLayer.objects.find((object) => object.id === choice.object),
     );
   };
@@ -664,6 +666,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     switch (question.kind) {
       case 'fillInBlank':
       case 'numeric':
+      case 'shortAnswer':
+      case 'essay':
+      case 'howMany':
         return question.entry ? [question.entry] : [];
       case 'matchingDropdown':
         return question.pairs.map((pair) => pair.select);
@@ -684,7 +689,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   /** How many options are shuffled, for the kinds that shuffle: choices, matches, or steps. */
   const shuffleCount = (question: Question): number => {
-    if (isChoiceQuestion(question)) return question.shuffle ? question.choices.length : 0;
+    if (isChoiceQuestion(question) || question.kind === 'pickOne' || question.kind === 'pickMany') {
+      return question.shuffle ? question.choices.length : 0;
+    }
     if (question.kind === 'matchingDropdown') return question.shuffle ? question.pairs.length : 0;
     if (question.kind === 'sequenceDropdown') return question.steps.length;
     if (question.kind === 'matchingDrag') return question.shuffle ? question.pairs.length : 0;
@@ -913,11 +920,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** What the learner has given so far, as `markAnswer` takes it. */
   const answerOf = (rt: SlideRuntime, question: Question) => {
     const objects = choiceObjects(rt);
-    const chosenIndexes = isChoiceQuestion(question)
-      ? question.choices.flatMap((_, index) =>
-          objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
-        )
-      : [];
+    const picks = pickedFrom(question);
+    const chosenIndexes = picks.flatMap((_, index) =>
+      objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
+    );
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
@@ -928,9 +934,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       chosenIndexes,
       values,
       answer: {
-        chosen: isChoiceQuestion(question)
-          ? chosenIndexes.map((index) => question.choices[index]!.id)
-          : [],
+        chosen: chosenIndexes.map((index) => picks[index]!.id),
         values,
       },
     };
@@ -948,6 +952,18 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return false;
     }
     const attempt = record.a + 1;
+    if (isSurveyQuestion(question)) {
+      // A survey is finished once answered: nothing to get right, no score (P7.3).
+      const next: SavedQuestion = { ...record, a: attempt, r: 'a' };
+      if (pickedFrom(question).length > 0) next.c = chosenIndexes;
+      if (values.length > 0) next.v = values;
+      questions.set(rt.slide.id, next);
+      emit({ type: 'questionSubmit', slideId: rt.slide.id, result: 'answered', score: 0, attempt });
+      return perform(rt, {
+        type: 'jumpToSlide',
+        target: question.branch.answered ?? { kind: 'next' },
+      });
+    }
     const last = correct || (question.attempts !== null && attempt >= question.attempts);
     const next: SavedQuestion = { ...record, a: attempt };
     if (last) {
@@ -972,7 +988,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
   const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
     const question = rt.slide.question;
-    if (!question || !isChoiceQuestion(question) || !question.shuffle) return null;
+    if (!question || !('choices' in question) || !question.shuffle) return null;
     const order = questions.get(rt.slide.id)?.o;
     if (!order) return null;
     const objects = choiceObjects(rt);
@@ -1020,7 +1036,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const object = rt?.slide.baseLayer.objects.find((each) => each.id === objectId);
     if (!rt || !object || (object.type !== 'textEntry' && object.type !== 'dropdown')) return false;
     if (!acceptsInput(rt, object)) return false;
-    const text = value.slice(0, 1000);
+    // An essay keeps what SCORM 2004 keeps of a long answer; one line, less (P7.3).
+    const most = object.type === 'textEntry' && object.props.multiline ? 4000 : 1000;
+    const text = value.slice(0, most);
     if (text === '') rt.inputs.delete(objectId);
     else rt.inputs.set(objectId, text);
     const question = rt.slide.question;

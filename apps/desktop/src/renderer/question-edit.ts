@@ -6,9 +6,16 @@ import {
   createSpot,
   createTextObject,
   createTile,
+  isChoiceQuestion,
   plainRichText,
 } from '@eloquent/model';
 import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
+
+/** The kinds answered by picking choice objects: graded (P7.1) or survey (P7.3). */
+export type Picks = ChoiceQuestion | Extract<Question, { kind: 'pickOne' | 'pickMany' }>;
+/** Whether picking one choice unpicks the others. */
+const singlePick = (kind: Picks['kind']) =>
+  kind === 'multipleChoice' || kind === 'trueFalse' || kind === 'pickOne';
 
 type Matching = Extract<Question, { kind: 'matchingDropdown' }>;
 type Sequence = Extract<Question, { kind: 'sequenceDropdown' }>;
@@ -64,12 +71,13 @@ export function setWords(open: OpenProject, slide: Slide, objectId: string | nul
 }
 
 /** Add a choice: an object under the last one, and its entry in the question. */
-export function addChoice(open: OpenProject, slide: Slide, question: ChoiceQuestion) {
+export function addChoice(open: OpenProject, slide: Slide, question: Picks) {
   const objects = question.choices
     .map((choice) => objectOn(slide, choice.object))
     .filter((object): object is SceneObject => !!object);
   const last = objects.at(-1);
-  const mark = question.kind === 'multipleChoice' ? 'radio' : 'checkbox';
+  const single = singlePick(question.kind);
+  const mark = single ? 'radio' : 'checkbox';
   const object = createChoiceObject(
     'New answer',
     mark,
@@ -84,20 +92,20 @@ export function addChoice(open: OpenProject, slide: Slide, question: ChoiceQuest
     `Choice ${question.choices.length + 1}`,
   );
   object.timing = { start: 0, duration: 'untilEnd' };
-  object.buttonSet =
-    question.kind === 'multipleChoice' ? (last?.buttonSet ?? createId('obj')) : null;
-  step('Add choice', () => {
-    open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
-    open.history.execute('slide.setQuestion', {
-      slideId: slide.id,
-      question: {
+  object.buttonSet = single ? (last?.buttonSet ?? createId('obj')) : null;
+  const id = createId('choice');
+  const next: Question = isChoiceQuestion(question)
+    ? {
         ...question,
         choices: [
           ...question.choices,
-          { id: createId('choice'), object: object.id, correct: false, points: 0, feedback: '' },
+          { id, object: object.id, correct: false, points: 0, feedback: '' },
         ],
-      },
-    });
+      }
+    : { ...question, choices: [...question.choices, { id, object: object.id }] };
+  step('Add choice', () => {
+    open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
+    open.history.execute('slide.setQuestion', { slideId: slide.id, question: next });
   });
 }
 
@@ -113,7 +121,7 @@ export function deleteChoice(open: OpenProject, objectId: string) {
 export function moveChoice(
   open: OpenProject,
   slide: Slide,
-  question: ChoiceQuestion,
+  question: Picks,
   from: number,
   to: number,
 ) {
@@ -122,9 +130,14 @@ export function moveChoice(
   if (!a || !b) return;
   const first = objectOn(slide, a.object);
   const second = objectOn(slide, b.object);
-  const choices = [...question.choices];
-  choices[from] = b;
-  choices[to] = a;
+  const swap = <T>(list: readonly T[]): T[] => {
+    const out = [...list];
+    [out[from], out[to]] = [out[to]!, out[from]!];
+    return out;
+  };
+  const next: Question = isChoiceQuestion(question)
+    ? { ...question, choices: swap(question.choices) }
+    : { ...question, choices: swap(question.choices) };
   step('Move choice', () => {
     if (first && second) {
       open.history.execute('object.update', {
@@ -136,10 +149,7 @@ export function moveChoice(
         changes: { frame: { x: first.frame.x, y: first.frame.y } },
       });
     }
-    open.history.execute('slide.setQuestion', {
-      slideId: slide.id,
-      question: { ...question, choices },
-    });
+    open.history.execute('slide.setQuestion', { slideId: slide.id, question: next });
   });
 }
 
@@ -177,6 +187,36 @@ export function setKind(
           correct: single ? index === firstCorrect : choice.correct,
         })),
       },
+    });
+  });
+}
+
+/**
+ * Switch a survey between pick one and pick many (P7.3): the marks change, and
+ * the choices share a button set only for pick one. Nothing is right, so
+ * nothing else changes.
+ */
+export function setPickKind(
+  open: OpenProject,
+  slide: Slide,
+  question: Extract<Question, { kind: 'pickOne' | 'pickMany' }>,
+  kind: 'pickOne' | 'pickMany',
+) {
+  if (kind === question.kind) return;
+  const single = kind === 'pickOne';
+  const set = single ? createId('obj') : null;
+  step('Change question type', () => {
+    for (const choice of question.choices) {
+      const object = objectOn(slide, choice.object);
+      if (!object) continue;
+      open.history.execute('object.update', {
+        objectId: object.id,
+        changes: { buttonSet: set, props: { mark: single ? 'radio' : 'checkbox' } },
+      });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, kind },
     });
   });
 }

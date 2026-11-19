@@ -365,16 +365,21 @@ export function createChoiceObject(
   };
 }
 
-/** A box the learner types an answer in (P7.2). */
+/** A box the learner types an answer in (P7.2); `multiline` for an essay (P7.3). */
 export function createTextEntryObject(
   frame: FrameInput = {},
   numeric = false,
   name = 'Text Entry',
+  multiline = false,
 ): TextEntryObject {
   return {
-    ...objectBase(name, { width: 360, height: 44, ...frame }),
+    ...objectBase(name, { width: 360, height: multiline ? 200 : 44, ...frame }),
     type: 'textEntry',
-    props: { placeholder: numeric ? 'Type a number' : 'Type your answer', numeric },
+    props: {
+      placeholder: numeric ? 'Type a number' : 'Type your answer',
+      numeric,
+      multiline,
+    },
   };
 }
 
@@ -403,6 +408,11 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   matchingDrag: 'Matching',
   sequenceDrag: 'Sequence',
   hotspot: 'Hotspot',
+  pickOne: 'Pick One',
+  pickMany: 'Pick Many',
+  shortAnswer: 'Short Answer',
+  essay: 'Essay',
+  howMany: 'How Many',
 };
 
 /** A tile the learner drags (P7.2): a rounded shape holding words. */
@@ -485,6 +495,13 @@ export function createQuestionSlide(
     branch: { correct: null, incorrect: null },
     required: true,
   };
+  const survey = {
+    prompt: prompt.id,
+    submit: submit.id,
+    required: true,
+    branch: { answered: null },
+    feedback: { by: 'question' as const, answered: 'Thank you.' },
+  };
   const feedback = {
     by: 'question' as const,
     correct: 'That’s right.',
@@ -527,6 +544,41 @@ export function createQuestionSlide(
         shuffle: false,
         feedback,
       };
+      break;
+    }
+    case 'pickOne':
+    case 'pickMany': {
+      const set = kind === 'pickOne' ? createId('obj') : null;
+      const choices = ['First answer', 'Second answer', 'Third answer'].map((each, index) => {
+        const choice = createChoiceObject(
+          each,
+          kind === 'pickOne' ? 'radio' : 'checkbox',
+          { x: margin, y: top + index * 60, width, height: 44 },
+          `Choice ${index + 1}`,
+        );
+        choice.buttonSet = set;
+        return choice;
+      });
+      parts.push(...choices);
+      question = {
+        kind,
+        ...survey,
+        choices: choices.map((object) => ({ id: createId('choice'), object: object.id })),
+        shuffle: false,
+      };
+      break;
+    }
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany': {
+      const entry = createTextEntryObject(
+        kind === 'essay' ? { x: margin, y: top, width } : { x: margin, y: top },
+        kind === 'howMany',
+        'Text Entry',
+        kind === 'essay',
+      );
+      parts.push(entry);
+      question = { kind, ...survey, entry: entry.id };
       break;
     }
     case 'fillInBlank':

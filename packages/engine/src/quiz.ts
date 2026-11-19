@@ -1,4 +1,5 @@
-import type { NumericCondition, Question } from '@eloquent/model';
+import { isSurveyQuestion } from '@eloquent/model';
+import type { NumericCondition, Question, SurveyQuestion } from '@eloquent/model';
 
 /**
  * Marking a question's answer (docs/briefs/P7.1-question-model.md). Pure: the
@@ -57,6 +58,7 @@ const meets = (condition: NumericCondition, n: number): boolean => {
  * (docs/briefs/P7.1-question-model.md, P7.2-graded-types.md).
  */
 export function markAnswer(question: Question, answer: Answer): Marked {
+  if (isSurveyQuestion(question)) return markSurvey(question, answer);
   const whole = (answered: boolean, correct: boolean): Marked => ({
     answered,
     correct: answered && correct,
@@ -148,8 +150,30 @@ export function markAnswer(question: Question, answer: Answer): Marked {
   }
 }
 
-/** The most points the question can give: what a correct answer is worth. */
+/**
+ * A survey answer (docs/briefs/P7.3-survey-types.md): nothing is right or
+ * wrong and nothing scores, so it is only answered or not.
+ */
+function markSurvey(question: SurveyQuestion, answer: Answer): Marked {
+  const typed = answer.values[0] ?? '';
+  const answered = (() => {
+    switch (question.kind) {
+      case 'pickOne':
+      case 'pickMany':
+        return answer.chosen.length > 0;
+      case 'shortAnswer':
+      case 'essay':
+        return typed.trim() !== '';
+      case 'howMany':
+        return readNumber(typed) !== null;
+    }
+  })();
+  return { answered, correct: false, score: 0 };
+}
+
+/** The most points the question can give: what a correct answer is worth (0 for a survey). */
 export function bestScore(question: Question): number {
+  if (isSurveyQuestion(question)) return 0;
   if (question.scoring.by === 'question' || !('choices' in question)) {
     return question.scoring.by === 'question' ? question.scoring.points : 0;
   }

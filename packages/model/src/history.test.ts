@@ -11,6 +11,7 @@ import {
   createZoomRegion,
   createQuestionSlide,
   isChoiceQuestion,
+  isSurveyQuestion,
   questionObjects,
   transitionKinds,
   createMotionPath,
@@ -1548,6 +1549,11 @@ const QUESTION_KINDS = [
   'matchingDrag',
   'sequenceDrag',
   'hotspot',
+  'pickOne',
+  'pickMany',
+  'shortAnswer',
+  'essay',
+  'howMany',
 ] as const;
 
 function runStep(history: History, step: Step): void {
@@ -1860,15 +1866,25 @@ function runStep(history: History, step: Step): void {
       };
       history.execute('slide.setQuestion', {
         slideId: quiz.id,
-        question: isChoiceQuestion(question)
+        question: isSurveyQuestion(question)
           ? {
               ...question,
-              ...settings,
-              shuffle: step.number % 2 === 0,
-              scoring:
-                step.number % 2 ? { by: 'choice' } : { by: 'question', points: step.number % 100 },
+              required: settings.required,
+              branch: { answered: step.number % 2 ? null : { kind: 'next' } },
+              feedback: { by: step.number % 3 ? 'question' : 'none', answered: `Thanks ${c}` },
+              ...('shuffle' in question ? { shuffle: step.number % 2 === 0 } : {}),
             }
-          : { ...question, ...settings, scoring: { by: 'question', points: step.number % 100 } },
+          : isChoiceQuestion(question)
+            ? {
+                ...question,
+                ...settings,
+                shuffle: step.number % 2 === 0,
+                scoring:
+                  step.number % 2
+                    ? { by: 'choice' }
+                    : { by: 'question', points: step.number % 100 },
+              }
+            : { ...question, ...settings, scoring: { by: 'question', points: step.number % 100 } },
       });
       // One of its answer parts deleted on the stage, now and then.
       const parts = questionObjects(question).filter(

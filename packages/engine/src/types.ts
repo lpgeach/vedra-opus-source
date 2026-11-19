@@ -43,12 +43,13 @@ export type EngineEvent =
     }
   /**
    * The slide's question was submitted (docs/briefs/P7.1-question-model.md):
-   * `tryAgain` while attempts remain, otherwise the final result.
+   * `tryAgain` while attempts remain, otherwise the final result; a survey
+   * question is `answered` (docs/briefs/P7.3-survey-types.md).
    */
   | {
       type: 'questionSubmit';
       slideId: string;
-      result: 'correct' | 'incorrect' | 'tryAgain';
+      result: 'correct' | 'incorrect' | 'tryAgain' | 'answered';
       score: number;
       attempt: number;
     }
@@ -206,11 +207,14 @@ export interface SessionState {
 export interface SavedQuestion {
   /** Attempts used. */
   a: number;
-  /** Finished: correct (`c`) or incorrect (`i`). Absent while it can still be answered. */
-  r?: 'c' | 'i';
+  /**
+   * Finished: correct (`c`), incorrect (`i`), or a survey answered (`a`, P7.3).
+   * Absent while it can still be answered.
+   */
+  r?: 'c' | 'i' | 'a';
   /** Points earned, once finished. */
   s?: number;
-  /** The chosen choices, by position in the question, once finished. */
+  /** The chosen choices (graded or survey), by position in the question, once finished. */
   c?: number[];
   /** The shuffled order, by position in the question, when shuffled. */
   o?: number[];

@@ -26,8 +26,17 @@ export function questionObjects(question: Question): QuestionObject[] {
         out.push({ id: choice.object, role: 'choice', type: 'choice' });
       }
       break;
+    case 'pickOne':
+    case 'pickMany':
+      for (const choice of question.choices) {
+        out.push({ id: choice.object, role: 'choice', type: 'choice' });
+      }
+      break;
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       if (question.entry) out.push({ id: question.entry, role: 'text entry', type: 'textEntry' });
       break;
     case 'matchingDropdown':
@@ -68,6 +77,8 @@ export function questionPartIds(question: Question): string[] {
     case 'multipleChoice':
     case 'multipleResponse':
     case 'trueFalse':
+    case 'pickOne':
+    case 'pickMany':
       return question.choices.map((choice) => choice.id);
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
@@ -82,6 +93,9 @@ export function questionPartIds(question: Question): string[] {
       return question.spots.map((spot) => spot.id);
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return [];
   }
 }
@@ -97,6 +111,9 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     case 'multipleChoice':
     case 'multipleResponse':
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'pickOne':
+    case 'pickMany':
+      return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
     case 'trueFalse': {
       // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
       const choices = base.choices.filter((choice) => !removed.has(choice.object));
@@ -106,6 +123,9 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     }
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return { ...base, entry: keep(base.entry) };
     case 'matchingDropdown':
       return {
@@ -146,6 +166,12 @@ export function renewPartIds(question: Question): Question {
         ...question,
         choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
       };
+    case 'pickOne':
+    case 'pickMany':
+      return {
+        ...question,
+        choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
+      };
     case 'matchingDropdown':
       return {
         ...question,
@@ -178,6 +204,27 @@ export function renewPartIds(question: Question): Question {
       };
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return question;
+  }
+}
+
+/**
+ * The choices the learner picks among, graded or not (multiple choice and
+ * response, true/false, pick one, pick many), in the question's order; empty
+ * for the other kinds.
+ */
+export function pickedFrom(question: Question): readonly { id: string; object: string }[] {
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse':
+    case 'pickOne':
+    case 'pickMany':
+      return question.choices;
+    default:
+      return [];
   }
 }

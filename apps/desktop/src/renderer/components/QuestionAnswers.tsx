@@ -56,7 +56,58 @@ export function Answers(props: AnswersProps) {
       return <DragSequenceAnswers {...props} question={question} />;
     case 'hotspot':
       return <HotspotAnswers {...props} question={question} />;
+    case 'pickOne':
+    case 'pickMany':
+      return <PickAnswers {...props} question={question} />;
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
+      return (
+        <p className="muted" data-testid="question-any-answer">
+          {question.kind === 'howMany'
+            ? 'Any number the learner types is accepted.'
+            : 'Any answer the learner types is accepted.'}
+        </p>
+      );
   }
+}
+
+type Pick = Extract<Question, { kind: 'pickOne' | 'pickMany' }>;
+
+/** A survey's choices (docs/briefs/P7.3-survey-types.md): words only, nothing right or wrong. */
+function PickAnswers({ open, slide, question, words }: AnswersProps<Pick>) {
+  return (
+    <>
+      <ol className="question-choices">
+        {question.choices.map((choice, index) => {
+          const n = index + 1;
+          return (
+            <li key={choice.id} data-testid="question-choice">
+              <Words
+                label={`Choice ${n} text`}
+                value={words(choice.object)}
+                onCommit={(text) => setWords(open, slide, choice.object, text)}
+              />
+              <Move
+                what="choice"
+                n={n}
+                count={question.choices.length}
+                onMove={(to) => moveChoice(open, slide, question, index, to)}
+                onDelete={() => deleteChoice(open, choice.object)}
+              />
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        disabled={question.choices.length >= 20}
+        onClick={() => addChoice(open, slide, question)}
+      >
+        Add choice
+      </button>
+    </>
+  );
 }
 
 function Move({
