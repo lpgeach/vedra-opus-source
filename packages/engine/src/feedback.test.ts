@@ -5,6 +5,7 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
+  feedbackParts,
 } from '@eloquent/model';
 import type { ChoiceQuestion, Question, Slide } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
@@ -217,13 +218,11 @@ describe('review mode', () => {
         .find((object) => object.id === id);
     const go = () => {
       const shown = engine.getView().layers.slice(1);
+      // The feedback layer showing, and its button.
       const part = [choice, blank, hotspot]
-        .flatMap((slide) => Object.values(slide.question!.feedback))
-        .find(
-          (each): each is { layer: string; button: string } =>
-            typeof each === 'object' && each !== null && shown.some((l) => l.id === each.layer),
-        );
-      engine.pointer('click', part!.button);
+        .flatMap((slide) => feedbackParts(slide.question!))
+        .find(({ part: each }) => shown.some((l) => l.id === each.layer))!.part;
+      engine.pointer('click', part.button!);
     };
     engine.tick(0);
     return {
