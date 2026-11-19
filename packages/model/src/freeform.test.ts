@@ -198,3 +198,19 @@ describe('freeform drag and drop (step B)', () => {
     expect(issues(history.project)).toEqual([]);
   });
 });
+
+describe('freeform hotspot (step C)', () => {
+  it('makes three regions, the first right, and takes a deleted one out', () => {
+    const project = createEmptyProject('Regions');
+    const slide = createQuestionSlide('freeHotspot', project.stage);
+    project.scenes[0]!.slides = [slide];
+    const question = slide.question as Extract<Question, { kind: 'freeHotspot' }>;
+    expect(issues(project)).toEqual([]);
+    expect(question.spots.map((spot) => spot.correct)).toEqual([true, false, false]);
+    const history = createHistory(project);
+    history.execute('object.remove', { objectIds: [question.spots[0]!.object] });
+    const now = history.project.scenes[0]!.slides[0]!.question as typeof question;
+    expect(now.spots.map((spot) => spot.id)).toEqual(question.spots.slice(1).map((s) => s.id));
+    expect(issues(history.project)).toEqual([]);
+  });
+});

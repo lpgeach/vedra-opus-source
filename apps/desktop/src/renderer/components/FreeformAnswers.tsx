@@ -307,3 +307,71 @@ export function FreeDragAnswers({ open, slide, question }: Props<FreeDrag>) {
     </>
   );
 }
+
+type FreeHotspot = Extract<Question, { kind: 'freeHotspot' }>;
+
+export function FreeHotspotAnswers({ open, slide, question }: Props<FreeHotspot>) {
+  const objects = onStageObjects(slide, question);
+  const names = listNames(objects);
+  const set = (spots: FreeHotspot['spots'], label: string) =>
+    setQuestion(open, slide, { ...question, spots }, label);
+  return (
+    <>
+      <p className="muted">
+        The learner marks anywhere on the slide. Tick the objects that are regions to mark, and the
+        right ones. Regions stay visible; for a hidden one, use a shape with no fill or outline.
+      </p>
+      <ul className="question-choices">
+        {objects.map((object) => {
+          const name = names.get(object.id)!;
+          const spot = question.spots.find((each) => each.object === object.id);
+          return (
+            <li key={object.id} data-testid="question-object">
+              <label className="question-inline">
+                <input
+                  type="checkbox"
+                  aria-label={`“${name}” is a region`}
+                  checked={!!spot}
+                  onChange={(event) =>
+                    set(
+                      event.target.checked
+                        ? [
+                            ...question.spots,
+                            { id: createId('choice'), object: object.id, correct: false },
+                          ]
+                        : question.spots.filter((each) => each.object !== object.id),
+                      event.target.checked ? 'Add region' : 'Remove region',
+                    )
+                  }
+                />
+                {name}
+              </label>
+              <label className="question-inline">
+                <input
+                  type="checkbox"
+                  aria-label={`“${name}” is a right region`}
+                  disabled={!spot}
+                  checked={!!spot?.correct}
+                  onChange={(event) =>
+                    set(
+                      question.spots.map((each) =>
+                        each === spot ? { ...each, correct: event.target.checked } : each,
+                      ),
+                      'Change correct answer',
+                    )
+                  }
+                />
+                Right
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {!question.spots.some((spot) => spot.correct) && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          No region is marked right yet.
+        </p>
+      )}
+    </>
+  );
+}

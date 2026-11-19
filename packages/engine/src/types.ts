@@ -163,6 +163,8 @@ export interface EngineView {
    * shape, while a zoom region has zoomed in; absent when it is all of it.
    */
   camera?: { x: number; y: number; width: number; height: number };
+  /** A freeform hotspot's mark on the slide, in stage units (P7.4). */
+  mark?: { x: number; y: number };
 }
 
 /** What a slide needs remembered so that it can be resumed. */

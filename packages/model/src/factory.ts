@@ -423,6 +423,7 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   freeText: 'Text Entry',
   freeKey: 'Shortcut Key',
   freeDrag: 'Drag and Drop',
+  freeHotspot: 'Hotspot',
 };
 
 /**
@@ -466,6 +467,8 @@ export function freeformQuestion(kind: FreeformKind, submit: string | null): Que
       return { kind, ...common, entry: null, answers: [], caseSensitive: false };
     case 'freeDrag':
       return { kind, ...common, items: [], targets: [], snap: true, returnToStart: true };
+    case 'freeHotspot':
+      return { kind, ...common, spots: [] };
     case 'freeKey':
       return {
         kind,
@@ -824,6 +827,27 @@ export function createQuestionSlide(
         prompt: prompt.id,
         entry: entry.id,
         answers: ['answer'],
+      };
+      break;
+    }
+    case 'freeHotspot': {
+      // As if the author had drawn three regions on the slide; the first is right.
+      const regions = [0, 1, 2].map((index) =>
+        createShapeObject(
+          { kind: 'ellipse' },
+          { x: margin + index * 360, y: top, width: 240, height: 160 },
+          `Region ${index + 1}`,
+        ),
+      );
+      parts.push(...regions);
+      question = {
+        ...(freeformQuestion(kind, submit.id) as Extract<Question, { kind: 'freeHotspot' }>),
+        prompt: prompt.id,
+        spots: regions.map((region, index) => ({
+          id: createId('choice'),
+          object: region.id,
+          correct: index === 0,
+        })),
       };
       break;
     }

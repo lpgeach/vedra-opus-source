@@ -71,6 +71,10 @@ export function questionObjects(question: Question): QuestionObject[] {
       break;
     case 'freeKey':
       break;
+    case 'freeHotspot':
+      for (const spot of question.spots)
+        out.push({ id: spot.object, role: 'spot', type: 'onStage' });
+      break;
     case 'freeDrag':
       for (const item of question.items)
         out.push({ id: item.object, role: 'item', type: 'onStage' });
@@ -142,6 +146,8 @@ export function questionPartIds(question: Question): string[] {
       return question.choices.map((choice) => choice.id);
     case 'freeDrag':
       return question.items.map((item) => item.id);
+    case 'freeHotspot':
+      return question.spots.map((spot) => spot.id);
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
     case 'sequenceDropdown':
@@ -188,6 +194,8 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
     case 'freeKey':
       return base;
+    case 'freeHotspot':
+      return { ...base, spots: base.spots.filter((spot) => !removed.has(spot.object)) };
     case 'freeDrag': {
       // A deleted target is no item's any more.
       const targets = base.targets.filter((target) => !removed.has(target));
@@ -301,6 +309,11 @@ export function renewPartIds(question: Question): Question {
       return {
         ...question,
         items: question.items.map((item) => ({ ...item, id: createId('choice') })),
+      };
+    case 'freeHotspot':
+      return {
+        ...question,
+        spots: question.spots.map((spot) => ({ ...spot, id: createId('choice') })),
       };
     case 'matchingDropdown':
       return {

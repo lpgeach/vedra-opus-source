@@ -178,6 +178,7 @@ export function markAnswer(question: Question, answer: Answer): Marked {
         question.steps.every((step, i) => order[i] === step.object),
       );
     }
+    case 'freeHotspot':
     case 'hotspot': {
       // The engine has worked out which spot the learner's mark is in: its id,
       // then the mark's position in stage units. A mark outside every spot gets ''.

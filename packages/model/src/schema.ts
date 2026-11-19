@@ -884,6 +884,7 @@ export const freeformKinds = [
   'freeText',
   'freeKey',
   'freeDrag',
+  'freeHotspot',
 ] as const;
 export type FreeformKind = (typeof freeformKinds)[number];
 
@@ -997,6 +998,12 @@ export const questionSchema = z
       snap: z.boolean(),
       /** An item dropped off every target goes home; otherwise it stays where it was let go. */
       returnToStart: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('freeHotspot'),
+      ...wholeQuestion,
+      /** Regions of the slide (any objects); the learner marks anywhere on it. */
+      spots: z.array(freeChoiceSchema).max(20),
     }),
     z.strictObject({
       kind: z.literal('freeKey'),

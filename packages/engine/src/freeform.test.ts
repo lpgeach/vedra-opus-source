@@ -245,3 +245,47 @@ describe('freeform drag and drop', () => {
     void veg;
   });
 });
+
+describe('freeform hotspot', () => {
+  // Regions are 240 × 160 at y 216, x 102 + i × 360: Region 1 is x 102–342, Region 2
+  // x 462–702, Region 3 x 822–1062, all y 216–376. Region 1 is the right one.
+  it('marks anywhere on the slide, takes the region under the mark, and keeps it', () => {
+    const { quiz, question, start } = course('freeHotspot');
+    question.attempts = 2;
+    const [right, wrong] = question.spots;
+    const { engine, submits } = start();
+    // Off the stage: not a mark.
+    expect(engine.mark(-5, 100)).toBe(false);
+    expect(engine.mark(1300, 100)).toBe(false);
+    // On no region: a mark, but wrong.
+    expect(engine.mark(640, 600)).toBe(true);
+    expect(engine.getView().mark).toEqual({ x: 640, y: 600 });
+    engine.pointer('click', question.submit!);
+    expect(submits().at(-1)).toMatchObject({ result: 'tryAgain' });
+    // The wrong region, then (moved) the right one.
+    engine.mark(500, 300);
+    expect(engine.getState().q![quiz.id]!.v).toEqual([wrong!.id, '500', '300']);
+    engine.mark(200.4, 300.6);
+    engine.pointer('click', question.submit!);
+    expect(submits().at(-1)).toMatchObject({ result: 'correct', score: 10 });
+    expect(engine.getState().q![quiz.id]).toEqual({
+      a: 2,
+      r: 'c',
+      s: 10,
+      v: [right!.id, '200', '301'],
+    });
+    // Back on it: the mark is shown and fixed; and so on resume.
+    engine.previous();
+    expect(engine.getView().mark).toEqual({ x: 200, y: 301 });
+    expect(engine.mark(900, 300)).toBe(false);
+    const resumed = start(engine.getState());
+    resumed.engine.jumpToSlide(quiz.id);
+    expect(resumed.engine.getView().mark).toEqual({ x: 200, y: 301 });
+  });
+
+  it('leaves its regions visible: they are the author’s own objects', () => {
+    const { question, start } = course('freeHotspot');
+    const { view } = start();
+    expect(question.spots.map((spot) => view(spot.object)!.visible)).toEqual([true, true, true]);
+  });
+});

@@ -808,6 +808,7 @@ const FREEFORM_KINDS: [FreeformKind, string][] = [
   ['freePickMany', 'Pick Many'],
   ['freeDrag', 'Drag and Drop'],
   ['freeText', 'Text Entry'],
+  ['freeHotspot', 'Hotspot'],
   ['freeKey', 'Shortcut Key'],
 ];
 

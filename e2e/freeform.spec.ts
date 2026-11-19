@@ -195,3 +195,70 @@ test('drag and drop: a slide converted, items and targets chosen, kept, and answ
     await browser.close();
   }
 });
+
+test('hotspot: a slide converted, its right region ticked, kept, and marked right after a wrong try', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-hotspot-'));
+  const file = join(work, 'hotspot.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await shapeAt(page, 'Rectangle', 100);
+    await shapeAt(page, 'Ellipse', 700);
+    await convert(page, 'Hotspot');
+    await expect(page.getByTestId('question-kind')).toHaveText('Hotspot (freeform)');
+    await form(page).getByLabel('“Rectangle” is a region', { exact: true }).check();
+    await form(page).getByLabel('“Ellipse” is a region', { exact: true }).check();
+    await form(page).getByLabel('“Ellipse” is a right region', { exact: true }).check();
+    await form(page).getByLabel('Attempts allowed', { exact: true }).selectOption('2');
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 1).click();
+    await expect(
+      form(page).getByLabel('“Ellipse” is a right region', { exact: true }),
+    ).toBeChecked();
+    await expect(
+      form(page).getByLabel('“Rectangle” is a right region', { exact: true }),
+    ).not.toBeChecked();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    // The rectangle (wrong), then the ellipse (right).
+    await shapes.nth(0).click();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 1 of 2');
+    await shapes.nth(1).click();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 2 of 2');
+  } finally {
+    await browser.close();
+  }
+});

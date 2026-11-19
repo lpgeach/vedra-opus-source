@@ -780,7 +780,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   /** A hotspot's remembered answer: the spot id, then the mark's position. */
   const hotspotValues = (rt: SlideRuntime, question: Question): string[] =>
-    question.kind === 'hotspot' ? [...(questions.get(rt.slide.id)?.v ?? [])] : [];
+    question.kind === 'hotspot' || question.kind === 'freeHotspot'
+      ? [...(questions.get(rt.slide.id)?.v ?? [])]
+      : [];
 
   const middleOf = (object: SceneObject): Point => ({
     x: object.frame.x + object.frame.width / 2,
@@ -960,7 +962,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const markAt = (x: number, y: number): boolean => {
     const rt = current;
     const question = rt?.slide.question;
-    if (!rt || !question || question.kind !== 'hotspot' || questionFinished(rt)) return false;
+    if (!rt || !question || questionFinished(rt)) return false;
+    if (question.kind === 'freeHotspot') {
+      // Freeform (P7.4): the whole slide is the picture, and the spots stay visible.
+      if (x < 0 || y < 0 || x > project.stage.width || y > project.stage.height) return false;
+      const spot = question.spots.find((each) => {
+        const frame = rt.slide.baseLayer.objects.find((item) => item.id === each.object)?.frame;
+        return (
+          !!frame &&
+          x >= frame.x &&
+          x <= frame.x + frame.width &&
+          y >= frame.y &&
+          y <= frame.y + frame.height
+        );
+      });
+      const record = questions.get(rt.slide.id) ?? { a: 0 };
+      questions.set(rt.slide.id, {
+        ...record,
+        v: [spot?.id ?? '', String(Math.round(x)), String(Math.round(y))],
+      });
+      return true;
+    }
+    if (question.kind !== 'hotspot') return false;
     const pictureId = question.picture;
     const picture = rt.slide.baseLayer.objects.find((object) => object.id === pictureId);
     if (!picture || !acceptsInput(rt, picture)) return false;
@@ -1044,7 +1067,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
-        : question.kind === 'hotspot'
+        : question.kind === 'hotspot' || question.kind === 'freeHotspot'
           ? hotspotValues(rt, question)
           : question.kind === 'likert'
             ? likertValues(question, chosenIndexes)
@@ -1959,8 +1982,21 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             },
           }
         : {}),
+      ...slideMark(),
       variables,
     };
+  };
+
+  /** A freeform hotspot's mark, on the slide itself (P7.4). */
+  const slideMark = (): Pick<EngineView, 'mark'> => {
+    const question = current?.slide.question;
+    if (!current || question?.kind !== 'freeHotspot') return {};
+    const [, x, y] = hotspotValues(current, question);
+    const px = Number(x);
+    const py = Number(y);
+    return x !== undefined && Number.isFinite(px) && Number.isFinite(py)
+      ? { mark: { x: px, y: py } }
+      : {};
   };
 
   return {

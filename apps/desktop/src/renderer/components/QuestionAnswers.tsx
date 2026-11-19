@@ -31,7 +31,13 @@ import {
   setWordCorrect,
   setWords,
 } from '../question-edit';
-import { FreeDragAnswers, FreeKeyAnswers, FreePickAnswers, FreeTextEntry } from './FreeformAnswers';
+import {
+  FreeDragAnswers,
+  FreeHotspotAnswers,
+  FreeKeyAnswers,
+  FreePickAnswers,
+  FreeTextEntry,
+} from './FreeformAnswers';
 import { NumericInput } from './NumericInput';
 import { Words } from './QuestionWords';
 
@@ -87,6 +93,8 @@ export function Answers(props: AnswersProps) {
       return <FreeKeyAnswers {...props} question={question} />;
     case 'freeDrag':
       return <FreeDragAnswers {...props} question={question} />;
+    case 'freeHotspot':
+      return <FreeHotspotAnswers {...props} question={question} />;
     case 'shortAnswer':
     case 'essay':
     case 'howMany':

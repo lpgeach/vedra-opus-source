@@ -1564,6 +1564,7 @@ const QUESTION_KINDS = [
   'freeText',
   'freeKey',
   'freeDrag',
+  'freeHotspot',
 ] as const;
 
 const FREEFORM_KINDS = ['freePickOne', 'freePickMany', 'freeText', 'freeKey', 'freeDrag'] as const;

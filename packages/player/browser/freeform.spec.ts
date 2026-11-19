@@ -136,3 +136,45 @@ test('freeform drag and drop: Drag Over while carried, then snapped with its dro
   expect(Math.abs(left.x - spot.x)).toBeLessThan(2);
   expect(Math.abs(left.y - spot.y)).toBeLessThan(2);
 });
+
+test('freeform hotspot: a mark on empty slide is wrong, on the right region is right; Submit does not move it', async ({
+  page: browserPage,
+}) => {
+  const project: Project = createEmptyProject('Regions');
+  const slide = createQuestionSlide('freeHotspot', project.stage);
+  const question = slide.question as Of<'freeHotspot'>;
+  question.attempts = 2;
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  await mount(browserPage, project);
+  await browserPage.evaluate(() => {
+    document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
+  });
+  await expect
+    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .toBeLessThanOrEqual(960);
+  const stageBox = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const at = (x: number, y: number) => ({
+    x: stageBox.x + (x * stageBox.width) / 1280,
+    y: stageBox.y + (y * stageBox.height) / 720,
+  });
+  const mark = browserPage.locator('.elo-hotspot-mark');
+  await expect(mark).toBeHidden();
+
+  // Empty slide, below the regions (y 600): a mark, and wrong.
+  const empty = at(640, 600);
+  await browserPage.mouse.click(empty.x, empty.y);
+  await expect(mark).toBeVisible();
+  const placed = (await mark.boundingBox())!;
+  await object(browserPage, question.submit!).click();
+  // Submit did not move it.
+  expect((await mark.boundingBox())!).toEqual(placed);
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+
+  // Inside Region 1 (x 102–342, y 216–376): right.
+  const inside = at(220, 300);
+  await browserPage.mouse.click(inside.x, inside.y);
+  await object(browserPage, question.submit!).click();
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+  await browserPage.getByRole('button', { name: 'Previous' }).click();
+  await expect(mark).toBeVisible();
+});
