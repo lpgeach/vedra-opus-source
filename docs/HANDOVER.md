@@ -9,7 +9,8 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **`master`:** everything up to and including **P7.7** (result slides), once its PR from `wp/p7.7-results` is merged: all of Phase 7. P7.3 to P7.6 were merged in PRs #56 to #59.
   - **Final state and verification:** `logs/2026-11-19-session-55.md`.
   - **Design and acceptance:** `docs/briefs/P7.7-result-slides.md`.
-- **Still to come:** the Phase 7 review on `check/phase-7`, then Phase 8.
+- **Phase 7 review:** done in session 56 on `check/phase-7` (`logs/2026-11-19-session-56.md`), once its PR is merged.
+- **Still to come:** Phase 8.
 
 To pick up:
 
