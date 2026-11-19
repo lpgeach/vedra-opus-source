@@ -6,11 +6,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P8.3** (player appearance and labels, PR #64).
-- **P8.4** (lightbox slides) on `wp/p8.4-lightbox`, once its PR is merged.
-  - **Final state and verification:** `logs/2026-11-19-session-60.md`.
-  - **Design and acceptance:** `docs/briefs/P8.4-lightbox.md`.
-- **Still to come:** P8.5 and P8.6, then the Phase 8 review. Luke asked (session 58) to go through all of Phase 8 and then review it.
+- **`master`:** everything up to and including **P8.4** (lightbox slides, PR #65).
+- **P8.5** (responsive behaviour) on `wp/p8.5-responsive`, once its PR is merged.
+  - **Final state and verification:** `logs/2026-11-19-session-61.md`.
+  - **Design and acceptance:** `docs/briefs/P8.5-responsive.md`.
+- **Still to come:** P8.6, then the Phase 8 review. Luke asked (session 58) to go through all of Phase 8 and then review it.
 
 To pick up:
 
