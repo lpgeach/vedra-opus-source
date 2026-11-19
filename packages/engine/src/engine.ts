@@ -6,6 +6,8 @@ import {
   isChoiceQuestion,
   choiceMarks,
   isSurveyQuestion,
+  keyComboText,
+  NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,
 } from '@eloquent/model';
@@ -46,6 +48,7 @@ import type {
   EngineView,
   LayerView,
   MediaView,
+  KeyModifiers,
   ObjectView,
   SavedQuestion,
   SavedSlide,
@@ -673,6 +676,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'shortAnswer':
       case 'essay':
       case 'howMany':
+      case 'freeText':
         return question.entry ? [question.entry] : [];
       case 'matchingDropdown':
         return question.pairs.map((pair) => pair.select);
@@ -959,7 +963,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           ? hotspotValues(rt, question)
           : question.kind === 'likert'
             ? likertValues(question, chosenIndexes)
-            : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+            : question.kind === 'freeKey'
+              ? [...(questions.get(rt.slide.id)?.v ?? [])]
+              : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
     return {
       chosenIndexes,
       values,
@@ -968,6 +974,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         values,
       },
     };
+  };
+
+  /**
+   * A key press on an unfinished shortcut-key question (P7.4): it is the answer,
+   * kept as its text (`Ctrl+S`) and marked at once. False when it is not one.
+   */
+  const answerKey = (key: string, held: Partial<KeyModifiers>): boolean => {
+    const rt = current;
+    const question = rt?.slide.question;
+    if (!rt || question?.kind !== 'freeKey' || questionFinished(rt)) return false;
+    if (NOT_A_SHORTCUT.has(key)) return false;
+    const pressed = keyComboText({
+      key,
+      ctrl: !!held.ctrl,
+      alt: !!held.alt,
+      shift: !!held.shift,
+      meta: !!held.meta,
+    });
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    questions.set(rt.slide.id, { ...record, v: [pressed] });
+    submitQuestion(rt);
+    return true;
   };
 
   /** Check the answer (the `submitInteraction` action). Returns true when it moved to another slide. */
@@ -1000,7 +1028,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (last) {
       next.r = correct ? 'c' : 'i';
       next.s = score;
-      if (isChoiceQuestion(question)) next.c = chosenIndexes;
+      if (choiceMarks(question).length > 0) next.c = chosenIndexes;
     }
     if (values.length > 0) next.v = values;
     questions.set(rt.slide.id, next);
@@ -1019,7 +1047,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
   const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
     const question = rt.slide.question;
-    if (!question || !('choices' in question) || !question.shuffle) return null;
+    if (!question || !('choices' in question) || !('shuffle' in question) || !question.shuffle) {
+      return null;
+    }
     const order = questions.get(rt.slide.id)?.o;
     if (!order) return null;
     const objects = choiceObjects(rt);
@@ -1987,9 +2017,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return true;
     },
 
-    key(key) {
+    key(key, modifiers = {}) {
+      if (answerKey(key, modifiers)) {
+        flush();
+        return true;
+      }
       emit({ type: 'keyPress', key });
       flush();
+      return false;
     },
 
     setObjectState(objectId, stateId) {

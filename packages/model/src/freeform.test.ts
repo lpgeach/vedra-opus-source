@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import {
+  convertToQuestion,
+  createAudioObject,
+  createEmptyProject,
+  createHistory,
+  createShapeObject,
+  createSlide,
+  createTextObject,
+  FORMAT_VERSION,
+  keyComboText,
+  migrateToCurrent,
+  parseProject,
+  ProjectValidationError,
+  withSelectedState,
+} from './index';
+import type { FreeformKind, Project, Question } from './index';
+
+/** Freeform questions (docs/briefs/P7.4-freeform-questions.md). */
+
+const issues = (project: Project): string[] => {
+  try {
+    parseProject(JSON.parse(JSON.stringify(project)));
+    return [];
+  } catch (error) {
+    if (error instanceof ProjectValidationError) return error.issues.map((issue) => issue.message);
+    throw error;
+  }
+};
+
+/** An ordinary slide with a title, two pictures (shapes) and a sound, converted to `kind`. */
+function converted(kind: FreeformKind) {
+  const project = createEmptyProject('Freeform');
+  const slide = createSlide('Designed');
+  const title = createTextObject('Which is the cat?', {}, 'Title');
+  const cat = createShapeObject({ kind: 'ellipse' }, { x: 100, y: 200 }, 'Cat');
+  const dog = createShapeObject({ kind: 'rect' }, { x: 400, y: 200 }, 'Dog');
+  const sound = createAudioObject('a'.repeat(64), 2, {}, 'Purr');
+  project.assets['a'.repeat(64)] = {
+    kind: 'audio',
+    fileName: 'purr.mp3',
+    ext: 'mp3',
+    mimeType: 'audio/mpeg',
+    byteLength: 1,
+  };
+  slide.baseLayer.objects.push(title, cat, dog, sound);
+  project.scenes[0]!.slides = [slide];
+  const { question, objects, triggers } = convertToQuestion(kind, project.stage);
+  slide.baseLayer.objects.push(...objects);
+  slide.triggers.push(...triggers);
+  slide.question = question;
+  return { project, slide, question, title, cat, dog, sound };
+}
+
+describe('converting a slide into a freeform question', () => {
+  it.each(['freePickOne', 'freePickMany', 'freeText'] as const)(
+    'gives %s a Submit button with the trigger that submits, and no parts yet',
+    (kind) => {
+      const { project, slide, question } = converted(kind);
+      expect(issues(project)).toEqual([]);
+      const submit = slide.baseLayer.objects.find((object) => object.id === question.submit);
+      expect(submit?.type).toBe('button');
+      expect(slide.triggers).toEqual([
+        expect.objectContaining({
+          event: { type: 'click', object: submit!.id },
+          action: { type: 'submitInteraction' },
+        }),
+      ]);
+      expect(question).toMatchObject({ prompt: null, attempts: 1, scoring: { points: 10 } });
+    },
+  );
+
+  it('gives a shortcut key no Submit, and no key yet', () => {
+    const { project, slide, question } = converted('freeKey');
+    expect(issues(project)).toEqual([]);
+    expect(question.submit).toBeNull();
+    expect(slide.triggers).toEqual([]);
+    expect(question.kind === 'freeKey' && keyComboText(question.key)).toBe('');
+  });
+
+  it('takes any object on the stage as a choice, but not a sound', () => {
+    const { project, slide, question, title, cat, dog, sound } = converted('freePickMany');
+    if (question.kind !== 'freePickMany') throw new Error('kind');
+    question.prompt = title.id;
+    question.choices = [
+      { id: 'choice_a1', object: cat.id, correct: true },
+      { id: 'choice_a2', object: dog.id, correct: false },
+      { id: 'choice_a3', object: question.submit!, correct: false },
+    ];
+    // The Submit button is already a part: used twice.
+    expect(issues(project)).toContain(`object "${question.submit}" is used twice in the question`);
+    question.choices.pop();
+    expect(issues(project)).toEqual([]);
+    question.choices.push({ id: 'choice_a4', object: sound.id, correct: false });
+    expect(issues(project)).toContain(
+      'the choice must be an object the learner can see on the stage',
+    );
+    expect(slide.baseLayer.objects).toContain(sound);
+  });
+
+  it('lets pick one have one right answer', () => {
+    const { project, question, cat, dog } = converted('freePickOne');
+    if (question.kind !== 'freePickOne') throw new Error('kind');
+    question.choices = [
+      { id: 'choice_b1', object: cat.id, correct: true },
+      { id: 'choice_b2', object: dog.id, correct: true },
+    ];
+    expect(issues(project)).toContain('a pick-one question has at most one correct answer');
+  });
+
+  it('takes a deleted choice out of the question, undoably', () => {
+    const { project, question, cat, dog } = converted('freePickOne');
+    if (question.kind !== 'freePickOne') throw new Error('kind');
+    question.choices = [
+      { id: 'choice_c1', object: cat.id, correct: true },
+      { id: 'choice_c2', object: dog.id, correct: false },
+    ];
+    const history = createHistory(project);
+    history.execute('object.remove', { objectIds: [cat.id] });
+    const now = () => history.project.scenes[0]!.slides[0]!.question as Question;
+    expect(now().kind === 'freePickOne' && now()).toMatchObject({
+      choices: [{ object: dog.id }],
+    });
+    history.undo();
+    expect(now()).toEqual(question);
+  });
+});
+
+describe('freeform helpers', () => {
+  it('adds a Selected state that outlines a shape, and leaves one it has', () => {
+    const shape = createShapeObject({ kind: 'rect' });
+    const selected = withSelectedState(shape);
+    expect(selected.states.map((state) => state.id)).toEqual(['normal', 'selected']);
+    expect(selected.states[1]!.overrides.appearance?.stroke).toMatchObject({ width: 4 });
+    expect(withSelectedState(selected)).toBe(selected);
+    expect(shape.states.map((state) => state.id)).toEqual(['normal']);
+  });
+
+  it('writes a key with its modifiers, a character in capitals, the space bar by name', () => {
+    const combo = { key: 's', ctrl: true, alt: false, shift: true, meta: false };
+    expect(keyComboText(combo)).toBe('Ctrl+Shift+S');
+    expect(keyComboText({ ...combo, key: 'S' })).toBe('Ctrl+Shift+S');
+    expect(keyComboText({ ...combo, key: ' ', ctrl: false, shift: false })).toBe('Space');
+    expect(keyComboText({ ...combo, key: 'F2', alt: true, meta: true })).toBe(
+      'Ctrl+Alt+Shift+Meta+F2',
+    );
+    expect(keyComboText({ ...combo, key: '' })).toBe('');
+  });
+});
+
+describe('format 16', () => {
+  it('reads a format-15 project unchanged', () => {
+    const project = createEmptyProject('Old');
+    const v15 = { ...JSON.parse(JSON.stringify(project)), formatVersion: 15 };
+    const migrated = migrateToCurrent(v15) as Record<string, unknown>;
+    expect(FORMAT_VERSION).toBe(16);
+    expect(migrated).toEqual({ ...v15, formatVersion: 16 });
+    expect(() => parseProject(migrated)).not.toThrow();
+  });
+});

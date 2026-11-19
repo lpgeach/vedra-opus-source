@@ -222,6 +222,14 @@ export interface SavedQuestion {
   v?: string[];
 }
 
+/** The modifier keys held with a key press. */
+export interface KeyModifiers {
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
 export interface Engine {
   /** Move time on to `nowMs` (any steady clock, milliseconds). */
   tick(nowMs: number): void;
@@ -273,8 +281,12 @@ export interface Engine {
    * picture.
    */
   mark(x: number, y: number): boolean;
-  /** A key the learner pressed, for key-press triggers. */
-  key(key: string): void;
+  /**
+   * A key the learner pressed, with the modifiers held. On an unfinished
+   * shortcut-key question (P7.4) the press is the answer, marked at once, and
+   * nothing else happens: true. Otherwise it is for key-press triggers: false.
+   */
+  key(key: string, modifiers?: Partial<KeyModifiers>): boolean;
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;

@@ -5,7 +5,9 @@ import type {
   DropdownObject,
   TextEntryObject,
   ChoiceObject,
+  FreeformKind,
   Question,
+  Trigger,
   ZoomRegionObject,
   Transition,
   TransitionKind,
@@ -416,7 +418,102 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   whichWord: 'Which Word',
   ranking: 'Ranking',
   likert: 'Likert',
+  freePickOne: 'Pick One',
+  freePickMany: 'Pick Many',
+  freeText: 'Text Entry',
+  freeKey: 'Shortcut Key',
 };
+
+/**
+ * The object with a Selected state, for a freeform choice (P7.4): the one it
+ * has, or a new one that outlines it in the theme's accent.
+ */
+export function withSelectedState<T extends SceneObject>(object: T): T {
+  if (object.states.some((state) => state.id === 'selected')) return object;
+  const outline = object.type !== 'group' && 'appearance' in object.props;
+  const selected: ObjectState = {
+    id: 'selected',
+    name: 'Selected',
+    overrides: outline
+      ? { appearance: { stroke: { color: { theme: 'accent1' }, width: 4, dash: 'solid' } } }
+      : {},
+  };
+  return { ...object, states: [...object.states, selected] };
+}
+
+/** A new freeform question of `kind` with no parts chosen yet (docs/briefs/P7.4-freeform-questions.md). */
+export function freeformQuestion(kind: FreeformKind, submit: string | null): Question {
+  const common = {
+    prompt: null,
+    submit,
+    attempts: 1,
+    branch: { correct: null, incorrect: null },
+    required: true,
+    scoring: { by: 'question' as const, points: 10 },
+    feedback: {
+      by: 'question' as const,
+      correct: 'That’s right.',
+      incorrect: 'That’s not right.',
+      tryAgain: 'That’s not right. Try again.',
+    },
+  };
+  switch (kind) {
+    case 'freePickOne':
+    case 'freePickMany':
+      return { kind, ...common, choices: [] };
+    case 'freeText':
+      return { kind, ...common, entry: null, answers: [], caseSensitive: false };
+    case 'freeKey':
+      return {
+        kind,
+        ...common,
+        key: { key: '', ctrl: false, alt: false, shift: false, meta: false },
+      };
+  }
+}
+
+/** What converting an ordinary slide into a freeform question adds to it. */
+export interface Conversion {
+  question: Question;
+  /** A Submit button, unless the kind needs none (shortcut key). */
+  objects: SceneObject[];
+  triggers: Trigger[];
+}
+
+/**
+ * Converting a slide into a freeform question of `kind` (P7.4): the question,
+ * and a Submit button in the stage's bottom right corner with the trigger that
+ * submits; a shortcut key is answered by pressing it, so it gets neither.
+ */
+export function convertToQuestion(
+  kind: FreeformKind,
+  stage: { width: number; height: number },
+): Conversion {
+  if (kind === 'freeKey')
+    return { question: freeformQuestion(kind, null), objects: [], triggers: [] };
+  const margin = Math.round(stage.width * 0.08);
+  const submit = createButtonObject(
+    'Submit',
+    { x: stage.width - margin - 160, y: stage.height - margin - 48 },
+    'Submit',
+  );
+  submit.timing = { start: 0, duration: 'untilEnd' };
+  return {
+    question: freeformQuestion(kind, submit.id),
+    objects: [submit],
+    triggers: [
+      {
+        id: createId('trigger'),
+        owner: { kind: 'object', id: submit.id },
+        event: { type: 'click', object: submit.id },
+        action: { type: 'submitInteraction' },
+        conditions: null,
+        otherwise: null,
+        enabled: true,
+      },
+    ],
+  };
+}
 
 /** The default Likert scale, from one end to the other (P7.3). */
 export const LIKERT_LABELS = [
@@ -689,6 +786,51 @@ export function createQuestionSlide(
       question = { kind, ...survey, labels: labels.map((label) => label.id), statements };
       break;
     }
+    case 'freePickOne':
+    case 'freePickMany': {
+      // As if the author had drawn three pictures and converted the slide.
+      const set = kind === 'freePickOne' ? createId('obj') : null;
+      const pictures = [0, 1, 2].map((index) => {
+        const shape = withSelectedState(
+          createShapeObject(
+            { kind: 'roundRect', radius: 12 },
+            { x: margin + index * 300, y: top, width: 240, height: 160 },
+            `Picture ${index + 1}`,
+          ),
+        );
+        shape.buttonSet = set;
+        return shape;
+      });
+      parts.push(...pictures);
+      question = {
+        ...(freeformQuestion(kind, submit.id) as Extract<Question, { kind: typeof kind }>),
+        prompt: prompt.id,
+        choices: pictures.map((object, index) => ({
+          id: createId('choice'),
+          object: object.id,
+          correct: index === 0,
+        })),
+      };
+      break;
+    }
+    case 'freeText': {
+      const entry = createTextEntryObject({ x: margin, y: top });
+      parts.push(entry);
+      question = {
+        ...(freeformQuestion(kind, submit.id) as Extract<Question, { kind: 'freeText' }>),
+        prompt: prompt.id,
+        entry: entry.id,
+        answers: ['answer'],
+      };
+      break;
+    }
+    case 'freeKey':
+      question = {
+        ...(freeformQuestion(kind, null) as Extract<Question, { kind: 'freeKey' }>),
+        prompt: prompt.id,
+        key: { key: 's', ctrl: true, alt: false, shift: false, meta: false },
+      };
+      break;
     case 'ranking': {
       const items = ['First item', 'Second item', 'Third item'].map((each, index) =>
         createTile(each, { x: margin, y: top + index * 64, width: 320 }, `Item ${index + 1}`),
@@ -867,17 +1009,21 @@ export function createQuestionSlide(
       break;
     }
   }
-  slide.baseLayer.objects.push(prompt, ...parts, submit);
+  // A shortcut key is answered by pressing it: no Submit (P7.4).
+  const withSubmit = question.submit !== null;
+  slide.baseLayer.objects.push(prompt, ...parts, ...(withSubmit ? [submit] : []));
   for (const object of slide.baseLayer.objects) object.timing = { start: 0, duration: 'untilEnd' };
-  slide.triggers.push({
-    id: createId('trigger'),
-    owner: { kind: 'object', id: submit.id },
-    event: { type: 'click', object: submit.id },
-    action: { type: 'submitInteraction' },
-    conditions: null,
-    otherwise: null,
-    enabled: true,
-  });
+  if (withSubmit) {
+    slide.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'object', id: submit.id },
+      event: { type: 'click', object: submit.id },
+      action: { type: 'submitInteraction' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+  }
   slide.question = question;
   return slide;
 }

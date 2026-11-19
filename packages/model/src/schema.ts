@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 15;
+export const FORMAT_VERSION = 16;
 
 // ---------------------------------------------------------------- primitives
 
@@ -874,6 +874,31 @@ const stepSchema = z.strictObject({
   text: z.string().min(1).max(200),
 });
 
+/** A freeform choice or spot (P7.4): any object on the stage, right or not. */
+const freeChoiceSchema = z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() });
+
+/** The kinds made by converting an ordinary slide (docs/briefs/P7.4-freeform-questions.md). */
+export const freeformKinds = ['freePickOne', 'freePickMany', 'freeText', 'freeKey'] as const;
+export type FreeformKind = (typeof freeformKinds)[number];
+
+const freePick = <K extends 'freePickOne' | 'freePickMany'>(kind: K) =>
+  z.strictObject({
+    kind: z.literal(kind),
+    ...wholeQuestion,
+    /** Objects the learner selects by clicking (each has a Selected state). */
+    choices: z.array(freeChoiceSchema).max(20),
+  });
+
+/** A key and the modifiers held with it; `key` as browsers name it, '' while unset. */
+export const keyComboSchema = z.strictObject({
+  key: z.string().max(40),
+  ctrl: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  meta: z.boolean(),
+});
+export type KeyCombo = z.infer<typeof keyComboSchema>;
+
 /**
  * What makes a slide a question. Its parts are ordinary objects on the slide's
  * base layer, named by id; the kinds differ in which parts they have.
@@ -944,6 +969,21 @@ export const questionSchema = z
         .array(z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() }))
         .max(10),
     }),
+    freePick('freePickOne'),
+    freePick('freePickMany'),
+    z.strictObject({
+      kind: z.literal('freeText'),
+      ...wholeQuestion,
+      entry: idSchema.nullable(),
+      answers: z.array(z.string().min(1).max(200)).max(20),
+      caseSensitive: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('freeKey'),
+      ...wholeQuestion,
+      /** The key to press; each press is an answer. */
+      key: keyComboSchema,
+    }),
     surveyPick('pickOne'),
     surveyPick('pickMany'),
     surveyEntry('shortAnswer'),
@@ -975,6 +1015,13 @@ export const questionSchema = z
     }),
   ])
   .superRefine((question, context) => {
+    if (question.kind === 'freePickOne' && question.choices.filter((c) => c.correct).length > 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['choices'],
+        message: 'a pick-one question has at most one correct answer',
+      });
+    }
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {
       if (question.choices.filter((choice) => choice.correct).length > 1) {
         context.addIssue({

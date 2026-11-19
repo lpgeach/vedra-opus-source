@@ -7,6 +7,7 @@ import {
   createHistory,
   createQuestionSlide,
   createTextEntryObject,
+  FORMAT_VERSION,
   isChoiceQuestion,
   isSurveyQuestion,
   likertGrid,
@@ -277,7 +278,7 @@ describe('format 15: text entries may be multiline', () => {
     expect(JSON.stringify(v14)).not.toContain('multiline');
 
     const migrated = migrateToCurrent(v14) as Record<string, unknown>;
-    expect(migrated['formatVersion']).toBe(15);
+    expect(migrated['formatVersion']).toBe(FORMAT_VERSION);
     const loaded = parseProject(migrated);
     const entries: unknown[] = [];
     const collect = (value: unknown): void => {

@@ -23,6 +23,7 @@ export type {
   ObjectInput,
   ObjectView,
   PointerKind,
+  KeyModifiers,
   SavedQuestion,
   SavedSlide,
   ScriptApi,

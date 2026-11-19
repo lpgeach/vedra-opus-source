@@ -970,8 +970,20 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       return;
     }
     options.onInput?.({ type: 'keyPress', key: event.key });
+    // A shortcut-key question takes the press as its answer, and then it does
+    // nothing else, the browser's own action included where it can be stopped (P7.4).
+    const held = {
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      shift: event.shiftKey,
+      meta: event.metaKey,
+    };
+    if (engine.key(event.key, held)) {
+      event.preventDefault();
+      draw();
+      return;
+    }
     // Key-press triggers first; the built-in keys still move between slides.
-    engine.key(event.key);
     const { controls } = engine.getView();
     // The keys do what the buttons do, so a hidden button's key does nothing.
     if ((event.key === 'ArrowRight' || event.key === 'PageDown') && controls.next) engine.next();

@@ -1,0 +1,123 @@
+import { chromium, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { answerDialogs, launchApp } from './launch';
+
+/** Freeform questions, made by converting slides (docs/briefs/P7.4-freeform-questions.md). */
+
+const ribbon = (page: Page, name: string) =>
+  page.getByTestId('ribbon').getByRole('tab', { name, exact: true }).click();
+const form = (page: Page) => page.getByTestId('question-form');
+const slideItem = (page: Page, n: number) =>
+  page
+    .getByTestId('slide-list')
+    .getByRole('button')
+    .nth(n - 1);
+
+/** Insert a shape from the gallery and put it at `x` with the Format panel. */
+async function shapeAt(page: Page, label: string, x: number) {
+  await ribbon(page, 'Insert');
+  await page.getByRole('button', { name: 'Shape', exact: true }).click();
+  await page.getByTestId('shape-gallery').getByRole('button', { name: label, exact: true }).click();
+  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  const field = page.getByTestId('format-panel').getByLabel('X', { exact: true });
+  await field.fill(String(x));
+  await field.press('Enter');
+}
+
+async function convert(page: Page, kind: string) {
+  await ribbon(page, 'Insert');
+  await page.getByRole('button', { name: 'Convert Slide', exact: true }).click();
+  await page.getByRole('menuitem', { name: kind, exact: true }).click();
+  await expect(form(page)).toBeVisible();
+}
+
+test('pick one and shortcut key: slides converted, set up, kept, and answered', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-'));
+  const file = join(work, 'freeform.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+
+    // Slide 1: three shapes the author drew, converted to pick one; the ellipse is right.
+    await shapeAt(page, 'Rectangle', 100);
+    await shapeAt(page, 'Ellipse', 450);
+    await shapeAt(page, 'Triangle', 800);
+    await convert(page, 'Pick One');
+    await expect(form(page).getByLabel('Question type', { exact: true })).toHaveValue(
+      'freePickOne',
+    );
+    for (const name of ['Rectangle', 'Ellipse', 'Triangle']) {
+      await form(page).getByLabel(`“${name}” is a choice`, { exact: true }).check();
+    }
+    await form(page).getByLabel('“Ellipse” is correct', { exact: true }).check();
+    await expect(page.getByTestId('question-warning')).toHaveCount(0);
+    // The Submit button the conversion added is the question's, and not a choice.
+    await expect(form(page).getByLabel('Submit button', { exact: true })).not.toHaveValue('');
+    await expect(form(page).getByLabel('“Submit” is a choice', { exact: true })).toHaveCount(0);
+
+    // Slide 2: a new slide converted to a shortcut key, Ctrl+K, recorded by pressing it.
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await convert(page, 'Shortcut Key');
+    await expect(page.getByTestId('question-kind')).toHaveText('Shortcut key (freeform)');
+    await page.getByTestId('shortcut-key').press('Control+k');
+    await expect(page.getByTestId('shortcut-key')).toHaveValue('Ctrl+K');
+
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 1).click();
+    await expect(form(page).getByLabel('“Ellipse” is correct', { exact: true })).toBeChecked();
+    await expect(form(page).getByLabel('“Triangle” is a choice', { exact: true })).toBeChecked();
+    await slideItem(page, 2).click();
+    await expect(page.getByTestId('shortcut-key')).toHaveValue('Ctrl+K');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    await expect(position).toHaveText('Slide 1 of 3');
+    // The shapes in the order they were drawn: the ellipse is the second.
+    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    await expect(shapes).toHaveCount(3);
+    await shapes.nth(0).click();
+    await shapes.nth(1).click();
+    await expect(shapes.nth(0)).toHaveAttribute('data-state', 'normal');
+    await expect(shapes.nth(1)).toHaveAttribute('data-state', 'selected');
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 2 of 3');
+    await page.keyboard.press('Control+k');
+    await expect(position).toHaveText('Slide 3 of 3');
+  } finally {
+    await browser.close();
+  }
+});

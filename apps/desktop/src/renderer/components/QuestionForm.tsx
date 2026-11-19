@@ -1,8 +1,16 @@
-import { allSlides, isChoiceQuestion, isSurveyQuestion } from '@eloquent/model';
+import { allSlides, freeformKinds, isChoiceQuestion, isSurveyQuestion } from '@eloquent/model';
 import type { GradedQuestion, JumpTarget, Question, Slide, SurveyQuestion } from '@eloquent/model';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';
-import { plainWords, setKind, setPickKind, setQuestion, setWords } from '../question-edit';
+import {
+  plainWords,
+  setFreePickKind,
+  setKind,
+  setPickKind,
+  setQuestion,
+  setWords,
+  stopBeingQuestion,
+} from '../question-edit';
 import { Answers } from './QuestionAnswers';
 import { Words } from './QuestionWords';
 import { NumericInput } from './NumericInput';
@@ -29,6 +37,10 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
   const graded = isSurveyQuestion(question) ? null : question;
   const survey = isSurveyQuestion(question) ? question : null;
   const slides = allSlides(open.history.project).map(({ slide: each }) => each);
+  // A converted slide's prompt and Submit are the author's own objects (P7.4).
+  const freeform = (freeformKinds as readonly string[]).includes(question.kind);
+  const textObjects = slide.baseLayer.objects.filter((object) => object.type === 'text');
+  const buttons = slide.baseLayer.objects.filter((object) => object.type === 'button');
 
   return (
     <section className="question-form" data-testid="question-form" aria-label="Question form">
@@ -60,12 +72,82 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
             <option value="pickOne">Pick one (survey)</option>
             <option value="pickMany">Pick many (survey)</option>
           </select>
+        ) : question.kind === 'freePickOne' || question.kind === 'freePickMany' ? (
+          <select
+            aria-label="Question type"
+            value={question.kind}
+            onChange={(event) =>
+              setFreePickKind(
+                open,
+                slide,
+                question,
+                event.target.value as 'freePickOne' | 'freePickMany',
+              )
+            }
+          >
+            <option value="freePickOne">Pick one (freeform)</option>
+            <option value="freePickMany">Pick many (freeform)</option>
+          </select>
         ) : (
           <p className="question-kind" data-testid="question-kind">
             {KIND_NAMES[question.kind]}
           </p>
         )}
       </Row>
+
+      {freeform && (
+        <Row label="Parts">
+          <label className="question-inline">
+            <span>Question text box</span>
+            <select
+              aria-label="Question text box"
+              value={question.prompt ?? ''}
+              onChange={(event) =>
+                setQuestion(
+                  open,
+                  slide,
+                  { ...question, prompt: event.target.value || null },
+                  'Change question text box',
+                )
+              }
+            >
+              <option value="">None</option>
+              {textObjects.map((object) => (
+                <option key={object.id} value={object.id}>
+                  {object.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {question.kind !== 'freeKey' && (
+            <label className="question-inline">
+              <span>Submit button</span>
+              <select
+                aria-label="Submit button"
+                value={question.submit ?? ''}
+                onChange={(event) =>
+                  setQuestion(
+                    open,
+                    slide,
+                    { ...question, submit: event.target.value || null },
+                    'Change submit button',
+                  )
+                }
+              >
+                <option value="">None</option>
+                {buttons.map((object) => (
+                  <option key={object.id} value={object.id}>
+                    {object.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={() => stopBeingQuestion(open, slide)}>
+            Stop Being a Question
+          </button>
+        </Row>
+      )}
 
       <Row label="Question">
         {question.prompt ? (
@@ -75,6 +157,8 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
             rows={3}
             onCommit={(text) => setWords(open, slide, question.prompt, text)}
           />
+        ) : freeform ? (
+          <p className="muted">No text box is chosen as the question.</p>
         ) : (
           <p className="muted">The question’s text box was deleted from the slide.</p>
         )}
@@ -261,6 +345,10 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   whichWord: 'Which word (survey)',
   ranking: 'Ranking (survey)',
   likert: 'Likert (survey)',
+  freePickOne: 'Pick one (freeform)',
+  freePickMany: 'Pick many (freeform)',
+  freeText: 'Text entry (freeform)',
+  freeKey: 'Shortcut key (freeform)',
 };
 
 /**

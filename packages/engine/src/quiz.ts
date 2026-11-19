@@ -1,4 +1,4 @@
-import { isSurveyQuestion } from '@eloquent/model';
+import { isChoiceQuestion, isSurveyQuestion, keyComboText } from '@eloquent/model';
 import type { NumericCondition, Question, SurveyQuestion } from '@eloquent/model';
 
 /**
@@ -88,6 +88,25 @@ export function markAnswer(question: Question, answer: Answer): Marked {
             );
       return { answered: picked.size > 0, correct, score };
     }
+    case 'freePickOne':
+    case 'freePickMany': {
+      // Freeform picks (P7.4): the objects selected, scored by question.
+      const picked = new Set(answer.chosen);
+      const right = question.choices.filter((choice) => choice.correct).map((choice) => choice.id);
+      return whole(
+        picked.size > 0,
+        right.length > 0 &&
+          right.every((id) => picked.has(id)) &&
+          [...picked].every((id) => right.includes(id)),
+      );
+    }
+    case 'freeKey': {
+      // The key pressed, as its text (`Ctrl+S`).
+      const pressed = answer.values[0] ?? '';
+      const wanted = keyComboText(question.key);
+      return whole(pressed !== '', wanted !== '' && pressed === wanted);
+    }
+    case 'freeText':
     case 'fillInBlank': {
       const typed = (answer.values[0] ?? '').trim();
       const fold = (text: string) =>
@@ -186,7 +205,7 @@ function markSurvey(question: SurveyQuestion, answer: Answer): Marked {
 /** The most points the question can give: what a correct answer is worth (0 for a survey). */
 export function bestScore(question: Question): number {
   if (isSurveyQuestion(question)) return 0;
-  if (question.scoring.by === 'question' || !('choices' in question)) {
+  if (question.scoring.by === 'question' || !isChoiceQuestion(question)) {
     return question.scoring.by === 'question' ? question.scoring.points : 0;
   }
   const points = question.choices.filter((choice) => choice.correct).map((choice) => choice.points);
