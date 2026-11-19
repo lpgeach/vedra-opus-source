@@ -6,11 +6,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P8.5** (responsive behaviour, PR #66).
-- **P8.6** (restart, exit and the last actions) on `wp/p8.6-course-actions`, once its PR is merged.
-  - **Final state and verification:** `logs/2026-11-19-session-62.md`.
-  - **Design and acceptance:** `docs/briefs/P8.6-course-actions.md`.
-- **Still to come:** the Phase 8 review, on `check/phase-8`. Luke asked (session 58) to go through all of Phase 8 and then review it.
+- **`master`:** everything up to and including **P8.6** (PR #67): all of Phase 8.
+- **Phase 8 review:** done in session 63 on `check/phase-8` (`logs/2026-11-19-session-63.md`), once its PR is merged.
+- **Still to come:** Phase 9. Luke asked (session 58) for all of Phase 8 and its review; Phase 9 waits for him to say go.
 
 To pick up:
 

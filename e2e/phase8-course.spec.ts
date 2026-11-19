@@ -42,6 +42,10 @@ async function play(page: Page) {
   // The look and the word (P8.3); a draggable seekbar (P8.1).
   await expect(player).toHaveAttribute('data-scheme', 'light');
   await expect(page.getByRole('button', { name: 'Onward', exact: true })).toBeVisible();
+  // A narrow window (the Preview window in headless Linux) is compact: the seekbar is behind More (P8.5).
+  if ((await player.getAttribute('data-compact')) === 'true') {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+  }
   await expect(page.getByRole('slider', { name: 'Slide time', exact: true })).toBeEnabled();
   // The menu with the author's title (P8.1).
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
