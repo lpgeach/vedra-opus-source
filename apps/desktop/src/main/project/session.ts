@@ -21,6 +21,7 @@ import {
   importAsset,
   IMPORTABLE_EXTENSIONS,
   MediaConversionError,
+  RESOURCE_EXTENSIONS,
   storeRecording,
   UnsupportedAssetError,
 } from './assets';
@@ -257,6 +258,35 @@ export class ProjectSessions {
       } catch (error) {
         outcome.rejected.push(
           error instanceof UnsupportedAssetError || error instanceof MediaConversionError
+            ? error.message
+            : `"${basename(filePath)}" could not be read.`,
+        );
+      }
+    }
+    return outcome;
+  }
+
+  /** Shows the file dialog for the Resources tab (P8.2): documents and pictures. */
+  async importFiles(): Promise<ImportResult> {
+    const session = this.requireSession();
+    const window = this.getWindow();
+    const options = {
+      properties: ['openFile' as const, 'multiSelections' as const],
+      filters: [{ name: 'Documents and pictures', extensions: RESOURCE_EXTENSIONS }],
+    };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const outcome: ImportResult = { imported: [], rejected: [] };
+    if (result.canceled) return outcome;
+    for (const filePath of result.filePaths) {
+      try {
+        outcome.imported.push(
+          await importAsset(session.workspace.dir, filePath, undefined, 'resource'),
+        );
+      } catch (error) {
+        outcome.rejected.push(
+          error instanceof UnsupportedAssetError
             ? error.message
             : `"${basename(filePath)}" could not be read.`,
         );

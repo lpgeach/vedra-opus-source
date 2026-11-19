@@ -32,6 +32,8 @@ export function listensFor(event: TriggerEvent, happened: EngineEvent): boolean 
       );
     case 'keyPress':
       return happened.type === 'keyPress' && sameKey(event.key, happened.key);
+    case 'playerTab':
+      return happened.type === 'playerTab' && happened.tab === event.tab;
     case 'timelineStart':
     case 'timelineEnd':
       return happened.type === event.type && happened.layerId === event.layer;

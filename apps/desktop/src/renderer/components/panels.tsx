@@ -19,6 +19,7 @@ import type {
 } from '@eloquent/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import { CaptionsPanel } from './CaptionsPanel';
+import { NotesPanel } from './NotesPanel';
 import type { PanelName } from '../../shared/settings';
 import {
   assetUrl,
@@ -471,7 +472,6 @@ function formatBytes(bytes: number): string {
 export function BottomPanel({ open, current, size }: WithProject) {
   const { bottomTab } = useSettings().layout;
   const label = 'Timeline, states and notes panel';
-  const title = current ? `“${current.slide.title}”` : 'the slide';
   return (
     <Panel name="bottom" label={label} size={size}>
       <header className="panel-header">
@@ -496,9 +496,12 @@ export function BottomPanel({ open, current, size }: WithProject) {
           ) : (
             <Placeholder>Add a slide to work with states.</Placeholder>
           ))}
-        {bottomTab === 'notes' && (
-          <Placeholder>Notes for {title} will be written here.</Placeholder>
-        )}
+        {bottomTab === 'notes' &&
+          (current ? (
+            <NotesPanel key={current.slide.id} open={open} current={current} />
+          ) : (
+            <Placeholder>Add a slide to write its notes.</Placeholder>
+          ))}
         {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
       </div>
     </Panel>

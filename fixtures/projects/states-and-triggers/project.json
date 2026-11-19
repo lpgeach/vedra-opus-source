@@ -1,5 +1,5 @@
 {
-  "formatVersion": 20,
+  "formatVersion": 21,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -64,6 +64,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "text",
                 "props": {
                   "text": {
@@ -83,11 +88,6 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -133,6 +133,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": "tabs",
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -161,11 +166,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -211,6 +211,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": "tabs",
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -239,11 +244,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -289,6 +289,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": "tabs",
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -317,11 +322,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -353,6 +353,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "text",
                 "props": {
                   "text": {
@@ -372,11 +377,6 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -408,6 +408,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -436,11 +441,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               }
             ],
@@ -492,6 +492,11 @@
                     "visibleToAssistiveTech": true
                   },
                   "buttonSet": null,
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
+                  },
                   "type": "text",
                   "props": {
                     "text": {
@@ -511,11 +516,6 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
-                  },
-                  "animations": {
-                    "entrance": null,
-                    "exit": null,
-                    "motionPaths": []
                   }
                 }
               ],
@@ -566,6 +566,11 @@
                     "visibleToAssistiveTech": true
                   },
                   "buttonSet": null,
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
+                  },
                   "type": "text",
                   "props": {
                     "text": {
@@ -585,11 +590,6 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
-                  },
-                  "animations": {
-                    "entrance": null,
-                    "exit": null,
-                    "motionPaths": []
                   }
                 }
               ],
@@ -640,6 +640,11 @@
                     "visibleToAssistiveTech": true
                   },
                   "buttonSet": null,
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
+                  },
                   "type": "text",
                   "props": {
                     "text": {
@@ -659,11 +664,6 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
-                  },
-                  "animations": {
-                    "entrance": null,
-                    "exit": null,
-                    "motionPaths": []
                   }
                 }
               ],
@@ -714,6 +714,11 @@
                     "visibleToAssistiveTech": true
                   },
                   "buttonSet": null,
+                  "animations": {
+                    "entrance": null,
+                    "exit": null,
+                    "motionPaths": []
+                  },
                   "type": "text",
                   "props": {
                     "text": {
@@ -733,11 +738,6 @@
                     "autofit": "none",
                     "padding": 8,
                     "placeholder": null
-                  },
-                  "animations": {
-                    "entrance": null,
-                    "exit": null,
-                    "motionPaths": []
                   }
                 }
               ],
@@ -1097,6 +1097,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "text",
                 "props": {
                   "text": {
@@ -1116,11 +1121,6 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               }
             ],
@@ -1160,6 +1160,7 @@
       ]
     }
   ],
+  "banks": [],
   "masters": [
     {
       "id": "master_e3q0n9bmcuneuzvr",
@@ -2214,16 +2215,6 @@
     "reporting": "completed-incomplete",
     "resume": "prompt"
   },
-  "publish": {
-    "target": "web",
-    "scorm2004Edition": 4,
-    "title": "",
-    "identifier": "",
-    "version": "1.0",
-    "description": "",
-    "zip": false
-  },
-  "banks": [],
   "player": {
     "title": true,
     "logo": null,
@@ -2240,6 +2231,29 @@
       "speed": true,
       "fullscreen": true,
       "accessibility": true
+    },
+    "tabs": {
+      "resources": {
+        "show": true,
+        "items": []
+      },
+      "glossary": {
+        "show": true,
+        "terms": []
+      },
+      "notes": {
+        "show": true
+      },
+      "custom": []
     }
+  },
+  "publish": {
+    "target": "web",
+    "scorm2004Edition": 4,
+    "title": "",
+    "identifier": "",
+    "version": "1.0",
+    "description": "",
+    "zip": false
   }
 }

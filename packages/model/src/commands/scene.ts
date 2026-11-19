@@ -1,7 +1,7 @@
 import { idsInScene, idsInSlide, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
 import { branchTargets, questionPartIds, withoutBranchesTo } from '../questions';
-import { drawSchema, resultSchema, sceneSchema, slideSchema } from '../schema';
+import { drawSchema, resultSchema, richTextSchema, sceneSchema, slideSchema } from '../schema';
 import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -37,6 +37,7 @@ type SceneCommands = Pick<
   | 'slide.rename'
   | 'slide.setQuestion'
   | 'slide.setProperties'
+  | 'slide.setNotes'
   | 'slide.move'
   | 'bank.add'
   | 'bank.remove'
@@ -155,6 +156,12 @@ export const sceneCommands: SceneCommands = {
     }
     slide.question = question;
     assertValid(slideSchema, slide, `slide "${slide.title}"`);
+  },
+
+  'slide.setNotes': (draft, { slideId, notes }) => {
+    const { slide } = requireSlide(draft, slideId);
+    assertValid(richTextSchema, notes, 'notes');
+    slide.notes = notes;
   },
 
   'slide.setProperties': (draft, { slideId, properties }) => {

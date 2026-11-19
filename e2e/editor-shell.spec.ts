@@ -87,7 +87,8 @@ test('every part of the layout is present with its placeholder content', async (
       'Select one object to see and edit its states',
     );
     await tab(page, 'Notes').click();
-    await expect(panel(page, 'bottom')).toContainText('Notes for “Untitled Slide”');
+    // The Notes panel is real now (P8.2): the slide's notes, empty for a new slide.
+    await expect(panel(page, 'bottom').getByLabel('Slide notes', { exact: true })).toHaveValue('');
 
     await expect(page.getByTestId('triggers')).toContainText('No triggers on this slide');
     await tab(page, 'Layers').click();

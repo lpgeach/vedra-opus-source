@@ -9,6 +9,7 @@
 import {
   allSlides,
   createHistory,
+  createId,
   createSlide,
   findObject,
   findSlide,
@@ -243,6 +244,38 @@ export const editor = {
     const { project } = window.eloquent;
     const result = await (as ? project.saveAs(current()) : project.save(current()));
     if (result.status === 'saved') setSession(result.session);
+  },
+
+  /**
+   * Ask for documents or pictures and add them to the player's Resources tab
+   * (P8.2), each titled by its file name: one undo step.
+   */
+  async addResourceFiles(): Promise<void> {
+    const open = state.open;
+    if (!open) return;
+    const { imported, rejected } = await window.eloquent.project.importFiles();
+    if (imported.length > 0) {
+      editor.beginGesture('Add resource files');
+      for (const asset of imported) {
+        open.history.execute('asset.add', { hash: asset.hash, meta: asset.meta });
+      }
+      const { tabs } = open.history.project.player;
+      const items = imported.map((asset) => ({
+        id: createId('res'),
+        title: (asset.meta.fileName.replace(/\.[^.]+$/, '') || asset.meta.fileName).slice(0, 200),
+        target: { kind: 'file' as const, asset: asset.hash },
+      }));
+      open.history.execute('project.setPlayer', {
+        player: {
+          tabs: {
+            ...tabs,
+            resources: { ...tabs.resources, items: [...tabs.resources.items, ...items] },
+          },
+        },
+      });
+      editor.commitGesture();
+    }
+    setState({ error: rejected.length > 0 ? rejected.join(' ') : null });
   },
 
   /** Ask for files and add them to the project's media. Returns what was added. */

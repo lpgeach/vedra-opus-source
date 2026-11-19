@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 20;
+export const FORMAT_VERSION = 21;
 
 // ---------------------------------------------------------------- primitives
 
@@ -579,6 +579,8 @@ const pointerEvents = ['click', 'doubleClick', 'rightClick', 'mouseEnter', 'mous
 export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(pointerEvents), object: idSchema }),
   z.strictObject({ type: z.literal('keyPress'), key: z.string().min(1) }),
+  /** The learner clicked one of the player's custom tabs (P8.2). */
+  z.strictObject({ type: z.literal('playerTab'), tab: idSchema }),
   z.strictObject({ type: z.enum(['timelineStart', 'timelineEnd']), layer: idSchema }),
   z.strictObject({ type: z.literal('timelineReaches'), layer: idSchema, time: nonNegative }),
   z.strictObject({ type: z.literal('cuePoint'), layer: idSchema, cuePoint: idSchema }),
@@ -1280,6 +1282,36 @@ export type Tracking = z.infer<typeof trackingSchema>;
  * The course player's frame (docs/briefs/P8.1-player-frame.md): the bar, the
  * menu and how far it lets the learner go, and which controls it shows.
  */
+/**
+ * Links a course may open: web pages and email. Anything else (`javascript:`,
+ * `file:`) could run script in the course or reach the learner's disk.
+ */
+export const RESOURCE_URL = /^(https?:\/\/|mailto:)\S+$/i;
+
+/** One entry of the Resources tab: a web address, or a file kept with the course. */
+export const resourceSchema = z.strictObject({
+  id: idSchema,
+  title: z.string().min(1).max(200),
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('link'), url: z.string().max(2000).regex(RESOURCE_URL) }),
+    z.strictObject({ kind: z.literal('file'), asset: assetHashSchema }),
+  ]),
+});
+export type Resource = z.infer<typeof resourceSchema>;
+
+export const glossaryTermSchema = z.strictObject({
+  id: idSchema,
+  term: z.string().min(1).max(200),
+  definition: z.string().max(5000),
+});
+export type GlossaryTerm = z.infer<typeof glossaryTermSchema>;
+
+export const customTabSchema = z.strictObject({
+  id: idSchema,
+  label: z.string().min(1).max(40),
+});
+export type CustomTab = z.infer<typeof customTabSchema>;
+
 export const playerSettingsSchema = z.strictObject({
   /** Show the course title in the bar. */
   title: z.boolean(),
@@ -1305,6 +1337,20 @@ export const playerSettingsSchema = z.strictObject({
     speed: z.boolean(),
     fullscreen: z.boolean(),
     accessibility: z.boolean(),
+  }),
+  /** The tabs in the bar (docs/briefs/P8.2-player-tabs.md). A tab with nothing in it is not shown. */
+  tabs: z.strictObject({
+    resources: z.strictObject({
+      show: z.boolean(),
+      items: z.array(resourceSchema).max(100),
+    }),
+    glossary: z.strictObject({
+      show: z.boolean(),
+      terms: z.array(glossaryTermSchema).max(1000),
+    }),
+    notes: z.strictObject({ show: z.boolean() }),
+    /** The author's own tabs, which fire `playerTab` triggers. */
+    custom: z.array(customTabSchema).max(10),
   }),
 });
 export type PlayerSettings = z.infer<typeof playerSettingsSchema>;

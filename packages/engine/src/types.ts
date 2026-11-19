@@ -17,6 +17,8 @@ export type EngineEvent =
   /** The learner did something to an object that took the input. */
   | { type: 'objectInput'; slideId: string; objectId: string; input: ObjectInput }
   | { type: 'keyPress'; key: string }
+  /** The learner clicked one of the player's custom tabs (P8.2). */
+  | { type: 'playerTab'; tab: string }
   /** A layer's playhead passed a time some trigger is waiting for. */
   | { type: 'timelineReaches'; slideId: string; layerId: string; time: number }
   /** A trigger asked to open a web address. The view opens it (the engine cannot). */
@@ -339,6 +341,8 @@ export interface Engine {
    * nothing else happens: true. Otherwise it is for key-press triggers: false.
    */
   key(key: string, modifiers?: Partial<KeyModifiers>): boolean;
+  /** The learner clicked the player's custom tab `tabId`: its triggers on the current slide run (P8.2). */
+  playerTab(tabId: string): void;
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;

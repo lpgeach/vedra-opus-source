@@ -46,6 +46,7 @@ const EVENTS: [EventType, string][] = [
   ['mouseEnter', 'the pointer moves onto'],
   ['mouseLeave', 'the pointer leaves'],
   ['keyPress', 'the learner presses the key'],
+  ['playerTab', 'the learner clicks the player tab'],
   ['timelineStart', 'the timeline starts of'],
   ['timelineEnd', 'the timeline ends of'],
   ['timelineReaches', 'the timeline reaches a time on'],
@@ -102,6 +103,8 @@ function choices(open: OpenProject, slide: Slide) {
     overlays,
     slides,
     variables: open.project.variables,
+    /** The player's custom tabs (P8.2). */
+    tabs: open.project.player.tabs.custom,
   };
 }
 type Choices = ReturnType<typeof choices>;
@@ -229,6 +232,8 @@ function blankEvent(
       return object ? { type, object } : null;
     case 'keyPress':
       return { type, key: 'Enter' };
+    case 'playerTab':
+      return c.tabs[0] ? { type, tab: c.tabs[0].id } : null;
     case 'timelineStart':
     case 'timelineEnd':
       return { type, layer };
@@ -590,6 +595,15 @@ function EventFields({
           value={event.object}
           options={objectOptions}
           onChange={(object) => onChange({ ...event, object })}
+        />
+      );
+    case 'playerTab':
+      return (
+        <Pick
+          label="Player tab"
+          value={event.tab}
+          options={c.tabs.map((tab) => [tab.id, tab.label] as const)}
+          onChange={(tab) => onChange({ ...event, tab })}
         />
       );
     case 'keyPress':

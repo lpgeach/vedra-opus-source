@@ -2751,6 +2751,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return false;
     },
 
+    playerTab(tabId) {
+      emit({ type: 'playerTab', tab: tabId });
+      flush();
+    },
+
     setObjectState(objectId, stateId) {
       const rt = current;
       const object = rt && objectsOf(rt).find((each) => each.id === objectId);

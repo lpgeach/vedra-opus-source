@@ -8,6 +8,8 @@ import {
   trackingSchema,
 } from '../schema';
 import type { Project, SceneObject } from '../schema';
+import { triggerReferencesAny } from '../find';
+import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertValid } from './util';
@@ -99,8 +101,18 @@ export const projectCommands: Pick<
   },
 
   'project.setPlayer': (draft, { player }) => {
+    const tabsBefore = new Set(draft.player.tabs.custom.map((tab) => tab.id));
     Object.assign(draft.player, player);
     assertValid(playerSettingsSchema, draft.player, 'player');
+    // A custom tab removed takes the triggers that listen for it (P8.2), as an object does.
+    for (const tab of draft.player.tabs.custom) tabsBefore.delete(tab.id);
+    if (tabsBefore.size > 0) {
+      for (const { slide } of everySlide(draft as Project)) {
+        slide.triggers = slide.triggers.filter(
+          (trigger) => !triggerReferencesAny(trigger, tabsBefore),
+        );
+      }
+    }
   },
 
   'project.setTracking': (draft, { tracking }) => {

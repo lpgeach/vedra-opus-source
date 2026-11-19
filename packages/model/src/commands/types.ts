@@ -2,6 +2,7 @@ import type { Draft } from 'immer';
 import type {
   Draw,
   PlayerSettings,
+  RichText,
   Result,
   Animations,
   Question,
@@ -117,6 +118,8 @@ export interface CommandMap {
   'slide.rename': { slideId: string; title: string };
   /** Make the slide a question, change its question, or (null) make it an ordinary slide again. */
   'slide.setQuestion': { slideId: string; question: Question | null };
+  /** The slide's notes (P8.2), shown in the player's Notes tab. */
+  'slide.setNotes': { slideId: string; notes: RichText };
   /** Advance, revisit behaviour and the player buttons it shows; parts left out stay as they are. */
   'slide.setProperties': {
     slideId: string;

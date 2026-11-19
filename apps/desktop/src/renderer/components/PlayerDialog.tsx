@@ -2,6 +2,7 @@ import type { PlayerSettings, Slide } from '@eloquent/model';
 import { useState } from 'react';
 import { useEditor } from '../project-store';
 import { takeFocus } from './dialog-focus';
+import { PlayerTabs } from './PlayerTabs';
 
 /**
  * Design → Player… (docs/briefs/P8.1-player-frame.md): what the course's
@@ -169,6 +170,7 @@ export function PlayerDialog({ onClose }: { onClose: () => void }) {
             </section>
           ))}
         </fieldset>
+        <PlayerTabs open={open} />
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Close

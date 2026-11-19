@@ -18,6 +18,8 @@ export interface Names {
   cuePoint(id: string): string;
   slide(id: string): string;
   variable(id: string): string;
+  /** One of the player's custom tabs (P8.2). */
+  tab(id: string): string;
   /** An object's motion path by its id. */
   path(objectId: string, pathId: string): string;
 }
@@ -47,6 +49,8 @@ export function namesFor(project: Project, slide: Slide): Names {
     slide: (id) => slides.find((each) => each.id === id)?.title || 'an untitled slide',
     variable: (id) =>
       project.variables.find((each) => each.id === id)?.name ?? 'a missing variable',
+    tab: (id) =>
+      project.player.tabs.custom.find((each) => each.id === id)?.label ?? 'a missing tab',
     path: (objectId, pathId) =>
       objects.get(objectId)?.animations.motionPaths.find((each) => each.id === pathId)?.name ??
       'a missing path',
@@ -147,6 +151,8 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when the pointer moves onto ${names.object(event.object)}`;
     case 'mouseLeave':
       return `when the pointer leaves ${names.object(event.object)}`;
+    case 'playerTab':
+      return `when the learner clicks the player tab ${quote(names.tab(event.tab))}`;
     case 'keyPress':
       return `when the learner presses ${event.key === ' ' ? 'Space' : event.key}`;
     case 'timelineStart':

@@ -20,7 +20,11 @@ export type IdPrefix =
   | 'path'
   | 'choice'
   | 'master'
-  | 'layout';
+  | 'layout'
+  // The player's tabs (P8.2).
+  | 'tab'
+  | 'res'
+  | 'term';
 
 /** A new unique id such as `slide_k3x9…`. Unique across the project, not just per kind. */
 export function createId(prefix: IdPrefix): string {

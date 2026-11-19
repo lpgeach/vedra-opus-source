@@ -162,6 +162,7 @@ export function triggerReferences(trigger: Trigger): Set<string> {
   if ('layer' in event) ids.add(event.layer);
   if ('cuePoint' in event) ids.add(event.cuePoint);
   if ('variable' in event) ids.add(event.variable);
+  if (event.type === 'playerTab') ids.add(event.tab);
   if (event.type === 'animationCompletes' && event.animation.kind === 'path') {
     ids.add(event.animation.path);
   }

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 20,
+  "formatVersion": 21,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -64,6 +64,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "text",
                 "props": {
                   "text": {
@@ -83,11 +88,6 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -119,6 +119,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -154,11 +159,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -190,16 +190,16 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "image",
                 "props": {
                   "asset": "2f30a27fe5645d478daabfde4338553c7dec6c45dcd205d7c8b38ce06b56c815",
                   "crop": null,
                   "opacity": 1
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -245,6 +245,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -273,11 +278,6 @@
                       }
                     ]
                   }
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               }
             ],
@@ -396,6 +396,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "text",
                 "props": {
                   "text": {
@@ -415,11 +420,6 @@
                   "autofit": "none",
                   "padding": 8,
                   "placeholder": null
-                },
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
                 }
               },
               {
@@ -451,6 +451,11 @@
                   "visibleToAssistiveTech": true
                 },
                 "buttonSet": null,
+                "animations": {
+                  "entrance": null,
+                  "exit": null,
+                  "motionPaths": []
+                },
                 "type": "group",
                 "children": [
                   {
@@ -482,6 +487,11 @@
                       "visibleToAssistiveTech": true
                     },
                     "buttonSet": null,
+                    "animations": {
+                      "entrance": null,
+                      "exit": null,
+                      "motionPaths": []
+                    },
                     "type": "shape",
                     "props": {
                       "geometry": {
@@ -497,11 +507,6 @@
                         "opacity": 1
                       },
                       "text": null
-                    },
-                    "animations": {
-                      "entrance": null,
-                      "exit": null,
-                      "motionPaths": []
                     }
                   },
                   {
@@ -533,6 +538,11 @@
                       "visibleToAssistiveTech": true
                     },
                     "buttonSet": null,
+                    "animations": {
+                      "entrance": null,
+                      "exit": null,
+                      "motionPaths": []
+                    },
                     "type": "shape",
                     "props": {
                       "geometry": {
@@ -558,19 +568,9 @@
                         "opacity": 1
                       },
                       "text": null
-                    },
-                    "animations": {
-                      "entrance": null,
-                      "exit": null,
-                      "motionPaths": []
                     }
                   }
-                ],
-                "animations": {
-                  "entrance": null,
-                  "exit": null,
-                  "motionPaths": []
-                }
+                ]
               }
             ],
             "timeline": {
@@ -643,6 +643,7 @@
       ]
     }
   ],
+  "banks": [],
   "masters": [
     {
       "id": "master_4nirz9cyb4bvbg4e",
@@ -1689,16 +1690,6 @@
     "reporting": "completed-incomplete",
     "resume": "prompt"
   },
-  "publish": {
-    "target": "web",
-    "scorm2004Edition": 4,
-    "title": "",
-    "identifier": "",
-    "version": "1.0",
-    "description": "",
-    "zip": false
-  },
-  "banks": [],
   "player": {
     "title": true,
     "logo": null,
@@ -1715,6 +1706,29 @@
       "speed": true,
       "fullscreen": true,
       "accessibility": true
+    },
+    "tabs": {
+      "resources": {
+        "show": true,
+        "items": []
+      },
+      "glossary": {
+        "show": true,
+        "terms": []
+      },
+      "notes": {
+        "show": true
+      },
+      "custom": []
     }
+  },
+  "publish": {
+    "target": "web",
+    "scorm2004Edition": 4,
+    "title": "",
+    "identifier": "",
+    "version": "1.0",
+    "description": "",
+    "zip": false
   }
 }

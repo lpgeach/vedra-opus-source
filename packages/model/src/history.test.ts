@@ -26,6 +26,7 @@ import {
   defaultPublishSettings,
   createHistory,
   createId,
+  notesFromText,
   createLayer,
   createScene,
   createSlide,
@@ -1549,6 +1550,8 @@ const stepArbitrary = fc.record({
     'drawEdit',
     'resultEdit',
     'playerSet',
+    'tabsSet',
+    'notesSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1912,6 +1915,67 @@ function runStep(history: History, step: Step): void {
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
       });
+      return;
+    }
+    case 'tabsSet': {
+      // The player's tabs (P8.2): a custom tab with a trigger listening for it, or one
+      // removed (taking its triggers); a link; a glossary term; Notes shown or not.
+      const { tabs } = project.player;
+      const target = at(allSlides(project), a)?.slide;
+      const removing = tabs.custom.length > 0 && step.number % 3 === 0;
+      const tab = { id: createId('tab'), label: step.text.trim() || 'Tab' };
+      history.execute('project.setPlayer', {
+        player: {
+          tabs: {
+            resources: {
+              show: tabs.resources.show,
+              items: [
+                ...tabs.resources.items,
+                {
+                  id: createId('res'),
+                  title: 'Link',
+                  target: { kind: 'link' as const, url: `https://example.com/${step.number}` },
+                },
+              ].slice(-3),
+            },
+            glossary: {
+              show: tabs.glossary.show,
+              terms: [
+                ...tabs.glossary.terms,
+                { id: createId('term'), term: step.text || 'Term', definition: 'Means.' },
+              ].slice(-3),
+            },
+            notes: { show: step.number % 2 === 0 },
+            custom: removing ? tabs.custom.slice(1) : [...tabs.custom, tab].slice(-3),
+          },
+        },
+      });
+      const added = history.project.player.tabs.custom.find((each) => each.id === tab.id);
+      if (target && added) {
+        history.execute('trigger.add', {
+          slideId: target.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'slide', id: target.id },
+            event: { type: 'playerTab', tab: added.id },
+            action: { type: 'jumpToSlide', target: { kind: 'next' } },
+            conditions: null,
+            otherwise: null,
+            enabled: true,
+          },
+        });
+      }
+      return;
+    }
+    case 'notesSet': {
+      // A slide's notes (P8.2).
+      const target = at(allSlides(project), a)?.slide;
+      if (target) {
+        history.execute('slide.setNotes', {
+          slideId: target.id,
+          notes: notesFromText(step.text ? `${step.text}\nMore.` : ''),
+        });
+      }
       return;
     }
     case 'questionBranch': {

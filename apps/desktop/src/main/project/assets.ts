@@ -28,8 +28,52 @@ const ASSET_TYPES: Record<string, { kind: AssetMeta['kind']; mimeType: string }>
 
 export const IMPORTABLE_EXTENSIONS = Object.keys(ASSET_TYPES);
 
+/**
+ * Files a course can offer in its Resources tab (P8.2), beside pictures.
+ * HTML, scripts and programs are refused: opened from the course, they
+ * could run script in it or on the learner's machine.
+ */
+const DOCUMENT_TYPES: Record<string, { kind: AssetMeta['kind']; mimeType: string }> = {
+  pdf: { kind: 'file', mimeType: 'application/pdf' },
+  doc: { kind: 'file', mimeType: 'application/msword' },
+  docx: {
+    kind: 'file',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  },
+  xls: { kind: 'file', mimeType: 'application/vnd.ms-excel' },
+  xlsx: {
+    kind: 'file',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  },
+  ppt: { kind: 'file', mimeType: 'application/vnd.ms-powerpoint' },
+  pptx: {
+    kind: 'file',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  },
+  odt: { kind: 'file', mimeType: 'application/vnd.oasis.opendocument.text' },
+  ods: { kind: 'file', mimeType: 'application/vnd.oasis.opendocument.spreadsheet' },
+  odp: { kind: 'file', mimeType: 'application/vnd.oasis.opendocument.presentation' },
+  rtf: { kind: 'file', mimeType: 'application/rtf' },
+  txt: { kind: 'file', mimeType: 'text/plain' },
+  csv: { kind: 'file', mimeType: 'text/csv' },
+  zip: { kind: 'file', mimeType: 'application/zip' },
+};
+
+/**
+ * What a resource file may be: a document, or a picture. Not SVG: opened as
+ * a page from the Resources tab, its scripts would run, as HTML's would.
+ */
+const RESOURCE_TYPES: Record<string, { kind: AssetMeta['kind']; mimeType: string }> = {
+  ...DOCUMENT_TYPES,
+  ...Object.fromEntries(
+    Object.entries(ASSET_TYPES).filter(([ext, type]) => type.kind === 'image' && ext !== 'svg'),
+  ),
+};
+
+export const RESOURCE_EXTENSIONS = Object.keys(RESOURCE_TYPES);
+
 export function mimeTypeForExtension(ext: string): string | undefined {
-  return ASSET_TYPES[ext]?.mimeType;
+  return ASSET_TYPES[ext]?.mimeType ?? DOCUMENT_TYPES[ext]?.mimeType;
 }
 
 /** The file is not a type Eloquent can import. `message` is safe to show the author. */
@@ -272,10 +316,12 @@ export async function importAsset(
   workspaceDir: string,
   sourcePath: string,
   media?: MediaOptions,
+  /** Media for the stage, or a file for the Resources tab (P8.2). */
+  accept: 'media' | 'resource' = 'media',
 ): Promise<ImportedAsset> {
   const fileName = basename(sourcePath);
   const ext = extname(fileName).slice(1).toLowerCase();
-  const type = ASSET_TYPES[ext];
+  const type = (accept === 'resource' ? RESOURCE_TYPES : ASSET_TYPES)[ext];
   if (!type) throw new UnsupportedAssetError(fileName);
   if (media && (type.kind === 'audio' || type.kind === 'video')) {
     return importMedia(workspaceDir, sourcePath, fileName, ext, type.mimeType, media);
