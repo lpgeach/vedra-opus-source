@@ -260,6 +260,7 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   howMany: 'How many (survey)',
   whichWord: 'Which word (survey)',
   ranking: 'Ranking (survey)',
+  likert: 'Likert (survey)',
 };
 
 /**

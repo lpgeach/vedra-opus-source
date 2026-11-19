@@ -270,6 +270,22 @@ it('keeps answered survey questions: no score, picks and what was typed (P7.3)',
   expect(other?.q?.[pick.id]).toEqual({ a: 1 });
 });
 
+it('keeps a Likert question’s ratings (P7.3)', () => {
+  const project = createEmptyProject();
+  const likert = createQuestionSlide('likert', project.stage);
+  project.scenes = [{ ...createScene(), slides: [likert, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const rows = (likert.question as { statements: { points: string[] }[] }).statements;
+  rows.forEach((row, index) => engine.pointer('click', row.points[index]!));
+  engine.pointer('click', likert.question!.submit!);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  // Row r's point r, by position over the grid of 5: 0, 5 + 1 = 6, 10 + 2 = 12.
+  expect(state.q).toEqual({ [likert.id]: { a: 1, r: 'a', c: [0, 6, 12] } });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
 it('keeps a ranking’s order and the word in a which-word blank (P7.3)', () => {
   const project = createEmptyProject();
   const word = createQuestionSlide('whichWord', project.stage);

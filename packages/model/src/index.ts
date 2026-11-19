@@ -44,6 +44,7 @@ export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
 export { createHistory } from './history';
 export type { Change, History, HistoryOptions, Patch } from './history';
 export {
+  choiceMarks,
   pickedFrom,
   questionObjects,
   questionPartIds,

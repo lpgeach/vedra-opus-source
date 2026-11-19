@@ -4,6 +4,7 @@ import {
   forEachObject,
   isBuiltInVariableName,
   isChoiceQuestion,
+  choiceMarks,
   isSurveyQuestion,
   pickedFrom,
   questionObjects,
@@ -652,12 +653,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const questions = new Map<string, SavedQuestion>();
   const random = options.random ?? Math.random;
 
-  /** The question's choice objects on the slide, in the question's order (graded or survey picks). */
+  /**
+   * The choice objects the learner marks, in the question's order: graded or
+   * survey picks, or a Likert question's points statement by statement.
+   */
   const choiceObjects = (rt: SlideRuntime) => {
     const question = rt.slide.question;
     if (!question) return [];
-    return pickedFrom(question).map((choice) =>
-      rt.slide.baseLayer.objects.find((object) => object.id === choice.object),
+    return choiceMarks(question).map((id) =>
+      rt.slide.baseLayer.objects.find((object) => object.id === id),
     );
   };
 
@@ -927,24 +931,40 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const holdsNext = (rt: SlideRuntime | null) =>
     !!rt?.slide.question?.required && !questionFinished(rt);
 
+  /**
+   * A Likert answer as `markAnswer` takes it: for each statement, the position
+   * on the scale of its chosen point, or '' (from the marks chosen, by position).
+   */
+  const likertValues = (question: Question, chosen: readonly number[]): string[] => {
+    if (question.kind !== 'likert') return [];
+    const columns = question.labels.length;
+    return question.statements.map((_, row) => {
+      const at = chosen.find((index) => index >= row * columns && index < (row + 1) * columns);
+      return at === undefined ? '' : String(at - row * columns);
+    });
+  };
+
   /** What the learner has given so far, as `markAnswer` takes it. */
   const answerOf = (rt: SlideRuntime, question: Question) => {
     const objects = choiceObjects(rt);
+    // Chosen marks by position over all of them (a Likert grid's too); ids for the picks.
     const picks = pickedFrom(question);
-    const chosenIndexes = picks.flatMap((_, index) =>
-      objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
+    const chosenIndexes = objects.flatMap((object, index) =>
+      object && marksOf(rt, object).includes('s') ? [index] : [],
     );
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
         : question.kind === 'hotspot'
           ? hotspotValues(rt, question)
-          : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+          : question.kind === 'likert'
+            ? likertValues(question, chosenIndexes)
+            : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
     return {
       chosenIndexes,
       values,
       answer: {
-        chosen: chosenIndexes.map((index) => picks[index]!.id),
+        chosen: chosenIndexes.flatMap((index) => picks[index]?.id ?? []),
         values,
       },
     };
@@ -965,8 +985,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (isSurveyQuestion(question)) {
       // A survey is finished once answered: nothing to get right, no score (P7.3).
       const next: SavedQuestion = { ...record, a: attempt, r: 'a' };
-      if (pickedFrom(question).length > 0) next.c = chosenIndexes;
-      if (values.length > 0) next.v = values;
+      if (choiceMarks(question).length > 0) next.c = chosenIndexes;
+      // A Likert answer is its chosen points (`c`); the rest have their values.
+      if (values.length > 0 && question.kind !== 'likert') next.v = values;
       questions.set(rt.slide.id, next);
       emit({ type: 'questionSubmit', slideId: rt.slide.id, result: 'answered', score: 0, attempt });
       return perform(rt, {

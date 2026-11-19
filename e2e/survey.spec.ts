@@ -233,3 +233,102 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
     await browser.close();
   }
 });
+
+test('Likert: scale and statements set up in Form View, kept, and rated in the course', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-likert-'));
+  const file = join(work, 'likert.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+
+    await insertSurvey(page, 'Likert');
+    await expect(page.getByTestId('question-kind')).toHaveText('Likert (survey)');
+    await type(page, 'Question text', 'How did the course feel?');
+    await expect(page.getByTestId('question-scale-point')).toHaveCount(5);
+    await expect(page.getByTestId('question-statement')).toHaveCount(3);
+    // Four points instead of five, the middle one renamed; a fourth statement.
+    await form(page).getByRole('button', { name: 'Delete scale point 3', exact: true }).click();
+    await expect(page.getByTestId('question-scale-point')).toHaveCount(4);
+    await type(page, 'Scale point 2 text', 'Somewhat disagree');
+    await type(page, 'Statement 1 text', 'It was clear.');
+    // A point added and taken away again; two statements added, the last deleted.
+    await form(page).getByRole('button', { name: 'Add scale point', exact: true }).click();
+    await expect(page.getByTestId('question-scale-point')).toHaveCount(5);
+    await expect(form(page).getByLabel('Scale point 5 text', { exact: true })).toHaveValue(
+      'New point',
+    );
+    await form(page).getByRole('button', { name: 'Delete scale point 5', exact: true }).click();
+    await expect(page.getByTestId('question-scale-point')).toHaveCount(4);
+    await form(page).getByRole('button', { name: 'Add statement', exact: true }).click();
+    await form(page).getByRole('button', { name: 'Add statement', exact: true }).click();
+    await expect(page.getByTestId('question-statement')).toHaveCount(5);
+    await form(page).getByRole('button', { name: 'Delete statement 5', exact: true }).click();
+    await expect(page.getByTestId('question-statement')).toHaveCount(4);
+    await type(page, 'Statement 4 text', 'It was quick.');
+    // The slide's grid follows: four rows of four points.
+    await page.getByRole('button', { name: 'Slide', exact: true }).click();
+    await expect(
+      page.getByTestId('stage-canvas').locator('[data-object-type="choice"]'),
+    ).toHaveCount(16);
+    await expect(page.getByTestId('stage-canvas')).toContainText('Somewhat disagree');
+    await expect(page.getByTestId('stage-canvas')).not.toContainText('Neither agree nor disagree');
+
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 2).click();
+    await expect(page.getByTestId('question-scale-point')).toHaveCount(4);
+    await expect(form(page).getByLabel('Scale point 2 text', { exact: true })).toHaveValue(
+      'Somewhat disagree',
+    );
+    await expect(form(page).getByLabel('Statement 4 text', { exact: true })).toHaveValue(
+      'It was quick.',
+    );
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(position).toHaveText('Slide 2 of 3');
+    // The points, row by row (four to a row): rate the first three rows only.
+    const point = (row: number, column: number) =>
+      page.locator('[data-object-type="choice"]').nth(row * 4 + column);
+    await expect(page.locator('[data-object-type="choice"]')).toHaveCount(16);
+    await point(0, 3).click();
+    await point(1, 0).click();
+    await point(2, 2).click();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 2 of 3');
+    await point(3, 1).click();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 3 of 3');
+  } finally {
+    await browser.close();
+  }
+});

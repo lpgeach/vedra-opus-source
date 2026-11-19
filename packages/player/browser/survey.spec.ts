@@ -148,3 +148,37 @@ test('a ranking: unshuffled, reordered by dragging, answered, then fixed', async
   const after = await middleShown(browserPage, first!);
   expect(Math.abs(after.y - bottom.y)).toBeLessThan(2);
 });
+
+test('a Likert question: one point a row, every row rated, then fixed', async ({
+  page: browserPage,
+}) => {
+  const project: Project = createEmptyProject('Likert');
+  const slide = createQuestionSlide('likert', project.stage);
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  const question = slide.question as Of<'likert'>;
+  const [r0, r1, r2] = question.statements.map((statement) => statement.points);
+  await mount(browserPage, project);
+  const point = (id: string) => browserPage.locator(`[data-object-id="${id}"]`);
+
+  // The scale's words are shown, and a row's points exclude each other.
+  await expect(browserPage.getByText('Strongly agree', { exact: true })).toBeVisible();
+  await point(r0![1]!).click();
+  await point(r0![4]!).click();
+  await point(r1![2]!).click();
+  await expect(mark(browserPage, r0![4]!)).toHaveAttribute('data-selected', 'true');
+  await expect(mark(browserPage, r0![1]!)).not.toHaveAttribute('data-selected');
+  await expect(mark(browserPage, r1![2]!)).toHaveAttribute('data-selected', 'true');
+
+  // A row unrated: no answer yet.
+  await submit(browserPage, question);
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+  await point(r2![0]!).click();
+  await submit(browserPage, question);
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+
+  await browserPage.getByRole('button', { name: 'Previous' }).click();
+  await expect(mark(browserPage, r0![4]!)).toHaveAttribute('data-selected', 'true');
+  await expect(mark(browserPage, r2![0]!)).toHaveAttribute('data-selected', 'true');
+  await point(r2![3]!).click();
+  await expect(mark(browserPage, r2![3]!)).not.toHaveAttribute('data-selected');
+});

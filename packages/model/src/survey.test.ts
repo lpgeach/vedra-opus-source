@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  choiceMarks,
   cloneSlide,
   createEmptyProject,
   createGroupObject,
@@ -8,6 +9,7 @@ import {
   createTextEntryObject,
   isChoiceQuestion,
   isSurveyQuestion,
+  likertGrid,
   migrateToCurrent,
   parseProject,
   pickedFrom,
@@ -30,6 +32,7 @@ const issues = (project: Project): string[] => {
 
 const STEP_A: SurveyKind[] = ['pickOne', 'pickMany', 'shortAnswer', 'essay', 'howMany'];
 const STEP_B: SurveyKind[] = ['whichWord', 'ranking'];
+const STEP_C: SurveyKind[] = ['likert'];
 
 function surveyProject(kind: SurveyKind) {
   const project = createEmptyProject('Survey');
@@ -39,7 +42,7 @@ function surveyProject(kind: SurveyKind) {
 }
 
 describe('survey questions in the saved format', () => {
-  it.each([...STEP_A, ...STEP_B])(
+  it.each([...STEP_A, ...STEP_B, ...STEP_C])(
     'makes a valid %s slide with no score, attempts or right answer',
     (kind) => {
       const { project, question } = surveyProject(kind);
@@ -170,6 +173,79 @@ describe('which word and ranking (step B)', () => {
     expect(after.kind === 'whichWord' && after.words.length).toBe(2);
     const copy = cloneSlide(slide).question!;
     expect(copy.kind === 'whichWord' && copy.words[0]!.id).not.toBe(question.words[0]!.id);
+  });
+});
+
+describe('Likert (step C)', () => {
+  const likert = () => {
+    const made = surveyProject('likert');
+    if (made.question.kind !== 'likert') throw new Error('kind');
+    return { ...made, question: made.question };
+  };
+
+  it('makes five labels and three statements, each with a point per label in its own set', () => {
+    const { slide, question } = likert();
+    expect(question.labels).toHaveLength(5);
+    expect(question.statements).toHaveLength(3);
+    const objects = new Map(slide.baseLayer.objects.map((object) => [object.id, object]));
+    const sets = question.statements.map((statement) => {
+      expect(statement.points).toHaveLength(5);
+      const rowSets = new Set(statement.points.map((id) => objects.get(id)!.buttonSet));
+      expect(rowSets.size).toBe(1);
+      return [...rowSets][0];
+    });
+    // One set per row, so rows do not exclude each other.
+    expect(new Set(sets).size).toBe(3);
+    expect(sets).not.toContain(null);
+    expect(choiceMarks(question)).toHaveLength(15);
+    // The points have no words, and stand under their labels.
+    const point = objects.get(question.statements[1]!.points[3]!)!;
+    const label = objects.get(question.labels[3]!)!;
+    expect(JSON.stringify(point.type === 'choice' && point.props.text)).not.toContain('"text"');
+    expect(Math.abs(point.frame.x + 19 - (label.frame.x + label.frame.width / 2))).toBeLessThan(1);
+  });
+
+  it('refuses a statement with the wrong number of points', () => {
+    const { project, question } = likert();
+    question.statements[0]!.points.pop();
+    expect(issues(project)).toContain(
+      'a Likert statement has one point for each label of the scale',
+    );
+  });
+
+  it('takes a deleted label’s column out, and a statement with a deleted point or text', () => {
+    const { project, question } = likert();
+    const history = createHistory(project);
+    const now = () => history.project.scenes[0]!.slides[0]!.question as typeof question;
+    history.execute('object.remove', { objectIds: [question.labels[1]!] });
+    expect(now().labels).toEqual([0, 2, 3, 4].map((i) => question.labels[i]));
+    expect(now().statements.map((statement) => statement.points)).toEqual(
+      question.statements.map((statement) => [0, 2, 3, 4].map((i) => statement.points[i])),
+    );
+    expect(issues(history.project)).toEqual([]);
+    history.execute('object.remove', { objectIds: [question.statements[0]!.points[4]!] });
+    expect(now().statements.map((statement) => statement.id)).toEqual(
+      [1, 2].map((i) => question.statements[i]!.id),
+    );
+    history.execute('object.remove', { objectIds: [question.statements[2]!.text] });
+    expect(now().statements.map((statement) => statement.id)).toEqual([question.statements[1]!.id]);
+    expect(issues(history.project)).toEqual([]);
+    history.undo();
+    history.undo();
+    history.undo();
+    expect(now()).toEqual(question);
+  });
+
+  it('lays a grid out with the statements on the left and a column per label', () => {
+    // 1000 wide from x 100: the statements take 0.4 × 1000 = 400; five columns share
+    // the other 600, 120 each. Column 2 starts at 100 + 400 + 2 × 120 = 740, and its
+    // 38-unit point sits (120 − 38) / 2 = 41 in: x 781.
+    const grid = likertGrid({ x: 100, y: 50, width: 1000 }, 5);
+    expect(grid.label(2)).toEqual({ x: 740, y: 50, width: 120, height: 56 });
+    // Row 0 starts under the labels: 50 + 56 + 8 = 114; the statement is 400 − 8 = 392 wide.
+    expect(grid.statement(0)).toEqual({ x: 100, y: 114, width: 392, height: 44 });
+    // Row 1 is 56 lower (170), and the point 3 below its row's top: 173.
+    expect(grid.point(1, 2)).toEqual({ x: 781, y: 173, width: 38, height: 38 });
   });
 });
 

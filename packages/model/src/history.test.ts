@@ -1556,6 +1556,7 @@ const QUESTION_KINDS = [
   'howMany',
   'whichWord',
   'ranking',
+  'likert',
 ] as const;
 
 function runStep(history: History, step: Step): void {

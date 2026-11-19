@@ -804,6 +804,7 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
 
 /** The survey question slides Insert → Survey makes (docs/briefs/P7.3-survey-types.md). */
 const SURVEY_KINDS: [Question['kind'], string][] = [
+  ['likert', 'Likert'],
   ['pickOne', 'Pick One'],
   ['pickMany', 'Pick Many'],
   ['shortAnswer', 'Short Answer'],

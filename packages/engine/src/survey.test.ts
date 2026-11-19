@@ -60,6 +60,16 @@ describe('marking which word and ranking', () => {
   });
 });
 
+describe('marking Likert', () => {
+  it('is answered only when every statement is rated', () => {
+    const q = question('likert');
+    expect(markAnswer(q, typed('', '', ''))).toEqual(nothing);
+    expect(markAnswer(q, typed('0', '', '4'))).toEqual(nothing);
+    expect(markAnswer(q, typed('0', '2', '4'))).toEqual(given);
+    expect(markAnswer({ ...q, statements: [] }, typed())).toEqual(nothing);
+  });
+});
+
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Survey');
   const quiz = createQuestionSlide(kind, project.stage);
@@ -272,6 +282,43 @@ describe('answering the survey kinds', () => {
       r: 'a',
       v: q.items.map((item) => item.object),
     });
+  });
+
+  it('rates Likert statements one point each, rows apart, and keeps the ratings', () => {
+    const { quiz, start } = course('likert');
+    const q = quiz.question as Extract<Question, { kind: 'likert' }>;
+    const [r0, r1, r2] = q.statements.map((statement) => statement.points);
+    const { engine, events, view } = start();
+    // A row's points exclude each other; other rows are untouched.
+    engine.pointer('click', r0![1]!);
+    engine.pointer('click', r0![3]!);
+    engine.pointer('click', r1![0]!);
+    expect(r0!.map((id) => view(id)!.state)).toEqual([
+      'normal',
+      'normal',
+      'normal',
+      'selected',
+      'normal',
+    ]);
+    expect(view(r1![0]!)!.state).toBe('selected');
+    // Two of three rated: not an answer.
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionUnanswered')).toHaveLength(1);
+    expect(engine.getView().slideIndex).toBe(0);
+    engine.pointer('click', r2![4]!);
+    engine.pointer('click', q.submit!);
+    expect(engine.getView().slideIndex).toBe(1);
+    // Kept by position over the whole grid: row 0 point 3 is 3, row 1 point 0 is
+    // 5 + 0 = 5, row 2 point 4 is 10 + 4 = 14.
+    expect(engine.getState().q![quiz.id]).toEqual({ a: 1, r: 'a', c: [3, 5, 14] });
+    engine.previous();
+    expect(view(r2![4]!)!.state).toBe('selected');
+    engine.pointer('click', r2![0]!);
+    expect(view(r2![0]!)!.state).toBe('normal');
+    const resumed = start(engine.getState());
+    resumed.engine.jumpToSlide(quiz.id);
+    expect(resumed.view(r0![3]!)!.state).toBe('selected');
+    expect(resumed.view(r1![0]!)!.state).toBe('selected');
   });
 
   it('shuffles pick one’s choices when asked, keeping the order in the session', () => {

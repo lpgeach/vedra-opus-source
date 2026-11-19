@@ -172,6 +172,12 @@ function markSurvey(question: SurveyQuestion, answer: Answer): Marked {
       case 'ranking':
         // The order the tiles stand in is the answer, moved or not.
         return question.items.length > 0;
+      case 'likert':
+        // For each statement, the position of its chosen point, or '': every one rated.
+        return (
+          question.statements.length > 0 &&
+          question.statements.every((_, row) => (answer.values[row] ?? '') !== '')
+        );
     }
   })();
   return { answered, correct: false, score: 0 };

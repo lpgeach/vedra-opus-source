@@ -833,6 +833,7 @@ export const surveyKinds = [
   'howMany',
   'whichWord',
   'ranking',
+  'likert',
 ] as const;
 export type SurveyKind = (typeof surveyKinds)[number];
 
@@ -962,6 +963,16 @@ export const questionSchema = z
       /** Tiles (shapes) in the order the learner starts from; they drag them into theirs. */
       items: z.array(surveyChoiceSchema).max(10),
     }),
+    z.strictObject({
+      kind: z.literal('likert'),
+      ...surveyCommon,
+      /** Text objects heading the scale's points, left to right. */
+      labels: z.array(idSchema).max(10),
+      /** Each statement rated on the scale: its text object, and a choice object per point. */
+      statements: z
+        .array(z.strictObject({ id: idSchema, text: idSchema, points: z.array(idSchema).max(10) }))
+        .max(10),
+    }),
   ])
   .superRefine((question, context) => {
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {
@@ -972,6 +983,17 @@ export const questionSchema = z
           message: `a ${question.kind === 'trueFalse' ? 'true/false' : 'multiple-choice'} question has at most one correct answer`,
         });
       }
+    }
+    if (question.kind === 'likert') {
+      question.statements.forEach((statement, index) => {
+        if (statement.points.length !== question.labels.length) {
+          context.addIssue({
+            code: 'custom',
+            path: ['statements', index, 'points'],
+            message: 'a Likert statement has one point for each label of the scale',
+          });
+        }
+      });
     }
     if (question.kind === 'trueFalse' && question.choices.length !== 2) {
       context.addIssue({

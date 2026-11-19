@@ -58,6 +58,14 @@ export function questionObjects(question: Question): QuestionObject[] {
     case 'ranking':
       for (const item of question.items) out.push({ id: item.object, role: 'item', type: 'shape' });
       break;
+    case 'likert':
+      for (const label of question.labels) out.push({ id: label, role: 'label', type: 'text' });
+      for (const statement of question.statements) {
+        out.push({ id: statement.text, role: 'statement', type: 'text' });
+        for (const point of statement.points)
+          out.push({ id: point, role: 'point', type: 'choice' });
+      }
+      break;
     case 'matchingDrag':
       for (const pair of question.pairs) {
         out.push({ id: pair.item, role: 'item', type: 'shape' });
@@ -94,6 +102,8 @@ export function questionPartIds(question: Question): string[] {
       return question.words.map((word) => word.id);
     case 'ranking':
       return question.items.map((item) => item.id);
+    case 'likert':
+      return question.statements.map((statement) => statement.id);
     case 'matchingDrag':
       return question.pairs.map((pair) => pair.id);
     case 'hotspot':
@@ -155,6 +165,28 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
       };
     case 'ranking':
       return { ...base, items: base.items.filter((item) => !removed.has(item.object)) };
+    case 'likert': {
+      // A deleted label takes its column (that point of every statement) with it;
+      // a statement goes with its text or any point of a column that stays.
+      const columns = base.labels.flatMap((label, index) => (removed.has(label) ? [] : [index]));
+      return {
+        ...base,
+        labels: columns.map((index) => base.labels[index]!),
+        statements: base.statements
+          .filter(
+            (statement) =>
+              !removed.has(statement.text) &&
+              columns.every((index) => {
+                const point = statement.points[index];
+                return point !== undefined && !removed.has(point);
+              }),
+          )
+          .map((statement) => ({
+            ...statement,
+            points: columns.map((index) => statement.points[index]!),
+          })),
+      };
+    }
     case 'matchingDrag':
       return {
         ...base,
@@ -217,6 +249,14 @@ export function renewPartIds(question: Question): Question {
         ...question,
         items: question.items.map((item) => ({ ...item, id: createId('choice') })),
       };
+    case 'likert':
+      return {
+        ...question,
+        statements: question.statements.map((statement) => ({
+          ...statement,
+          id: createId('choice'),
+        })),
+      };
     case 'matchingDrag':
       return {
         ...question,
@@ -234,6 +274,16 @@ export function renewPartIds(question: Question): Question {
     case 'howMany':
       return question;
   }
+}
+
+/**
+ * Every choice object the learner marks to answer, by position: the choices of
+ * the choice and pick kinds, or a Likert question's points statement by
+ * statement. The engine keeps which are chosen (`c`) by these positions.
+ */
+export function choiceMarks(question: Question): string[] {
+  if (question.kind === 'likert') return question.statements.flatMap((each) => each.points);
+  return pickedFrom(question).map((choice) => choice.object);
 }
 
 /**

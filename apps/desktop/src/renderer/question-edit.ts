@@ -1,5 +1,8 @@
 import {
+  allSlides,
   createChoiceObject,
+  createLikertLabel,
+  createLikertPoint,
   createDropdownObject,
   createDropTarget,
   createId,
@@ -7,6 +10,7 @@ import {
   createTextObject,
   createTile,
   isChoiceQuestion,
+  likertGrid,
   plainRichText,
 } from '@eloquent/model';
 import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
@@ -62,10 +66,18 @@ export function setWords(open: OpenProject, slide: Slide, objectId: string | nul
   if (!object || (object.type !== 'text' && object.type !== 'choice' && object.type !== 'shape'))
     return;
   if (plainWords(object.props.text) === text) return;
+  // New words keep how the first paragraph was set out (its alignment, say).
+  const attrs = object.props.text?.content.find((block) => block.type === 'paragraph')?.attrs;
+  const doc = plainRichText(text);
+  if (attrs) {
+    doc.content = doc.content.map((block) =>
+      block.type === 'paragraph' ? { ...block, attrs: { ...attrs } } : block,
+    );
+  }
   step('Change question text', () =>
     open.history.execute('object.update', {
       objectId: object.id,
-      changes: { props: { text: plainRichText(text) } },
+      changes: { props: { text: doc } },
     }),
   );
 }
@@ -629,6 +641,160 @@ export function moveRankingItem(
       slideId: slide.id,
       question: { ...question, items },
     });
+  });
+}
+
+// ---------------------------------------------------------------- Likert (P7.3 step C)
+
+type Likert = Extract<Question, { kind: 'likert' }>;
+
+/** The slide and its question as the project has them now (after commands in this step). */
+const likertNow = (open: OpenProject, slideId: string) => {
+  const slide = allSlides(open.history.project).find((each) => each.slide.id === slideId)?.slide;
+  const question = slide?.question?.kind === 'likert' ? slide.question : null;
+  return slide && question ? { slide, question } : null;
+};
+
+/**
+ * Where the grid stands now: the box around its labels, statements and points,
+ * or the new-slide place when it has none.
+ */
+function likertArea(open: OpenProject, slide: Slide, question: Likert) {
+  const ids = [
+    ...question.labels,
+    ...question.statements.flatMap((statement) => [statement.text, ...statement.points]),
+  ];
+  const frames = ids.flatMap((id) => {
+    const object = objectOn(slide, id);
+    return object ? [object.frame] : [];
+  });
+  if (frames.length === 0) {
+    const { width, height } = open.history.project.stage;
+    const margin = Math.round(width * 0.08);
+    return { x: margin, y: Math.round(height * 0.3) - 40, width: width - 2 * margin };
+  }
+  const x = Math.min(...frames.map((frame) => frame.x));
+  const y = Math.min(...frames.map((frame) => frame.y));
+  const right = Math.max(...frames.map((frame) => frame.x + frame.width));
+  return { x, y, width: right - x };
+}
+
+/** Move every part of the grid to where `likertGrid` puts it (inside a step). */
+function relayLikert(
+  open: OpenProject,
+  slideId: string,
+  area: { x: number; y: number; width: number },
+) {
+  const now = likertNow(open, slideId);
+  if (!now) return;
+  const { slide, question } = now;
+  const grid = likertGrid(area, question.labels.length);
+  const place = (id: string, frame: { x: number; y: number; width: number; height: number }) => {
+    const object = objectOn(slide, id);
+    if (!object) return;
+    const { x, y, width, height } = object.frame;
+    if (x === frame.x && y === frame.y && width === frame.width && height === frame.height) return;
+    open.history.execute('object.update', { objectId: id, changes: { frame } });
+  };
+  question.labels.forEach((id, column) => place(id, grid.label(column)));
+  question.statements.forEach((statement, row) => {
+    place(statement.text, grid.statement(row));
+    statement.points.forEach((id, column) => place(id, grid.point(row, column)));
+  });
+}
+
+/** Add a point at the right end of the scale, with a point for every statement. */
+export function addLikertPoint(open: OpenProject, slide: Slide, question: Likert) {
+  const area = likertArea(open, slide, question);
+  const column = question.labels.length;
+  const grid = likertGrid(area, column + 1);
+  const label = createLikertLabel('New point', grid.label(column), `Scale ${column + 1}`);
+  const points = question.statements.map((statement, row) =>
+    createLikertPoint(
+      grid.point(row, column),
+      objectOn(slide, statement.points[0] ?? null)?.buttonSet ?? createId('obj'),
+      `Statement ${row + 1} point ${column + 1}`,
+    ),
+  );
+  const added = [label, ...points];
+  for (const object of added) object.timing = { start: 0, duration: 'untilEnd' };
+  step('Add scale point', () => {
+    for (const object of added) {
+      open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: {
+        ...question,
+        labels: [...question.labels, label.id],
+        statements: question.statements.map((statement, row) => ({
+          ...statement,
+          points: [...statement.points, points[row]!.id],
+        })),
+      },
+    });
+    relayLikert(open, slide.id, area);
+  });
+}
+
+/** Delete a point of the scale: its label and every statement's point there. */
+export function deleteLikertPoint(
+  open: OpenProject,
+  slide: Slide,
+  question: Likert,
+  column: number,
+) {
+  const label = question.labels[column];
+  if (label === undefined) return;
+  const area = likertArea(open, slide, question);
+  const objectIds = [
+    label,
+    ...question.statements.flatMap((statement) => statement.points[column] ?? []),
+  ];
+  step('Delete scale point', () => {
+    open.history.execute('object.remove', { objectIds });
+    relayLikert(open, slide.id, area);
+  });
+}
+
+/** Add a statement under the last, with a point for each label of the scale. */
+export function addLikertStatement(open: OpenProject, slide: Slide, question: Likert) {
+  const area = likertArea(open, slide, question);
+  const row = question.statements.length;
+  const grid = likertGrid(area, question.labels.length);
+  const text = createTextObject('New statement', grid.statement(row), `Statement ${row + 1}`);
+  const set = createId('obj');
+  const points = question.labels.map((_, column) =>
+    createLikertPoint(grid.point(row, column), set, `Statement ${row + 1} point ${column + 1}`),
+  );
+  addParts(
+    open,
+    slide,
+    [text, ...points],
+    {
+      ...question,
+      statements: [
+        ...question.statements,
+        { id: createId('choice'), text: text.id, points: points.map((point) => point.id) },
+      ],
+    },
+    'Add statement',
+  );
+}
+
+/** Delete a statement, its text and its points; the rows below close up. */
+export function deleteLikertStatement(
+  open: OpenProject,
+  slide: Slide,
+  question: Likert,
+  row: number,
+) {
+  const statement = question.statements[row];
+  if (!statement) return;
+  const area = likertArea(open, slide, question);
+  step('Delete statement', () => {
+    open.history.execute('object.remove', { objectIds: [statement.text, ...statement.points] });
+    relayLikert(open, slide.id, area);
   });
 }
 
