@@ -275,6 +275,12 @@ export interface Engine {
    */
   drop(objectId: string, x: number, y: number): boolean;
   /**
+   * Where a carried freeform drag item's middle is now, in stage units (P7.4),
+   * or null when it is let go: the target under it is drawn in its Drag Over
+   * state. Returns whether that changed what is drawn.
+   */
+  carry(objectId: string | null, x?: number, y?: number): boolean;
+  /**
    * The learner marked a hotspot question's picture at (x, y), in stage units
    * (P7.2). The spot under the mark, if any, is remembered for Submit, and the
    * mark itself is shown. Returns false unless it is an unfinished hotspot's

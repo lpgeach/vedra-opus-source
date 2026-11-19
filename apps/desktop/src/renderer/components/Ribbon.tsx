@@ -806,6 +806,7 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
 const FREEFORM_KINDS: [FreeformKind, string][] = [
   ['freePickOne', 'Pick One'],
   ['freePickMany', 'Pick Many'],
+  ['freeDrag', 'Drag and Drop'],
   ['freeText', 'Text Entry'],
   ['freeKey', 'Shortcut Key'],
 ];

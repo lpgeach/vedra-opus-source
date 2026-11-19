@@ -1563,9 +1563,10 @@ const QUESTION_KINDS = [
   'freePickMany',
   'freeText',
   'freeKey',
+  'freeDrag',
 ] as const;
 
-const FREEFORM_KINDS = ['freePickOne', 'freePickMany', 'freeText', 'freeKey'] as const;
+const FREEFORM_KINDS = ['freePickOne', 'freePickMany', 'freeText', 'freeKey', 'freeDrag'] as const;
 
 function runStep(history: History, step: Step): void {
   const { project } = history;
@@ -1889,7 +1890,17 @@ function runStep(history: History, step: Step): void {
                   correct: index === c % 3,
                 })),
               }
-            : question,
+            : question.kind === 'freeDrag' && own.length >= 3
+              ? {
+                  ...question,
+                  targets: [own[2]!.id],
+                  items: own.slice(0, 2).map((object, index) => ({
+                    id: createId('choice'),
+                    object: object.id,
+                    target: index === c % 2 ? own[2]!.id : null,
+                  })),
+                }
+              : question,
       });
       return;
     }

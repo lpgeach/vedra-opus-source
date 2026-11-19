@@ -121,3 +121,77 @@ test('pick one and shortcut key: slides converted, set up, kept, and answered', 
     await browser.close();
   }
 });
+
+test('drag and drop: a slide converted, items and targets chosen, kept, and answered', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-drag-'));
+  const file = join(work, 'drag.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await shapeAt(page, 'Rectangle', 100);
+    await shapeAt(page, 'Ellipse', 700);
+    await convert(page, 'Drag and Drop');
+    await expect(page.getByTestId('question-warning')).toBeVisible();
+    await form(page).getByLabel('Role of “Rectangle”', { exact: true }).selectOption('item');
+    await form(page).getByLabel('Role of “Ellipse”', { exact: true }).selectOption('target');
+    await form(page)
+      .getByLabel('Where “Rectangle” belongs', { exact: true })
+      .selectOption({ label: 'On “Ellipse”' });
+    await expect(page.getByTestId('question-warning')).toHaveCount(0);
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 1).click();
+    await expect(form(page).getByLabel('Role of “Ellipse”', { exact: true })).toHaveValue('target');
+    await expect(
+      form(page).getByLabel('Where “Rectangle” belongs', { exact: true }).locator('option:checked'),
+    ).toHaveText('On “Ellipse”');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    await expect(shapes).toHaveCount(2);
+    await expect(shapes.nth(0)).toHaveAttribute('data-draggable', 'true');
+    const box = async (n: number) => {
+      const b = (await shapes.nth(n).boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const from = await box(0);
+    const to = await box(1);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 2 of 2');
+  } finally {
+    await browser.close();
+  }
+});

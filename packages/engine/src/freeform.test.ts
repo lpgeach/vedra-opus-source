@@ -132,3 +132,116 @@ describe('freeform shortcut key', () => {
     expect(resumed.submits()).toEqual([expect.objectContaining({ result: 'correct', attempt: 2 })]);
   });
 });
+
+describe('freeform drag and drop', () => {
+  // The factory's layout on a 1280 × 720 stage: margin 102, top 216. The Fruit bin is
+  // 220 × 160 at (102 + 538, 216) = (640, 216), its middle (750, 296); Vegetables at
+  // x 900, middle (1010, 296). Tiles are 200 × 48 at x 102, rows 64 apart: Apple's
+  // middle is (202, 240), Carrot's (202, 304), Stone's (202, 368).
+  const setup = (change: (q: Extract<Question, { kind: 'freeDrag' }>) => void = () => {}) => {
+    const made = course('freeDrag');
+    change(made.question);
+    const [fruit, veg] = made.question.targets;
+    const [apple, carrot, stone] = made.question.items.map((item) => item.object);
+    const objects = new Map(made.quiz.baseLayer.objects.map((object) => [object.id, object]));
+    const withStates = (id: string, ...states: string[]) =>
+      objects
+        .get(id)!
+        .states.push(...states.map((state) => ({ id: state, name: state, overrides: {} })));
+    return {
+      ...made,
+      fruit: fruit!,
+      veg: veg!,
+      apple: apple!,
+      carrot: carrot!,
+      stone: stone!,
+      withStates,
+    };
+  };
+
+  it('snaps a dropped item to the target’s middle, and sends one dropped elsewhere home', () => {
+    const { quiz, fruit, apple, start } = setup();
+    const { engine, view } = start();
+    expect(view(apple)!.draggable).toBe(true);
+    engine.drop(apple, 700, 250);
+    // (750, 296) − (202, 240) = (548, 56).
+    expect(view(apple)!.offset).toEqual({ x: 548, y: 56 });
+    expect(engine.getState().q![quiz.id]!.v).toEqual([`${fruit}|750|296`, '', '']);
+    engine.drop(apple, 50, 600);
+    expect(view(apple)!.offset).toBeUndefined();
+    expect(engine.getState().q![quiz.id]!.v).toEqual(['', '', '']);
+  });
+
+  it('without snapping, leaves an item where it was let go, on a target or, not returning, off', () => {
+    const { quiz, fruit, apple, start } = setup((q) => {
+      q.snap = false;
+      q.returnToStart = false;
+    });
+    const { engine, view } = start();
+    engine.drop(apple, 700, 250);
+    // (700, 250) − (202, 240) = (498, 10).
+    expect(view(apple)!.offset).toEqual({ x: 498, y: 10 });
+    engine.drop(apple, 50, 600);
+    // (50, 600) − (202, 240) = (−152, 360).
+    expect(view(apple)!.offset).toEqual({ x: -152, y: 360 });
+    expect(engine.getState().q![quiz.id]!.v).toEqual(['|50|600', '', '']);
+    void fruit;
+  });
+
+  it('draws a target in Drag Over while an item is carried over it', () => {
+    const { fruit, veg, apple, withStates, start } = setup();
+    withStates(fruit, 'dragOver');
+    const { engine, view } = start();
+    expect(engine.carry(apple, 700, 250)).toBe(true);
+    expect(view(fruit)!.state).toBe('dragOver');
+    // Over the other bin (it has no Drag Over state), then nowhere.
+    engine.carry(apple, 1000, 300);
+    expect(view(fruit)!.state).toBe('normal');
+    expect(view(veg)!.state).toBe('normal');
+    engine.carry(apple, 700, 250);
+    // Let go: the state goes.
+    engine.drop(apple, 700, 250);
+    expect(view(fruit)!.state).toBe('normal');
+    // Something not carried changes nothing.
+    expect(engine.carry(fruit, 700, 250)).toBe(false);
+  });
+
+  it('draws an item on a target in Drop Correct or Drop Incorrect, from where it is', () => {
+    const { fruit, apple, carrot, withStates, start } = setup();
+    withStates(apple, 'dropCorrect', 'dropIncorrect');
+    withStates(carrot, 'dropCorrect', 'dropIncorrect');
+    const { engine, view } = start();
+    engine.drop(apple, 750, 296);
+    engine.drop(carrot, 750, 296);
+    expect(view(apple)!.state).toBe('dropCorrect');
+    expect(view(carrot)!.state).toBe('dropIncorrect');
+    const resumed = start(engine.getState());
+    expect(resumed.view(carrot)!.state).toBe('dropIncorrect');
+    engine.drop(carrot, 50, 600);
+    expect(view(carrot)!.state).toBe('normal');
+    void fruit;
+  });
+
+  it('is right only with every item where it belongs, the decoy on none', () => {
+    const { fruit, veg, apple, carrot, stone, question, start } = setup((q) => {
+      q.attempts = 2;
+    });
+    const { engine, submits } = start();
+    // Nothing moved: no answer.
+    engine.pointer('click', question.submit!);
+    expect(submits()).toEqual([]);
+    engine.drop(apple, 750, 296);
+    engine.drop(carrot, 1010, 296);
+    engine.drop(stone, 750, 296);
+    engine.pointer('click', question.submit!);
+    expect(submits().at(-1)).toMatchObject({ result: 'tryAgain' });
+    engine.drop(stone, 50, 600);
+    engine.pointer('click', question.submit!);
+    expect(submits().at(-1)).toMatchObject({ result: 'correct', score: 10 });
+    // Finished: items stay put.
+    engine.previous();
+    expect(engine.drop(apple, 1010, 296)).toBe(false);
+    void fruit;
+    void veg;
+  });
+});

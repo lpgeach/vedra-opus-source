@@ -422,6 +422,7 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   freePickMany: 'Pick Many',
   freeText: 'Text Entry',
   freeKey: 'Shortcut Key',
+  freeDrag: 'Drag and Drop',
 };
 
 /**
@@ -463,6 +464,8 @@ export function freeformQuestion(kind: FreeformKind, submit: string | null): Que
       return { kind, ...common, choices: [] };
     case 'freeText':
       return { kind, ...common, entry: null, answers: [], caseSensitive: false };
+    case 'freeDrag':
+      return { kind, ...common, items: [], targets: [], snap: true, returnToStart: true };
     case 'freeKey':
       return {
         kind,
@@ -821,6 +824,31 @@ export function createQuestionSlide(
         prompt: prompt.id,
         entry: entry.id,
         answers: ['answer'],
+      };
+      break;
+    }
+    case 'freeDrag': {
+      // As if the author had drawn two bins and three things to sort, one a decoy.
+      const bins = ['Fruit', 'Vegetables'].map((words, index) =>
+        createDropTarget(
+          words,
+          { x: margin + Math.round(width / 2) + index * 260, y: top, width: 220, height: 160 },
+          words,
+        ),
+      );
+      const things = ['Apple', 'Carrot', 'Stone'].map((words, index) =>
+        createTile(words, { x: margin, y: top + index * 64 }, words),
+      );
+      parts.push(...bins, ...things);
+      question = {
+        ...(freeformQuestion(kind, submit.id) as Extract<Question, { kind: 'freeDrag' }>),
+        prompt: prompt.id,
+        targets: bins.map((bin) => bin.id),
+        items: things.map((thing, index) => ({
+          id: createId('choice'),
+          object: thing.id,
+          target: bins[index]?.id ?? null,
+        })),
       };
       break;
     }

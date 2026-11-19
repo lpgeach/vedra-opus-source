@@ -4,6 +4,7 @@ import {
   createAudioObject,
   createEmptyProject,
   createHistory,
+  createQuestionSlide,
   createShapeObject,
   createSlide,
   createTextObject,
@@ -156,5 +157,44 @@ describe('format 16', () => {
     expect(FORMAT_VERSION).toBe(16);
     expect(migrated).toEqual({ ...v15, formatVersion: 16 });
     expect(() => parseProject(migrated)).not.toThrow();
+  });
+});
+
+describe('freeform drag and drop (step B)', () => {
+  const dragProject = () => {
+    const project = createEmptyProject('Sorting');
+    const slide = createQuestionSlide('freeDrag', project.stage);
+    project.scenes[0]!.slides = [slide];
+    const question = slide.question as Extract<Question, { kind: 'freeDrag' }>;
+    return { project, slide, question };
+  };
+
+  it('makes two targets and three items, the last a decoy, snapping and returning', () => {
+    const { project, question } = dragProject();
+    expect(issues(project)).toEqual([]);
+    expect(question.targets).toHaveLength(2);
+    expect(question.items.map((item) => item.target)).toEqual([...question.targets, null]);
+    expect(question).toMatchObject({ snap: true, returnToStart: true });
+  });
+
+  it('refuses an item that belongs on something that is not one of the targets', () => {
+    const { project, question } = dragProject();
+    question.items[2]!.target = question.items[0]!.object;
+    expect(issues(project)).toContain('an item belongs on one of the question’s targets, or none');
+  });
+
+  it('makes a deleted target no item’s, and takes a deleted item out', () => {
+    const { project, question } = dragProject();
+    const history = createHistory(project);
+    history.execute('object.remove', {
+      objectIds: [question.targets[0]!, question.items[1]!.object],
+    });
+    const now = history.project.scenes[0]!.slides[0]!.question as typeof question;
+    expect(now.targets).toEqual([question.targets[1]]);
+    expect(now.items.map((item) => [item.object, item.target])).toEqual([
+      [question.items[0]!.object, null],
+      [question.items[2]!.object, null],
+    ]);
+    expect(issues(history.project)).toEqual([]);
   });
 });

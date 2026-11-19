@@ -71,6 +71,12 @@ export function questionObjects(question: Question): QuestionObject[] {
       break;
     case 'freeKey':
       break;
+    case 'freeDrag':
+      for (const item of question.items)
+        out.push({ id: item.object, role: 'item', type: 'onStage' });
+      for (const target of question.targets)
+        out.push({ id: target, role: 'target', type: 'onStage' });
+      break;
     case 'fillInBlank':
     case 'numeric':
     case 'shortAnswer':
@@ -134,6 +140,8 @@ export function questionPartIds(question: Question): string[] {
     case 'freePickOne':
     case 'freePickMany':
       return question.choices.map((choice) => choice.id);
+    case 'freeDrag':
+      return question.items.map((item) => item.id);
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
     case 'sequenceDropdown':
@@ -180,6 +188,20 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
     case 'freeKey':
       return base;
+    case 'freeDrag': {
+      // A deleted target is no item's any more.
+      const targets = base.targets.filter((target) => !removed.has(target));
+      return {
+        ...base,
+        targets,
+        items: base.items
+          .filter((item) => !removed.has(item.object))
+          .map((item) => ({
+            ...item,
+            target: item.target !== null && targets.includes(item.target) ? item.target : null,
+          })),
+      };
+    }
     case 'trueFalse': {
       // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
       const choices = base.choices.filter((choice) => !removed.has(choice.object));
@@ -274,6 +296,11 @@ export function renewPartIds(question: Question): Question {
       return {
         ...question,
         choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
+      };
+    case 'freeDrag':
+      return {
+        ...question,
+        items: question.items.map((item) => ({ ...item, id: createId('choice') })),
       };
     case 'matchingDropdown':
       return {

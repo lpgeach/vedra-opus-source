@@ -38,7 +38,7 @@ import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
-import { markAnswer, shuffled } from './quiz';
+import { freePlace, markAnswer, shuffled } from './quiz';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -718,6 +718,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'sequenceDrag':
         return question.steps.map((step) => step.object);
       case 'ranking':
+      case 'freeDrag':
         return question.items.map((item) => item.object);
       default:
         return [];
@@ -747,6 +748,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           if (!targets.has(target) || taken.has(target)) return '';
           taken.add(target);
           return target;
+        });
+      }
+      case 'freeDrag': {
+        // Each item's place (`target|x|y`) or '' for home; a place on no known target is home.
+        const targets = new Set(question.targets);
+        return question.items.map((_, index) => {
+          const value = saved[index] ?? '';
+          const place = freePlace(value);
+          return place && (place.target === '' || targets.has(place.target)) ? value : '';
         });
       }
       case 'sequenceDrag':
@@ -809,6 +819,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'sequenceDrag':
       case 'ranking':
         return moveTo(dragTiles(question)[now.indexOf(objectId)]);
+      case 'freeDrag': {
+        // Its middle where it was put (a target's middle when snapped).
+        const place = freePlace(now[question.items.findIndex((item) => item.object === objectId)]!);
+        if (!place) return null;
+        const from = middleOf(own);
+        return { x: place.x - from.x, y: place.y - from.y };
+      }
       default:
         return null;
     }
@@ -855,6 +872,19 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
         break;
       }
+      case 'freeDrag': {
+        const index = question.items.findIndex((item) => item.object === objectId);
+        const target = targetUnder(rt, question, x, y);
+        if (target) {
+          const at = question.snap
+            ? middleOf(objects.find((each) => each.id === target)!)
+            : { x, y };
+          now[index] = `${target}|${Math.round(at.x)}|${Math.round(at.y)}`;
+        } else {
+          now[index] = question.returnToStart ? '' : `|${Math.round(x)}|${Math.round(y)}`;
+        }
+        break;
+      }
       case 'sequenceDrag':
       case 'ranking': {
         // The places are where the steps' (or items') tiles stand in the slide.
@@ -867,8 +897,63 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return false;
     }
     const record = questions.get(rt.slide.id) ?? { a: 0 };
-    questions.set(rt.slide.id, { ...record, v: now });
+    // A drop can change drawn states: a freeform item's Drop Correct or Incorrect (P7.4).
+    changeStates(rt, () => questions.set(rt.slide.id, { ...record, v: now }));
     return true;
+  };
+
+  /**
+   * The freeform drag target under a point: the last of the question's targets
+   * whose frame contains it (P7.4).
+   */
+  const targetUnder = (
+    rt: SlideRuntime,
+    question: Extract<Question, { kind: 'freeDrag' }>,
+    x: number,
+    y: number,
+  ): string | null => {
+    const objects = rt.slide.baseLayer.objects;
+    for (let i = question.targets.length - 1; i >= 0; i--) {
+      const frame = objects.find((object) => object.id === question.targets[i])?.frame;
+      if (frame && x >= frame.x && x <= frame.x + frame.width && y >= frame.y) {
+        if (y <= frame.y + frame.height) return question.targets[i]!;
+      }
+    }
+    return null;
+  };
+
+  /** The target a carried freeform item is over now, drawn in its Drag Over state (P7.4). */
+  let carriedOver: { slideId: string; target: string } | null = null;
+
+  /** See `Engine.carry`. */
+  const carryTile = (objectId: string | null, x = 0, y = 0): boolean => {
+    const rt = current;
+    if (!rt) return false;
+    const question = rt.slide.question;
+    let next: typeof carriedOver = null;
+    if (objectId !== null && question?.kind === 'freeDrag' && !questionFinished(rt)) {
+      if (dragTiles(question).includes(objectId)) {
+        const target = targetUnder(rt, question, x, y);
+        if (target) next = { slideId: rt.slide.id, target };
+      }
+    }
+    if (next?.target === carriedOver?.target && next?.slideId === carriedOver?.slideId) {
+      return false;
+    }
+    return changeStates(rt, () => {
+      carriedOver = next;
+    });
+  };
+
+  /** A freeform drag item's drop state from where it is (P7.4), or null. */
+  const dropStateOf = (rt: SlideRuntime, object: SceneObject): string | null => {
+    const question = rt.slide.question;
+    if (question?.kind !== 'freeDrag') return null;
+    const index = question.items.findIndex((item) => item.object === object.id);
+    if (index < 0) return null;
+    const place = freePlace(placements(rt, question)[index] ?? '');
+    if (!place || place.target === '') return null;
+    return place.target === question.items[index]!.target ? 'dropCorrect' : 'dropIncorrect';
   };
 
   /** Mark a hotspot picture: remember the spot under the point and the point itself. */
@@ -1342,6 +1427,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (explicit === 'disabled' || explicit === 'hidden') return explicit;
     if (rt.down.has(object.id) && has(object, 'down')) return 'down';
     if (rt.hover.has(object.id) && has(object, 'hover')) return 'hover';
+    // Freeform drag and drop (P7.4): a target under a carried item, then an item's drop.
+    if (
+      carriedOver?.target === object.id &&
+      carriedOver.slideId === rt.slide.id &&
+      has(object, 'dragOver')
+    ) {
+      return 'dragOver';
+    }
+    const dropped = dropStateOf(rt, object);
+    if (dropped && has(object, dropped)) return dropped;
     const marks = marksOf(rt, object);
     for (let i = marks.length - 1; i >= 0; i--) {
       const stateId = marks[i] === 's' ? 'selected' : 'visited';
@@ -1950,9 +2045,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     drop(objectId, x, y) {
+      carryTile(null);
       const taken = dropTile(objectId, x, y);
       flush();
       return taken;
+    },
+
+    carry(objectId, x, y) {
+      const changed = carryTile(objectId, x, y);
+      flush();
+      return changed;
     },
 
     mark(x, y) {

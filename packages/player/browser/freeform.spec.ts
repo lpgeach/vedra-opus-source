@@ -79,3 +79,60 @@ test('freeform shortcut key: a wrong press (an arrow) does not change slide; Ctr
   await browserPage.keyboard.up('Control');
   await expect(position(browserPage)).toHaveText('Slide 2 of 2');
 });
+
+/** The middle of an element on the screen. */
+async function middleOf(browserPage: Page, id: string) {
+  const box = (await object(browserPage, id).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test('freeform drag and drop: Drag Over while carried, then snapped with its drop state; off a target it stays', async ({
+  page: browserPage,
+}) => {
+  const project: Project = createEmptyProject('Sorting');
+  const slide = createQuestionSlide('freeDrag', project.stage);
+  const question = slide.question as Of<'freeDrag'>;
+  question.returnToStart = false;
+  const [fruit] = question.targets;
+  const [apple, carrot] = question.items.map((item) => item.object);
+  const states = (id: string, ...ids: string[]) =>
+    slide.baseLayer.objects
+      .find((each) => each.id === id)!
+      .states.push(...ids.map((state) => ({ id: state, name: state, overrides: {} })));
+  states(fruit!, 'dragOver');
+  states(apple!, 'dropCorrect', 'dropIncorrect');
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  await mount(browserPage, project);
+  // Fit the course to the window, so nothing scrolls under the pointer (pitfall #103).
+  await browserPage.evaluate(() => {
+    document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
+  });
+  await expect
+    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .toBeLessThanOrEqual(960);
+
+  const bin = await middleOf(browserPage, fruit!);
+  const from = await middleOf(browserPage, apple!);
+  await browserPage.mouse.move(from.x, from.y);
+  await browserPage.mouse.down();
+  await browserPage.mouse.move(bin.x - 20, bin.y - 10, { steps: 8 });
+  await expect(object(browserPage, fruit!)).toHaveAttribute('data-state', 'dragOver');
+  await browserPage.mouse.up();
+  await expect(object(browserPage, fruit!)).toHaveAttribute('data-state', 'normal');
+  await expect(object(browserPage, apple!)).toHaveAttribute('data-state', 'dropCorrect');
+  // Snapped: its middle is the bin's.
+  const snapped = await middleOf(browserPage, apple!);
+  expect(Math.abs(snapped.x - bin.x)).toBeLessThan(2);
+  expect(Math.abs(snapped.y - bin.y)).toBeLessThan(2);
+
+  // Off every target, with return-to-start off: it stays where it was let go.
+  const start = await middleOf(browserPage, carrot!);
+  const spot = { x: start.x + 60, y: start.y + 150 };
+  await browserPage.mouse.move(start.x, start.y);
+  await browserPage.mouse.down();
+  await browserPage.mouse.move(spot.x, spot.y, { steps: 8 });
+  await browserPage.mouse.up();
+  const left = await middleOf(browserPage, carrot!);
+  expect(Math.abs(left.x - spot.x)).toBeLessThan(2);
+  expect(Math.abs(left.y - spot.y)).toBeLessThan(2);
+});

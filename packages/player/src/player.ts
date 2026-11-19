@@ -903,6 +903,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const shown = element.getBoundingClientRect().width / (element.offsetWidth || 1) || scale;
     carried.dx = screenX / shown;
     carried.dy = screenY / shown;
+    // A freeform target under the item shows its Drag Over state (P7.4).
+    const object = dom?.drawn.get(carried.id)?.object;
+    if (object) {
+      const offset = objectView(carried.id)?.offset ?? { x: 0, y: 0 };
+      const x = object.frame.x + object.frame.width / 2 + offset.x + carried.dx;
+      const y = object.frame.y + object.frame.height / 2 + offset.y + carried.dy;
+      if (engine.carry(carried.id, x, y)) draw();
+    }
     placeCarried();
   });
   const letGo = (event: PointerEvent, drop: boolean) => {
@@ -910,6 +918,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const { id, dx, dy, moving } = carried;
     carried = null;
     if (!moving) return;
+    if (!drop) engine.carry(null);
     dropped = true;
     const element = dom?.objects.get(id);
     if (element) {

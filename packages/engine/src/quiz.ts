@@ -24,6 +24,16 @@ export interface Answer {
   values: readonly string[];
 }
 
+/**
+ * Where a freeform drag item is (P7.4), from its saved value: `target|x|y`,
+ * the target possibly empty (left off every target) and the item's middle in
+ * stage units; '' (or anything else) is home, null.
+ */
+export function freePlace(value: string): { target: string; x: number; y: number } | null {
+  const match = /^([^|]*)\|(-?\d+(?:\.\d+)?)\|(-?\d+(?:\.\d+)?)$/.exec(value);
+  return match ? { target: match[1]!, x: Number(match[2]), y: Number(match[3]) } : null;
+}
+
 /** A number as a learner might type it: `3.5`, or `3,5` where a comma is the decimal mark. */
 export function readNumber(text: string): number | null {
   const trimmed = text.trim();
@@ -98,6 +108,14 @@ export function markAnswer(question: Question, answer: Answer): Marked {
         right.length > 0 &&
           right.every((id) => picked.has(id)) &&
           [...picked].every((id) => right.includes(id)),
+      );
+    }
+    case 'freeDrag': {
+      // Each item's place: right when it is on the target it belongs on, or on none for a decoy.
+      const on = question.items.map((_, i) => freePlace(answer.values[i] ?? '')?.target ?? '');
+      return whole(
+        question.items.length > 0 && answer.values.some((value) => freePlace(value) !== null),
+        question.items.every((item, i) => on[i] === (item.target ?? '')),
       );
     }
     case 'freeKey': {

@@ -1,4 +1,4 @@
-import { keyComboText, NOT_A_SHORTCUT } from '@eloquent/model';
+import { createId, keyComboText, NOT_A_SHORTCUT } from '@eloquent/model';
 import type { KeyCombo, Question, SceneObject, Slide } from '@eloquent/model';
 import type { OpenProject } from '../project-store';
 import { addFreeEntry, setFreeChoice, setFreeCorrect, setQuestion } from '../question-edit';
@@ -187,6 +187,123 @@ export function FreeKeyAnswers({ open, slide, question }: Props<FreeKey>) {
         Each key the learner presses is an answer. Browsers keep a few presses for themselves (such
         as Ctrl+W and Ctrl+T), so a course cannot ask for those.
       </p>
+    </>
+  );
+}
+
+type FreeDrag = Extract<Question, { kind: 'freeDrag' }>;
+type Role = 'none' | 'item' | 'target';
+
+/** The question with `objectId` playing `role`; a target that stops being one is no item's. */
+export function withDragRole(question: FreeDrag, objectId: string, role: Role): FreeDrag {
+  const items = question.items.filter((item) => item.object !== objectId);
+  const targets = question.targets.filter((target) => target !== objectId);
+  if (role === 'item') {
+    items.push({ id: createId('choice'), object: objectId, target: null });
+  }
+  if (role === 'target') targets.push(objectId);
+  return {
+    ...question,
+    targets,
+    items: items.map((item) =>
+      item.target !== null && !targets.includes(item.target) ? { ...item, target: null } : item,
+    ),
+  };
+}
+
+export function FreeDragAnswers({ open, slide, question }: Props<FreeDrag>) {
+  const objects = onStageObjects(slide, question);
+  const names = listNames(objects);
+  const set = (next: FreeDrag, label: string) => setQuestion(open, slide, next, label);
+  const roleOf = (id: string): Role =>
+    question.items.some((item) => item.object === id)
+      ? 'item'
+      : question.targets.includes(id)
+        ? 'target'
+        : 'none';
+  return (
+    <>
+      <p className="muted">
+        Choose the objects the learner carries (items) and drops them on (targets), and where each
+        item belongs. An item that belongs on no target is a decoy, right when left off them all.
+      </p>
+      <ul className="question-choices">
+        {objects.map((object) => {
+          const name = names.get(object.id)!;
+          const role = roleOf(object.id);
+          const item = question.items.find((each) => each.object === object.id);
+          return (
+            <li key={object.id} data-testid="question-object">
+              <span>{name}</span>
+              <select
+                aria-label={`Role of “${name}”`}
+                value={role}
+                onChange={(event) =>
+                  set(
+                    withDragRole(question, object.id, event.target.value as Role),
+                    'Change drag role',
+                  )
+                }
+              >
+                <option value="none">Not used</option>
+                <option value="item">Item (carried)</option>
+                <option value="target">Target (dropped on)</option>
+              </select>
+              {item && (
+                <select
+                  aria-label={`Where “${name}” belongs`}
+                  value={item.target ?? ''}
+                  onChange={(event) =>
+                    set(
+                      {
+                        ...question,
+                        items: question.items.map((each) =>
+                          each === item ? { ...each, target: event.target.value || null } : each,
+                        ),
+                      },
+                      'Change where an item belongs',
+                    )
+                  }
+                >
+                  <option value="">On no target (a decoy)</option>
+                  {question.targets.map((target) => (
+                    <option key={target} value={target}>
+                      On “{names.get(target) ?? 'a deleted object'}”
+                    </option>
+                  ))}
+                </select>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <label className="question-inline">
+        <input
+          type="checkbox"
+          checked={question.snap}
+          onChange={(event) => set({ ...question, snap: event.target.checked }, 'Change snapping')}
+        />
+        Snap a dropped item to the target’s middle
+      </label>
+      <label className="question-inline">
+        <input
+          type="checkbox"
+          checked={question.returnToStart}
+          onChange={(event) =>
+            set({ ...question, returnToStart: event.target.checked }, 'Change return to start')
+          }
+        />
+        Return an item to its start when dropped off every target
+      </label>
+      <p className="muted">
+        A target is drawn in its Drag Over state while an item is carried over it, and an item on a
+        target in its Drop Correct or Drop Incorrect state. Add those states in the States panel.
+      </p>
+      {(question.items.length === 0 || question.targets.length === 0) && (
+        <p className="field-problem" role="status" data-testid="question-warning">
+          Choose at least one item and one target.
+        </p>
+      )}
     </>
   );
 }

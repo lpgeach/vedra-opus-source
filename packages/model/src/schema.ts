@@ -878,7 +878,13 @@ const stepSchema = z.strictObject({
 const freeChoiceSchema = z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() });
 
 /** The kinds made by converting an ordinary slide (docs/briefs/P7.4-freeform-questions.md). */
-export const freeformKinds = ['freePickOne', 'freePickMany', 'freeText', 'freeKey'] as const;
+export const freeformKinds = [
+  'freePickOne',
+  'freePickMany',
+  'freeText',
+  'freeKey',
+  'freeDrag',
+] as const;
 export type FreeformKind = (typeof freeformKinds)[number];
 
 const freePick = <K extends 'freePickOne' | 'freePickMany'>(kind: K) =>
@@ -979,6 +985,20 @@ export const questionSchema = z
       caseSensitive: z.boolean(),
     }),
     z.strictObject({
+      kind: z.literal('freeDrag'),
+      ...wholeQuestion,
+      /** Objects the learner carries, and the target each belongs on (null: none, a decoy). */
+      items: z
+        .array(z.strictObject({ id: idSchema, object: idSchema, target: idSchema.nullable() }))
+        .max(20),
+      /** Objects items are dropped on. */
+      targets: z.array(idSchema).max(20),
+      /** A dropped item's middle moves to its target's middle. */
+      snap: z.boolean(),
+      /** An item dropped off every target goes home; otherwise it stays where it was let go. */
+      returnToStart: z.boolean(),
+    }),
+    z.strictObject({
       kind: z.literal('freeKey'),
       ...wholeQuestion,
       /** The key to press; each press is an answer. */
@@ -1015,6 +1035,17 @@ export const questionSchema = z
     }),
   ])
   .superRefine((question, context) => {
+    if (question.kind === 'freeDrag') {
+      question.items.forEach((item, index) => {
+        if (item.target !== null && !question.targets.includes(item.target)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['items', index, 'target'],
+            message: 'an item belongs on one of the question’s targets, or none',
+          });
+        }
+      });
+    }
     if (question.kind === 'freePickOne' && question.choices.filter((c) => c.correct).length > 1) {
       context.addIssue({
         code: 'custom',

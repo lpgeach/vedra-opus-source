@@ -349,6 +349,7 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   freePickMany: 'Pick many (freeform)',
   freeText: 'Text entry (freeform)',
   freeKey: 'Shortcut key (freeform)',
+  freeDrag: 'Drag and drop (freeform)',
 };
 
 /**

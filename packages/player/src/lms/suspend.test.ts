@@ -291,6 +291,24 @@ it('keeps freeform picks and a shortcut key’s presses (P7.4)', () => {
   expect(back.q).toEqual(state.q);
 });
 
+it('keeps where freeform drag items were put, on targets or off (P7.4)', () => {
+  const project = createEmptyProject();
+  const drag = createQuestionSlide('freeDrag', project.stage);
+  const question = drag.question as { items: { object: string }[]; returnToStart: boolean };
+  question.returnToStart = false;
+  project.scenes = [{ ...createScene(), slides: [drag, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  // Inside the Fruit bin (it snaps to its middle), and off every bin.
+  engine.drop(question.items[0]!.object, 700, 250);
+  engine.drop(question.items[2]!.object, 40, 650);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  const target = (drag.question as { targets: string[] }).targets[0];
+  expect(state.q?.[drag.id]?.v).toEqual([`${target}|750|296`, '', '|40|650']);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
 it('keeps a Likert question’s ratings (P7.3)', () => {
   const project = createEmptyProject();
   const likert = createQuestionSlide('likert', project.stage);
