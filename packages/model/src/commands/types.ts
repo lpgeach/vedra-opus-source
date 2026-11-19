@@ -1,5 +1,6 @@
 import type { Draft } from 'immer';
 import type {
+  Draw,
   Animations,
   Question,
   AssetHash,
@@ -92,6 +93,13 @@ export interface CommandMap {
   'asset.add': { hash: AssetHash; meta: AssetMeta };
 
   'scene.add': { scene: Scene; index?: number };
+  /** A question bank (P7.6), shaped like a scene; its slides must be question slides. */
+  'bank.add': { bank: Scene; index?: number };
+  /** Draws from it draw nothing afterwards (`bank: null`). */
+  'bank.remove': { bankId: string };
+  'bank.rename': { bankId: string; title: string };
+  /** Make the slide a draw slide, change its draw, or (null) stop it being one (P7.6). */
+  'slide.setDraw': { slideId: string; draw: Draw | null };
   /** Also removes triggers elsewhere that jump to the scene's slides. The last scene cannot be removed. */
   'scene.remove': { sceneId: string };
   'scene.rename': { sceneId: string; title: string };

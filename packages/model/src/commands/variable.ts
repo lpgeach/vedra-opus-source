@@ -1,7 +1,7 @@
 import { triggerReferencesAny } from '../find';
 import { variableSchema } from '../schema';
 import type { Project } from '../schema';
-import { allSlides } from '../traverse';
+import { everySlide } from '../traverse';
 import { isBuiltInVariableName, mapProjectText, VARIABLE_REFERENCE } from '../variables';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -58,7 +58,7 @@ export const variableCommands: Pick<
     const { index } = requireVariable(draft, variableId);
     draft.variables.splice(index, 1);
     const gone = new Set([variableId]);
-    for (const { slide } of allSlides(draft)) {
+    for (const { slide } of everySlide(draft)) {
       if (slide.triggers.some((trigger) => triggerReferencesAny(trigger, gone))) {
         slide.triggers = slide.triggers.filter((trigger) => !triggerReferencesAny(trigger, gone));
       }
