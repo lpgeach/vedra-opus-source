@@ -1,4 +1,5 @@
-import type { PlayerSettings, Project } from '@eloquent/model';
+import { labelText } from '@eloquent/model';
+import type { LabelKey, PlayerSettings, Project } from '@eloquent/model';
 import type { EngineView } from '@eloquent/engine';
 
 /**
@@ -34,14 +35,14 @@ export function menuTree(
   return project.scenes
     .map((scene) => ({
       id: scene.id,
-      title: scene.title || 'Untitled scene',
+      title: scene.title || labelText(project.player.labels, 'untitledScene'),
       items: scene.slides.flatMap((slide): MenuItem[] => {
         const entry = entries[slide.id];
         if (entry?.hidden) return [];
         return [
           {
             id: slide.id,
-            title: entry?.title || slide.title || 'Untitled slide',
+            title: entry?.title || slide.title || labelText(project.player.labels, 'untitledSlide'),
             slides: slide.draw ? [...(draws[slide.id] ?? [])] : [slide.id],
           },
         ];
@@ -128,6 +129,8 @@ export function createFrame(
 ) {
   const { player } = project;
   const { controls } = player;
+  /** The frame's words, in the course's language (P8.3). */
+  const say = (key: LabelKey) => labelText(player.labels, key);
   const button = (className: string, text: string, label?: string) => {
     const made = make(document, 'button', className, text);
     made.type = 'button';
@@ -137,10 +140,10 @@ export function createFrame(
 
   // The bar: the menu button and the logo.
   const barStart: HTMLElement[] = [];
-  const menuButton = button('elo-player-menu-button', 'Menu');
+  const menuButton = button('elo-player-menu-button', say('menu'));
   menuButton.setAttribute('aria-expanded', 'false');
   const menu = make(document, 'nav', 'elo-player-menu');
-  menu.setAttribute('aria-label', 'Course menu');
+  menu.setAttribute('aria-label', say('courseMenu'));
   menu.hidden = true;
   if (player.menu.show) barStart.push(menuButton);
   if (logoUrl) {
@@ -160,10 +163,10 @@ export function createFrame(
   seek.type = 'range';
   seek.min = '0';
   seek.step = '0.1';
-  seek.setAttribute('aria-label', 'Slide time');
+  seek.setAttribute('aria-label', say('slideTime'));
   seek.disabled = controls.seekbar !== 'drag';
   seek.addEventListener('input', () => events.seek(Number(seek.value)));
-  const submit = button('elo-player-submit', 'Submit');
+  const submit = button('elo-player-submit', say('submit'));
   submit.hidden = true;
   submit.addEventListener('click', () => events.submit());
   const volume = make(document, 'input', 'elo-player-volume');
@@ -172,10 +175,10 @@ export function createFrame(
   volume.max = '1';
   volume.step = '0.05';
   volume.value = '1';
-  volume.setAttribute('aria-label', 'Volume');
+  volume.setAttribute('aria-label', say('volume'));
   volume.addEventListener('input', () => events.volume(Number(volume.value)));
   const speed = make(document, 'select', 'elo-player-speed');
-  speed.setAttribute('aria-label', 'Playback speed');
+  speed.setAttribute('aria-label', say('speed'));
   for (const each of SPEEDS) {
     const option = make(document, 'option', '', `${each}×`);
     option.value = String(each);
@@ -183,31 +186,31 @@ export function createFrame(
     speed.append(option);
   }
   speed.addEventListener('change', () => events.speed(Number(speed.value)));
-  const fullscreen = button('elo-player-fullscreen', 'Full screen');
+  const fullscreen = button('elo-player-fullscreen', say('fullscreen'));
   fullscreen.addEventListener('click', () => {
     if (document.fullscreenElement) void document.exitFullscreen?.();
     else void root.requestFullscreen?.();
   });
   document.addEventListener('fullscreenchange', () => {
     const on = document.fullscreenElement === root;
-    fullscreen.textContent = on ? 'Exit full screen' : 'Full screen';
+    fullscreen.textContent = on ? say('exitFullscreen') : say('fullscreen');
     fullscreen.setAttribute('aria-pressed', String(on));
   });
 
   // Accessibility: caption size and the keyboard shortcuts.
-  const a11yButton = button('elo-player-a11y-button', 'Accessibility');
+  const a11yButton = button('elo-player-a11y-button', say('accessibility'));
   a11yButton.setAttribute('aria-expanded', 'false');
   const a11y = make(document, 'div', 'elo-player-a11y');
   a11y.setAttribute('role', 'dialog');
-  a11y.setAttribute('aria-label', 'Accessibility');
+  a11y.setAttribute('aria-label', say('accessibility'));
   a11y.hidden = true;
-  const sizeLabel = make(document, 'label', 'elo-player-a11y-row', 'Caption size ');
+  const sizeLabel = make(document, 'label', 'elo-player-a11y-row', `${say('captionSize')} `);
   const size = make(document, 'select', '');
-  size.setAttribute('aria-label', 'Caption size');
+  size.setAttribute('aria-label', say('captionSize'));
   for (const [value, text] of [
-    ['normal', 'Normal'],
-    ['large', 'Large'],
-    ['larger', 'Larger'],
+    ['normal', say('sizeNormal')],
+    ['large', say('sizeLarge')],
+    ['larger', say('sizeLarger')],
   ] as const) {
     const option = make(document, 'option', '', text);
     option.value = value;
@@ -218,16 +221,16 @@ export function createFrame(
   });
   sizeLabel.append(size);
   const keys = make(document, 'ul', 'elo-player-shortcuts');
-  keys.setAttribute('aria-label', 'Keyboard shortcuts');
+  keys.setAttribute('aria-label', say('shortcuts'));
   for (const line of [
-    'Right arrow or Page Down: the next slide',
-    'Left arrow or Page Up: the previous slide',
-    'Tab: move between choices and controls',
-    'Space or Enter: choose a choice or press a control',
+    say('shortcutNext'),
+    say('shortcutPrevious'),
+    say('shortcutTab'),
+    say('shortcutChoose'),
   ]) {
     keys.append(make(document, 'li', '', line));
   }
-  const close = button('elo-player-a11y-close', 'Close');
+  const close = button('elo-player-a11y-close', say('close'));
   a11y.append(sizeLabel, keys, close);
   const setA11y = (open: boolean) => {
     a11y.hidden = !open;

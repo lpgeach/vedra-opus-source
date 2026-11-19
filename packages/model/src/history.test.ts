@@ -27,6 +27,8 @@ import {
   createHistory,
   createId,
   notesFromText,
+  presetOf,
+  withPreset,
   createLayer,
   createScene,
   createSlide,
@@ -1552,6 +1554,7 @@ const stepArbitrary = fc.record({
     'playerSet',
     'tabsSet',
     'notesSet',
+    'lookSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1965,6 +1968,35 @@ function runStep(history: History, step: Step): void {
           },
         });
       }
+      return;
+    }
+    case 'lookSet': {
+      // The player's look and words (P8.3), or a preset of them applied.
+      const { player } = project;
+      if (step.number % 5 === 0) {
+        const preset = presetOf(player, 'Saved');
+        preset.look.scheme = 'light';
+        history.execute('project.setPlayer', { player: withPreset(player, preset) });
+        return;
+      }
+      const language = (['en', 'fr', 'de-CH'] as const)[step.number % 3]!;
+      history.execute('project.setPlayer', {
+        player: {
+          look: {
+            ...player.look,
+            scheme: (['dark', 'light', 'auto'] as const)[step.number % 3]!,
+            controlsAt: step.number % 2 === 0 ? 'top' : 'bottom',
+            menuSide: step.number % 4 < 2 ? 'left' : 'right',
+          },
+          labels: {
+            language,
+            words: {
+              ...player.labels.words,
+              [language]: { ...player.labels.words[language], next: step.text.trim() || 'On' },
+            },
+          },
+        },
+      });
       return;
     }
     case 'notesSet': {

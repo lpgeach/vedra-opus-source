@@ -10,8 +10,10 @@
  * dropped on a load/save round trip.
  */
 import { z } from 'zod';
+import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
+import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 21;
+export const FORMAT_VERSION = 22;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1312,6 +1314,28 @@ export const customTabSchema = z.strictObject({
 });
 export type CustomTab = z.infer<typeof customTabSchema>;
 
+export const playerLookSchema = z.strictObject({
+  /** Dark, light, or whichever the learner's system asks for. */
+  scheme: z.enum(['dark', 'light', 'auto']),
+  /** The current menu entry, focus rings, an open tab and pressed buttons. */
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be #rrggbb'),
+  /** The system's font, or one of the course theme's. */
+  font: z.enum(['system', 'body', 'heading']),
+  controlsAt: z.enum(['bottom', 'top']),
+  menuSide: z.enum(['left', 'right']),
+});
+export type PlayerLook = z.infer<typeof playerLookSchema>;
+
+export const playerLabelsSchema = z.strictObject({
+  language: z.string().regex(LANGUAGE_TAG, 'must be a language tag such as en or fr-CA'),
+  /** By language tag: only the words the author changed. */
+  words: z.record(
+    z.string().regex(LANGUAGE_TAG),
+    z.partialRecord(z.enum(LABEL_KEYS as [LabelKey, ...LabelKey[]]), z.string().min(1).max(300)),
+  ),
+});
+export type PlayerLabels = z.infer<typeof playerLabelsSchema>;
+
 export const playerSettingsSchema = z.strictObject({
   /** Show the course title in the bar. */
   title: z.boolean(),
@@ -1352,8 +1376,30 @@ export const playerSettingsSchema = z.strictObject({
     /** The author's own tabs, which fire `playerTab` triggers. */
     custom: z.array(customTabSchema).max(10),
   }),
+  /** How the frame looks (docs/briefs/P8.3-player-appearance.md). */
+  look: playerLookSchema,
+  /** The frame's words: the course's language, and what the author changed for each. */
+  labels: playerLabelsSchema,
 });
 export type PlayerSettings = z.infer<typeof playerSettingsSchema>;
+
+/**
+ * A saved look for the player (P8.3), kept with the installation and applied
+ * to any course: never the course's own content (menu entries, tabs, logo).
+ */
+export const playerPresetSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1).max(80),
+  look: playerLookSchema,
+  labels: playerLabelsSchema,
+  title: z.boolean(),
+  controls: playerSettingsSchema.shape.controls,
+  menu: z.strictObject({
+    show: z.boolean(),
+    navigation: z.enum(['free', 'restricted', 'locked']),
+  }),
+});
+export type PlayerPreset = z.infer<typeof playerPresetSchema>;
 
 export const publishSettingsSchema = z.strictObject({
   target: z.enum(['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),

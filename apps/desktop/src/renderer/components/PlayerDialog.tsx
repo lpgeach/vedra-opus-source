@@ -2,6 +2,7 @@ import type { PlayerSettings, Slide } from '@eloquent/model';
 import { useState } from 'react';
 import { useEditor } from '../project-store';
 import { takeFocus } from './dialog-focus';
+import { PlayerLook, PlayerWords } from './PlayerLook';
 import { PlayerTabs } from './PlayerTabs';
 
 /**
@@ -171,6 +172,8 @@ export function PlayerDialog({ onClose }: { onClose: () => void }) {
           ))}
         </fieldset>
         <PlayerTabs open={open} />
+        <PlayerLook open={open} />
+        <PlayerWords open={open} />
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Close

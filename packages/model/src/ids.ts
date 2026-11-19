@@ -24,7 +24,9 @@ export type IdPrefix =
   // The player's tabs (P8.2).
   | 'tab'
   | 'res'
-  | 'term';
+  | 'term'
+  // A saved player look (P8.3).
+  | 'preset';
 
 /** A new unique id such as `slide_k3x9…`. Unique across the project, not just per kind. */
 export function createId(prefix: IdPrefix): string {

@@ -1,3 +1,4 @@
+import { createEmptyProject, presetOf } from '@eloquent/model';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, parseSettings, settingsSchema } from './settings';
 
@@ -27,6 +28,8 @@ describe('parseSettings', () => {
         guideX: [120, 780],
         guideY: [200],
       },
+      // Since P8.3.
+      playerPresets: [presetOf(createEmptyProject().player, 'Mine')],
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -67,6 +70,19 @@ describe('parseSettings', () => {
     expect(parsed.layout.left).not.toBe(DEFAULT_SETTINGS.layout.left);
     expect(parsed.view).not.toBe(DEFAULT_SETTINGS.view);
     expect(parsed.view.guideX).not.toBe(DEFAULT_SETTINGS.view.guideX);
+  });
+
+  it('keeps player presets, dropping only a damaged one (P8.3)', () => {
+    const good = presetOf(createEmptyProject().player, 'House style');
+    const parsed = parseSettings({ ...DEFAULT_SETTINGS, playerPresets: [good, { name: 7 }] });
+    expect(parsed.playerPresets).toEqual([good]);
+    expect(settingsSchema.safeParse(parsed).success).toBe(true);
+    expect(
+      parseSettings({ ...DEFAULT_SETTINGS, playerPresets: 'all of them' }).playerPresets,
+    ).toEqual([]);
+    // Settings written before P8.3 have none.
+    const { playerPresets: _none, ...older } = DEFAULT_SETTINGS;
+    expect(parseSettings(older).playerPresets).toEqual([]);
   });
 
   it('always produces something the strict IPC schema accepts', () => {

@@ -1,4 +1,17 @@
+/*
+ * The frame's colours (docs/briefs/P8.3-player-appearance.md): a dark set and
+ * a light set; "auto" follows the learner's system. The accent, its text
+ * colour and the font come from the course, set on the element.
+ */
 .elo-player {
+  --elo-bg: #1c2024;
+  --elo-fg: #f0f0f3;
+  --elo-chrome: #11181c;
+  --elo-control: #2b3138;
+  --elo-border: #5c6670;
+  --elo-sheet-bg: #262c33;
+  --elo-sheet-fg: #f0f0f3;
+  --elo-link: #8ab4ff;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -6,12 +19,61 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: #1c2024;
-  color: #f0f0f3;
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
+  background: var(--elo-bg);
+  color: var(--elo-fg);
+  font: 14px/1.4 var(--elo-font, system-ui, sans-serif);
   outline: none;
+}
+.elo-player[data-scheme='light'] {
+  --elo-bg: #eef1f4;
+  --elo-fg: #1c2024;
+  --elo-chrome: #ffffff;
+  --elo-control: #e4e8ec;
+  --elo-border: #8a949e;
+  --elo-sheet-bg: #ffffff;
+  --elo-sheet-fg: #1c2024;
+  --elo-link: #1d4ed8;
+}
+@media (prefers-color-scheme: light) {
+  .elo-player[data-scheme='auto'] {
+    --elo-bg: #eef1f4;
+    --elo-fg: #1c2024;
+    --elo-chrome: #ffffff;
+    --elo-control: #e4e8ec;
+    --elo-border: #8a949e;
+    --elo-sheet-bg: #ffffff;
+    --elo-sheet-fg: #1c2024;
+    --elo-link: #1d4ed8;
+  }
+}
+/* Controls above the course: bar, then controls, then the course. */
+.elo-player[data-controls='top'] > .elo-player-bar {
+  order: 0;
+}
+.elo-player[data-controls='top'] > .elo-player-footer {
+  order: 1;
+}
+.elo-player[data-controls='top'] > .elo-player-viewport {
+  order: 2;
+}
+.elo-player-bar button {
+  padding: 4px 12px;
+  border: 1px solid var(--elo-border);
+  border-radius: 4px;
+  background: var(--elo-control);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.elo-player-bar button:focus-visible {
+  outline: 2px solid var(--elo-accent, #2f6fed);
+  outline-offset: 2px;
+}
+.elo-player-bar button[aria-expanded='true'] {
+  background: var(--elo-accent, #2f6fed);
+  color: var(--elo-accent-text, #fff);
+  border-color: transparent;
 }
 
 .elo-player-bar {
@@ -20,7 +82,7 @@
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background: #11181c;
+  background: var(--elo-chrome);
   font-weight: 600;
 }
 
@@ -61,14 +123,14 @@
   align-items: center;
   justify-content: center;
   padding: 8px 16px;
-  background: #11181c;
+  background: var(--elo-chrome);
 }
 
 .elo-player-footer button {
   padding: 4px 14px;
-  border: 1px solid #5c6670;
+  border: 1px solid var(--elo-border);
   border-radius: 4px;
-  background: #2b3138;
+  background: var(--elo-control);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -80,7 +142,7 @@
 }
 
 .elo-player-footer button:focus-visible {
-  outline: 2px solid #8ab4ff;
+  outline: 2px solid var(--elo-accent, #2f6fed);
   outline-offset: 2px;
 }
 
@@ -103,9 +165,9 @@
 
 .elo-resume button {
   padding: 6px 18px;
-  border: 1px solid #5c6670;
+  border: 1px solid var(--elo-border);
   border-radius: 4px;
-  background: #2b3138;
+  background: var(--elo-control);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -119,16 +181,16 @@
   transform: translate(-50%, -50%);
   z-index: 2;
   padding: 12px 28px;
-  border: 1px solid #5c6670;
+  border: 1px solid var(--elo-border);
   border-radius: 6px;
-  background: #2b3138;
-  color: #f2f4f7;
+  background: var(--elo-control);
+  color: var(--elo-fg);
   font: inherit;
   font-size: 18px;
   cursor: pointer;
 }
 .elo-player-unblock:focus-visible {
-  outline: 2px solid #8ab4ff;
+  outline: 2px solid var(--elo-accent, #2f6fed);
   outline-offset: 2px;
 }
 .elo-player-unblock[hidden] {
@@ -157,9 +219,10 @@
 .elo-player-captions[hidden] {
   display: none;
 }
-.elo-player-cc[aria-pressed='true'] {
-  background: #e8edf3;
-  color: #1c2024;
+.elo-player-cc[aria-pressed='true'],
+.elo-player-footer button[aria-pressed='true'] {
+  background: var(--elo-accent, #2f6fed);
+  color: var(--elo-accent-text, #fff);
 }
 .elo-player-cc[hidden] {
   display: none;
@@ -250,9 +313,18 @@
   width: min(280px, 80%);
   overflow-y: auto;
   padding: 12px;
-  background: #1c2024;
-  color: #fff;
+  background: var(--elo-sheet-bg);
+  color: var(--elo-sheet-fg);
   z-index: 2000;
+  box-shadow: 2px 0 12px rgb(0 0 0 / 0.4);
+}
+/* The menu at the right; the tab panel then takes the left. */
+.elo-player[data-menu-side='right'] .elo-player-viewport > .elo-player-menu {
+  inset: 0 0 0 auto;
+  box-shadow: -2px 0 12px rgb(0 0 0 / 0.4);
+}
+.elo-player[data-menu-side='right'] .elo-player-viewport > .elo-player-tab-panel {
+  inset: 0 auto 0 0;
   box-shadow: 2px 0 12px rgb(0 0 0 / 0.4);
 }
 .elo-player-menu[hidden],
@@ -283,7 +355,8 @@
   cursor: pointer;
 }
 .elo-player-menu-item[aria-current='page'] {
-  background: #2f6fed;
+  background: var(--elo-accent, #2f6fed);
+  color: var(--elo-accent-text, #fff);
 }
 .elo-player-menu-item:disabled {
   opacity: 0.45;
@@ -302,8 +375,8 @@
   bottom: 12px;
   max-width: 360px;
   padding: 12px 16px;
-  background: #fff;
-  color: #1c2024;
+  background: var(--elo-sheet-bg);
+  color: var(--elo-sheet-fg);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
   z-index: 2000;
@@ -324,17 +397,14 @@
   gap: 4px;
   margin-left: auto;
 }
-.elo-player-tab[aria-expanded='true'] {
-  background: rgb(255 255 255 / 0.2);
-}
 .elo-player-viewport > .elo-player-tab-panel {
   position: absolute;
   inset: 0 0 0 auto;
   width: min(360px, 85%);
   overflow-y: auto;
   padding: 12px 16px;
-  background: #fff;
-  color: #1c2024;
+  background: var(--elo-sheet-bg);
+  color: var(--elo-sheet-fg);
   z-index: 2000;
   box-shadow: -2px 0 12px rgb(0 0 0 / 0.4);
 }
@@ -361,4 +431,7 @@
 }
 .elo-player-tab-empty {
   opacity: 0.7;
+}
+.elo-player-tab-panel a {
+  color: var(--elo-link);
 }

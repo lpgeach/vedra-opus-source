@@ -1,5 +1,5 @@
-import { notesText } from '@eloquent/model';
-import type { GlossaryTerm, Project, RichText } from '@eloquent/model';
+import { labelText, notesText } from '@eloquent/model';
+import type { GlossaryTerm, LabelKey, Project, RichText } from '@eloquent/model';
 
 /**
  * The player's tabs (docs/briefs/P8.2-player-tabs.md): Resources, Glossary
@@ -14,10 +14,11 @@ export type TabEntry =
   | { kind: BuiltInTab; id: BuiltInTab; label: string }
   | { kind: 'custom'; id: string; label: string };
 
-const LABELS: Record<BuiltInTab, string> = {
-  resources: 'Resources',
-  glossary: 'Glossary',
-  notes: 'Notes',
+/** Each built-in tab's label key (P8.3). */
+const LABELS: Record<BuiltInTab, LabelKey> = {
+  resources: 'resources',
+  glossary: 'glossary',
+  notes: 'notes',
 };
 
 /** Whether any slide has notes with words in them. */
@@ -40,7 +41,11 @@ export function visibleTabs(project: Project): TabEntry[] {
   return [
     ...(['resources', 'glossary', 'notes'] as const)
       .filter((kind) => shown[kind])
-      .map((kind): TabEntry => ({ kind, id: kind, label: LABELS[kind] })),
+      .map((kind): TabEntry => ({
+        kind,
+        id: kind,
+        label: labelText(project.player.labels, LABELS[kind]),
+      })),
     ...tabs.custom.map((tab): TabEntry => ({ kind: 'custom', id: tab.id, label: tab.label })),
   ];
 }
@@ -92,7 +97,8 @@ export function createTabs(
 
   const fill = (kind: BuiltInTab) => {
     const { tabs } = project.player;
-    const heading = make('h2', 'elo-player-tab-title', LABELS[kind]);
+    const name = labelText(project.player.labels, LABELS[kind]);
+    const heading = make('h2', 'elo-player-tab-title', name);
     if (kind === 'resources') {
       const list = make('ul', 'elo-player-resources');
       for (const item of tabs.resources.items) {
@@ -125,10 +131,10 @@ export function createTabs(
         heading,
         ...(paragraphs.length > 0
           ? paragraphs.map((line) => make('p', '', line))
-          : [make('p', 'elo-player-tab-empty', 'This slide has no notes.')]),
+          : [make('p', 'elo-player-tab-empty', labelText(project.player.labels, 'noNotes'))]),
       );
     }
-    panel.setAttribute('aria-label', LABELS[kind]);
+    panel.setAttribute('aria-label', name);
   };
 
   const setOpen = (kind: BuiltInTab | null) => {

@@ -9,6 +9,9 @@ export * from './factory';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
+export { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, labelText } from './labels';
+export type { LabelKey, LabelSettings } from './labels';
+export { defaultLabels, defaultLook, presetOf, textOnAccent, withPreset } from './player-look';
 export {
   formatSrt,
   formatTimestamp,

@@ -13,11 +13,12 @@ type Parts = NonNullable<ObjectView['parts']>;
 import {
   choiceMarks,
   forEachObject,
+  labelText,
   plainRichText,
   resolveObjectState,
   variableValueText,
 } from '@eloquent/model';
-import type { Project, SceneObject, Slide } from '@eloquent/model';
+import type { LabelKey, LabelSettings, Project, SceneObject, Slide } from '@eloquent/model';
 import {
   applyTextAutofit,
   createAnimator,
@@ -31,6 +32,7 @@ import {
 import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
 import { createTabs } from './tabs';
+import { applyLook } from './look';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -139,16 +141,18 @@ export function mountPlayer(
   const document = container.ownerDocument;
   const ask = document.createElement('div');
   ask.className = 'elo-player elo-resume';
+  applyLook(ask, project);
+  const say = (key: LabelKey) => labelText(project.player.labels, key);
   ask.setAttribute('role', 'dialog');
-  ask.setAttribute('aria-label', 'Continue where you left off?');
+  ask.setAttribute('aria-label', say('resumeQuestion'));
   const question = document.createElement('p');
-  question.textContent = 'Continue where you left off?';
+  question.textContent = say('resumeQuestion');
   const yes = document.createElement('button');
   yes.type = 'button';
-  yes.textContent = 'Continue';
+  yes.textContent = say('resumeContinue');
   const no = document.createElement('button');
   no.type = 'button';
-  no.textContent = 'Start over';
+  no.textContent = say('resumeStartOver');
   const choices = document.createElement('div');
   choices.className = 'elo-resume-choices';
   choices.append(yes, no);
@@ -219,11 +223,15 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ------------------------------------------------------------------ frame
   const root = el(document, 'div', 'elo-player');
+  // The look and words the author chose (P8.3).
+  applyLook(root, project);
+  const say = (key: LabelKey, values?: Record<string, string | number>) =>
+    labelText(project.player.labels, key, values);
   // Says so, for styles and for tests.
   if (reducedMotion) root.dataset['reducedMotion'] = 'true';
   root.tabIndex = 0;
   root.setAttribute('role', 'application');
-  root.setAttribute('aria-label', project.title || 'Course');
+  root.setAttribute('aria-label', project.title || say('course'));
   const bar = el(document, 'div', 'elo-player-bar');
   // The frame the author set up (docs/briefs/P8.1-player-frame.md).
   const logo = project.player.logo;
@@ -269,7 +277,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   if (tabs.buttons.length > 0) {
     const tabBar = el(document, 'div', 'elo-player-tabs');
     tabBar.setAttribute('role', 'group');
-    tabBar.setAttribute('aria-label', 'Course tabs');
+    tabBar.setAttribute('aria-label', say('courseTabs'));
     tabBar.append(...tabs.buttons);
     bar.append(tabBar);
   }
@@ -290,8 +298,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   stage.setAttribute('data-testid', 'player-stage');
   viewport.append(stage);
   const footer = el(document, 'div', 'elo-player-footer');
-  const previous = el(document, 'button', 'elo-player-previous', 'Previous');
-  const next = el(document, 'button', 'elo-player-next', 'Next');
+  const previous = el(document, 'button', 'elo-player-previous', say('previous'));
+  const next = el(document, 'button', 'elo-player-next', say('next'));
   const position = el(document, 'span', 'elo-player-position');
   previous.type = 'button';
   next.type = 'button';
@@ -312,9 +320,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }),
     ),
   );
-  const captionsButton = el(document, 'button', 'elo-player-cc', 'CC');
+  const captionsButton = el(document, 'button', 'elo-player-cc', say('captionsShort'));
   captionsButton.type = 'button';
-  captionsButton.setAttribute('aria-label', 'Captions');
+  captionsButton.setAttribute('aria-label', say('captions'));
   captionsButton.setAttribute('aria-pressed', 'false');
   captionsButton.hidden = !hasCaptions || !project.player.controls.captions;
   footer.append(previous, position, captionsButton, ...chrome.footer, next);
@@ -333,9 +341,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
    * When the browser will not play sound before the learner does something,
    * the course waits behind a Play button rather than going on silently.
    */
-  const unblock = el(document, 'button', 'elo-player-unblock', 'Play');
+  const unblock = el(document, 'button', 'elo-player-unblock', say('play'));
   unblock.type = 'button';
-  unblock.setAttribute('aria-label', 'Play the course with sound');
+  unblock.setAttribute('aria-label', say('playSound'));
   unblock.hidden = true;
   viewport.append(unblock);
   /** Layers the Play button paused, to set going again. */
@@ -744,7 +752,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (!slide) {
       stage.replaceChildren();
       dom = null;
-      position.textContent = 'No slides';
+      position.textContent = say('noSlides');
       previous.disabled = next.disabled = true;
       return;
     }
@@ -840,19 +848,19 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (view.timer) {
       const minutes = Math.floor(view.timer.left / 60);
       const seconds = String(view.timer.left % 60).padStart(2, '0');
-      timerLabel.textContent = `Time left ${minutes}:${seconds}`;
+      timerLabel.textContent = say('timeLeft', { time: `${minutes}:${seconds}` });
     }
     reviewBanner.hidden = !view.review;
     reviewBanner.dataset['result'] = view.review ?? '';
     reviewBanner.textContent = view.review
       ? {
-          correct: 'Review: you answered this correctly',
-          incorrect: 'Review: you answered this incorrectly',
-          answered: 'Review: your answer',
-          unanswered: 'Review: not answered',
+          correct: say('reviewCorrect'),
+          incorrect: say('reviewIncorrect'),
+          answered: say('reviewAnswered'),
+          unanswered: say('reviewUnanswered'),
         }[view.review]
       : '';
-    position.textContent = `Slide ${view.slideIndex + 1} of ${view.slideCount}`;
+    position.textContent = say('slideOf', { n: view.slideIndex + 1, total: view.slideCount });
     previous.disabled = !view.canPrevious;
     next.disabled = !view.canNext;
     // A slide can hide either button; its triggers can still move on.
@@ -882,7 +890,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   /** A result as a page of its own, printed from a new window (P7.7). */
   const printResults = (summary: ResultSummary) => {
-    const page = resultsPage(summary);
+    const page = resultsPage(summary, project.player.labels);
     if (options.onPrintResults) {
       options.onPrintResults(summary, page);
       return;
@@ -1301,18 +1309,24 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 }
 
 /** A result as a printable page: plain HTML, the learner's words escaped (P7.7). */
-export function resultsPage(summary: ResultSummary): string {
+export function resultsPage(
+  summary: ResultSummary,
+  labels: LabelSettings = { language: 'en', words: {} },
+): string {
   const escape = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  // The page's words are the course's labels (P8.3), escaped like the learner's.
+  const say = (key: LabelKey, values?: Record<string, string | number>) =>
+    escape(labelText(labels, key, values));
   const said = {
-    correct: 'Correct',
-    incorrect: 'Incorrect',
-    answered: 'Answered',
-    unanswered: 'Not answered',
+    correct: say('resultCorrect'),
+    incorrect: say('resultIncorrect'),
+    answered: say('resultAnswered'),
+    unanswered: say('resultUnanswered'),
   } as const;
   const rows = summary.questions
     .map(
       (question, index) =>
-        `<tr><td>${index + 1}</td><td>${escape(question.title || `Question ${index + 1}`)}</td>` +
+        `<tr><td>${index + 1}</td><td>${question.title ? escape(question.title) : say('resultsNumbered', { n: index + 1 })}</td>` +
         `<td>${said[question.result]}</td>` +
         (summary.kind === 'graded' ? `<td>${question.score}</td>` : '') +
         '</tr>',
@@ -1320,17 +1334,18 @@ export function resultsPage(summary: ResultSummary): string {
     .join('');
   const outcome =
     summary.kind === 'graded'
-      ? `<p>Score: ${summary.score} of ${summary.max} (${summary.percent}%). ` +
-        `Pass mark: ${summary.passPercent}%. ${summary.passed ? 'Passed' : 'Not passed'}.</p>`
-      : `<p>Answered: ${summary.score} of ${summary.max}.</p>`;
+      ? `<p>${say('resultsScore', { score: summary.score, max: summary.max, percent: summary.percent })} ` +
+        `${say('resultsPassMark', { pass: summary.passPercent })} ` +
+        `${summary.passed ? say('resultsPassed') : say('resultsNotPassed')}</p>`
+      : `<p>${say('resultsAnsweredCount', { score: summary.score, max: summary.max })}</p>`;
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     `<title>${escape(summary.course)}: ${escape(summary.result)}</title>` +
     '<style>body{font:14px/1.5 sans-serif;margin:24px}table{border-collapse:collapse}' +
     'td,th{border:1px solid #999;padding:4px 8px;text-align:left}</style></head><body>' +
     `<h1>${escape(summary.course)}</h1><h2>${escape(summary.result)}</h2>${outcome}` +
-    '<table><thead><tr><th>#</th><th>Question</th><th>Result</th>' +
-    (summary.kind === 'graded' ? '<th>Points</th>' : '') +
+    `<table><thead><tr><th>#</th><th>${say('resultsQuestion')}</th><th>${say('resultsResult')}</th>` +
+    (summary.kind === 'graded' ? `<th>${say('resultsPoints')}</th>` : '') +
     `</tr></thead><tbody>${rows}</tbody></table></body></html>`
   );
 }
