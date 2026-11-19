@@ -6,8 +6,10 @@ import {
   addDragPair,
   addDragStep,
   addPair,
+  addRankingItem,
   addSpot,
   addStep,
+  addSurveyWord,
   addWord,
   deleteChoice,
   deletePair,
@@ -15,6 +17,7 @@ import {
   deleteStep,
   moveChoice,
   moveDragStep,
+  moveRankingItem,
   moveStep,
   setCorrect,
   setMatch,
@@ -59,6 +62,10 @@ export function Answers(props: AnswersProps) {
     case 'pickOne':
     case 'pickMany':
       return <PickAnswers {...props} question={question} />;
+    case 'whichWord':
+      return <WhichWordAnswers {...props} question={question} />;
+    case 'ranking':
+      return <RankingAnswers {...props} question={question} />;
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
@@ -73,6 +80,78 @@ export function Answers(props: AnswersProps) {
 }
 
 type Pick = Extract<Question, { kind: 'pickOne' | 'pickMany' }>;
+type WhichWord = Extract<Question, { kind: 'whichWord' }>;
+type Ranking = Extract<Question, { kind: 'ranking' }>;
+
+/** A which-word survey's words: any one may go in the blank (P7.3). */
+function WhichWordAnswers({ open, slide, question, words }: AnswersProps<WhichWord>) {
+  return (
+    <>
+      <p className="muted">Words the learner may put in the blank (any one is an answer):</p>
+      <ol className="question-choices">
+        {question.words.map((word, index) => (
+          <li key={word.id} data-testid="question-word">
+            <Words
+              label={`Word ${index + 1} text`}
+              value={words(word.object)}
+              onCommit={(text) => setWords(open, slide, word.object, text)}
+            />
+            <button
+              type="button"
+              aria-label={`Delete word ${index + 1}`}
+              onClick={() => deleteParts(open, [word.object], 'Delete word')}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.words.length >= 10}
+        onClick={() => addSurveyWord(open, slide, question)}
+      >
+        Add word
+      </button>
+    </>
+  );
+}
+
+/** A ranking survey's items, in the order the learner starts from (P7.3). */
+function RankingAnswers({ open, slide, question, words }: AnswersProps<Ranking>) {
+  return (
+    <>
+      <p className="muted">
+        The items, in the order the learner starts from; they drag them into their own:
+      </p>
+      <ol className="question-choices">
+        {question.items.map((item, index) => (
+          <li key={item.id} data-testid="question-item">
+            <Words
+              label={`Item ${index + 1} text`}
+              value={words(item.object)}
+              onCommit={(text) => setWords(open, slide, item.object, text)}
+            />
+            <Move
+              what="item"
+              n={index + 1}
+              count={question.items.length}
+              onMove={(to) => moveRankingItem(open, slide, question, index, to)}
+              onDelete={() => deleteParts(open, [item.object], 'Delete item')}
+            />
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={question.items.length >= 10}
+        onClick={() => addRankingItem(open, slide, question)}
+      >
+        Add item
+      </button>
+    </>
+  );
+}
 
 /** A survey's choices (docs/briefs/P7.3-survey-types.md): words only, nothing right or wrong. */
 function PickAnswers({ open, slide, question, words }: AnswersProps<Pick>) {

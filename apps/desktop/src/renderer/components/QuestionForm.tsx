@@ -258,6 +258,8 @@ const KIND_NAMES: Record<Question['kind'], string> = {
   shortAnswer: 'Short answer (survey)',
   essay: 'Essay (survey)',
   howMany: 'How many (survey)',
+  whichWord: 'Which word (survey)',
+  ranking: 'Ranking (survey)',
 };
 
 /**

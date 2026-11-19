@@ -1,5 +1,5 @@
 import { chromium, expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,6 +118,115 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await page.getByText('Submit', { exact: true }).click();
     await expect(position).toHaveText('Slide 3 of 4');
     await page.locator('textarea.elo-entry').fill('Do it for me.\nAt night.');
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 4 of 4');
+  } finally {
+    await browser.close();
+  }
+});
+
+/** The middle of an element on the screen, in CSS pixels. */
+async function middle(element: Locator) {
+  const box = (await element.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Carry one element onto another with real pointer moves, as a learner would. */
+async function drag(page: Page, from: Locator, to: Locator) {
+  const start = await middle(from);
+  const end = await middle(to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('which word and ranking: set up in Form View, kept, and answered by dragging', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-survey-drag-'));
+  const file = join(work, 'survey-drag.eloquent');
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const first = await launchApp();
+  try {
+    const { app, page } = first;
+    await answerDialogs(app, { save: [file], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+
+    // Slide 2: which word, with a fourth word added; nothing to mark right.
+    await insertSurvey(page, 'Which Word');
+    await expect(page.getByTestId('question-kind')).toHaveText('Which word (survey)');
+    await expect(form(page).getByLabel('Word 1 is correct', { exact: true })).toHaveCount(0);
+    await type(page, 'Question text', 'I would rather drink ___ in the morning.');
+    await type(page, 'Word 1 text', 'Coffee');
+    await type(page, 'Word 2 text', 'Tea');
+    await type(page, 'Word 3 text', 'Water');
+    await form(page).getByRole('button', { name: 'Add word', exact: true }).click();
+    await type(page, 'Word 4 text', 'Juice');
+    await expect(page.getByTestId('question-word')).toHaveCount(4);
+
+    // Slide 3: ranking, with the third item moved up to second.
+    await insertSurvey(page, 'Ranking');
+    await type(page, 'Question text', 'Rank these, most important first.');
+    await type(page, 'Item 1 text', 'Price');
+    await type(page, 'Item 2 text', 'Speed');
+    await type(page, 'Item 3 text', 'Support');
+    await form(page).getByRole('button', { name: 'Move item 3 up', exact: true }).click();
+    await expect(form(page).getByLabel('Item 2 text', { exact: true })).toHaveValue('Support');
+
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('project-status')).toContainText('Saved');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchApp({ args: [file] });
+  try {
+    const { app, page } = second;
+    await answerDialogs(app, { open: [[out]], message: [1, 1] });
+    await slideItem(page, 2).click();
+    await expect(form(page).getByLabel('Word 4 text', { exact: true })).toHaveValue('Juice');
+    await slideItem(page, 3).click();
+    await expect(form(page).getByLabel('Item 2 text', { exact: true })).toHaveValue('Support');
+    await expect(form(page).getByLabel('Item 3 text', { exact: true })).toHaveValue('Speed');
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await second.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    const tile = (words: string) =>
+      page.locator('[data-draggable="true"]').filter({ hasText: words });
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(position).toHaveText('Slide 2 of 4');
+    // Nothing in the blank: no answer yet. Then any word will do.
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 2 of 4');
+    const blank = page.locator('[data-object-type="shape"]:not([data-draggable="true"])');
+    await expect(blank).toHaveCount(1);
+    await drag(page, tile('Tea'), blank);
+    await page.getByText('Submit', { exact: true }).click();
+    await expect(position).toHaveText('Slide 3 of 4');
+
+    // Ranking starts in the author's order: Price, Support, Speed. Speed onto Price swaps them.
+    const y = async (words: string) => (await middle(tile(words))).y;
+    expect(await y('Price')).toBeLessThan(await y('Support'));
+    expect(await y('Support')).toBeLessThan(await y('Speed'));
+    await drag(page, tile('Speed'), tile('Price'));
+    expect(await y('Speed')).toBeLessThan(await y('Support'));
+    expect(await y('Support')).toBeLessThan(await y('Price'));
     await page.getByText('Submit', { exact: true }).click();
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {

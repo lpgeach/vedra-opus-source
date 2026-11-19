@@ -703,11 +703,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const dragTiles = (question: Question): string[] => {
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         return question.words.map((word) => word.object);
       case 'matchingDrag':
         return question.pairs.map((pair) => pair.item);
       case 'sequenceDrag':
         return question.steps.map((step) => step.object);
+      case 'ranking':
+        return question.items.map((item) => item.object);
       default:
         return [];
     }
@@ -723,7 +726,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const record = questions.get(rt.slide.id);
     const saved = record?.v ?? [];
     switch (question.kind) {
-      case 'wordBank': {
+      case 'wordBank':
+      case 'whichWord': {
         const placed = saved[0] ?? '';
         return [question.words.some((word) => word.object === placed) ? placed : ''];
       }
@@ -737,8 +741,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           return target;
         });
       }
-      case 'sequenceDrag': {
-        const ids = question.steps.map((step) => step.object);
+      case 'sequenceDrag':
+      case 'ranking': {
+        // Ranking is not shuffled: unmoved, its tiles stand in the author's order.
+        const ids = dragTiles(question);
         const whole =
           saved.length === ids.length &&
           new Set(saved).size === ids.length &&
@@ -783,6 +789,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const now = placements(rt, question);
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         return now[0] === objectId ? moveTo(question.blank) : null;
       case 'matchingDrag': {
         const index = question.pairs.findIndex((pair) => pair.item === objectId);
@@ -792,7 +799,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return moveTo(question.pairs[order.indexOf(index)]?.item);
       }
       case 'sequenceDrag':
-        return moveTo(question.steps[now.indexOf(objectId)]?.object);
+      case 'ranking':
+        return moveTo(dragTiles(question)[now.indexOf(objectId)]);
       default:
         return null;
     }
@@ -821,6 +829,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const now = placements(rt, question);
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         if (over(question.blank)) now[0] = objectId;
         else if (now[0] === objectId) now[0] = '';
         break;
@@ -838,10 +847,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
         break;
       }
-      case 'sequenceDrag': {
-        // The places are where the steps' tiles stand in the slide.
+      case 'sequenceDrag':
+      case 'ranking': {
+        // The places are where the steps' (or items') tiles stand in the slide.
         const from = now.indexOf(objectId);
-        const to = question.steps.findIndex((step) => over(step.object));
+        const to = dragTiles(question).findIndex((id) => over(id));
         if (to >= 0 && to !== from) [now[from], now[to]] = [now[to]!, now[from]!];
         break;
       }

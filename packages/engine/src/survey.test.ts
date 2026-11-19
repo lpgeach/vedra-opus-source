@@ -47,6 +47,19 @@ describe('marking the survey kinds: answered or not, never right, never scored',
   });
 });
 
+describe('marking which word and ranking', () => {
+  it('which word is answered by any word in the blank; ranking by any order', () => {
+    const word = question('whichWord');
+    expect(markAnswer(word, typed(''))).toEqual(nothing);
+    expect(markAnswer(word, typed(word.words[2]!.object))).toEqual(given);
+    const ranking = question('ranking');
+    const ids = ranking.items.map((item) => item.object);
+    expect(markAnswer(ranking, typed(...ids))).toEqual(given);
+    expect(markAnswer(ranking, typed(...[...ids].reverse()))).toEqual(given);
+    expect(markAnswer({ ...ranking, items: [] }, typed())).toEqual(nothing);
+  });
+});
+
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Survey');
   const quiz = createQuestionSlide(kind, project.stage);
@@ -179,6 +192,86 @@ describe('answering the survey kinds', () => {
     engine.pointer('click', q.submit!);
     engine.previous();
     expect(engine.next()).toBe(true);
+  });
+
+  /** The middle of an object as the slide places it, in stage units. */
+  const middleIn = (
+    slide: {
+      baseLayer: {
+        objects: readonly {
+          id: string;
+          frame: { x: number; y: number; width: number; height: number };
+        }[];
+      };
+    },
+    id: string,
+  ) => {
+    const { frame } = slide.baseLayer.objects.find((object) => object.id === id)!;
+    return [frame.x + frame.width / 2, frame.y + frame.height / 2] as const;
+  };
+
+  it('takes a word dropped in the blank as which word’s answer, then fixes it', () => {
+    const { quiz, start } = course('whichWord');
+    const q = quiz.question as Extract<Question, { kind: 'whichWord' }>;
+    const [w0, w1] = q.words.map((word) => word.object);
+    const { engine, events, view } = start();
+    // Not in the blank yet: no answer.
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionUnanswered')).toHaveLength(1);
+    // Dropped elsewhere: back home, still no answer.
+    expect(engine.drop(w0!, 1, 1)).toBe(true);
+    expect(view(w0!)!.offset).toBeUndefined();
+    expect(engine.drop(w1!, ...middleIn(quiz, q.blank!))).toBe(true);
+    expect(view(w1!)!.offset).toBeDefined();
+    engine.pointer('click', q.submit!);
+    expect(engine.getState().q![quiz.id]).toEqual({ a: 1, r: 'a', v: [w1] });
+    expect(engine.getView().slideIndex).toBe(1);
+    // Back on it: the word is still in the blank, and cannot be moved.
+    engine.previous();
+    expect(view(w1!)!.offset).toBeDefined();
+    expect(engine.drop(w0!, ...middleIn(quiz, q.blank!))).toBe(false);
+    const resumed = start(engine.getState());
+    resumed.engine.jumpToSlide(quiz.id);
+    expect(resumed.view(w1!)!.offset).toEqual(view(w1!)!.offset);
+  });
+
+  it('starts ranking in the author’s order, swaps on a drop, and takes the order left', () => {
+    const { quiz, start } = course('ranking', { random: () => 0 });
+    const q = quiz.question as Extract<Question, { kind: 'ranking' }>;
+    const [i0, i1, i2] = q.items.map((item) => item.object);
+    const { engine, events, view } = start();
+    // Not shuffled, even with a random that would shuffle: nothing has moved.
+    expect([i0, i1, i2].map((id) => view(id!)!.offset)).toEqual([undefined, undefined, undefined]);
+    expect(engine.getState().q).toBeUndefined();
+    // Item 2 dropped on place 0 (where item 0 stands): they swap, giving [i2, i1, i0].
+    // Places stand 64 apart: item 2 in place 0 is (0 − 2) × 64 = −128 from its own;
+    // item 0 in place 2 is (2 − 0) × 64 = 128.
+    engine.drop(i2!, ...middleIn(quiz, i0!));
+    expect(view(i2!)!.offset).toEqual({ x: 0, y: -128 });
+    expect(view(i0!)!.offset).toEqual({ x: 0, y: 128 });
+    // Kept on resume before it is answered.
+    const midway = start(engine.getState());
+    expect(midway.view(i2!)!.offset).toEqual({ x: 0, y: -128 });
+    engine.pointer('click', q.submit!);
+    expect(events.filter((event) => event.type === 'questionSubmit')).toEqual([
+      expect.objectContaining({ result: 'answered', score: 0 }),
+    ]);
+    expect(engine.getState().q![quiz.id]).toEqual({ a: 1, r: 'a', v: [i2, i1, i0] });
+    engine.previous();
+    expect(engine.drop(i1!, ...middleIn(quiz, i2!))).toBe(false);
+    expect(view(i0!)!.offset).toEqual({ x: 0, y: 128 });
+  });
+
+  it('takes ranking unmoved as an answer: the author’s order', () => {
+    const { quiz, start } = course('ranking');
+    const q = quiz.question as Extract<Question, { kind: 'ranking' }>;
+    const { engine } = start();
+    engine.pointer('click', q.submit!);
+    expect(engine.getState().q![quiz.id]).toEqual({
+      a: 1,
+      r: 'a',
+      v: q.items.map((item) => item.object),
+    });
   });
 
   it('shuffles pick one’s choices when asked, keeping the order in the session', () => {

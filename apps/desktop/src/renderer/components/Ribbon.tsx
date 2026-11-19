@@ -809,6 +809,8 @@ const SURVEY_KINDS: [Question['kind'], string][] = [
   ['shortAnswer', 'Short Answer'],
   ['essay', 'Essay'],
   ['howMany', 'How Many'],
+  ['whichWord', 'Which Word'],
+  ['ranking', 'Ranking'],
 ];
 
 function CommandMenu({

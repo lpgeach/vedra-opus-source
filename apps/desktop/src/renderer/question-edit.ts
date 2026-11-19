@@ -562,6 +562,76 @@ export function moveDragStep(
   });
 }
 
+// ---------------------------------------------------------------- survey drag kinds (P7.3 step B)
+
+type WhichWord = Extract<Question, { kind: 'whichWord' }>;
+type Ranking = Extract<Question, { kind: 'ranking' }>;
+
+/** Add a word to a which-word survey, beside the last one. Nothing is right or wrong. */
+export function addSurveyWord(open: OpenProject, slide: Slide, question: WhichWord) {
+  const last = objectOn(slide, question.words.at(-1)?.object ?? null);
+  const n = question.words.length + 1;
+  const tile = createTile('another word', nextFrame(open, last, true), `Word ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    { ...question, words: [...question.words, { id: createId('choice'), object: tile.id }] },
+    'Add word',
+  );
+}
+
+/** Add an item to a ranking survey, below the last one. */
+export function addRankingItem(open: OpenProject, slide: Slide, question: Ranking) {
+  const last = objectOn(slide, question.items.at(-1)?.object ?? null);
+  const n = question.items.length + 1;
+  const tile = createTile(`Item ${n}`, nextFrame(open, last, false), `Item ${n}`);
+  addParts(
+    open,
+    slide,
+    [tile],
+    { ...question, items: [...question.items, { id: createId('choice'), object: tile.id }] },
+    'Add item',
+  );
+}
+
+/**
+ * Move a ranking item up or down the order the learner starts from. The two
+ * tiles swap places on the slide too, so the slide shows that order.
+ */
+export function moveRankingItem(
+  open: OpenProject,
+  slide: Slide,
+  question: Ranking,
+  from: number,
+  to: number,
+) {
+  const a = question.items[from];
+  const b = question.items[to];
+  if (!a || !b) return;
+  const first = objectOn(slide, a.object);
+  const second = objectOn(slide, b.object);
+  const items = [...question.items];
+  items[from] = b;
+  items[to] = a;
+  step('Move item', () => {
+    if (first && second) {
+      open.history.execute('object.update', {
+        objectId: first.id,
+        changes: { frame: { x: second.frame.x, y: second.frame.y } },
+      });
+      open.history.execute('object.update', {
+        objectId: second.id,
+        changes: { frame: { x: first.frame.x, y: first.frame.y } },
+      });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, items },
+    });
+  });
+}
+
 // ---------------------------------------------------------------- hotspot (P7.2 step C)
 
 /** Add a region to a hotspot question, beside the last one. */

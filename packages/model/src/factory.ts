@@ -413,6 +413,8 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   shortAnswer: 'Short Answer',
   essay: 'Essay',
   howMany: 'How Many',
+  whichWord: 'Which Word',
+  ranking: 'Ranking',
 };
 
 /** A tile the learner drags (P7.2): a rounded shape holding words. */
@@ -579,6 +581,32 @@ export function createQuestionSlide(
       );
       parts.push(entry);
       question = { kind, ...survey, entry: entry.id };
+      break;
+    }
+    case 'whichWord': {
+      const blank = createDropTarget('', { x: margin, y: top, width: 240, height: 56 }, 'Blank');
+      const words = ['First word', 'Second word', 'Third word'].map((each, index) =>
+        createTile(each, { x: margin + index * 240, y: top + 120 }, `Word ${index + 1}`),
+      );
+      parts.push(blank, ...words);
+      question = {
+        kind,
+        ...survey,
+        blank: blank.id,
+        words: words.map((object) => ({ id: createId('choice'), object: object.id })),
+      };
+      break;
+    }
+    case 'ranking': {
+      const items = ['First item', 'Second item', 'Third item'].map((each, index) =>
+        createTile(each, { x: margin, y: top + index * 64, width: 320 }, `Item ${index + 1}`),
+      );
+      parts.push(...items);
+      question = {
+        kind,
+        ...survey,
+        items: items.map((object) => ({ id: createId('choice'), object: object.id })),
+      };
       break;
     }
     case 'fillInBlank':

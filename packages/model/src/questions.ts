@@ -51,8 +51,12 @@ export function questionObjects(question: Question): QuestionObject[] {
       }
       break;
     case 'wordBank':
+    case 'whichWord':
       if (question.blank) out.push({ id: question.blank, role: 'blank', type: 'shape' });
       for (const word of question.words) out.push({ id: word.object, role: 'word', type: 'shape' });
+      break;
+    case 'ranking':
+      for (const item of question.items) out.push({ id: item.object, role: 'item', type: 'shape' });
       break;
     case 'matchingDrag':
       for (const pair of question.pairs) {
@@ -86,7 +90,10 @@ export function questionPartIds(question: Question): string[] {
     case 'sequenceDrag':
       return question.steps.map((step) => step.id);
     case 'wordBank':
+    case 'whichWord':
       return question.words.map((word) => word.id);
+    case 'ranking':
+      return question.items.map((item) => item.id);
     case 'matchingDrag':
       return question.pairs.map((pair) => pair.id);
     case 'hotspot':
@@ -140,6 +147,14 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
         blank: keep(base.blank),
         words: base.words.filter((word) => !removed.has(word.object)),
       };
+    case 'whichWord':
+      return {
+        ...base,
+        blank: keep(base.blank),
+        words: base.words.filter((word) => !removed.has(word.object)),
+      };
+    case 'ranking':
+      return { ...base, items: base.items.filter((item) => !removed.has(item.object)) };
     case 'matchingDrag':
       return {
         ...base,
@@ -191,6 +206,16 @@ export function renewPartIds(question: Question): Question {
       return {
         ...question,
         words: question.words.map((word) => ({ ...word, id: createId('choice') })),
+      };
+    case 'whichWord':
+      return {
+        ...question,
+        words: question.words.map((word) => ({ ...word, id: createId('choice') })),
+      };
+    case 'ranking':
+      return {
+        ...question,
+        items: question.items.map((item) => ({ ...item, id: createId('choice') })),
       };
     case 'matchingDrag':
       return {

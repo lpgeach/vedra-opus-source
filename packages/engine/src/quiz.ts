@@ -166,6 +166,12 @@ function markSurvey(question: SurveyQuestion, answer: Answer): Marked {
         return typed.trim() !== '';
       case 'howMany':
         return readNumber(typed) !== null;
+      case 'whichWord':
+        // The word (object id) in the blank, or ''.
+        return typed !== '';
+      case 'ranking':
+        // The order the tiles stand in is the answer, moved or not.
+        return question.items.length > 0;
     }
   })();
   return { answered, correct: false, score: 0 };

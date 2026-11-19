@@ -825,7 +825,15 @@ const surveyCommon = {
 };
 
 /** The survey kinds: nothing in them is right or wrong. */
-export const surveyKinds = ['pickOne', 'pickMany', 'shortAnswer', 'essay', 'howMany'] as const;
+export const surveyKinds = [
+  'pickOne',
+  'pickMany',
+  'shortAnswer',
+  'essay',
+  'howMany',
+  'whichWord',
+  'ranking',
+] as const;
 export type SurveyKind = (typeof surveyKinds)[number];
 
 /** A survey choice: the choice object that shows it, and nothing right or wrong about it. */
@@ -940,6 +948,20 @@ export const questionSchema = z
     surveyEntry('shortAnswer'),
     surveyEntry('essay'),
     surveyEntry('howMany'),
+    z.strictObject({
+      kind: z.literal('whichWord'),
+      ...surveyCommon,
+      /** Word tiles (shapes) the learner drags; any one may go in the blank. */
+      words: z.array(surveyChoiceSchema).max(10),
+      /** The shape the word is dropped on. */
+      blank: idSchema.nullable(),
+    }),
+    z.strictObject({
+      kind: z.literal('ranking'),
+      ...surveyCommon,
+      /** Tiles (shapes) in the order the learner starts from; they drag them into theirs. */
+      items: z.array(surveyChoiceSchema).max(10),
+    }),
   ])
   .superRefine((question, context) => {
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {

@@ -29,6 +29,7 @@ const issues = (project: Project): string[] => {
 };
 
 const STEP_A: SurveyKind[] = ['pickOne', 'pickMany', 'shortAnswer', 'essay', 'howMany'];
+const STEP_B: SurveyKind[] = ['whichWord', 'ranking'];
 
 function surveyProject(kind: SurveyKind) {
   const project = createEmptyProject('Survey');
@@ -38,16 +39,19 @@ function surveyProject(kind: SurveyKind) {
 }
 
 describe('survey questions in the saved format', () => {
-  it.each(STEP_A)('makes a valid %s slide with no score, attempts or right answer', (kind) => {
-    const { project, question } = surveyProject(kind);
-    expect(issues(project)).toEqual([]);
-    expect(isSurveyQuestion(question)).toBe(true);
-    expect(isChoiceQuestion(question)).toBe(false);
-    expect(question).not.toHaveProperty('scoring');
-    expect(question).not.toHaveProperty('attempts');
-    expect(question.branch).toEqual({ answered: null });
-    expect(question.feedback).toEqual({ by: 'question', answered: 'Thank you.' });
-  });
+  it.each([...STEP_A, ...STEP_B])(
+    'makes a valid %s slide with no score, attempts or right answer',
+    (kind) => {
+      const { project, question } = surveyProject(kind);
+      expect(issues(project)).toEqual([]);
+      expect(isSurveyQuestion(question)).toBe(true);
+      expect(isChoiceQuestion(question)).toBe(false);
+      expect(question).not.toHaveProperty('scoring');
+      expect(question).not.toHaveProperty('attempts');
+      expect(question.branch).toEqual({ answered: null });
+      expect(question.feedback).toEqual({ by: 'question', answered: 'Thank you.' });
+    },
+  );
 
   it('gives pick one its choices one button set, and pick many none', () => {
     const one = surveyProject('pickOne').slide;
@@ -118,6 +122,54 @@ describe('survey questions in the saved format', () => {
     expect(copied.some((choice) => ids.includes(choice.id))).toBe(false);
     const copyObjects = new Set(copy.baseLayer.objects.map((o) => o.id));
     expect(copied.every((choice) => copyObjects.has(choice.object))).toBe(true);
+  });
+});
+
+describe('which word and ranking (step B)', () => {
+  it('makes which word a blank and three word tiles, and ranking three item tiles', () => {
+    const word = surveyProject('whichWord');
+    expect(questionObjects(word.question).map((part) => part.role)).toEqual([
+      'prompt',
+      'submit button',
+      'blank',
+      'word',
+      'word',
+      'word',
+    ]);
+    const ranking = surveyProject('ranking');
+    expect(questionObjects(ranking.question).map((part) => [part.role, part.type])).toEqual([
+      ['prompt', 'text'],
+      ['submit button', 'button'],
+      ['item', 'shape'],
+      ['item', 'shape'],
+      ['item', 'shape'],
+    ]);
+  });
+
+  it('refuses a right answer on a which-word word, and a ranking item that is not a shape', () => {
+    const { project, question } = surveyProject('whichWord');
+    if (question.kind !== 'whichWord') throw new Error('kind');
+    (question.words[0] as Record<string, unknown>)['correct'] = true;
+    expect(issues(project).length).toBeGreaterThan(0);
+    delete (question.words[0] as Record<string, unknown>)['correct'];
+    expect(issues(project)).toEqual([]);
+
+    const other = surveyProject('ranking');
+    if (other.question.kind !== 'ranking') throw new Error('kind');
+    other.question.items[0]!.object = other.question.prompt!;
+    expect(issues(other.project)).toContain('the item must be a shape object');
+  });
+
+  it('takes a deleted tile or blank out, and copies with new ids', () => {
+    const { project, slide, question } = surveyProject('whichWord');
+    if (question.kind !== 'whichWord') throw new Error('kind');
+    const history = createHistory(project);
+    history.execute('object.remove', { objectIds: [question.blank!, question.words[1]!.object] });
+    const after = history.project.scenes[0]!.slides[0]!.question!;
+    expect(after).toMatchObject({ blank: null });
+    expect(after.kind === 'whichWord' && after.words.length).toBe(2);
+    const copy = cloneSlide(slide).question!;
+    expect(copy.kind === 'whichWord' && copy.words[0]!.id).not.toBe(question.words[0]!.id);
   });
 });
 

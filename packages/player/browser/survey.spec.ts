@@ -90,3 +90,61 @@ test('a survey: pick many and an essay over two lines, answered, then closed', a
   await browserPage.locator(`[data-object-id="${pick.choices[1]!.object}"]`).click();
   await expect(mark(browserPage, pick.choices[1]!.object)).not.toHaveAttribute('data-selected');
 });
+
+/** The middle of an object as the learner sees it now, in screen pixels. */
+async function middleShown(browserPage: Page, id: string) {
+  const box = (await browserPage.locator(`[data-object-id="${id}"]`).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Press on a tile, carry it to `to` (screen pixels) in small moves, and let go. */
+async function dragTo(browserPage: Page, id: string, to: { x: number; y: number }) {
+  const from = await middleShown(browserPage, id);
+  await browserPage.mouse.move(from.x, from.y);
+  await browserPage.mouse.down();
+  await browserPage.mouse.move(to.x, to.y, { steps: 8 });
+  await browserPage.mouse.up();
+}
+
+test('a ranking: unshuffled, reordered by dragging, answered, then fixed', async ({
+  page: browserPage,
+}) => {
+  const project: Project = createEmptyProject('Ranking');
+  const slide = createQuestionSlide('ranking', project.stage);
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  const question = slide.question as Of<'ranking'>;
+  const [first, , last] = question.items.map((item) => item.object);
+  await mount(browserPage, project);
+  // Clicking Submit can scroll a page larger than the window (pitfall #103): fit it.
+  await browserPage.evaluate(() => {
+    document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
+  });
+  await expect
+    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .toBeLessThanOrEqual(960);
+  const tile = (id: string) => browserPage.locator(`[data-object-id="${id}"]`);
+  await expect(tile(first!)).toHaveAttribute('data-draggable', 'true');
+
+  // In the author's order: the first item is above the last.
+  const top = await middleShown(browserPage, first!);
+  const bottom = await middleShown(browserPage, last!);
+  expect(top.y).toBeLessThan(bottom.y);
+
+  // The last item dropped on the first's place: the two swap.
+  await dragTo(browserPage, last!, top);
+  const movedLast = await middleShown(browserPage, last!);
+  const movedFirst = await middleShown(browserPage, first!);
+  expect(Math.abs(movedLast.y - top.y)).toBeLessThan(2);
+  expect(Math.abs(movedFirst.y - bottom.y)).toBeLessThan(2);
+
+  await submit(browserPage, question);
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+  await browserPage.getByRole('button', { name: 'Previous' }).click();
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+  // Kept, and fixed: dragging again moves nothing.
+  const kept = await middleShown(browserPage, last!);
+  expect(Math.abs(kept.y - top.y)).toBeLessThan(2);
+  await dragTo(browserPage, first!, kept);
+  const after = await middleShown(browserPage, first!);
+  expect(Math.abs(after.y - bottom.y)).toBeLessThan(2);
+});

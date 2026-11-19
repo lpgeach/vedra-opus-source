@@ -270,6 +270,30 @@ it('keeps answered survey questions: no score, picks and what was typed (P7.3)',
   expect(other?.q?.[pick.id]).toEqual({ a: 1 });
 });
 
+it('keeps a ranking’s order and the word in a which-word blank (P7.3)', () => {
+  const project = createEmptyProject();
+  const word = createQuestionSlide('whichWord', project.stage);
+  const ranking = createQuestionSlide('ranking', project.stage);
+  project.scenes = [{ ...createScene(), slides: [word, ranking, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const q = word.question as { blank: string; words: { object: string }[] };
+  const blank = word.baseLayer.objects.find((object) => object.id === q.blank)!.frame;
+  engine.drop(q.words[2]!.object, blank.x + 4, blank.y + 4);
+  engine.pointer('click', word.question!.submit!);
+  const items = (ranking.question as { items: { object: string }[] }).items.map((i) => i.object);
+  const first = ranking.baseLayer.objects.find((object) => object.id === items[0])!.frame;
+  // Item 1 dropped where item 0 stands: they swap; not submitted yet.
+  engine.drop(items[1]!, first.x + 4, first.y + 4);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q).toEqual({
+    [word.id]: { a: 1, r: 'a', v: [q.words[2]!.object] },
+    [ranking.id]: { a: 0, v: [items[1], items[0], items[2]] },
+  });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
 it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () => {
   const project = createEmptyProject();
   const matching = createQuestionSlide('matchingDrag', project.stage);
