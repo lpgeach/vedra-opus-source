@@ -23,9 +23,11 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
   const setTab = (id: string, change: Partial<Tabs['custom'][number]>) =>
     set({ custom: tabs.custom.map((each) => (each.id === id ? { ...each, ...change } : each)) });
   /** Slides a custom tab can open as a lightbox (P8.4): scene slides, not draws. */
+  // Numbered as the Menu list numbers them: slide titles are often the same (the Phase 8 review).
   const lightboxSlides = open.project.scenes
     .flatMap((scene) => scene.slides)
-    .filter((slide) => !slide.draw);
+    .map((slide, index) => ({ slide, number: index + 1 }))
+    .filter(({ slide }) => !slide.draw);
 
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -212,9 +214,9 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
             }}
           >
             <option value="">Runs the slide’s triggers</option>
-            {lightboxSlides.map((slide) => (
+            {lightboxSlides.map(({ slide, number }) => (
               <option key={slide.id} value={slide.id}>
-                Opens “{slide.title || 'Untitled slide'}” as a lightbox
+                Opens slide {number} (“{slide.title || 'Untitled slide'}”) as a lightbox
               </option>
             ))}
           </select>

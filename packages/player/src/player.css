@@ -608,3 +608,34 @@
     background: #fff;
   }
 }
+
+/* The Phase 8 review's looks fixes. */
+/* Bar buttons keep their words: the tab row scrolls sideways instead (P8.5). */
+.elo-player-bar button {
+  flex: none;
+  white-space: nowrap;
+}
+/* The speed menu as a frame control, in either scheme. */
+.elo-player-footer select {
+  padding: 3px 6px;
+  border: 1px solid var(--elo-border);
+  border-radius: 4px;
+  background: var(--elo-control);
+  color: var(--elo-fg);
+  font: inherit;
+}
+/* In light, a line between the frame and a white slide. */
+.elo-player[data-scheme='light'] .elo-player-bar {
+  border-bottom: 1px solid #d2d8de;
+}
+.elo-player[data-scheme='light'] .elo-player-footer {
+  border-top: 1px solid #d2d8de;
+}
+@media (prefers-color-scheme: light) {
+  .elo-player[data-scheme='auto'] .elo-player-bar {
+    border-bottom: 1px solid #d2d8de;
+  }
+  .elo-player[data-scheme='auto'] .elo-player-footer {
+    border-top: 1px solid #d2d8de;
+  }
+}

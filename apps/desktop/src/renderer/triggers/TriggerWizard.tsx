@@ -454,7 +454,9 @@ function ActionFields({
           <Pick
             label={`${label} slide`}
             value={action.slide}
-            options={c.lightboxes.map((s) => [s.id, s.title || 'Untitled slide'] as const)}
+            options={c.lightboxes.map(
+              (s) => [s.id, `${c.slides.indexOf(s) + 1}. ${s.title || 'Untitled slide'}`] as const,
+            )}
             onChange={(slide) => onChange({ ...action, slide })}
           />
           <label className="trigger-check">
