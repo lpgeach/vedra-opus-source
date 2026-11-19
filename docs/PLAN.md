@@ -395,7 +395,8 @@ AICC is deliberately omitted unless a customer needs it.
       Done in session 46: `docs/briefs/P7.1-question-model.md`. Saved format 13 (`slide.question`, `choice` objects, `submitInteraction`). Luke chose linked objects, multiple choice and multiple response first, and a working Submit (feedback layers stay in P7.5).
 - [x] **P7.2 Graded types.** True/false, multiple choice, multiple response, fill in the blank, word bank, matching (drag and drop, dropdown), sequence (drag and drop, dropdown), numeric, hotspot.
       Done in session 49: `docs/briefs/P7.2-graded-types.md`. Saved format 14; all eleven kinds are inserted, edited in Form View, marked, kept and answered in the course, with drag placement and click-to-mark hotspots.
-- [ ] **P7.3 Survey types.** Likert, pick one, pick many, which word, short answer, essay, ranking, how many.
+- [x] **P7.3 Survey types.** Likert, pick one, pick many, which word, short answer, essay, ranking, how many.
+      Done in session 51: `docs/briefs/P7.3-survey-types.md`. Saved format 15; all eight kinds are inserted from Insert → Survey, edited in Form View, answered (never right or scored) and kept in the course; essays are multiline text entries.
 - [ ] **P7.4 Freeform questions.** Convert any slide into a question: pick one, pick many, drag and drop (with drop targets, snapping, return-to-start options, and the three drag states), text entry, hotspot, shortcut key.
 - [ ] **P7.5 Feedback.** Correct / incorrect / try again layers generated from feedback masters; Submit behaviour and `submit interaction` action; review mode showing the learner's and the correct answers.
 - [ ] **P7.6 Question banks and draws.** Banks; draw N questions randomly or in order; lock specific questions into a draw.

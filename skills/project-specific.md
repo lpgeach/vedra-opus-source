@@ -480,7 +480,14 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 1. Session logs are worth the time for tracking progress.
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
+### 105. Survey questions: answered, never right; marks by position over `choiceMarks`
+**How**: the survey kinds (`surveyKinds`, `isSurveyQuestion`) have no `attempts` or `scoring`, a single thank-you (`feedback.answered`) and one branch (`branch.answered`); narrow to `GradedQuestion` before reading the graded fields. `markAnswer` gives a survey `{ answered, correct: false, score: 0 }`; Submit finishes it on the first answered try with `SavedQuestion.r = 'a'` (codec value 3) and `questionSubmit.result = 'answered'`. Every choice object the learner marks (graded choices, pick one/many, a Likert grid's points row by row) comes from `choiceMarks(question)`, and the engine keeps chosen marks (`c`) by position in that list; `pickedFrom` gives only the picks that have ids. Ranking reuses sequence (drag) but is never shuffled. `likertGrid` lays a Likert grid out for the factory and for Form View's add/delete.
+**Watch**: code that walks `pickedFrom` to find what is chosen misses Likert points (an `answerOf` bug the Likert engine test caught). Paragraph alignment in rich text is the TipTap attribute `textAlign`, not `align`; an unknown key is silently ignored by the renderer. An essay entry keeps 4000 characters, which can push SCORM 1.2's 4096-character suspend data over, and then the codec drops question answers (last).
+
 ## Evolution Log
+
+### 2026-11-19 - Survey types (P7.3), all three steps
+- Format 15: eight survey kinds with no score or attempts, one thank-you and one branch (#105); multiline text entries (essays, a `<textarea>` in a course). Insert → Survey lists them; Form View edits each; Likert is a grid of choice objects that Form View lays out again as points and statements are added or deleted. Form View's words keep a paragraph's alignment.
 
 ### 2026-11-18 - Graded types (P7.2), all three steps
 - Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every graded kind marked and answerable, drag placement with snapping and swapping, and hotspots with a click-placed mark (#101–#103). Insert and Form View cover all eleven kinds; e2e authors and plays them.
