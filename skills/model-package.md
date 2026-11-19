@@ -33,6 +33,7 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **Tracking by a result names a graded result slide.** Removing it falls back to `{ kind: 'trigger' }`; removing any slide clears what named it (branches, results' chosen slides, draws' locks).
 - **The player's menu entries name scene slides only** (Phase 8), and only those the author changed; removing a slide drops its entry. The player's logo is an image asset.
 - **The player's tabs claim ids like everything else.** A resource file names an asset; a link is http, https or mailto; a `playerTab` trigger names a custom tab, and removing the tab removes its triggers.
+- **The player's words are only what the author changed**, by language tag; anything else is `DEFAULT_LABELS`. Presets never carry course content (menu entries, tabs, the logo).
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
 
 ## Editing a project: commands and history
