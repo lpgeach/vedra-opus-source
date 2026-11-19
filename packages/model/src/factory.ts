@@ -365,16 +365,21 @@ export function createChoiceObject(
   };
 }
 
-/** A box the learner types an answer in (P7.2). */
+/** A box the learner types an answer in (P7.2); `multiline` for an essay (P7.3). */
 export function createTextEntryObject(
   frame: FrameInput = {},
   numeric = false,
   name = 'Text Entry',
+  multiline = false,
 ): TextEntryObject {
   return {
-    ...objectBase(name, { width: 360, height: 44, ...frame }),
+    ...objectBase(name, { width: 360, height: multiline ? 200 : 44, ...frame }),
     type: 'textEntry',
-    props: { placeholder: numeric ? 'Type a number' : 'Type your answer', numeric },
+    props: {
+      placeholder: numeric ? 'Type a number' : 'Type your answer',
+      numeric,
+      multiline,
+    },
   };
 }
 
@@ -403,7 +408,78 @@ const KIND_TITLES: Record<Question['kind'], string> = {
   matchingDrag: 'Matching',
   sequenceDrag: 'Sequence',
   hotspot: 'Hotspot',
+  pickOne: 'Pick One',
+  pickMany: 'Pick Many',
+  shortAnswer: 'Short Answer',
+  essay: 'Essay',
+  howMany: 'How Many',
+  whichWord: 'Which Word',
+  ranking: 'Ranking',
+  likert: 'Likert',
 };
+
+/** The default Likert scale, from one end to the other (P7.3). */
+export const LIKERT_LABELS = [
+  'Strongly disagree',
+  'Disagree',
+  'Neither agree nor disagree',
+  'Agree',
+  'Strongly agree',
+];
+
+/** Where a Likert grid's parts stand (docs/briefs/P7.3-survey-types.md). */
+export interface LikertGrid {
+  label(column: number): { x: number; y: number; width: number; height: number };
+  statement(row: number): { x: number; y: number; width: number; height: number };
+  point(row: number, column: number): { x: number; y: number; width: number; height: number };
+}
+
+/**
+ * A Likert grid in `area`: the statements down the left two fifths, the scale's
+ * columns sharing the rest, the labels in a row above. A point is a 38-unit
+ * square, its mark in the middle of its cell.
+ */
+export function likertGrid(
+  area: { x: number; y: number; width: number },
+  columns: number,
+): LikertGrid {
+  const side = Math.round(area.width * 0.4);
+  const cell = (area.width - side) / Math.max(1, columns);
+  const labelHeight = 56;
+  const rowHeight = 56;
+  const rowTop = (row: number) => area.y + labelHeight + 8 + row * rowHeight;
+  return {
+    label: (column) => ({
+      x: Math.round(area.x + side + column * cell),
+      y: area.y,
+      width: Math.round(cell),
+      height: labelHeight,
+    }),
+    statement: (row) => ({ x: area.x, y: rowTop(row), width: side - 8, height: 44 }),
+    point: (row, column) => ({
+      x: Math.round(area.x + side + column * cell + (cell - 38) / 2),
+      y: rowTop(row) + 3,
+      width: 38,
+      height: 38,
+    }),
+  };
+}
+
+/** A Likert scale's heading: small centred words over its column. */
+export function createLikertLabel(words: string, frame: FrameInput, name: string): TextObject {
+  const label = createTextObject(words, frame, name);
+  for (const block of label.props.text.content) {
+    if (block.type === 'paragraph') block.attrs = { ...block.attrs, textAlign: 'center' };
+  }
+  return label;
+}
+
+/** A point on a Likert scale: a mark with no words; a row's points share `set`. */
+export function createLikertPoint(frame: FrameInput, set: string, name: string): ChoiceObject {
+  const point = createChoiceObject('', 'radio', frame, name);
+  point.buttonSet = set;
+  return point;
+}
 
 /** A tile the learner drags (P7.2): a rounded shape holding words. */
 export function createTile(words: string, frame: FrameInput = {}, name = 'Tile'): ShapeObject {
@@ -485,6 +561,13 @@ export function createQuestionSlide(
     branch: { correct: null, incorrect: null },
     required: true,
   };
+  const survey = {
+    prompt: prompt.id,
+    submit: submit.id,
+    required: true,
+    branch: { answered: null },
+    feedback: { by: 'question' as const, answered: 'Thank you.' },
+  };
   const feedback = {
     by: 'question' as const,
     correct: 'That’s right.',
@@ -526,6 +609,95 @@ export function createQuestionSlide(
         scoring: { by: 'question', points: 10 },
         shuffle: false,
         feedback,
+      };
+      break;
+    }
+    case 'pickOne':
+    case 'pickMany': {
+      const set = kind === 'pickOne' ? createId('obj') : null;
+      const choices = ['First answer', 'Second answer', 'Third answer'].map((each, index) => {
+        const choice = createChoiceObject(
+          each,
+          kind === 'pickOne' ? 'radio' : 'checkbox',
+          { x: margin, y: top + index * 60, width, height: 44 },
+          `Choice ${index + 1}`,
+        );
+        choice.buttonSet = set;
+        return choice;
+      });
+      parts.push(...choices);
+      question = {
+        kind,
+        ...survey,
+        choices: choices.map((object) => ({ id: createId('choice'), object: object.id })),
+        shuffle: false,
+      };
+      break;
+    }
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany': {
+      const entry = createTextEntryObject(
+        kind === 'essay' ? { x: margin, y: top, width } : { x: margin, y: top },
+        kind === 'howMany',
+        'Text Entry',
+        kind === 'essay',
+      );
+      parts.push(entry);
+      question = { kind, ...survey, entry: entry.id };
+      break;
+    }
+    case 'whichWord': {
+      const blank = createDropTarget('', { x: margin, y: top, width: 240, height: 56 }, 'Blank');
+      const words = ['First word', 'Second word', 'Third word'].map((each, index) =>
+        createTile(each, { x: margin + index * 240, y: top + 120 }, `Word ${index + 1}`),
+      );
+      parts.push(blank, ...words);
+      question = {
+        kind,
+        ...survey,
+        blank: blank.id,
+        words: words.map((object) => ({ id: createId('choice'), object: object.id })),
+      };
+      break;
+    }
+    case 'likert': {
+      const grid = likertGrid({ x: margin, y: top - 40, width }, LIKERT_LABELS.length);
+      const labels = LIKERT_LABELS.map((words, column) =>
+        createLikertLabel(words, grid.label(column), `Scale ${column + 1}`),
+      );
+      parts.push(...labels);
+      const statements = ['First statement', 'Second statement', 'Third statement'].map(
+        (words, row) => {
+          const text = createTextObject(words, grid.statement(row), `Statement ${row + 1}`);
+          const set = createId('obj');
+          const points = labels.map((_, column) =>
+            createLikertPoint(
+              grid.point(row, column),
+              set,
+              `Statement ${row + 1} point ${column + 1}`,
+            ),
+          );
+          parts.push(text, ...points);
+          return {
+            id: createId('choice'),
+            text: text.id,
+            points: points.map((point) => point.id),
+          };
+        },
+      );
+      question = { kind, ...survey, labels: labels.map((label) => label.id), statements };
+      break;
+    }
+    case 'ranking': {
+      const items = ['First item', 'Second item', 'Third item'].map((each, index) =>
+        createTile(each, { x: margin, y: top + index * 64, width: 320 }, `Item ${index + 1}`),
+      );
+      parts.push(...items);
+      question = {
+        kind,
+        ...survey,
+        items: items.map((object) => ({ id: createId('choice'), object: object.id })),
       };
       break;
     }

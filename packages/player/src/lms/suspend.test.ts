@@ -196,7 +196,7 @@ describe('suspend data and questions (P7.1)', () => {
     const answered = createQuestionSlide('multipleChoice', project.stage);
     const pending = createQuestionSlide('multipleResponse', project.stage);
     (pending.question as ChoiceQuestion).shuffle = true;
-    pending.question!.attempts = 3;
+    (pending.question as ChoiceQuestion).attempts = 3;
     project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
     const engine = createEngine(project, { random: () => 0 });
     engine.tick(0);
@@ -233,6 +233,79 @@ it('keeps what was typed and chosen in graded questions (P7.2)', () => {
   const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
   expect(state.q?.[blank.id]).toEqual({ a: 1, r: 'c', s: 10, v: ['answer'] });
   expect(state.q?.[matching.id]?.v).toEqual([pairs[0]!.match, '', '']);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
+it('keeps answered survey questions: no score, picks and what was typed (P7.3)', () => {
+  const project = createEmptyProject();
+  const pick = createQuestionSlide('pickMany', project.stage);
+  const essay = createQuestionSlide('essay', project.stage);
+  project.scenes = [{ ...createScene(), slides: [pick, essay, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const choices = (pick.question as { choices: { object: string }[] }).choices;
+  engine.pointer('click', choices[1]!.object);
+  engine.pointer('click', choices[2]!.object);
+  engine.pointer('click', pick.question!.submit!);
+  const entry = (essay.question as { entry: string }).entry;
+  engine.input(entry, 'One.\nTwo.');
+  engine.pointer('click', essay.question!.submit!);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q).toEqual({
+    [pick.id]: { a: 1, r: 'a', c: [1, 2] },
+    [essay.id]: { a: 1, r: 'a', v: ['One.\nTwo.'] },
+  });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+  // A course changed since, where the survey slide became a graded one: not answered there.
+  const changed = structuredClone(project);
+  changed.scenes[0]!.slides[0]!.question = createQuestionSlide(
+    'multipleResponse',
+    project.stage,
+  ).question;
+  const text = encodeSession(project, state).text;
+  const other = decodeSession(changed, text);
+  // The record is still read (same slides), but a survey result is not a graded one.
+  expect(other?.q?.[pick.id]).toEqual({ a: 1 });
+});
+
+it('keeps a Likert question’s ratings (P7.3)', () => {
+  const project = createEmptyProject();
+  const likert = createQuestionSlide('likert', project.stage);
+  project.scenes = [{ ...createScene(), slides: [likert, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const rows = (likert.question as { statements: { points: string[] }[] }).statements;
+  rows.forEach((row, index) => engine.pointer('click', row.points[index]!));
+  engine.pointer('click', likert.question!.submit!);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  // Row r's point r, by position over the grid of 5: 0, 5 + 1 = 6, 10 + 2 = 12.
+  expect(state.q).toEqual({ [likert.id]: { a: 1, r: 'a', c: [0, 6, 12] } });
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.q).toEqual(state.q);
+});
+
+it('keeps a ranking’s order and the word in a which-word blank (P7.3)', () => {
+  const project = createEmptyProject();
+  const word = createQuestionSlide('whichWord', project.stage);
+  const ranking = createQuestionSlide('ranking', project.stage);
+  project.scenes = [{ ...createScene(), slides: [word, ranking, createSlide('End')] }];
+  const engine = createEngine(project);
+  engine.tick(0);
+  const q = word.question as { blank: string; words: { object: string }[] };
+  const blank = word.baseLayer.objects.find((object) => object.id === q.blank)!.frame;
+  engine.drop(q.words[2]!.object, blank.x + 4, blank.y + 4);
+  engine.pointer('click', word.question!.submit!);
+  const items = (ranking.question as { items: { object: string }[] }).items.map((i) => i.object);
+  const first = ranking.baseLayer.objects.find((object) => object.id === items[0])!.frame;
+  // Item 1 dropped where item 0 stands: they swap; not submitted yet.
+  engine.drop(items[1]!, first.x + 4, first.y + 4);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.q).toEqual({
+    [word.id]: { a: 1, r: 'a', v: [q.words[2]!.object] },
+    [ranking.id]: { a: 0, v: [items[1], items[0], items[2]] },
+  });
   const back = decodeSession(project, encodeSession(project, state).text)!;
   expect(back.q).toEqual(state.q);
 });

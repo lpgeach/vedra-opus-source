@@ -391,8 +391,31 @@ const fieldStyle = (context: RenderContext, height: number): Record<string, stri
  * input in a course, a box showing its placeholder elsewhere.
  */
 function renderTextEntry(object: TextEntryObject, context: RenderContext): RenderNode {
-  const { placeholder, numeric } = object.props;
-  const style = fieldStyle(context, object.frame.height);
+  const { placeholder, numeric, multiline } = object.props;
+  const style = fieldStyle(context, multiline ? 44 : object.frame.height);
+  if (multiline) {
+    // An essay (docs/briefs/P7.3-survey-types.md): several lines, the words from the top.
+    const lines = { ...style, padding: px(Math.min(12, object.frame.height / 3)) };
+    if (context.liveMedia) {
+      return wrapper(object, {}, [
+        h('textarea', {
+          attrs: {
+            class: 'elo-entry',
+            placeholder,
+            autocomplete: 'off',
+            spellcheck: 'true',
+            'aria-label': object.a11y.altText || object.name,
+          },
+          style: { ...lines, resize: 'none' },
+        }),
+      ]);
+    }
+    return wrapper(object, {}, [
+      h('div', { style: { ...lines, opacity: '0.85' } }, [
+        h('span', { style: { opacity: '0.6' } }, [placeholder || ' ']),
+      ]),
+    ]);
+  }
   if (context.liveMedia) {
     return wrapper(object, {}, [
       h('input', {

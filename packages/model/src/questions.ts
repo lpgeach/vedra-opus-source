@@ -26,8 +26,17 @@ export function questionObjects(question: Question): QuestionObject[] {
         out.push({ id: choice.object, role: 'choice', type: 'choice' });
       }
       break;
+    case 'pickOne':
+    case 'pickMany':
+      for (const choice of question.choices) {
+        out.push({ id: choice.object, role: 'choice', type: 'choice' });
+      }
+      break;
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       if (question.entry) out.push({ id: question.entry, role: 'text entry', type: 'textEntry' });
       break;
     case 'matchingDropdown':
@@ -42,8 +51,20 @@ export function questionObjects(question: Question): QuestionObject[] {
       }
       break;
     case 'wordBank':
+    case 'whichWord':
       if (question.blank) out.push({ id: question.blank, role: 'blank', type: 'shape' });
       for (const word of question.words) out.push({ id: word.object, role: 'word', type: 'shape' });
+      break;
+    case 'ranking':
+      for (const item of question.items) out.push({ id: item.object, role: 'item', type: 'shape' });
+      break;
+    case 'likert':
+      for (const label of question.labels) out.push({ id: label, role: 'label', type: 'text' });
+      for (const statement of question.statements) {
+        out.push({ id: statement.text, role: 'statement', type: 'text' });
+        for (const point of statement.points)
+          out.push({ id: point, role: 'point', type: 'choice' });
+      }
       break;
     case 'matchingDrag':
       for (const pair of question.pairs) {
@@ -68,6 +89,8 @@ export function questionPartIds(question: Question): string[] {
     case 'multipleChoice':
     case 'multipleResponse':
     case 'trueFalse':
+    case 'pickOne':
+    case 'pickMany':
       return question.choices.map((choice) => choice.id);
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
@@ -75,13 +98,21 @@ export function questionPartIds(question: Question): string[] {
     case 'sequenceDrag':
       return question.steps.map((step) => step.id);
     case 'wordBank':
+    case 'whichWord':
       return question.words.map((word) => word.id);
+    case 'ranking':
+      return question.items.map((item) => item.id);
+    case 'likert':
+      return question.statements.map((statement) => statement.id);
     case 'matchingDrag':
       return question.pairs.map((pair) => pair.id);
     case 'hotspot':
       return question.spots.map((spot) => spot.id);
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return [];
   }
 }
@@ -97,6 +128,9 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     case 'multipleChoice':
     case 'multipleResponse':
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'pickOne':
+    case 'pickMany':
+      return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
     case 'trueFalse': {
       // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
       const choices = base.choices.filter((choice) => !removed.has(choice.object));
@@ -106,6 +140,9 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     }
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return { ...base, entry: keep(base.entry) };
     case 'matchingDropdown':
       return {
@@ -120,6 +157,36 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
         blank: keep(base.blank),
         words: base.words.filter((word) => !removed.has(word.object)),
       };
+    case 'whichWord':
+      return {
+        ...base,
+        blank: keep(base.blank),
+        words: base.words.filter((word) => !removed.has(word.object)),
+      };
+    case 'ranking':
+      return { ...base, items: base.items.filter((item) => !removed.has(item.object)) };
+    case 'likert': {
+      // A deleted label takes its column (that point of every statement) with it;
+      // a statement goes with its text or any point of a column that stays.
+      const columns = base.labels.flatMap((label, index) => (removed.has(label) ? [] : [index]));
+      return {
+        ...base,
+        labels: columns.map((index) => base.labels[index]!),
+        statements: base.statements
+          .filter(
+            (statement) =>
+              !removed.has(statement.text) &&
+              columns.every((index) => {
+                const point = statement.points[index];
+                return point !== undefined && !removed.has(point);
+              }),
+          )
+          .map((statement) => ({
+            ...statement,
+            points: columns.map((index) => statement.points[index]!),
+          })),
+      };
+    }
     case 'matchingDrag':
       return {
         ...base,
@@ -146,6 +213,12 @@ export function renewPartIds(question: Question): Question {
         ...question,
         choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
       };
+    case 'pickOne':
+    case 'pickMany':
+      return {
+        ...question,
+        choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
+      };
     case 'matchingDropdown':
       return {
         ...question,
@@ -166,6 +239,24 @@ export function renewPartIds(question: Question): Question {
         ...question,
         words: question.words.map((word) => ({ ...word, id: createId('choice') })),
       };
+    case 'whichWord':
+      return {
+        ...question,
+        words: question.words.map((word) => ({ ...word, id: createId('choice') })),
+      };
+    case 'ranking':
+      return {
+        ...question,
+        items: question.items.map((item) => ({ ...item, id: createId('choice') })),
+      };
+    case 'likert':
+      return {
+        ...question,
+        statements: question.statements.map((statement) => ({
+          ...statement,
+          id: createId('choice'),
+        })),
+      };
     case 'matchingDrag':
       return {
         ...question,
@@ -178,6 +269,37 @@ export function renewPartIds(question: Question): Question {
       };
     case 'fillInBlank':
     case 'numeric':
+    case 'shortAnswer':
+    case 'essay':
+    case 'howMany':
       return question;
+  }
+}
+
+/**
+ * Every choice object the learner marks to answer, by position: the choices of
+ * the choice and pick kinds, or a Likert question's points statement by
+ * statement. The engine keeps which are chosen (`c`) by these positions.
+ */
+export function choiceMarks(question: Question): string[] {
+  if (question.kind === 'likert') return question.statements.flatMap((each) => each.points);
+  return pickedFrom(question).map((choice) => choice.object);
+}
+
+/**
+ * The choices the learner picks among, graded or not (multiple choice and
+ * response, true/false, pick one, pick many), in the question's order; empty
+ * for the other kinds.
+ */
+export function pickedFrom(question: Question): readonly { id: string; object: string }[] {
+  switch (question.kind) {
+    case 'multipleChoice':
+    case 'multipleResponse':
+    case 'trueFalse':
+    case 'pickOne':
+    case 'pickMany':
+      return question.choices;
+    default:
+      return [];
   }
 }

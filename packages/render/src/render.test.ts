@@ -756,4 +756,24 @@ describe('text entries and dropdowns (P7.2)', () => {
     expect(toMarkup(renderObject(dropdown, editor))).toContain('Choose…');
     expect(toMarkup(renderObject(dropdown, editor))).not.toContain('<select');
   });
+
+  it('draws a multiline entry as a textarea in a course, and a box from the top in the editor (P7.3)', () => {
+    const project = createEmptyProject();
+    const course = createRenderContext(project, { assetUrl: () => undefined, liveMedia: true });
+    const editor = createRenderContext(project, { assetUrl: () => undefined });
+    const essay = createTextEntryObject({ width: 600 }, false, 'Essay', true);
+    expect(essay.frame.height).toBe(200);
+    const live = toMarkup(renderObject(essay, course));
+    expect(live).toContain('<textarea class="elo-entry" placeholder="Type your answer"');
+    expect(live).not.toContain('<input');
+    expect(live).toContain('resize:none');
+    const box = toMarkup(renderObject(essay, editor));
+    expect(box).not.toContain('<textarea');
+    expect(box).toContain('Type your answer');
+    // Not centred like a one-line box: the words start at the top.
+    expect(box).not.toContain('align-items:center');
+    // The font is a one-line (44-unit) field's, not grown with the box's height:
+    // 44 × 0.45 = 19.8, inside the 12…20 clamp (200 × 0.45 = 90 would clamp to 20).
+    expect(box).toContain('font:19.8px');
+  });
 });

@@ -4,6 +4,9 @@ import {
   forEachObject,
   isBuiltInVariableName,
   isChoiceQuestion,
+  choiceMarks,
+  isSurveyQuestion,
+  pickedFrom,
   questionObjects,
 } from '@eloquent/model';
 import type { BuiltInVariableName } from '@eloquent/model';
@@ -650,12 +653,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const questions = new Map<string, SavedQuestion>();
   const random = options.random ?? Math.random;
 
-  /** The question's choice objects on the slide, in the question's order (choice kinds only). */
+  /**
+   * The choice objects the learner marks, in the question's order: graded or
+   * survey picks, or a Likert question's points statement by statement.
+   */
   const choiceObjects = (rt: SlideRuntime) => {
     const question = rt.slide.question;
-    if (!question || !isChoiceQuestion(question)) return [];
-    return question.choices.map((choice) =>
-      rt.slide.baseLayer.objects.find((object) => object.id === choice.object),
+    if (!question) return [];
+    return choiceMarks(question).map((id) =>
+      rt.slide.baseLayer.objects.find((object) => object.id === id),
     );
   };
 
@@ -664,6 +670,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     switch (question.kind) {
       case 'fillInBlank':
       case 'numeric':
+      case 'shortAnswer':
+      case 'essay':
+      case 'howMany':
         return question.entry ? [question.entry] : [];
       case 'matchingDropdown':
         return question.pairs.map((pair) => pair.select);
@@ -684,7 +693,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   /** How many options are shuffled, for the kinds that shuffle: choices, matches, or steps. */
   const shuffleCount = (question: Question): number => {
-    if (isChoiceQuestion(question)) return question.shuffle ? question.choices.length : 0;
+    if (isChoiceQuestion(question) || question.kind === 'pickOne' || question.kind === 'pickMany') {
+      return question.shuffle ? question.choices.length : 0;
+    }
     if (question.kind === 'matchingDropdown') return question.shuffle ? question.pairs.length : 0;
     if (question.kind === 'sequenceDropdown') return question.steps.length;
     if (question.kind === 'matchingDrag') return question.shuffle ? question.pairs.length : 0;
@@ -696,11 +707,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const dragTiles = (question: Question): string[] => {
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         return question.words.map((word) => word.object);
       case 'matchingDrag':
         return question.pairs.map((pair) => pair.item);
       case 'sequenceDrag':
         return question.steps.map((step) => step.object);
+      case 'ranking':
+        return question.items.map((item) => item.object);
       default:
         return [];
     }
@@ -716,7 +730,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const record = questions.get(rt.slide.id);
     const saved = record?.v ?? [];
     switch (question.kind) {
-      case 'wordBank': {
+      case 'wordBank':
+      case 'whichWord': {
         const placed = saved[0] ?? '';
         return [question.words.some((word) => word.object === placed) ? placed : ''];
       }
@@ -730,8 +745,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           return target;
         });
       }
-      case 'sequenceDrag': {
-        const ids = question.steps.map((step) => step.object);
+      case 'sequenceDrag':
+      case 'ranking': {
+        // Ranking is not shuffled: unmoved, its tiles stand in the author's order.
+        const ids = dragTiles(question);
         const whole =
           saved.length === ids.length &&
           new Set(saved).size === ids.length &&
@@ -776,6 +793,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const now = placements(rt, question);
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         return now[0] === objectId ? moveTo(question.blank) : null;
       case 'matchingDrag': {
         const index = question.pairs.findIndex((pair) => pair.item === objectId);
@@ -785,7 +803,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return moveTo(question.pairs[order.indexOf(index)]?.item);
       }
       case 'sequenceDrag':
-        return moveTo(question.steps[now.indexOf(objectId)]?.object);
+      case 'ranking':
+        return moveTo(dragTiles(question)[now.indexOf(objectId)]);
       default:
         return null;
     }
@@ -814,6 +833,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const now = placements(rt, question);
     switch (question.kind) {
       case 'wordBank':
+      case 'whichWord':
         if (over(question.blank)) now[0] = objectId;
         else if (now[0] === objectId) now[0] = '';
         break;
@@ -831,10 +851,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
         break;
       }
-      case 'sequenceDrag': {
-        // The places are where the steps' tiles stand in the slide.
+      case 'sequenceDrag':
+      case 'ranking': {
+        // The places are where the steps' (or items') tiles stand in the slide.
         const from = now.indexOf(objectId);
-        const to = question.steps.findIndex((step) => over(step.object));
+        const to = dragTiles(question).findIndex((id) => over(id));
         if (to >= 0 && to !== from) [now[from], now[to]] = [now[to]!, now[from]!];
         break;
       }
@@ -910,27 +931,40 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const holdsNext = (rt: SlideRuntime | null) =>
     !!rt?.slide.question?.required && !questionFinished(rt);
 
+  /**
+   * A Likert answer as `markAnswer` takes it: for each statement, the position
+   * on the scale of its chosen point, or '' (from the marks chosen, by position).
+   */
+  const likertValues = (question: Question, chosen: readonly number[]): string[] => {
+    if (question.kind !== 'likert') return [];
+    const columns = question.labels.length;
+    return question.statements.map((_, row) => {
+      const at = chosen.find((index) => index >= row * columns && index < (row + 1) * columns);
+      return at === undefined ? '' : String(at - row * columns);
+    });
+  };
+
   /** What the learner has given so far, as `markAnswer` takes it. */
   const answerOf = (rt: SlideRuntime, question: Question) => {
     const objects = choiceObjects(rt);
-    const chosenIndexes = isChoiceQuestion(question)
-      ? question.choices.flatMap((_, index) =>
-          objects[index] && marksOf(rt, objects[index]).includes('s') ? [index] : [],
-        )
-      : [];
+    // Chosen marks by position over all of them (a Likert grid's too); ids for the picks.
+    const picks = pickedFrom(question);
+    const chosenIndexes = objects.flatMap((object, index) =>
+      object && marksOf(rt, object).includes('s') ? [index] : [],
+    );
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
         : question.kind === 'hotspot'
           ? hotspotValues(rt, question)
-          : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+          : question.kind === 'likert'
+            ? likertValues(question, chosenIndexes)
+            : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
     return {
       chosenIndexes,
       values,
       answer: {
-        chosen: isChoiceQuestion(question)
-          ? chosenIndexes.map((index) => question.choices[index]!.id)
-          : [],
+        chosen: chosenIndexes.flatMap((index) => picks[index]?.id ?? []),
         values,
       },
     };
@@ -948,6 +982,19 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return false;
     }
     const attempt = record.a + 1;
+    if (isSurveyQuestion(question)) {
+      // A survey is finished once answered: nothing to get right, no score (P7.3).
+      const next: SavedQuestion = { ...record, a: attempt, r: 'a' };
+      if (choiceMarks(question).length > 0) next.c = chosenIndexes;
+      // A Likert answer is its chosen points (`c`); the rest have their values.
+      if (values.length > 0 && question.kind !== 'likert') next.v = values;
+      questions.set(rt.slide.id, next);
+      emit({ type: 'questionSubmit', slideId: rt.slide.id, result: 'answered', score: 0, attempt });
+      return perform(rt, {
+        type: 'jumpToSlide',
+        target: question.branch.answered ?? { kind: 'next' },
+      });
+    }
     const last = correct || (question.attempts !== null && attempt >= question.attempts);
     const next: SavedQuestion = { ...record, a: attempt };
     if (last) {
@@ -972,7 +1019,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
   const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
     const question = rt.slide.question;
-    if (!question || !isChoiceQuestion(question) || !question.shuffle) return null;
+    if (!question || !('choices' in question) || !question.shuffle) return null;
     const order = questions.get(rt.slide.id)?.o;
     if (!order) return null;
     const objects = choiceObjects(rt);
@@ -1020,7 +1067,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const object = rt?.slide.baseLayer.objects.find((each) => each.id === objectId);
     if (!rt || !object || (object.type !== 'textEntry' && object.type !== 'dropdown')) return false;
     if (!acceptsInput(rt, object)) return false;
-    const text = value.slice(0, 1000);
+    // An essay keeps what SCORM 2004 keeps of a long answer; one line, less (P7.3).
+    const most = object.type === 'textEntry' && object.props.multiline ? 4000 : 1000;
+    const text = value.slice(0, most);
     if (text === '') rt.inputs.delete(objectId);
     else rt.inputs.set(objectId, text);
     const question = rt.slide.question;

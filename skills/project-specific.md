@@ -1,5 +1,5 @@
 # Project Eloquent - Specific Skill
-**Last Updated**: 2026-11-17
+**Last Updated**: 2026-11-19
 **Status**: Active
 
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
@@ -7,10 +7,10 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 ## Current State
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Plan**: `docs/PLAN.md` is the source of truth for what to build next and tracks progress with checkboxes.
-- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations), P6.6 (transitions), P6.7 (zoom regions, cue points) and P6.8 (text-to-speech) done, so Phase 6 is complete (milestone M4) and was reviewed in session 44; courses follow reduced motion (session 45). Phase 7 (Quizzing): P7.1 (question model and Form View) done. **P7.2 Graded types is complete on `wp/p7.2-graded-types`, not merged**: step A (dropdown kinds), step B (drag kinds) and step C (hotspot) are all implemented and tested. See `logs/2026-11-18-session-49.md` and `docs/HANDOVER.md`.
-- **Saved format**: version 9 (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations, 10 transitions, 11 zoom regions, 12 speech, 13 questions; 14, on the unmerged P7.2 branch, more question kinds, text entries and dropdowns).
-- **Merged**: everything through P6.3 and its two Linux codec follow-ups (PRs #8 to #47, all with CI not run). **Unmerged work**: `wp/p7.2-graded-types` (P7.2, unfinished). On Linux, install espeak-ng for text-to-speech (it is on Luke's machine). Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
-- **Windows** (session 48): the full checks also run on Windows now; see pitfalls #6a and #97 to #100.
+- **Stage**: Phases 0 to 4 are complete (milestones M1 and M2); Phase 4 was reviewed in session 27. Phase 5: P5.1 (tracking model), P5.2 (SCORM 1.2), P5.3 (SCORM 2004, 2nd to 4th editions), P5.4 (xAPI), P5.5 (cmi5) and P5.6 (Publish UI) done, so Phase 5 is complete (milestone M3, apart from the external checks) and was reviewed in session 35. Outstanding: the checks on SCORM Cloud, a real LRS and a real cmi5 LMS (Luke, later). Decided: SCORM 2004 3rd-edition packages stay without schema files (Luke, 2026-11-17). Phase 6: P6.1 (audio) and P6.2 (video) done. P6.3 (media pipeline: ffmpeg, WebM/MP3) done; Luke approved bundling ffmpeg. P6.4 (closed captions), P6.5 (animations), P6.6 (transitions), P6.7 (zoom regions, cue points) and P6.8 (text-to-speech) done, so Phase 6 is complete (milestone M4) and was reviewed in session 44; courses follow reduced motion (session 45). Phase 7 (Quizzing): P7.1 (question model and Form View) and P7.2 (graded types, PR #53) done and merged. **P7.3 Survey types is in progress on `wp/p7.3-survey-types`** (brief `docs/briefs/P7.3-survey-types.md`, three steps: A pick/entry kinds, B which word and ranking, C Likert). See the newest log in `logs/`.
+- **Saved format**: version 14 on `master` (2 added text placeholders, 3 per-slide player buttons, 4 tracking, 5 publish settings, 6 audio, 7 video, 8 captions, 9 animations, 10 transitions, 11 zoom regions, 12 speech, 13 questions, 14 graded question kinds with text entries and dropdowns; 15, on the P7.3 branch, survey kinds and multiline text entries).
+- **Merged**: everything through P7.2 (PRs #8 to #55, all with CI not run). **Unmerged work**: `wp/p7.3-survey-types`. On Linux, install espeak-ng for text-to-speech (it is on Luke's machine). Run `npm run fetch:ffmpeg` once on a new checkout. Check `gh pr list` before branching.
+- **Windows** (session 48): the full checks also run on Windows now; see pitfalls #6a and #97 to #100. **WSL** (session 50): a headless Linux test bed on the Windows machine; `~/eloquent-checks.sh` in WSL runs every Linux check (`docs/HANDOVER.md` §2b).
 - **Rules in force**: no CI until December 2026 (`[skip ci]`, pitfall #44); no uploads to SCORM Cloud or any outside LMS (Luke checks later).
 - **Repository**: https://github.com/lpgeach/project-eloquent.git, main branch `master`.
 
@@ -480,7 +480,14 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 1. Session logs are worth the time for tracking progress.
 2. Plan the distribution model early; it shapes the architecture. (It was later changed from hosted web app to desktop app.)
 
+### 105. Survey questions: answered, never right; marks by position over `choiceMarks`
+**How**: the survey kinds (`surveyKinds`, `isSurveyQuestion`) have no `attempts` or `scoring`, a single thank-you (`feedback.answered`) and one branch (`branch.answered`); narrow to `GradedQuestion` before reading the graded fields. `markAnswer` gives a survey `{ answered, correct: false, score: 0 }`; Submit finishes it on the first answered try with `SavedQuestion.r = 'a'` (codec value 3) and `questionSubmit.result = 'answered'`. Every choice object the learner marks (graded choices, pick one/many, a Likert grid's points row by row) comes from `choiceMarks(question)`, and the engine keeps chosen marks (`c`) by position in that list; `pickedFrom` gives only the picks that have ids. Ranking reuses sequence (drag) but is never shuffled. `likertGrid` lays a Likert grid out for the factory and for Form View's add/delete.
+**Watch**: code that walks `pickedFrom` to find what is chosen misses Likert points (an `answerOf` bug the Likert engine test caught). Paragraph alignment in rich text is the TipTap attribute `textAlign`, not `align`; an unknown key is silently ignored by the renderer. An essay entry keeps 4000 characters, which can push SCORM 1.2's 4096-character suspend data over, and then the codec drops question answers (last).
+
 ## Evolution Log
+
+### 2026-11-19 - Survey types (P7.3), all three steps
+- Format 15: eight survey kinds with no score or attempts, one thank-you and one branch (#105); multiline text entries (essays, a `<textarea>` in a course). Insert → Survey lists them; Form View edits each; Likert is a grid of choice objects that Form View lays out again as points and statements are added or deleted. Form View's words keep a paragraph's alignment.
 
 ### 2026-11-18 - Graded types (P7.2), all three steps
 - Format 14 on the P7.2 branch: the question union, text entries and dropdowns, every graded kind marked and answerable, drag placement with snapping and swapping, and hotspots with a click-placed mark (#101–#103). Insert and Form View cover all eleven kinds; e2e authors and plays them.

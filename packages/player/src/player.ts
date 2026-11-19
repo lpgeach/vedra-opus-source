@@ -425,7 +425,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         if (object.value === undefined) continue;
         const field = slideDom.objects
           .get(object.id)
-          ?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
+          ?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+            'input, textarea, select',
+          );
         if (!field) continue;
         if (field instanceof window.HTMLSelectElement && object.options) {
           const shown = [...field.options].slice(1).map((option) => option.value);
@@ -944,7 +946,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // What the learner types or chooses in a text entry or dropdown (P7.2).
   const typed = (event: Event) => {
     const field = event.target;
-    if (!(field instanceof window.HTMLInputElement || field instanceof window.HTMLSelectElement))
+    if (!(
+      field instanceof window.HTMLInputElement ||
+      field instanceof window.HTMLTextAreaElement ||
+      field instanceof window.HTMLSelectElement
+    ))
       return;
     const id = chainOf(field)[0];
     if (id) engine.input(id, field.value);
