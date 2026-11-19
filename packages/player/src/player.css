@@ -435,3 +435,53 @@
 .elo-player-tab-panel a {
   color: var(--elo-link);
 }
+
+/* Lightbox slides (P8.4): the slide under it, still and dimmed; the lightbox framed above it. */
+.elo-player-lightbox-under {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.elo-player-lightbox-under::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+.elo-player[data-lightbox='true'] .elo-player-stage {
+  z-index: 1;
+  box-shadow: 0 8px 40px rgb(0 0 0 / 0.6);
+  outline: 2px solid var(--elo-border);
+}
+.elo-player-lightbox-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1500;
+  display: flex;
+  gap: 8px;
+}
+.elo-player-lightbox-bar[hidden],
+.elo-player-lightbox-bar button[hidden] {
+  display: none;
+}
+.elo-player-lightbox-bar button {
+  padding: 4px 14px;
+  border: 1px solid var(--elo-border);
+  border-radius: 4px;
+  background: var(--elo-control);
+  color: var(--elo-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.elo-player-lightbox-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.elo-player-lightbox-bar button:focus-visible {
+  outline: 2px solid var(--elo-accent, #2f6fed);
+  outline-offset: 2px;
+}

@@ -43,6 +43,7 @@ export const DEFAULT_LABELS = {
   shortcutTab: 'Tab: move between choices and controls',
   shortcutChoose: 'Space or Enter: choose a choice or press a control',
   close: 'Close',
+  lightbox: 'Lightbox',
   courseTabs: 'Course tabs',
   resources: 'Resources',
   glossary: 'Glossary',

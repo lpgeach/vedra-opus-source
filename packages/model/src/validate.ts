@@ -196,7 +196,18 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   // The player's tabs (P8.2): ids claimed, files kept with the course.
   const { tabs } = project.player;
   const tabIds = new Set(tabs.custom.map((tab) => tab.id));
-  tabs.custom.forEach((tab, index) => claimId(tab.id, ['player', 'tabs', 'custom', index]));
+  const lightboxSlides = new Set(
+    project.scenes.flatMap((scene) => scene.slides.filter((s) => !s.draw).map((s) => s.id)),
+  );
+  tabs.custom.forEach((tab, index) => {
+    claimId(tab.id, ['player', 'tabs', 'custom', index]);
+    if (tab.lightbox && !lightboxSlides.has(tab.lightbox.slide)) {
+      report(
+        ['player', 'tabs', 'custom', index, 'lightbox', 'slide'],
+        `a lightbox is a slide of the course, not a draw: "${tab.lightbox.slide}"`,
+      );
+    }
+  });
   tabs.resources.items.forEach((item, index) => {
     const at: Path = ['player', 'tabs', 'resources', 'items', index];
     claimId(item.id, at);
@@ -303,7 +314,13 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);
-      checkTrigger(trigger, slide, triggerPath, { slideIds, variableIds, tabIds }, report);
+      checkTrigger(
+        trigger,
+        slide,
+        triggerPath,
+        { slideIds, variableIds, tabIds, lightboxSlides },
+        report,
+      );
     });
   }
 
@@ -362,7 +379,13 @@ function checkTrigger(
   trigger: Trigger,
   slide: Slide,
   path: Path,
-  project: { slideIds: Set<string>; variableIds: Set<string>; tabIds: Set<string> },
+  project: {
+    slideIds: Set<string>;
+    variableIds: Set<string>;
+    tabIds: Set<string>;
+    /** Scene slides that can be lightboxes: not draw slides (P8.4). */
+    lightboxSlides: Set<string>;
+  },
   report: (path: Path, message: string) => void,
 ): void {
   const layers = new Map<string, Layer>();
@@ -471,6 +494,14 @@ function checkTrigger(
       case 'pauseTimeline':
       case 'resumeTimeline':
         needLayer(action.layer, [...actionPath, 'layer']);
+        break;
+      case 'openLightbox':
+        if (!project.lightboxSlides.has(action.slide)) {
+          report(
+            [...actionPath, 'slide'],
+            `a lightbox is a slide of the course, not a draw: "${action.slide}"`,
+          );
+        }
         break;
       case 'jumpToSlide':
         if (action.target.kind === 'slide' && !project.slideIds.has(action.target.slide)) {

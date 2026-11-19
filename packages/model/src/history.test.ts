@@ -27,6 +27,7 @@ import {
   createHistory,
   createId,
   notesFromText,
+  opensAsLightbox,
   presetOf,
   withPreset,
   createLayer,
@@ -1555,6 +1556,7 @@ const stepArbitrary = fc.record({
     'tabsSet',
     'notesSet',
     'lookSet',
+    'lightboxSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1920,13 +1922,48 @@ function runStep(history: History, step: Step): void {
       });
       return;
     }
+    case 'lightboxSet': {
+      // A button-less lightbox trigger on one slide opening another, or a custom tab opening one (P8.4).
+      const slides = project.scenes.flatMap((scene) => scene.slides).filter((each) => !each.draw);
+      const from = at(slides, a);
+      const to = at(slides, b);
+      if (!from || !to || from.id === to.id) return;
+      if (step.number % 2 === 0) {
+        history.execute('trigger.add', {
+          slideId: from.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'slide', id: from.id },
+            event: { type: 'timelineEnd', layer: from.baseLayer.id },
+            action: { type: 'openLightbox', slide: to.id, controls: step.number % 4 === 0 },
+            conditions: null,
+            otherwise: null,
+            enabled: true,
+          },
+        });
+      } else {
+        const { tabs } = project.player;
+        history.execute('project.setPlayer', {
+          player: {
+            tabs: {
+              ...tabs,
+              custom: [
+                ...tabs.custom,
+                { id: createId('tab'), label: 'Box', lightbox: { slide: to.id, controls: false } },
+              ].slice(-3),
+            },
+          },
+        });
+      }
+      return;
+    }
     case 'tabsSet': {
       // The player's tabs (P8.2): a custom tab with a trigger listening for it, or one
       // removed (taking its triggers); a link; a glossary term; Notes shown or not.
       const { tabs } = project.player;
       const target = at(allSlides(project), a)?.slide;
       const removing = tabs.custom.length > 0 && step.number % 3 === 0;
-      const tab = { id: createId('tab'), label: step.text.trim() || 'Tab' };
+      const tab = { id: createId('tab'), label: step.text.trim() || 'Tab', lightbox: null };
       history.execute('project.setPlayer', {
         player: {
           tabs: {
@@ -2032,7 +2069,10 @@ function runStep(history: History, step: Step): void {
     case 'drawEdit': {
       // A draw's settings changed, or a plain slide made one (P7.6).
       const target = allSlides(project).find(
-        ({ slide: each }) => each.draw || (!each.question && !each.result),
+        ({ slide: each }) =>
+          each.draw ||
+          // A slide that opens as a lightbox cannot become a draw (P8.4).
+          (!each.question && !each.result && !opensAsLightbox(project, each.id)),
       )?.slide;
       if (!target) return;
       const bank = at(project.banks, b);

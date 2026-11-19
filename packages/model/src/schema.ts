@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 22;
+export const FORMAT_VERSION = 23;
 
 // ---------------------------------------------------------------- primitives
 
@@ -645,6 +645,9 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printResults') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
+  /** Play a slide of the course over this one, which waits untouched (P8.4, plan section 5). */
+  z.strictObject({ type: z.literal('openLightbox'), slide: idSchema, controls: z.boolean() }),
+  z.strictObject({ type: z.literal('closeLightbox') }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 
@@ -1311,6 +1314,8 @@ export type GlossaryTerm = z.infer<typeof glossaryTermSchema>;
 export const customTabSchema = z.strictObject({
   id: idSchema,
   label: z.string().min(1).max(40),
+  /** Open this slide as a lightbox (P8.4); null runs the slide's `playerTab` triggers. */
+  lightbox: z.strictObject({ slide: idSchema, controls: z.boolean() }).nullable(),
 });
 export type CustomTab = z.infer<typeof customTabSchema>;
 

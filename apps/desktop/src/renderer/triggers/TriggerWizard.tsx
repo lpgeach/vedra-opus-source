@@ -21,6 +21,8 @@ const ACTIONS: [ActionType, string][] = [
   ['showLayer', 'Show layer'],
   ['hideLayer', 'Hide layer'],
   ['jumpToSlide', 'Jump to slide'],
+  ['openLightbox', 'Open a slide as a lightbox'],
+  ['closeLightbox', 'Close the lightbox'],
   ['setVariable', 'Set variable'],
   ['toggleVariable', 'Toggle variable'],
   ['pauseTimeline', 'Pause timeline of'],
@@ -103,6 +105,8 @@ function choices(open: OpenProject, slide: Slide) {
     overlays,
     slides,
     variables: open.project.variables,
+    /** Slides that can open as a lightbox over this one (P8.4): not draws, not itself. */
+    lightboxes: slides.filter((each) => !each.draw && each.id !== slide.id),
     /** The player's custom tabs (P8.2). */
     tabs: open.project.player.tabs.custom,
   };
@@ -212,7 +216,10 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'exitReview':
     case 'retryQuiz':
     case 'printResults':
+    case 'closeLightbox':
       return { type };
+    case 'openLightbox':
+      return c.lightboxes[0] ? { type, slide: c.lightboxes[0].id, controls: false } : null;
   }
 }
 
@@ -418,6 +425,26 @@ function ActionFields({
           options={layerOptions}
           onChange={(layer) => onChange({ ...action, layer })}
         />
+      );
+    case 'openLightbox':
+      return (
+        <>
+          <Pick
+            label={`${label} slide`}
+            value={action.slide}
+            options={c.lightboxes.map((s) => [s.id, s.title || 'Untitled slide'] as const)}
+            onChange={(slide) => onChange({ ...action, slide })}
+          />
+          <label className="trigger-check">
+            <input
+              type="checkbox"
+              aria-label={`${label} shows Previous and Next`}
+              checked={action.controls}
+              onChange={(e) => onChange({ ...action, controls: e.target.checked })}
+            />
+            with Previous and Next
+          </label>
+        </>
       );
     case 'jumpToSlide': {
       const value =

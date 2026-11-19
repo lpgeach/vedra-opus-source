@@ -1610,7 +1610,60 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** The slide transition under way, if any: it plays on the engine clock, from the slide left. */
   let slideTransition: { transition: Transition; time: number; from: string } | null = null;
 
+  // ---------------------------------------------------------------- lightbox
+
+  /**
+   * The slide under an open lightbox, frozen as it was (P8.4, plan section 5):
+   * only `current`, the lightbox, plays. Null when no lightbox is open.
+   */
+  let under: SlideRuntime | null = null;
+  /** Whether the open lightbox has Previous and Next. */
+  let lightboxControls = false;
+  const sceneSlides = new Map(
+    project.scenes.flatMap((scene) => scene.slides).map((slide) => [slide.id, slide]),
+  );
+
+  /** Play `slideId` over the current slide, or in place of the lightbox open now. */
+  const openLightbox = (slideId: string, controls: boolean): boolean => {
+    const slide = sceneSlides.get(slideId);
+    const host = under ?? current;
+    if (!slide || slide.draw || !host || slide.id === host.slide.id) return false;
+    if (under) {
+      leaveSlide();
+    } else {
+      under = current;
+      current = null;
+    }
+    slideTransition = null;
+    lightboxControls = controls;
+    enterSlide(slide);
+    return true;
+  };
+
+  /** Back to the slide under the lightbox, as it was. */
+  const closeLightbox = (): boolean => {
+    if (!under) return false;
+    leaveSlide();
+    current = under;
+    under = null;
+    lightboxControls = false;
+    return true;
+  };
+
+  /** The slide a lightbox with controls moves to: before or after it in the course, never the one under it. */
+  const lightboxNeighbour = (step: 1 | -1): Slide | undefined => {
+    if (!under || !current || !lightboxControls) return undefined;
+    let index = slideIndex.get(current.slide.id) ?? -1;
+    for (;;) {
+      index += step;
+      const slide = order[index];
+      if (!slide || slide.id !== under.slide.id) return slide;
+    }
+  };
+
   const goTo = (slide: Slide, forcedResume = false) => {
+    // Going anywhere from a lightbox closes it first (P8.4).
+    if (under) closeLightbox();
     const from = current?.slide.id ?? null;
     leaveSlide();
     enterSlide(slide, forcedResume);
@@ -1725,6 +1778,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   const navigate = (step: 1 | -1): boolean => {
     if (!current) return false;
+    // In a lightbox: its own Previous and Next, if it has them (P8.4).
+    if (under) {
+      const target = lightboxNeighbour(step);
+      if (!target) return false;
+      openLightbox(target.id, true);
+      flush();
+      return true;
+    }
     // Reviewing one result (P7.7): among its questions, and on from the last back to it.
     if (reviewing && reviewScope) {
       const list = reviewScope.questions;
@@ -2027,9 +2088,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
         return false;
       }
+      case 'openLightbox':
+        return openLightbox(action.slide, action.controls);
+      case 'closeLightbox':
+        return closeLightbox();
       case 'jumpToSlide': {
         const { target } = action;
-        const here = slideIndex.get(rt.slide.id) ?? -1;
+        // From a lightbox, next and previous are from the slide under it (P8.4).
+        const here = slideIndex.get((under ?? rt).slide.id) ?? -1;
         const slide =
           target.kind === 'slide'
             ? order[slideIndex.get(target.slide) ?? -1]
@@ -2523,19 +2589,24 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const variables: Record<string, VariableValue> = {};
     for (const variable of project.variables) variables[variable.name] = values.get(variable.id)!;
     for (const { name } of BUILT_IN_VARIABLES) variables[name] = builtIn(name);
-    const index = current ? (slideIndex.get(current.slide.id) ?? -1) : -1;
+    // Under a lightbox, the course is still on the slide beneath it (P8.4).
+    const host = under ?? current;
+    const index = host ? (slideIndex.get(host.slide.id) ?? -1) : -1;
     return {
       slideId: current?.slide.id ?? null,
       slideIndex: index,
       slideCount: order.length,
-      canNext:
-        reviewing && reviewScope
+      canNext: under
+        ? lightboxNeighbour(1) !== undefined
+        : reviewing && reviewScope
           ? true
           : index >= 0 && index < order.length - 1 && !holdsNext(current),
-      canPrevious:
-        reviewing && reviewScope
+      canPrevious: under
+        ? lightboxNeighbour(-1) !== undefined
+        : reviewing && reviewScope
           ? reviewScope.questions.indexOf(current?.slide.id ?? '') > 0
           : index > 0,
+      ...(under ? { lightbox: { underSlideId: under.slide.id, controls: lightboxControls } } : {}),
       ...timerView(),
       controls: { ...(current?.slide.properties.controls ?? { previous: true, next: true }) },
       ...cameraView(),
@@ -2583,6 +2654,18 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     // A required question not yet finished holds Next (triggers can still jump).
     next: () => !holdsNext(current) && navigate(1),
     previous: () => navigate(-1),
+
+    openLightbox(slideId, controls = false) {
+      const opened = openLightbox(slideId, controls);
+      flush();
+      return opened;
+    },
+
+    closeLightbox() {
+      const closed = closeLightbox();
+      flush();
+      return closed;
+    },
 
     jumpToSlide(slideId) {
       const target = order[slideIndex.get(slideId) ?? -1];
@@ -2793,7 +2876,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     getState() {
       const state: SessionState = { v: 1 };
-      if (current) state.s = current.slide.id;
+      // A lightbox is not resumed: the session comes back to the slide under it (P8.4).
+      const host = under ?? current;
+      if (host) state.s = host.slide.id;
       const x: Record<string, VariableValue> = {};
       for (const variable of project.variables) {
         const value = values.get(variable.id)!;
@@ -2804,12 +2889,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (elapsed > 0) state.e = Math.round(elapsed * 10) / 10;
       if (completed) state.c = 1;
       const sv: Record<string, SavedSlide> = {};
+      const live = [current, under].filter((rt): rt is SlideRuntime => rt !== null);
       for (const [id, memory] of saved) {
-        if (id !== current?.slide.id && Object.keys(memory).length > 0) sv[id] = memory;
+        if (!live.some((rt) => rt.slide.id === id) && Object.keys(memory).length > 0)
+          sv[id] = memory;
       }
-      if (current) {
-        const live = snapshot(current);
-        if (Object.keys(live).length > 0) sv[current.slide.id] = live;
+      for (const rt of live) {
+        const memory = snapshot(rt);
+        if (Object.keys(memory).length > 0) sv[rt.slide.id] = memory;
       }
       if (Object.keys(sv).length > 0) state.sv = sv;
       const q: Record<string, SavedQuestion> = {};

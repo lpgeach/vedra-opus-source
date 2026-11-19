@@ -88,7 +88,7 @@ describe('player tabs', () => {
     project.player.tabs.glossary.terms = [];
     slide.triggers.push(tabTrigger(slide.id, 'tab_none'));
     expect(issues(project)).toContain('no custom player tab "tab_none"');
-    project.player.tabs.custom.push({ id: 'tab_none', label: 'Help' });
+    project.player.tabs.custom.push({ id: 'tab_none', label: 'Help', lightbox: null });
     expect(issues(project)).toEqual([]);
   });
 
@@ -98,8 +98,8 @@ describe('player tabs', () => {
     project.scenes[0]!.slides.push(second);
     const first = project.scenes[0]!.slides[0]!;
     project.player.tabs.custom = [
-      { id: 'tab_help', label: 'Help' },
-      { id: 'tab_more', label: 'More' },
+      { id: 'tab_help', label: 'Help', lightbox: null },
+      { id: 'tab_more', label: 'More', lightbox: null },
     ];
     first.triggers.push(tabTrigger(first.id, 'tab_help'), tabTrigger(first.id, 'tab_more'));
     second.triggers.push(tabTrigger(second.id, 'tab_help'));
@@ -107,7 +107,10 @@ describe('player tabs', () => {
     const before = JSON.stringify(history.project);
     history.execute('project.setPlayer', {
       player: {
-        tabs: { ...history.project.player.tabs, custom: [{ id: 'tab_more', label: 'More' }] },
+        tabs: {
+          ...history.project.player.tabs,
+          custom: [{ id: 'tab_more', label: 'More', lightbox: null }],
+        },
       },
     });
     const [one, two] = history.project.scenes[0]!.slides;

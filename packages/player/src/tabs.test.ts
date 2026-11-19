@@ -8,7 +8,7 @@ import { createTabs, notesParagraphs, sortedGlossary, visibleTabs } from './tabs
 describe('player tabs', () => {
   it('show a built-in tab only when it is on and has something in it, then the custom tabs', () => {
     const project = createEmptyProject();
-    project.player.tabs.custom.push({ id: 'tab_help', label: 'Help' });
+    project.player.tabs.custom.push({ id: 'tab_help', label: 'Help', lightbox: null });
     expect(visibleTabs(project).map((tab) => tab.id)).toEqual(['tab_help']);
     project.player.tabs.resources.items.push({
       id: 'res_a',
@@ -58,7 +58,7 @@ describe('player tabs', () => {
       title: 'Site',
       target: { kind: 'link', url: 'https://a.example/' },
     });
-    project.player.tabs.custom.push({ id: 'tab_help', label: 'Help' });
+    project.player.tabs.custom.push({ id: 'tab_help', label: 'Help', lightbox: null });
     const fired: string[] = [];
     const tabs = createTabs(
       document,
