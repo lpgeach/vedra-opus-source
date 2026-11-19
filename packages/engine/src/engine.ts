@@ -39,6 +39,7 @@ import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
+import { drawAll } from './draw';
 import { freePlace, markAnswer, shuffled } from './quiz';
 import type { TrackingState } from './tracking';
 import type {
@@ -148,8 +149,27 @@ export function isOnStage(object: SceneObject, t: number): boolean {
 }
 
 export function createEngine(project: Project, options: EngineOptions = {}): Engine {
-  const order = allSlides(project).map(({ slide }) => slide);
-  const slideIndex = new Map(order.map((slide, index) => [slide.id, index]));
+  // The course order (docs/briefs/P7.6-banks-and-draws.md): the scenes' slides, each
+  // draw slide replaced by the bank questions drawn for it this session.
+  const draws = drawAll(project, options.restore?.d, options.random ?? Math.random);
+  const bankSlides = new Map(
+    project.banks.flatMap((bank) => bank.slides.map((slide) => [slide.id, slide] as const)),
+  );
+  const order: Slide[] = [];
+  /** Where a jump to a draw slide lands: its first question, or the slide after it. */
+  const drawLands = new Map<string, number>();
+  for (const { slide } of allSlides(project)) {
+    if (!slide.draw) {
+      order.push(slide);
+      continue;
+    }
+    drawLands.set(slide.id, order.length);
+    for (const id of draws.get(slide.id) ?? []) order.push(bankSlides.get(id)!);
+  }
+  const slideIndex = new Map<string, number>([
+    ...drawLands,
+    ...order.map((slide, index) => [slide.id, index] as const),
+  ]);
   const variableByName = new Map(project.variables.map((v) => [v.name.toLowerCase(), v]));
   const values = new Map<string, VariableValue>(project.variables.map((v) => [v.id, v.default]));
   const visited = new Set<string>();
@@ -2440,6 +2460,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (record.a > 0 || record.o || record.v) q[id] = { ...record };
       }
       if (Object.keys(q).length > 0) state.q = q;
+      // The session's draws, so a resumed course plays the same questions (P7.6).
+      if (draws.size > 0) state.d = Object.fromEntries(draws);
       return state;
     },
   };

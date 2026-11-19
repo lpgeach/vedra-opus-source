@@ -6,7 +6,7 @@
  * 2. The JSON of that is compressed with LZW and written in URL-safe base64.
  * 3. If it is still too long, detail is dropped in a fixed order.
  */
-import { allSlides, choiceMarks, forEachObject, isSurveyQuestion } from '@eloquent/model';
+import { everySlide, choiceMarks, forEachObject, isSurveyQuestion } from '@eloquent/model';
 import type { Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
 import type { SavedQuestion, SavedSlide, SessionState } from '@eloquent/engine';
 
@@ -47,12 +47,14 @@ interface Compact {
    * what was typed or chosen in its parts].
    */
   q?: Record<string, [number, number, number, number[], number[], string[]?]>;
+  /** Each draw (P7.6): draw slide position → the drawn slides' positions, in play order. */
+  d?: Record<string, number[]>;
 }
 
 /** FNV-1a over the slide ids, in base 36: changes when slides are added, removed or reordered. */
 export function courseFingerprint(project: Project): string {
   let hash = 0x811c9dc5;
-  for (const { slide } of allSlides(project)) {
+  for (const { slide } of everySlide(project)) {
     for (const ch of `${slide.id}|`) {
       hash ^= ch.charCodeAt(0);
       hash = Math.imul(hash, 0x01000193) >>> 0;
@@ -88,7 +90,7 @@ const fromBits = (text: string, length: number): boolean[] => {
 };
 
 function compact(project: Project, state: SessionState): Compact {
-  const slides = allSlides(project).map(({ slide }) => slide);
+  const slides = everySlide(project).map(({ slide }) => slide);
   const index = new Map(slides.map((slide, i) => [slide.id, i]));
   const out: Compact = { k: courseFingerprint(project) };
   if (state.s !== undefined && index.has(state.s)) out.s = index.get(state.s)!;
@@ -153,11 +155,18 @@ function compact(project: Project, state: SessionState): Compact {
     q[at] = packed;
   }
   if (Object.keys(q).length > 0) out.q = q;
+  const d: NonNullable<Compact['d']> = {};
+  for (const [drawId, drawn] of Object.entries(state.d ?? {})) {
+    const at = index.get(drawId);
+    if (at === undefined) continue;
+    d[at] = drawn.flatMap((id) => (index.has(id) ? [index.get(id)!] : []));
+  }
+  if (Object.keys(d).length > 0) out.d = d;
   return out;
 }
 
 function expand(project: Project, data: Compact): SessionState {
-  const slides = allSlides(project).map(({ slide }) => slide);
+  const slides = everySlide(project).map(({ slide }) => slide);
   const state: SessionState = { v: 1 };
   if (data.c === 1) state.c = 1;
   if (typeof data.e === 'number' && data.e > 0) state.e = data.e / 10;
@@ -225,6 +234,13 @@ function expand(project: Project, data: Compact): SessionState {
     q[slide.id] = record;
   }
   if (Object.keys(q).length) state.q = q;
+  const d: NonNullable<SessionState['d']> = {};
+  for (const [key, drawn] of Object.entries(data.d ?? {})) {
+    const slide = slides[Number(key)];
+    if (!slide?.draw || !Array.isArray(drawn)) continue;
+    d[slide.id] = drawn.flatMap((i) => (slides[i] ? [slides[i].id] : []));
+  }
+  if (Object.keys(d).length) state.d = d;
   return state;
 }
 

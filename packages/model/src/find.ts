@@ -10,6 +10,8 @@ import { forEachObject, slideLayers } from './traverse';
 export interface SceneLocation {
   scene: Scene;
   index: number;
+  /** A question bank (P7.6), shaped like a scene; `index` is then in `project.banks`. */
+  bank?: true;
 }
 
 export interface SlideLocation {
@@ -37,11 +39,15 @@ export interface ObjectLocation {
 export function findScene(project: Project, sceneId: string): SceneLocation | undefined {
   const index = project.scenes.findIndex((scene) => scene.id === sceneId);
   const scene = project.scenes[index];
-  return scene ? { scene, index } : undefined;
+  if (scene) return { scene, index };
+  const bankIndex = project.banks.findIndex((bank) => bank.id === sceneId);
+  const bank = project.banks[bankIndex];
+  return bank ? { scene: bank, index: bankIndex, bank: true } : undefined;
 }
 
+/** A slide in a scene, or in a question bank (P7.6). */
 export function findSlide(project: Project, slideId: string): SlideLocation | undefined {
-  for (const scene of project.scenes) {
+  for (const scene of [...project.scenes, ...project.banks]) {
     const index = scene.slides.findIndex((slide) => slide.id === slideId);
     const slide = scene.slides[index];
     if (slide) return { slide, scene, index };
@@ -52,7 +58,7 @@ export function findSlide(project: Project, slideId: string): SlideLocation | un
 /** Every layer in the project: slide layers first, then master and layout layers. */
 export function allLayers(project: Project): LayerLocation[] {
   const found: LayerLocation[] = [];
-  for (const scene of project.scenes) {
+  for (const scene of [...project.scenes, ...project.banks]) {
     for (const slide of scene.slides) {
       for (const { layer } of slideLayers(slide)) found.push({ layer, slide });
     }
@@ -135,6 +141,7 @@ export function idsInProject(project: Project): Set<string> {
   return new Set([
     project.id,
     ...project.scenes.flatMap(idsInScene),
+    ...project.banks.flatMap(idsInScene),
     ...project.variables.map((variable) => variable.id),
     ...project.masters.flatMap((master) => [
       master.id,

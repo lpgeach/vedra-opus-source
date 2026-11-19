@@ -1,6 +1,6 @@
 import { reportStatus } from '@eloquent/engine';
 import type { Engine } from '@eloquent/engine';
-import { allSlides } from '@eloquent/model';
+import { everySlide } from '@eloquent/model';
 import type { Project } from '@eloquent/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
@@ -76,7 +76,7 @@ export function startCourse(
   const connected = driver?.init() ?? false;
   const started = window.performance.now();
   const slides = new Map(
-    allSlides(project).map(({ slide }, index) => [slide.id, { slide, index }]),
+    everySlide(project).map(({ slide }, index) => [slide.id, { slide, index }]),
   );
   let player: Player | null = null;
   let lastDropped = '';

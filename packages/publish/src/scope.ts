@@ -11,6 +11,34 @@ export type PreviewScope =
  */
 export function scopeProject(project: Project, scope: PreviewScope): Project {
   if (scope.kind === 'project') return project;
+  // A question bank's slide plays on its own, as the course's only slide (P7.6).
+  const banked =
+    scope.kind === 'slide'
+      ? project.banks.flatMap((bank) => bank.slides).find((slide) => slide.id === scope.slideId)
+      : undefined;
+  if (banked) {
+    const others = new Set(
+      [...project.scenes, ...project.banks]
+        .flatMap((scene) => scene.slides.map((slide) => slide.id))
+        .filter((id) => id !== banked.id),
+    );
+    return {
+      ...project,
+      scenes: [
+        {
+          id: project.scenes[0]?.id ?? 'scene_preview',
+          title: 'Preview',
+          slides: [
+            {
+              ...banked,
+              triggers: banked.triggers.filter((trigger) => !triggerReferencesAny(trigger, others)),
+            },
+          ],
+        },
+      ],
+      banks: [],
+    };
+  }
   const scenes = project.scenes
     .map((scene) => {
       if (scope.kind === 'scene') return scene.id === scope.sceneId ? scene : null;

@@ -944,10 +944,14 @@ function InsertTab() {
         <CommandMenu
           icon="question"
           label="Question"
-          items={QUESTION_KINDS.map(([kind, label]) => ({
-            label,
-            onClick: () => editor.addQuestionSlide(kind),
-          }))}
+          items={[
+            ...QUESTION_KINDS.map(([kind, label]) => ({
+              label,
+              onClick: () => editor.addQuestionSlide(kind),
+            })),
+            // Questions drawn from a bank as the course plays (P7.6).
+            { label: 'Draw from Question Bank', onClick: () => editor.addDrawSlide() },
+          ]}
         />
         <CommandMenu
           icon="convert"

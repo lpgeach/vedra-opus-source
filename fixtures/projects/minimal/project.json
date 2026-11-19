@@ -1,5 +1,5 @@
 {
-  "formatVersion": 17,
+  "formatVersion": 18,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -64,7 +64,8 @@
             "transition": null
           },
           "triggers": [],
-          "question": null
+          "question": null,
+          "draw": null
         }
       ]
     }
@@ -1106,5 +1107,6 @@
     "version": "1.0",
     "description": "",
     "zip": false
-  }
+  },
+  "banks": []
 }

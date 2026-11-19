@@ -16,6 +16,8 @@ import {
   serializeProject,
   createQuestionSlide,
   convertToQuestion,
+  createBank,
+  createDrawSlide,
   feedbackMasterOf,
 } from '@eloquent/model';
 import type {
@@ -505,6 +507,46 @@ export const editor = {
       editor.commitGesture();
     }
     setState({ selection: [], questionView: 'form' });
+  },
+
+  /** A new question bank with one question in it, which becomes the current slide (P7.6). */
+  addBank(): void {
+    const open = state.open;
+    if (!open) return;
+    const bank = createBank(
+      `Question Bank ${open.project.banks.length + 1}`,
+      open.project.stage,
+      feedbackMasterOf(open.project),
+    );
+    open.history.execute('bank.add', { bank });
+    setState({ selectedSlideId: bank.slides[0]!.id, selection: [], questionView: 'form' });
+  },
+
+  /**
+   * A draw slide after the current one (docs/briefs/P7.6-banks-and-draws.md),
+   * in a scene: the current slide's, or the last scene when a bank slide is
+   * current. With no bank yet, one is made too, in the same undo step.
+   */
+  addDrawSlide(): void {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    const inScene = current && open.project.scenes.some((scene) => scene.id === current.scene.id);
+    const scene = inScene ? current.scene : open.project.scenes.at(-1);
+    if (!scene) return;
+    const index = inScene ? current.index + 1 : scene.slides.length;
+    const existing = open.history.project.banks[0];
+    const bank =
+      existing ?? createBank('Question Bank 1', open.project.stage, feedbackMasterOf(open.project));
+    const slide = createDrawSlide(bank.id);
+    editor.beginGesture('Insert draw');
+    try {
+      if (!existing) open.history.execute('bank.add', { bank });
+      open.history.execute('slide.add', { sceneId: scene.id, slide, index });
+    } finally {
+      editor.commitGesture();
+    }
+    setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
   },
 
   setQuestionView: (questionView: 'form' | 'slide') => setState({ questionView }),

@@ -215,6 +215,8 @@ export interface SessionState {
   sv?: Record<string, SavedSlide>;
   /** Questions answered or begun, by slide id. */
   q?: Record<string, SavedQuestion>;
+  /** The questions each draw slide drew, by draw slide id, in play order (P7.6). */
+  d?: Record<string, string[]>;
 }
 
 /** A question as far as the learner has got with it (docs/briefs/P7.1-question-model.md). */

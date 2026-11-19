@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 17;
+export const FORMAT_VERSION = 18;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1125,6 +1125,20 @@ export const isChoiceQuestion = (question: Question): question is ChoiceQuestion
 export const isSurveyQuestion = (question: Question): question is SurveyQuestion =>
   (surveyKinds as readonly string[]).includes(question.kind);
 
+/**
+ * Questions drawn from a bank where this slide is (docs/briefs/P7.6-banks-and-draws.md):
+ * `count` of them, the `locked` ones always among them.
+ */
+export const drawSchema = z.strictObject({
+  /** The bank drawn from; null draws nothing (its bank was deleted). */
+  bank: idSchema.nullable(),
+  count: finite.int().min(1).max(100),
+  order: z.enum(['random', 'inOrder']),
+  /** Slides of that bank always drawn. */
+  locked: z.array(idSchema).max(100),
+});
+export type Draw = z.infer<typeof drawSchema>;
+
 export const slideSchema = z.strictObject({
   id: idSchema,
   title: z.string(),
@@ -1146,6 +1160,8 @@ export const slideSchema = z.strictObject({
   triggers: z.array(triggerSchema),
   /** Present when the slide is a question (P7.1). */
   question: questionSchema.nullable(),
+  /** Present when the slide stands for questions drawn from a bank (P7.6). */
+  draw: drawSchema.nullable(),
 });
 export type Slide = z.infer<typeof slideSchema>;
 
@@ -1255,6 +1271,8 @@ export const projectSchema = z.strictObject({
   theme: themeSchema,
   /** The first slide of the first scene is where the course starts. */
   scenes: z.array(sceneSchema),
+  /** Question banks (P7.6): question slides kept out of the scenes, drawn from by draw slides. */
+  banks: z.array(sceneSchema),
   masters: z.array(slideMasterSchema),
   variables: z.array(variableSchema),
   assets: z.record(assetHashSchema, assetMetaSchema),

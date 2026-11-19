@@ -1,5 +1,5 @@
 {
-  "formatVersion": 17,
+  "formatVersion": 18,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -355,7 +355,8 @@
               "enabled": true
             }
           ],
-          "question": null
+          "question": null,
+          "draw": null
         },
         {
           "id": "slide_end",
@@ -634,7 +635,8 @@
               "enabled": true
             }
           ],
-          "question": null
+          "question": null,
+          "draw": null
         }
       ]
     }
@@ -1693,5 +1695,6 @@
     "version": "1.0",
     "description": "",
     "zip": false
-  }
+  },
+  "banks": []
 }

@@ -1,15 +1,15 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, and at the end of sessions 51 to 53 (P7.3 to P7.5), so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, and at the end of sessions 51 to 54 (P7.3 to P7.6), so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P7.5** (feedback), once its PR from `wp/p7.5-feedback` is merged. P7.3 and P7.4 were merged in PRs #56 and #57.
-  - **Final state and verification:** `logs/2026-11-19-session-53.md`.
-  - **Design and acceptance:** `docs/briefs/P7.5-feedback.md`.
-- **Still to come:** P7.6 and P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
+- **`master`:** everything up to and including **P7.6** (question banks and draws), once its PR from `wp/p7.6-banks` is merged. P7.3 to P7.5 were merged in PRs #56 to #58.
+  - **Final state and verification:** `logs/2026-11-19-session-54.md`.
+  - **Design and acceptance:** `docs/briefs/P7.6-banks-and-draws.md`.
+- **Still to come:** P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
 
 To pick up:
 

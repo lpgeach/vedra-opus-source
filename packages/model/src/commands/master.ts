@@ -1,7 +1,7 @@
 import { idsInLayer } from '../find';
 import { slideLayoutSchema, slideMasterSchema } from '../schema';
 import type { Project } from '../schema';
-import { allSlides } from '../traverse';
+import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, requireSlide } from './util';
@@ -24,7 +24,7 @@ function requireLayout(project: Project, layoutId: string) {
 
 /** Slides that used a removed layout become blank (no layout). */
 function detachSlides(project: Project, layoutIds: ReadonlySet<string>): void {
-  for (const { slide } of allSlides(project)) {
+  for (const { slide } of everySlide(project)) {
     if (slide.layoutId !== null && layoutIds.has(slide.layoutId)) slide.layoutId = null;
   }
 }

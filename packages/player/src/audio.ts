@@ -58,7 +58,9 @@ export function createSoundboard(
   container.append(holder);
 
   const slides = new Map(
-    project.scenes.flatMap((scene) => scene.slides).map((slide) => [slide.id, slide]),
+    [...project.scenes, ...project.banks]
+      .flatMap((scene) => scene.slides)
+      .map((slide) => [slide.id, slide]),
   );
   /** Every audio and video object, by id: where its element's time starts in its file. */
   const offsets = new Map<string, number>();

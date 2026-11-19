@@ -23,7 +23,24 @@ export function slideLayers(slide: Slide): { layer: Layer; path: Path }[] {
   ];
 }
 
-/** Every slide in course order, with its document path. */
+/**
+ * Every slide anywhere: the scenes' (course order), then the question banks'
+ * (P7.6). Validation, references and finding by id use this; playing uses
+ * `allSlides`.
+ */
+export function everySlide(project: Project): { slide: Slide; path: Path }[] {
+  return [
+    ...allSlides(project),
+    ...project.banks.flatMap((bank, bankIndex) =>
+      bank.slides.map((slide, slideIndex) => ({
+        slide,
+        path: ['banks', bankIndex, 'slides', slideIndex] as Path,
+      })),
+    ),
+  ];
+}
+
+/** Every slide in the scenes, in course order, with its document path (not the banks'). */
 export function allSlides(project: Project): { slide: Slide; path: Path }[] {
   return project.scenes.flatMap((scene, sceneIndex) =>
     scene.slides.map((slide, slideIndex) => ({

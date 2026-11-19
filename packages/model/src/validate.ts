@@ -5,7 +5,7 @@ import type { ProjectIssue } from './errors';
 import { migrateToCurrent } from './migrations';
 import { feedbackRoles, projectSchema } from './schema';
 import type { Layer, Project, SceneObject, Slide, Trigger } from './schema';
-import { allSlides, forEachObject, slideLayers } from './traverse';
+import { allSlides, everySlide, forEachObject, slideLayers } from './traverse';
 
 type Path = (string | number)[];
 
@@ -189,8 +189,33 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   });
 
   project.scenes.forEach((scene, index) => claimId(scene.id, ['scenes', index]));
-  const slides = allSlides(project);
-  const slideIds = new Set(slides.map(({ slide }) => slide.id));
+  project.banks.forEach((bank, index) => claimId(bank.id, ['banks', index]));
+  // Every slide is checked, the banks' too (P7.6); jumps can only go to the scenes' slides.
+  const slides = everySlide(project);
+  const slideIds = new Set(allSlides(project).map(({ slide }) => slide.id));
+  const bankSlides = new Map(
+    project.banks.map((bank) => [bank.id, new Set(bank.slides.map((slide) => slide.id))]),
+  );
+  for (const { slide, path } of slides) {
+    const inBank = path[0] === 'banks';
+    if (inBank && !slide.question) report(path, 'a question bank holds question slides only');
+    if (slide.draw) {
+      if (inBank) report([...path, 'draw'], 'a draw slide belongs in a scene, not a bank');
+      if (slide.question) report([...path, 'draw'], 'a draw slide is not a question itself');
+      const bank = slide.draw.bank === null ? undefined : bankSlides.get(slide.draw.bank);
+      if (slide.draw.bank !== null && !bank) {
+        report([...path, 'draw', 'bank'], `no question bank with id "${slide.draw.bank}"`);
+      }
+      for (const id of slide.draw.locked) {
+        if (!bank?.has(id)) {
+          report(
+            [...path, 'draw', 'locked'],
+            `a locked question "${id}" is not in the draw's bank`,
+          );
+        }
+      }
+    }
+  }
 
   for (const { slide, path } of slides) {
     claimId(slide.id, path);

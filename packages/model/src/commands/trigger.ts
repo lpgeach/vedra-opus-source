@@ -1,14 +1,14 @@
 import { current, isDraft } from 'immer';
 import { triggerSchema } from '../schema';
 import type { Project, Trigger } from '../schema';
-import { allSlides } from '../traverse';
+import { everySlide } from '../traverse';
 import { findReferenceIssues } from '../validate';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireSlide } from './util';
 
 function requireTrigger(project: Project, triggerId: string) {
-  for (const { slide } of allSlides(project)) {
+  for (const { slide } of everySlide(project)) {
     const index = slide.triggers.findIndex((trigger) => trigger.id === triggerId);
     if (index >= 0) return { slide, index, trigger: slide.triggers[index]! };
   }

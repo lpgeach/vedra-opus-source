@@ -13,7 +13,8 @@ const panel = (page: Page, name: 'left' | 'right' | 'bottom') => page.getByTestI
 const splitter = (page: Page, name: 'left' | 'right' | 'bottom') =>
   page.getByTestId(`splitter-${name}`);
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
-const slideItems = (page: Page) => page.getByTestId('slide-list').getByRole('button');
+// The slides only: the list also has the question banks' controls (P7.6).
+const slideItems = (page: Page) => page.getByTestId('slide-list').locator('.slide-item');
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 

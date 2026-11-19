@@ -11,6 +11,8 @@ import {
   createZoomRegion,
   createQuestionSlide,
   convertToQuestion,
+  createBank,
+  createDrawSlide,
   feedbackMasterOf,
   isChoiceQuestion,
   isSurveyQuestion,
@@ -1536,6 +1538,9 @@ const stepArbitrary = fc.record({
     'questionAdd',
     'questionEdit',
     'questionConvert',
+    'bankAdd',
+    'bankRemove',
+    'drawAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1870,9 +1875,34 @@ function runStep(history: History, step: Step): void {
         index: b % (scene.slides.length + 1),
       });
       return;
+    case 'bankAdd':
+      // A question bank (P7.6), with one question in it.
+      history.execute('bank.add', {
+        bank: createBank(step.text || 'Bank', project.stage, feedbackMasterOf(project)),
+      });
+      return;
+    case 'bankRemove': {
+      const bank = at(project.banks, a);
+      if (bank) history.execute('bank.remove', { bankId: bank.id });
+      return;
+    }
+    case 'drawAdd': {
+      // A draw slide from a bank (or none), its first question locked now and then.
+      const bank = at(project.banks, a);
+      const draw = createDrawSlide(bank?.id ?? null);
+      if (bank && step.number % 2 === 0 && bank.slides[0]) {
+        draw.draw = { ...draw.draw!, locked: [bank.slides[0].id], order: 'inOrder' };
+      }
+      history.execute('slide.add', {
+        sceneId: scene.id,
+        slide: draw,
+        index: b % (scene.slides.length + 1),
+      });
+      return;
+    }
     case 'questionConvert': {
       // An ordinary slide converted into a freeform question (P7.4), its objects chosen as choices.
-      if (!slide || slide.question) return;
+      if (!slide || slide.question || slide.draw) return;
       const kind = FREEFORM_KINDS[step.number % FREEFORM_KINDS.length]!;
       const { question, objects, triggers, layers } = convertToQuestion(
         kind,

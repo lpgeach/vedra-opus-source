@@ -114,6 +114,7 @@ export function createSlide(title = 'Untitled Slide'): Slide {
     },
     triggers: [],
     question: null,
+    draw: null,
   };
 }
 
@@ -152,6 +153,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     stage: { ...DEFAULT_STAGE },
     theme: { colors: { ...DEFAULT_THEME.colors }, fonts: { ...DEFAULT_THEME.fonts } },
     scenes: [createScene()],
+    banks: [],
     masters: [createFeedbackMaster(DEFAULT_STAGE)],
     variables: [],
     assets: {},
@@ -1336,4 +1338,26 @@ export function placeholdersMissingFrom(layout: SlideLayout, slide: Slide): Text
       ? [createPlaceholder(o.props.placeholder, o.frame, false)]
       : [],
   );
+}
+
+// ---------------------------------------------------------- banks and draws (P7.6)
+
+/** A question bank (docs/briefs/P7.6-banks-and-draws.md), starting with one multiple-choice question. */
+export function createBank(
+  title: string,
+  stage: { width: number; height: number },
+  master?: SlideMaster,
+): Scene {
+  return {
+    id: createId('scene'),
+    title,
+    slides: [createQuestionSlide('multipleChoice', stage, undefined, master)],
+  };
+}
+
+/** A slide standing for questions drawn from `bank`: two, at random, none locked. */
+export function createDrawSlide(bank: string | null, title = 'Draw from Question Bank'): Slide {
+  const slide = createSlide(title);
+  slide.draw = { bank, count: 2, order: 'random', locked: [] };
+  return slide;
 }
