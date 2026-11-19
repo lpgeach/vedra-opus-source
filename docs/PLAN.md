@@ -403,7 +403,8 @@ AICC is deliberately omitted unless a customer needs it.
       Done in session 53: `docs/briefs/P7.5-feedback.md`. Saved format 17; Luke chose an editable feedback master, words in the layers, review as an engine mode with a `reviewQuiz` action, and by-choice words on the shared layer.
 - [x] **P7.6 Question banks and draws.** Banks; draw N questions randomly or in order; lock specific questions into a draw.
       Done in session 54: `docs/briefs/P7.6-banks-and-draws.md`. Saved format 18; banks in the slide list, draw slides with a Draw form, draws made once per session and kept on resume.
-- [ ] **P7.7 Result slides.** Graded and survey results; choose which questions or other result slides to combine; pass mark; timer; show score, review quiz, retry quiz, print results; built-in score variables; hook into P5 tracking and `cmi.interactions` / `answered` statements with correct interaction types.
+- [x] **P7.7 Result slides.** Graded and survey results; choose which questions or other result slides to combine; pass mark; timer; show score, review quiz, retry quiz, print results; built-in score variables; hook into P5 tracking and `cmi.interactions` / `answered` statements with correct interaction types.
+      Done in session 55: `docs/briefs/P7.7-result-slides.md`. Saved format 19; result slides with pass mark, timer, review, retry and print, tracking by result, and interactions to every LMS standard. Phase 7 is complete (milestone M5).
       _Done when:_ fixture `quiz-basic` reports the expected score, status and per-question interactions to the mock SCORM 1.2, SCORM 2004 and xAPI harnesses, and resumes mid-quiz.
 
 ### Phase 8 — Player and course-level features → **M6**
