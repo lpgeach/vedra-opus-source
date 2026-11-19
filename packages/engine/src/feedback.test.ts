@@ -186,3 +186,170 @@ describe('feedback by choice', () => {
     expect(second.view(plain.question.feedback.incorrect!.message!)!.text).toBeUndefined();
   });
 });
+
+describe('review mode', () => {
+  /** Three questions answered (or not), then a slide with a Review button. */
+  function reviewCourse() {
+    const project = createEmptyProject('Review');
+    const choice = createQuestionSlide('multipleChoice', project.stage);
+    const blank = createQuestionSlide('fillInBlank', project.stage);
+    const hotspot = createQuestionSlide('hotspot', project.stage);
+    const results = createSlide('Results');
+    const button = {
+      ...createQuestionSlide('multipleChoice', project.stage).baseLayer.objects.at(-1)!,
+    };
+    results.baseLayer.objects.push(button);
+    results.triggers.push({
+      id: 'trigger_review',
+      owner: { kind: 'object', id: button.id },
+      event: { type: 'click', object: button.id },
+      action: { type: 'reviewQuiz' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    project.scenes = [{ ...createScene(), slides: [choice, blank, hotspot, results] }];
+    const engine = createEngine(project);
+    const view = (id: string) =>
+      engine
+        .getView()
+        .layers.flatMap((layer) => layer.objects)
+        .find((object) => object.id === id);
+    const go = () => {
+      const shown = engine.getView().layers.slice(1);
+      const part = [choice, blank, hotspot]
+        .flatMap((slide) => Object.values(slide.question!.feedback))
+        .find(
+          (each): each is { layer: string; button: string } =>
+            typeof each === 'object' && each !== null && shown.some((l) => l.id === each.layer),
+        );
+      engine.pointer('click', part!.button);
+    };
+    engine.tick(0);
+    return {
+      engine,
+      view,
+      go,
+      button,
+      choice: choice.question as ChoiceQuestion,
+      blank: blank.question as Extract<Question, { kind: 'fillInBlank' }>,
+      hotspot: hotspot.question as Extract<Question, { kind: 'hotspot' }>,
+      slides: { choice, blank, hotspot, results },
+    };
+  }
+
+  it('goes to the first question, shows the answers and the right ones, and locks everything', () => {
+    const { engine, view, go, button, choice, blank, hotspot, slides } = reviewCourse();
+    // Multiple choice: the second (wrong) answer; then the blank typed right.
+    engine.pointer('click', choice.choices[1]!.object);
+    engine.pointer('click', choice.submit!);
+    go();
+    engine.input(blank.entry!, 'Answer');
+    engine.pointer('click', blank.submit!);
+    go();
+    // The hotspot is left unanswered (it is required, so Next is held): on to the results.
+    engine.jumpToSlide(slides.results.id);
+    expect(engine.getView().slideId).toBe(slides.results.id);
+    expect(engine.getView().review).toBeUndefined();
+    engine.pointer('click', button.id);
+
+    // Review: the first question, its result, the right answer and the wrong pick marked.
+    expect(engine.getView().slideId).toBe(slides.choice.id);
+    expect(engine.getView().review).toBe('incorrect');
+    expect(engine.getView().layers).toHaveLength(1);
+    expect(view(choice.choices[0]!.object)!.review).toBe('right');
+    expect(view(choice.choices[1]!.object)!.review).toBe('chosen');
+    expect(view(choice.choices[2]!.object)!.review).toBeUndefined();
+    // Locked: a click changes nothing, Submit does nothing.
+    engine.pointer('click', choice.choices[0]!.object);
+    expect(view(choice.choices[0]!.object)!.state).toBe('normal');
+    engine.pointer('click', choice.submit!);
+    expect(engine.getView().layers).toHaveLength(1);
+
+    engine.next();
+    expect(engine.getView().review).toBe('correct');
+    expect(view(blank.entry!)).toMatchObject({ value: 'Answer', locked: true, review: 'right' });
+
+    // The unanswered hotspot: its right region shown and marked, nothing chosen; Next is not held.
+    engine.next();
+    expect(engine.getView().review).toBe('unanswered');
+    const right = hotspot.spots.find((spot) => spot.correct)!;
+    expect(view(right.object)).toMatchObject({ visible: true, review: 'right' });
+    expect(engine.mark(400, 400)).toBe(false);
+    expect(engine.next()).toBe(true);
+  });
+
+  it('is not kept in the session', () => {
+    const { engine, button, slides } = reviewCourse();
+    engine.jumpToSlide(slides.results.id);
+    engine.pointer('click', button.id);
+    expect(engine.getView().review).toBe('unanswered');
+    expect(JSON.stringify(engine.getState())).not.toContain('review');
+  });
+});
+
+describe('review marks on the drag kinds', () => {
+  it('marks a word bank’s right word, and the wrong one put in the blank', () => {
+    const project = createEmptyProject('Words');
+    const bank = createQuestionSlide('wordBank', project.stage);
+    bank.question!.feedback.by = 'none';
+    const q = bank.question as Extract<Question, { kind: 'wordBank' }>;
+    // A Review button on the same slide, beside Submit.
+    const review = { ...bank.baseLayer.objects.find((o) => o.id === q.submit)!, id: 'obj_review' };
+    bank.baseLayer.objects.push(review);
+    bank.triggers.push({
+      id: 'trigger_review',
+      owner: { kind: 'object', id: review.id },
+      event: { type: 'click', object: review.id },
+      action: { type: 'reviewQuiz' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    project.scenes = [{ ...createScene(), slides: [bank, createSlide('End')] }];
+    const engine = createEngine(project);
+    engine.tick(0);
+    const blank = bank.baseLayer.objects.find((o) => o.id === q.blank)!.frame;
+    const [right, wrong] = q.words.map((word) => word.object);
+    engine.drop(wrong!, blank.x + 5, blank.y + 5);
+    engine.pointer('click', review.id);
+    const view = (id: string) => engine.getView().layers[0]!.objects.find((o) => o.id === id);
+    expect(engine.getView().review).toBe('unanswered');
+    expect(view(right!)!.review).toBe('right');
+    expect(view(wrong!)!.review).toBe('chosen');
+    expect(view(wrong!)!.draggable).toBeUndefined();
+  });
+
+  it('marks freeform items on the right target right, and a decoy on one chosen', () => {
+    const project = createEmptyProject('Sorting');
+    const sort = createQuestionSlide('freeDrag', project.stage);
+    sort.question!.feedback.by = 'none';
+    const q = sort.question as Extract<Question, { kind: 'freeDrag' }>;
+    const results = createSlide('Results');
+    const button = { ...sort.baseLayer.objects.find((o) => o.id === q.submit)!, id: 'obj_review' };
+    results.baseLayer.objects.push(button);
+    results.triggers.push({
+      id: 'trigger_review',
+      owner: { kind: 'object', id: button.id },
+      event: { type: 'click', object: button.id },
+      action: { type: 'reviewQuiz' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    project.scenes = [{ ...createScene(), slides: [sort, results] }];
+    const engine = createEngine(project);
+    engine.tick(0);
+    const [apple, , stone] = q.items.map((item) => item.object);
+    // The factory's Fruit bin has its middle at (750, 296) (see freeform.test.ts).
+    engine.drop(apple!, 750, 296);
+    engine.drop(stone!, 750, 296);
+    engine.pointer('click', q.submit!);
+    expect(engine.getView().slideId).toBe(results.id);
+    engine.pointer('click', button.id);
+    const view = (id: string) => engine.getView().layers[0]!.objects.find((o) => o.id === id);
+    expect(engine.getView().review).toBe('incorrect');
+    expect(view(apple!)!.review).toBe('right');
+    expect(view(stone!)!.review).toBe('chosen');
+  });
+});

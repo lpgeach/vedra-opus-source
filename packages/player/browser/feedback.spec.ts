@@ -90,3 +90,55 @@ test('feedback by choice shows the picked choice’s words in the message', asyn
   await expect(message).toBeVisible();
   await expect(message).toHaveText('The third one is a common mix-up.');
 });
+
+test('review: a Review button shows each question’s result and marks the right and wrong answers', async ({
+  page: browserPage,
+}) => {
+  const project = createEmptyProject('Review');
+  const slide = createQuestionSlide('multipleChoice', project.stage);
+  const question = slide.question as ChoiceQuestion;
+  question.feedback.by = 'none';
+  const results = createSlide('Results');
+  const button = {
+    ...slide.baseLayer.objects.find((o) => o.id === question.submit)!,
+    id: 'obj_review',
+  };
+  results.baseLayer.objects.push(button);
+  results.triggers.push({
+    id: 'trigger_review',
+    owner: { kind: 'object', id: button.id },
+    event: { type: 'click', object: button.id },
+    action: { type: 'reviewQuiz' },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  project.scenes = [{ ...createScene(), slides: [slide, results] }];
+  await mount(browserPage, project);
+  const banner = browserPage.locator('.elo-review-banner');
+  await expect(banner).toBeHidden();
+
+  await object(browserPage, question.choices[2]!.object).click();
+  await object(browserPage, question.submit!).click();
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+  await object(browserPage, button.id).click();
+
+  await expect(position(browserPage)).toHaveText('Slide 1 of 2');
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveText('Review: you answered this incorrectly');
+  await expect(object(browserPage, question.choices[0]!.object)).toHaveAttribute(
+    'data-review',
+    'right',
+  );
+  await expect(object(browserPage, question.choices[2]!.object)).toHaveAttribute(
+    'data-review',
+    'chosen',
+  );
+  await expect(object(browserPage, question.choices[1]!.object)).not.toHaveAttribute('data-review');
+  // Locked: picking another changes nothing.
+  await object(browserPage, question.choices[0]!.object).click();
+  await expect(object(browserPage, question.choices[0]!.object)).toHaveAttribute(
+    'data-state',
+    'normal',
+  );
+});

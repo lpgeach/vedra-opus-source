@@ -215,6 +215,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   root.setAttribute('aria-label', project.title || 'Course');
   const bar = el(document, 'div', 'elo-player-bar');
   bar.append(el(document, 'span', 'elo-player-title', project.title));
+  // Under review (P7.5): the question slide's result, said in words.
+  const reviewBanner = el(document, 'span', 'elo-review-banner');
+  reviewBanner.setAttribute('role', 'status');
+  reviewBanner.hidden = true;
+  bar.append(reviewBanner);
   const viewport = el(document, 'div', 'elo-player-viewport');
   const stage = el(document, 'div', 'elo-player-stage');
   stage.style.width = `${size.width}px`;
@@ -609,9 +614,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       view.canPrevious,
       view.controls.previous,
       view.controls.next,
+      view.review,
       view.layers.map((l) => [
         l.id,
-        l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts, o.text]),
+        l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts, o.text, o.review]),
       ]),
     ]);
 
@@ -707,8 +713,20 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
           element.dataset['state'] = object.state;
         }
         element.style.display = object.visible ? '' : 'none';
+        if (object.review) element.dataset['review'] = object.review;
+        else delete element.dataset['review'];
       }
     }
+    reviewBanner.hidden = !view.review;
+    reviewBanner.dataset['result'] = view.review ?? '';
+    reviewBanner.textContent = view.review
+      ? {
+          correct: 'Review: you answered this correctly',
+          incorrect: 'Review: you answered this incorrectly',
+          answered: 'Review: your answer',
+          unanswered: 'Review: not answered',
+        }[view.review]
+      : '';
     position.textContent = `Slide ${view.slideIndex + 1} of ${view.slideCount}`;
     previous.disabled = !view.canPrevious;
     next.disabled = !view.canNext;

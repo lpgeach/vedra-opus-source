@@ -147,3 +147,77 @@ test('the feedback master’s layouts make a question’s layers; Form View edit
     await browser.close();
   }
 });
+
+test('review: a button made a Review the quiz trigger in the wizard, published, shows the answers', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-review-'));
+  const out = join(work, 'out');
+  mkdirSync(out);
+
+  const app = await launchApp();
+  try {
+    const { page } = app;
+    await answerDialogs(app.app, { open: [[out]], message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Question', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Multiple Choice', exact: true }).click();
+    await expect(form(page)).toBeVisible();
+
+    // Slide 3: the results, with a button that reviews the quiz.
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'New Slide' }).click();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Button', exact: true }).click();
+    await page
+      .getByTestId('timeline-row')
+      .filter({ hasText: 'Button' })
+      .locator('.timeline-name')
+      .click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('button', { name: 'New trigger' }).click();
+    const wizard = page.getByTestId('trigger-wizard');
+    await wizard.getByLabel('Action', { exact: true }).selectOption('reviewQuiz');
+    await expect(page.getByTestId('trigger-sentence')).toHaveText(
+      'Review the quiz when the learner clicks Button',
+    );
+    await wizard.getByRole('button', { name: 'Add trigger' }).click();
+
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByTestId('publish-dialog');
+    await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByTestId('publish-result')).toBeVisible();
+  } finally {
+    await app.app.close();
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
+    const position = page.locator('.elo-player-position');
+    const shown = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
+    await page.getByRole('button', { name: 'Next' }).click();
+    // Wrong: the Incorrect layer, then on to the results.
+    await page.getByText('Second answer', { exact: true }).click();
+    await page.getByText('Submit', { exact: true }).click();
+    await shown('Continue').click();
+    await expect(position).toHaveText('Slide 3 of 3');
+    await shown('Button').click();
+    // Review: back on the question, its result said, the right and wrong answers marked.
+    await expect(position).toHaveText('Slide 2 of 3');
+    await expect(page.locator('.elo-review-banner')).toHaveText(
+      'Review: you answered this incorrectly',
+    );
+    const choice = (words: string) =>
+      page.locator('[data-object-type="choice"]').filter({ hasText: words });
+    await expect(choice('First answer')).toHaveAttribute('data-review', 'right');
+    await expect(choice('Second answer')).toHaveAttribute('data-review', 'chosen');
+    // No feedback layer while reviewing.
+    await expect(shown('Continue')).toHaveCount(0);
+  } finally {
+    await browser.close();
+  }
+});

@@ -105,6 +105,11 @@ export interface ObjectView {
    * feedback message showing the picked choices' feedback (P7.5).
    */
   text?: string;
+  /**
+   * Under review (P7.5): `right` on (part of) the right answer, `chosen` on
+   * what the learner chose or put that is not.
+   */
+  review?: 'right' | 'chosen';
 }
 
 export interface LayerView {
@@ -170,6 +175,8 @@ export interface EngineView {
   camera?: { x: number; y: number; width: number; height: number };
   /** A freeform hotspot's mark on the slide, in stage units (P7.4). */
   mark?: { x: number; y: number };
+  /** Under review, the question slide's result (P7.5). */
+  review?: 'correct' | 'incorrect' | 'answered' | 'unanswered';
 }
 
 /** What a slide needs remembered so that it can be resumed. */
