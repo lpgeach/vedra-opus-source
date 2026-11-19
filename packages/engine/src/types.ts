@@ -215,6 +215,10 @@ export interface SessionState {
   sv?: Record<string, SavedSlide>;
   /** Questions answered or begun, by slide id. */
   q?: Record<string, SavedQuestion>;
+  /** Each result slide reached: its score (`s`) out of the most (`m`), by slide id (P7.7). */
+  res?: Record<string, { s: number; m: number }>;
+  /** The course time (`e`) each result's timer started at, by result slide id (P7.7). */
+  tm?: Record<string, number>;
   /** The questions each draw slide drew, by draw slide id, in play order (P7.6). */
   d?: Record<string, string[]>;
 }

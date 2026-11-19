@@ -130,6 +130,8 @@ export function startCourse(
           // second: the LMS hears "saw slide 2", then "completed".
           window.queueMicrotask(() => {
             if (finished) return;
+            // The tracked result's score (P7.7), before the status it decides.
+            if (tracking.score) driver.setScore(tracking.score.raw, 0, tracking.score.max);
             driver.setStatus(reportStatus(project.tracking.reporting, tracking));
             driver.commit();
           });

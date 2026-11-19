@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import type {
   Draw,
+  Result,
   Animations,
   Question,
   AssetHash,
@@ -98,6 +99,8 @@ export interface CommandMap {
   /** Draws from it draw nothing afterwards (`bank: null`). */
   'bank.remove': { bankId: string };
   'bank.rename': { bankId: string; title: string };
+  /** Make the slide a result slide, change its result, or (null) stop it being one (P7.7). */
+  'slide.setResult': { slideId: string; result: Result | null };
   /** Make the slide a draw slide, change its draw, or (null) stop it being one (P7.6). */
   'slide.setDraw': { slideId: string; draw: Draw | null };
   /** Also removes triggers elsewhere that jump to the scene's slides. The last scene cannot be removed. */

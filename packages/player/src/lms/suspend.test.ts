@@ -1,5 +1,6 @@
 import {
   createBank,
+  createResultSlide,
   createDrawSlide,
   createButtonObject,
   createEmptyProject,
@@ -426,4 +427,19 @@ it('keeps a draw and the answers to drawn bank questions (P7.6)', () => {
   expect(back.d).toEqual(state.d);
   expect(back.s).toBe(state.s);
   expect(back.vis).toEqual(state.vis);
+});
+
+it('keeps results reached and result timers (P7.7)', () => {
+  const project = createEmptyProject();
+  const question = quizSlide('multipleChoice', project.stage);
+  const result = createResultSlide(project.stage);
+  project.scenes = [{ ...createScene(), slides: [question, result] }];
+  const state: SessionState = {
+    v: 1,
+    res: { [result.id]: { s: 10, m: 20 } },
+    tm: { [result.id]: 12.3 },
+  };
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.res).toEqual(state.res);
+  expect(back.tm).toEqual(state.tm);
 });

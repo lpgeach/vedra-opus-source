@@ -62,6 +62,14 @@ export const layerCommands: Pick<
     // A question loses the feedback layer, and anything of its on it (P7.5).
     if (slide.question)
       slide.question = withoutLayer(withoutObjects(slide.question, gone), layerId);
+    // A result slide loses its Passed or Failed layer (P7.7).
+    if (slide.result) {
+      const { passed, failed } = slide.result.layers;
+      slide.result.layers = {
+        passed: passed === layerId ? null : passed,
+        failed: failed === layerId ? null : failed,
+      };
+    }
     // Triggers it owned, and triggers elsewhere that show it or use its objects, go with it.
     slide.triggers = slide.triggers.filter(
       (trigger) => !gone.has(trigger.owner.id) && !triggerReferencesAny(trigger, gone),

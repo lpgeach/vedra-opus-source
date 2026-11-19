@@ -1,5 +1,5 @@
 {
-  "formatVersion": 18,
+  "formatVersion": 19,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -156,7 +156,8 @@
           },
           "triggers": [],
           "question": null,
-          "draw": null
+          "draw": null,
+          "result": null
         },
         {
           "id": "slide_0k63zoobtn5ldnib",
@@ -196,7 +197,8 @@
           },
           "triggers": [],
           "question": null,
-          "draw": null
+          "draw": null,
+          "result": null
         }
       ]
     }

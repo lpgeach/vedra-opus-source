@@ -196,6 +196,45 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   const bankSlides = new Map(
     project.banks.map((bank) => [bank.id, new Set(bank.slides.map((slide) => slide.id))]),
   );
+  // Result slides (P7.7): what they include, no cycles, one role per slide.
+  const sceneSlides = new Map(allSlides(project).map(({ slide }) => [slide.id, slide]));
+  const includes = (slide: Slide): string[] =>
+    slide.result?.include.kind === 'chosen' ? slide.result.include.slides : [];
+  for (const { slide, path } of slides) {
+    const roles = [slide.question, slide.draw, slide.result].filter((each) => each !== null);
+    if (roles.length > 1) report(path, 'a slide is at most one of a question, a draw and a result');
+    if (!slide.result) continue;
+    if (path[0] === 'banks') report([...path, 'result'], 'a result slide belongs in a scene');
+    for (const id of includes(slide)) {
+      const named = sceneSlides.get(id);
+      if (id === slide.id) report([...path, 'result', 'include'], 'a result cannot include itself');
+      else if (!named || !(named.question || named.draw || named.result)) {
+        report([...path, 'result', 'include'], `"${id}" is not a question, draw or result slide`);
+      }
+    }
+    for (const layer of [slide.result.layers.passed, slide.result.layers.failed]) {
+      if (layer !== null && !slide.layers.some((each) => each.id === layer)) {
+        report([...path, 'result', 'layers'], `no overlay layer with id "${layer}" on the slide`);
+      }
+    }
+    // A cycle: following includes from this slide comes back to it.
+    const seen = new Set<string>();
+    const walk = (id: string): boolean => {
+      if (id === slide.id && seen.size > 0) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const next = sceneSlides.get(id);
+      return next ? includes(next).some(walk) : false;
+    };
+    if (walk(slide.id)) report([...path, 'result', 'include'], 'result slides include each other');
+  }
+  const completion = project.tracking.completion;
+  if (completion.kind === 'result') {
+    const tracked = sceneSlides.get(completion.slide);
+    if (tracked?.result?.kind !== 'graded') {
+      report(['tracking', 'completion'], 'completion by result names a graded result slide');
+    }
+  }
   for (const { slide, path } of slides) {
     const inBank = path[0] === 'banks';
     if (inBank && !slide.question) report(path, 'a question bank holds question slides only');

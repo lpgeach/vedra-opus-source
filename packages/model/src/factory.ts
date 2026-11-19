@@ -115,6 +115,7 @@ export function createSlide(title = 'Untitled Slide'): Slide {
     triggers: [],
     question: null,
     draw: null,
+    result: null,
   };
 }
 
@@ -1359,5 +1360,83 @@ export function createBank(
 export function createDrawSlide(bank: string | null, title = 'Draw from Question Bank'): Slide {
   const slide = createSlide(title);
   slide.draw = { bank, count: 2, order: 'random', locked: [] };
+  return slide;
+}
+
+// ------------------------------------------------------------- results (P7.7)
+
+/**
+ * A result slide (docs/briefs/P7.7-result-slides.md): its score shown through
+ * the built-in variables, a Passed and a Failed layer, and Review, Retry and
+ * Print buttons with their triggers. Graded, all questions, 80% to pass.
+ */
+export function createResultSlide(
+  stage: { width: number; height: number },
+  title = 'Results',
+): Slide {
+  const slide = createSlide(title);
+  const margin = Math.round(stage.width * 0.08);
+  const width = stage.width - 2 * margin;
+  const heading = createTextObject(
+    'Your results',
+    { x: margin, y: Math.round(stage.height * 0.1), width, height: 72 },
+    'Heading',
+  );
+  const score = createTextObject(
+    'You scored %ResultPercent%% (%ResultScore% of %ResultMaxScore% points). To pass: %ResultPassPercent%%.',
+    { x: margin, y: Math.round(stage.height * 0.28), width, height: 96 },
+    'Score',
+  );
+  const buttons = (
+    [
+      ['Review', 'reviewQuiz'],
+      ['Retry', 'retryQuiz'],
+      ['Print', 'printResults'],
+    ] as const
+  ).map(([label, action], index) => {
+    const button = createButtonObject(
+      label,
+      { x: margin + index * 184, y: stage.height - margin - 48 },
+      label,
+    );
+    return { button, action };
+  });
+  slide.baseLayer.objects.push(heading, score, ...buttons.map((each) => each.button));
+  for (const { button, action } of buttons) {
+    slide.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'object', id: button.id },
+      event: { type: 'click', object: button.id },
+      action: { type: action },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+  }
+  const layer = (name: string, words: string) => {
+    const made = createLayer(name);
+    made.properties = { ...made.properties, hideOtherLayers: true };
+    made.objects.push(
+      createTextObject(
+        words,
+        { x: margin, y: Math.round(stage.height * 0.48), width, height: 72 },
+        'Message',
+      ),
+    );
+    return made;
+  };
+  const passed = layer('Passed', 'Well done: you passed.');
+  const failed = layer('Failed', 'You did not pass this time. Review your answers, or try again.');
+  slide.layers.push(passed, failed);
+  for (const object of [...slide.baseLayer.objects, ...passed.objects, ...failed.objects]) {
+    object.timing = { start: 0, duration: 'untilEnd' };
+  }
+  slide.result = {
+    kind: 'graded',
+    include: { kind: 'all' },
+    passPercent: 80,
+    timer: null,
+    layers: { passed: passed.id, failed: failed.id },
+  };
   return slide;
 }
