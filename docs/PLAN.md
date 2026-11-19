@@ -414,7 +414,7 @@ AICC is deliberately omitted unless a customer needs it.
 - [x] **P8.3 Player appearance and text labels.** Colours, fonts, light/dark, layout of controls, editable label strings per language (foundation for P10 localisation), saved player presets.
 - [x] **P8.4 Lightbox slides.** `open lightbox` / `close lightbox` actions per section 5, with optional navigation controls.
 - [x] **P8.5 Responsive behaviour.** Scale to fit any viewport; touch input and gestures; mobile chrome that collapses the sidebar; orientation handling.
-- [ ] **P8.6 Resume prompt, course restart, exit behaviour, and remaining trigger actions** from 4.2 (send email, print, restart).
+- [x] **P8.6 Resume prompt, course restart, exit behaviour, and remaining trigger actions** from 4.2 (send email, print, restart).
 
 ### Phase 9 — Advanced objects and interactions
 

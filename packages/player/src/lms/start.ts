@@ -52,7 +52,7 @@ export interface CoursePlayer extends Player {
   /**
    * The learner leaves: the LMS is told (as when the page closes), then the
    * learner goes to the LMS's return address if it gave one (cmi5). The
-   * "exit course" trigger (P8.6) will call this.
+   * "exit course" trigger (P8.6) does the same.
    */
   exit(): void;
 }
@@ -134,6 +134,13 @@ export function startCourse(
       ...options,
       onWarning: warn,
       ...(restore ? { restore } : {}),
+      // An "exit course" trigger (P8.6): the LMS is told and, with cmi5, the learner goes back to it.
+      onExit: () => {
+        finish();
+        const url = connected ? driver?.exitUrl?.() : null;
+        options.onExit?.();
+        if (url) window.location.assign(url);
+      },
       // Where the learner starts, once they are playing (after any resume question).
       onStart: (engine) => {
         entered(engine);

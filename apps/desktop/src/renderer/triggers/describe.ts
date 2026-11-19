@@ -20,6 +20,8 @@ export interface Names {
   variable(id: string): string;
   /** One of the player's custom tabs (P8.2). */
   tab(id: string): string;
+  /** A file or picture of the course, by its hash (P8.6). */
+  file(hash: string): string;
   /** An object's motion path by its id. */
   path(objectId: string, pathId: string): string;
 }
@@ -49,6 +51,7 @@ export function namesFor(project: Project, slide: Slide): Names {
     slide: (id) => slides.find((each) => each.id === id)?.title || 'an untitled slide',
     variable: (id) =>
       project.variables.find((each) => each.id === id)?.name ?? 'a missing variable',
+    file: (hash) => project.assets[hash]?.fileName ?? 'a missing file',
     tab: (id) =>
       project.player.tabs.custom.find((each) => each.id === id)?.label ?? 'a missing tab',
     path: (objectId, pathId) =>
@@ -129,6 +132,20 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Open ${quote(names.slide(action.slide))} as a lightbox${action.controls ? ', with Previous and Next' : ''}`;
     case 'closeLightbox':
       return 'Close the lightbox';
+    case 'restartCourse':
+      return 'Restart the course';
+    case 'exitCourse':
+      return 'Exit the course';
+    case 'printSlide':
+      return 'Print the slide';
+    case 'sendEmail':
+      return action.to ? `Send an email to ${action.to}` : 'Send an email';
+    case 'openFile':
+      return `Open the file ${quote(names.file(action.asset))}`;
+    case 'setFocus':
+      return `Move focus to ${names.object(action.object)}`;
+    case 'seekTimeline':
+      return `Seek ${names.layer(action.layer)} to ${action.time} s`;
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

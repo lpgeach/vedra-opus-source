@@ -32,6 +32,13 @@ const ACTIONS: [ActionType, string][] = [
   ['stopMedia', 'Stop media'],
   ['moveAlongPath', 'Move along path'],
   ['openUrl', 'Open web page'],
+  ['openFile', 'Open a file'],
+  ['sendEmail', 'Send an email'],
+  ['printSlide', 'Print the slide'],
+  ['setFocus', 'Set focus to'],
+  ['seekTimeline', 'Seek the timeline of'],
+  ['restartCourse', 'Restart the course'],
+  ['exitCourse', 'Exit the course'],
   ['executeJavaScript', 'Run JavaScript'],
   ['completeCourse', 'Complete the course'],
   ['submitInteraction', 'Submit the question'],
@@ -109,6 +116,10 @@ function choices(open: OpenProject, slide: Slide) {
     lightboxes: slides.filter((each) => !each.draw && each.id !== slide.id),
     /** The player's custom tabs (P8.2). */
     tabs: open.project.player.tabs.custom,
+    /** The course's files and pictures, for Open a file (P8.6). */
+    files: Object.entries(open.project.assets).filter(
+      ([, meta]) => meta.kind === 'file' || meta.kind === 'image',
+    ),
   };
 }
 type Choices = ReturnType<typeof choices>;
@@ -217,7 +228,18 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'retryQuiz':
     case 'printResults':
     case 'closeLightbox':
+    case 'restartCourse':
+    case 'exitCourse':
+    case 'printSlide':
       return { type };
+    case 'sendEmail':
+      return { type, to: '', subject: '', body: '' };
+    case 'openFile':
+      return c.files[0] ? { type, asset: c.files[0][0] } : null;
+    case 'setFocus':
+      return object ? { type, object: object.id } : null;
+    case 'seekTimeline':
+      return { type, layer: c.layers[0]!.id, time: 0 };
     case 'openLightbox':
       return c.lightboxes[0] ? { type, slide: c.lightboxes[0].id, controls: false } : null;
   }
@@ -519,6 +541,76 @@ function ActionFields({
             .map((v) => [v.id, v.name] as const)}
           onChange={(variable) => onChange({ ...action, variable })}
         />
+      );
+    case 'sendEmail':
+      return (
+        <>
+          {(
+            [
+              ['to', 'to', 'trigger-url'],
+              ['subject', 'subject', 'trigger-url'],
+              ['body', 'message', 'trigger-url'],
+            ] as const
+          ).map(([field, name, className]) => (
+            <input
+              key={field}
+              aria-label={`${label} email ${name}`}
+              className={className}
+              placeholder={field === 'to' ? 'Address (or leave blank)' : name}
+              defaultValue={action[field]}
+              onBlur={(e) => {
+                const value =
+                  field === 'to' ? e.target.value.replace(/[?&#]/g, '').trim() : e.target.value;
+                onChange({ ...action, [field]: value });
+              }}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+            />
+          ))}
+        </>
+      );
+    case 'openFile':
+      return (
+        <Pick
+          label={`${label} file`}
+          value={action.asset}
+          options={c.files.map(([hash, meta]) => [hash, meta.fileName] as const)}
+          onChange={(asset) => onChange({ ...action, asset })}
+        />
+      );
+    case 'setFocus':
+      return (
+        <Pick
+          label={`${label} object`}
+          value={action.object}
+          options={objectOptions}
+          onChange={(object) => onChange({ ...action, object })}
+        />
+      );
+    case 'seekTimeline':
+      return (
+        <>
+          <Pick
+            label={`${label} layer`}
+            value={action.layer}
+            options={layerOptions}
+            onChange={(layer) => onChange({ ...action, layer })}
+          />
+          <span>to</span>
+          <input
+            aria-label={`${label} time in seconds`}
+            className="trigger-value"
+            inputMode="decimal"
+            key={action.time}
+            defaultValue={action.time}
+            onBlur={(e) => {
+              const time = Number(e.target.value);
+              onChange({ ...action, time: Number.isFinite(time) && time >= 0 ? time : 0 });
+            }}
+          />
+        </>
       );
     case 'openUrl':
       return (

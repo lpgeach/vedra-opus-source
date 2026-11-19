@@ -576,3 +576,35 @@
   color: var(--elo-fg);
   font: inherit;
 }
+
+/* After "exit course" (P8.6), when the window could not close. */
+.elo-player-ended {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 18px;
+  background: var(--elo-bg);
+  color: var(--elo-fg);
+}
+
+/* Printing a slide (P8.6): the course only, none of the frame. */
+@media print {
+  .elo-player-bar,
+  .elo-player-footer,
+  .elo-player-menu,
+  .elo-player-tab-panel,
+  .elo-player-a11y,
+  .elo-player-lightbox-bar,
+  .elo-player-rotate,
+  .elo-player-unblock {
+    display: none !important;
+  }
+  .elo-player {
+    background: #fff;
+  }
+}

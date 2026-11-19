@@ -196,6 +196,11 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   // The player's tabs (P8.2): ids claimed, files kept with the course.
   const { tabs } = project.player;
   const tabIds = new Set(tabs.custom.map((tab) => tab.id));
+  const fileAssets = new Set(
+    Object.entries(project.assets)
+      .filter(([, meta]) => meta.kind === 'file' || meta.kind === 'image')
+      .map(([hash]) => hash),
+  );
   const lightboxSlides = new Set(
     project.scenes.flatMap((scene) => scene.slides.filter((s) => !s.draw).map((s) => s.id)),
   );
@@ -318,7 +323,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         trigger,
         slide,
         triggerPath,
-        { slideIds, variableIds, tabIds, lightboxSlides },
+        { slideIds, variableIds, tabIds, lightboxSlides, fileAssets },
         report,
       );
     });
@@ -385,6 +390,8 @@ function checkTrigger(
     tabIds: Set<string>;
     /** Scene slides that can be lightboxes: not draw slides (P8.4). */
     lightboxSlides: Set<string>;
+    /** Assets an `openFile` action may open: files and pictures (P8.6). */
+    fileAssets: Set<string>;
   },
   report: (path: Path, message: string) => void,
 ): void {
@@ -493,7 +500,16 @@ function checkTrigger(
       case 'hideLayer':
       case 'pauseTimeline':
       case 'resumeTimeline':
+      case 'seekTimeline':
         needLayer(action.layer, [...actionPath, 'layer']);
+        break;
+      case 'setFocus':
+        needObject(action.object, [...actionPath, 'object']);
+        break;
+      case 'openFile':
+        if (!project.fileAssets.has(action.asset)) {
+          report([...actionPath, 'asset'], 'opens a file or picture of the course');
+        }
         break;
       case 'openLightbox':
         if (!project.lightboxSlides.has(action.slide)) {
