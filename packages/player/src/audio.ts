@@ -193,7 +193,8 @@ export function createSoundboard(
       }
       // The learner's volume and speed (P8.1), times the media's own.
       const volume = media.volume * level;
-      if (element.volume !== volume) element.volume = volume;
+      // WebKit keeps volume as a 32-bit float, so an exact compare would set it every frame.
+      if (Math.abs(element.volume - volume) > 0.001) element.volume = volume;
       // Only when the learner's speed changes: a video's own controls may set its rate too.
       if (rateApplied.get(element) !== rate) {
         element.playbackRate = rate;

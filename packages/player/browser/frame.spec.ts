@@ -250,9 +250,10 @@ test('volume and speed reach the sound, and the logo shows', async ({ page: brow
         (document.querySelector(`[data-media-id="${id}"]`) as HTMLMediaElement)[key as 'volume'],
       [audio.id, property] as const,
     );
-  await expect.poll(() => media('volume')).toBe(1);
+  // WebKit keeps volume as a 32-bit float.
+  await expect.poll(async () => Math.abs((await media('volume')) - 1)).toBeLessThan(0.001);
   await browserPage.getByRole('slider', { name: 'Volume', exact: true }).fill('0.5');
-  await expect.poll(() => media('volume')).toBe(0.5);
+  await expect.poll(async () => Math.abs((await media('volume')) - 0.5)).toBeLessThan(0.001);
   await browserPage.getByLabel('Playback speed', { exact: true }).selectOption('2');
   await expect.poll(() => media('playbackRate')).toBe(2);
 });
