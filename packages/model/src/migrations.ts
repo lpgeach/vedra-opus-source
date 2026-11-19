@@ -54,6 +54,19 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  22: (doc) => {
+    // v23 (docs/briefs/P8.4-lightbox.md): custom tabs can open a lightbox; existing ones run triggers.
+    const copy = structuredCloneJson(doc);
+    const player = copy['player'] as Record<string, unknown> | undefined;
+    const tabs = player?.['tabs'] as Record<string, unknown> | undefined;
+    const custom = tabs?.['custom'];
+    if (Array.isArray(custom)) {
+      for (const tab of custom) {
+        if (tab && typeof tab === 'object') (tab as Record<string, unknown>)['lightbox'] ??= null;
+      }
+    }
+    return copy;
+  },
   21: (doc) => {
     // v22 (docs/briefs/P8.3-player-appearance.md): the player's look and words, as before.
     const copy = structuredCloneJson(doc);

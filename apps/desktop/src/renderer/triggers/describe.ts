@@ -125,6 +125,10 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return 'Retry the quiz';
     case 'printResults':
       return 'Print the results';
+    case 'openLightbox':
+      return `Open ${quote(names.slide(action.slide))} as a lightbox${action.controls ? ', with Previous and Next' : ''}`;
+    case 'closeLightbox':
+      return 'Close the lightbox';
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

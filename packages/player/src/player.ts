@@ -270,7 +270,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // The player's tabs (P8.2), after the title.
   const tabs = createTabs(document, project, assetUrl, (slideId) => slideById.get(slideId)?.notes, {
     custom: (tabId) => {
-      engine.playerTab(tabId);
+      // A tab that opens a slide as a lightbox (P8.4), or one that runs the slide's triggers.
+      const lightbox = project.player.tabs.custom.find((tab) => tab.id === tabId)?.lightbox;
+      if (lightbox) engine.openLightbox(lightbox.slide, lightbox.controls);
+      else engine.playerTab(tabId);
       draw();
     },
   });
@@ -333,6 +336,17 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   captionBand.hidden = true;
   let captionsOn = false;
   viewport.append(...chrome.overlays, tabs.panel);
+  // The lightbox's own bar (P8.4): Previous and Next when it has them, and Close.
+  const lightboxBar = el(document, 'div', 'elo-player-lightbox-bar');
+  lightboxBar.setAttribute('role', 'group');
+  lightboxBar.setAttribute('aria-label', say('lightbox'));
+  lightboxBar.hidden = true;
+  const lightboxPrevious = el(document, 'button', 'elo-player-lightbox-previous', say('previous'));
+  const lightboxNext = el(document, 'button', 'elo-player-lightbox-next', say('next'));
+  const lightboxClose = el(document, 'button', 'elo-player-lightbox-close', say('close'));
+  for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
+  lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
+  viewport.append(lightboxBar);
   root.append(bar, viewport, footer);
   container.append(root);
 
@@ -364,15 +378,29 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ---------------------------------------------------------------- scaling
   let scale = 1;
+  /** A lightbox is drawn smaller than the stage, centred over the slide under it (P8.4). */
+  const LIGHTBOX_SIZE = 0.8;
+  let inLightbox = false;
+  /** The slide under a lightbox, as it was when the lightbox opened: drawn, still, behind it. */
+  let underlay: HTMLElement | null = null;
   const fit = () => {
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
     if (width === 0 || height === 0) return;
-    scale = Math.min(width / size.width, height / size.height);
-    const left = (width - size.width * scale) / 2;
-    const top = (height - size.height * scale) / 2;
-    stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+    const whole = Math.min(width / size.width, height / size.height);
+    const place = (element: HTMLElement, factor: number) => {
+      const s = whole * factor;
+      const left = (width - size.width * s) / 2;
+      const top = (height - size.height * s) / 2;
+      element.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+      return { s, top };
+    };
+    const placed = place(stage, inLightbox ? LIGHTBOX_SIZE : 1);
+    scale = placed.s;
     stage.dataset['scale'] = String(scale);
+    if (underlay) place(underlay, 1);
+    // The Lightbox bar sits just above the lightbox.
+    lightboxBar.style.top = `${Math.max(0, placed.top - 40)}px`;
   };
   const resizeObserver = new window.ResizeObserver(fit);
   resizeObserver.observe(viewport);
@@ -756,6 +784,32 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       previous.disabled = next.disabled = true;
       return;
     }
+    // A lightbox (P8.4): keep the slide under it drawn, still, behind it.
+    const lightbox = view.lightbox ?? null;
+    if (lightbox && !underlay && dom && dom.slideId === lightbox.underSlideId) {
+      underlay = el(document, 'div', 'elo-player-lightbox-under');
+      underlay.style.width = `${size.width}px`;
+      underlay.style.height = `${size.height}px`;
+      const copy = dom.root.cloneNode(true) as HTMLElement;
+      for (const media of copy.querySelectorAll('video, audio')) media.remove();
+      underlay.append(copy);
+      underlay.inert = true;
+      viewport.insertBefore(underlay, stage);
+    }
+    if (!lightbox && underlay) {
+      underlay.remove();
+      underlay = null;
+    }
+    if (inLightbox !== !!lightbox) {
+      inLightbox = !!lightbox;
+      if (inLightbox) root.dataset['lightbox'] = 'true';
+      else delete root.dataset['lightbox'];
+      lightboxBar.hidden = !inLightbox;
+      fit();
+    }
+    lightboxPrevious.hidden = lightboxNext.hidden = !lightbox?.controls;
+    lightboxPrevious.disabled = !view.canPrevious;
+    lightboxNext.disabled = !view.canNext;
     if (!dom || dom.slideId !== slide.id || dirty) {
       // Arriving with a transition: the slide left stays drawn, still, until it ends.
       const old = dom && view.transition?.fromSlideId === dom.slideId ? dom.root : null;
@@ -1201,6 +1255,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       event.preventDefault();
       return;
     }
+    // Then a lightbox (P8.4).
+    if (event.key === 'Escape' && engine.closeLightbox()) {
+      event.preventDefault();
+      draw();
+      return;
+    }
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
     // Space or Enter on a question's choice chooses it, as a click does (the Phase 7 review).
     if (event.key === ' ' || event.key === 'Enter') {
@@ -1272,6 +1332,20 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   listen(next, 'click', () => {
     engine.next();
     draw();
+  });
+  // The lightbox's own bar (P8.4).
+  listen(lightboxPrevious, 'click', () => {
+    engine.previous();
+    draw();
+  });
+  listen(lightboxNext, 'click', () => {
+    engine.next();
+    draw();
+  });
+  listen(lightboxClose, 'click', () => {
+    engine.closeLightbox();
+    draw();
+    root.focus();
   });
 
   // ------------------------------------------------------------------- loop

@@ -72,7 +72,7 @@ function course() {
     { id: 'term_z', term: 'zebra', definition: 'A striped horse.' },
     { id: 'term_a', term: 'Apple', definition: 'A fruit.' },
   ];
-  tabs.custom = [{ id: 'tab_count', label: 'Count' }];
+  tabs.custom = [{ id: 'tab_count', label: 'Count', lightbox: null }];
   const clicks = { id: createId('var'), name: 'Clicks', type: 'number' as const, default: 0 };
   project.variables.push(clicks);
   one.triggers.push({

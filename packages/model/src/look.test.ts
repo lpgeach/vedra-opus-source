@@ -105,7 +105,7 @@ describe('player presets', () => {
     source.labels = { language: 'es', words: { es: { next: 'Siguiente' } } };
     source.controls.speed = false;
     source.menu.navigation = 'locked';
-    source.tabs.custom = [{ id: 'tab_a', label: 'Help' }];
+    source.tabs.custom = [{ id: 'tab_a', label: 'Help', lightbox: null }];
     const preset = presetOf(source, 'Brand');
     expect(playerPresetSchema.parse(preset)).toEqual(preset);
     expect(JSON.stringify(preset)).not.toContain('tab_a');

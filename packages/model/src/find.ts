@@ -5,7 +5,7 @@
  */
 import type { Layer, Project, Scene, SceneObject, Slide, Trigger } from './schema';
 import { questionPartIds } from './questions';
-import { forEachObject, slideLayers } from './traverse';
+import { everySlide, forEachObject, slideLayers } from './traverse';
 
 export interface SceneLocation {
   scene: Scene;
@@ -179,6 +179,7 @@ export function triggerReferences(trigger: Trigger): Set<string> {
     if (action.type === 'jumpToSlide' && action.target.kind === 'slide') {
       ids.add(action.target.slide);
     }
+    if (action.type === 'openLightbox') ids.add(action.slide);
   }
 
   for (const condition of trigger.conditions?.items ?? []) {
@@ -190,6 +191,18 @@ export function triggerReferences(trigger: Trigger): Set<string> {
     }
   }
   return ids;
+}
+
+/** Whether a trigger or a custom tab opens the slide as a lightbox (P8.4). */
+export function opensAsLightbox(project: Project, slideId: string): boolean {
+  if (project.player.tabs.custom.some((tab) => tab.lightbox?.slide === slideId)) return true;
+  return everySlide(project).some(({ slide }) =>
+    slide.triggers.some((trigger) =>
+      [trigger.action, trigger.otherwise].some(
+        (action) => action?.type === 'openLightbox' && action.slide === slideId,
+      ),
+    ),
+  );
 }
 
 /** True if the trigger depends on any of the given ids and so cannot outlive them. */

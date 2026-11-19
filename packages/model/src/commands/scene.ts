@@ -1,4 +1,4 @@
-import { idsInScene, idsInSlide, triggerReferencesAny } from '../find';
+import { idsInScene, idsInSlide, opensAsLightbox, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
 import { branchTargets, questionPartIds, withoutBranchesTo } from '../questions';
 import { drawSchema, resultSchema, richTextSchema, sceneSchema, slideSchema } from '../schema';
@@ -66,6 +66,10 @@ function forgetResultsOf(project: Project, removedIds: ReadonlySet<string>): voi
   // The player's menu forgets removed slides (P8.1).
   for (const id of Object.keys(project.player.menu.entries)) {
     if (removedIds.has(id)) delete project.player.menu.entries[id];
+  }
+  // A custom tab that opened a removed slide as a lightbox runs triggers again (P8.4).
+  for (const tab of project.player.tabs.custom) {
+    if (tab.lightbox && removedIds.has(tab.lightbox.slide)) tab.lightbox = null;
   }
   const completion = project.tracking.completion;
   if (completion.kind === 'result' && removedIds.has(completion.slide)) {
@@ -235,6 +239,9 @@ export const sceneCommands: SceneCommands = {
       assertValid(drawSchema, draw, 'draw');
       if (slide.question) throw new CommandError('A question slide cannot also be a draw');
       if (slide.result) throw new CommandError('A result slide cannot also be a draw');
+      if (opensAsLightbox(draft as Project, slide.id)) {
+        throw new CommandError('A slide that opens as a lightbox cannot be a draw');
+      }
       if (draft.banks.some((bank) => bank.slides.includes(slide))) {
         throw new CommandError('A draw slide belongs in a scene, not a bank');
       }

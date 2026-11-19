@@ -180,6 +180,8 @@ export interface EngineView {
   canPrevious: boolean;
   /** The player buttons the current slide shows (both when there is no slide). */
   controls: { previous: boolean; next: boolean };
+  /** A lightbox is playing (P8.4): `slideId` is its slide, over `underSlideId`. */
+  lightbox?: { underSlideId: string; controls: boolean };
   /** Base layer first, then shown overlays bottom to top. */
   layers: LayerView[];
   /** Current variable values by name, the built-in ones included. */
@@ -280,6 +282,13 @@ export interface Engine {
   previous(): boolean;
   /** Throws for an unknown slide id. */
   jumpToSlide(slideId: string): void;
+  /**
+   * Play a scene slide as a lightbox over the current one, which waits
+   * untouched (P8.4). False when it cannot be: a draw slide, or the slide under it.
+   */
+  openLightbox(slideId: string, controls?: boolean): boolean;
+  /** Back to the slide under the lightbox, as it was. False when none is open. */
+  closeLightbox(): boolean;
   /** Move a layer's playhead (clamped to its timeline), firing what it crosses. */
   seek(layerId: string, seconds: number): void;
   setPaused(layerId: string, paused: boolean): void;

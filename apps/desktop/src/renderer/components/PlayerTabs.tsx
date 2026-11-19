@@ -20,6 +20,13 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
     set({ resources: { ...resources, items } });
   const setTerms = (terms: Tabs['glossary']['terms']) => set({ glossary: { ...glossary, terms } });
 
+  const setTab = (id: string, change: Partial<Tabs['custom'][number]>) =>
+    set({ custom: tabs.custom.map((each) => (each.id === id ? { ...each, ...change } : each)) });
+  /** Slides a custom tab can open as a lightbox (P8.4): scene slides, not draws. */
+  const lightboxSlides = open.project.scenes
+    .flatMap((scene) => scene.slides)
+    .filter((slide) => !slide.draw);
+
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const urlOk = RESOURCE_URL.test(linkUrl.trim());
@@ -179,7 +186,8 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
 
       <h3>Custom tabs</h3>
       <p className="muted">
-        A custom tab runs the slide’s triggers for “the learner clicks the player tab”.
+        A custom tab runs the slide’s triggers for “the learner clicks the player tab”, or opens a
+        slide as a lightbox.
       </p>
       {tabs.custom.map((tab, index) => (
         <div key={tab.id} className="player-tab-row" data-testid="custom-tab">
@@ -194,6 +202,37 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
               })
             }
           />
+          <select
+            aria-label={`Custom tab ${index + 1} does`}
+            value={tab.lightbox?.slide ?? ''}
+            onChange={(e) => {
+              const slide = e.target.value;
+              const lightbox = slide ? { slide, controls: tab.lightbox?.controls ?? false } : null;
+              setTab(tab.id, { lightbox });
+            }}
+          >
+            <option value="">Runs the slide’s triggers</option>
+            {lightboxSlides.map((slide) => (
+              <option key={slide.id} value={slide.id}>
+                Opens “{slide.title || 'Untitled slide'}” as a lightbox
+              </option>
+            ))}
+          </select>
+          {tab.lightbox && (
+            <label className="field-check">
+              <input
+                type="checkbox"
+                aria-label={`Custom tab ${index + 1} lightbox shows Previous and Next`}
+                checked={tab.lightbox.controls}
+                onChange={(e) =>
+                  setTab(tab.id, {
+                    lightbox: { slide: tab.lightbox!.slide, controls: e.target.checked },
+                  })
+                }
+              />
+              Previous and Next
+            </label>
+          )}
           <button
             type="button"
             aria-label={`Remove custom tab ${index + 1}`}
@@ -211,7 +250,7 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
           set({
             custom: [
               ...tabs.custom,
-              { id: createId('tab'), label: `Tab ${tabs.custom.length + 1}` },
+              { id: createId('tab'), label: `Tab ${tabs.custom.length + 1}`, lightbox: null },
             ],
           })
         }
