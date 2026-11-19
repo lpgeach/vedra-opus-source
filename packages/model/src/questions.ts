@@ -1,5 +1,12 @@
 import { createId } from './ids';
-import type { FeedbackPart, FeedbackRole, KeyCombo, Question, SceneObject } from './schema';
+import type {
+  FeedbackPart,
+  FeedbackRole,
+  JumpTarget,
+  KeyCombo,
+  Question,
+  SceneObject,
+} from './schema';
 
 /** A question's feedback layers that exist, by result (P7.5). */
 export function feedbackParts(question: Question): { role: FeedbackRole; part: FeedbackPart }[] {
@@ -20,6 +27,22 @@ export function mapFeedbackParts(
   const feedback: Record<string, unknown> = { ...question.feedback };
   for (const { role, part } of feedbackParts(question)) feedback[role] = change(part);
   return { ...question, feedback } as Question;
+}
+
+/** The slides a question's branches name (P7.1, P7.3). */
+export function branchTargets(question: Question): string[] {
+  return Object.values(question.branch as Record<string, JumpTarget | null>).flatMap((target) =>
+    target?.kind === 'slide' ? [target.slide] : [],
+  );
+}
+
+/** The question with branches to `removed` slides taken back to "the next slide" (null). */
+export function withoutBranchesTo(question: Question, removed: ReadonlySet<string>): Question {
+  const branch: Record<string, JumpTarget | null> = { ...question.branch };
+  for (const [key, target] of Object.entries(branch)) {
+    if (target?.kind === 'slide' && removed.has(target.slide)) branch[key] = null;
+  }
+  return { ...question, branch } as Question;
 }
 
 /** The question without the feedback layer `layerId` (deleted from the slide). */

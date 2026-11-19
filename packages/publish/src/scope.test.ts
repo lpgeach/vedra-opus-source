@@ -1,5 +1,7 @@
 import {
   createBank,
+  createQuestionSlide,
+  createResultSlide,
   createEmptyProject,
   parseProject,
   createId,
@@ -72,5 +74,35 @@ describe('scopeProject and question banks (P7.6)', () => {
     expect(scoped.scenes).toHaveLength(1);
     expect(scoped.scenes[0]!.slides.map((slide) => slide.id)).toEqual([question.id]);
     expect(() => parseProject(JSON.parse(JSON.stringify(scoped)))).not.toThrow();
+  });
+});
+
+describe('scopeProject keeps Phase 7 references valid (the Phase 7 review)', () => {
+  it('drops tracking by a result, results’ chosen slides and branches to slides left out', () => {
+    const project = createEmptyProject('Quiz');
+    const question = createQuestionSlide('multipleChoice', project.stage);
+    const result = createResultSlide(project.stage);
+    result.result!.include = { kind: 'chosen', slides: [question.id] };
+    (question.question as { branch: { correct: unknown } }).branch.correct = {
+      kind: 'slide',
+      slide: result.id,
+    };
+    project.scenes[0]!.slides.push(question, result);
+    project.tracking.completion = { kind: 'result', slide: result.id };
+    const bank = createBank('Bank', project.stage);
+    project.banks = [bank];
+    for (const slideId of [question.id, result.id, bank.slides[0]!.id]) {
+      const scoped = scopeProject(project, { kind: 'slide', slideId });
+      expect(() => parseProject(JSON.parse(JSON.stringify(scoped)))).not.toThrow();
+    }
+    const onlyQuestion = scopeProject(project, { kind: 'slide', slideId: question.id });
+    expect(onlyQuestion.tracking.completion).toEqual({ kind: 'trigger' });
+    const kept = onlyQuestion.scenes[0]!.slides[0]!.question as { branch: { correct: unknown } };
+    expect(kept.branch.correct).toBeNull();
+    const onlyResult = scopeProject(project, { kind: 'slide', slideId: result.id });
+    expect(onlyResult.scenes[0]!.slides[0]!.result!.include).toEqual({
+      kind: 'chosen',
+      slides: [],
+    });
   });
 });

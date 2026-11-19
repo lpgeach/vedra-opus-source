@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CommandError,
+  createBank,
   createEmptyProject,
   createHistory,
   createQuestionSlide,
@@ -129,5 +130,30 @@ describe('format 19', () => {
     for (const slide of v18.scenes[0]!.slides) delete slide['result'];
     const migrated = parseProject(migrateToCurrent(v18));
     expect(migrated.scenes[0]!.slides.every((slide) => slide.result === null)).toBe(true);
+  });
+});
+
+describe('question branches (the Phase 7 review)', () => {
+  it('must go to a slide of the course, and go on to the next slide once theirs is deleted', () => {
+    const { project, q1, q2 } = quiz();
+    const bank = createBank('Bank', project.stage);
+    project.banks = [bank];
+    const graded = q1.question as { branch: { correct: unknown; incorrect: unknown } };
+    graded.branch.correct = { kind: 'slide', slide: bank.slides[0]!.id };
+    expect(issues(project)).toContain(
+      `a branch goes to no slide of the course: "${bank.slides[0]!.id}"`,
+    );
+    graded.branch.correct = { kind: 'slide', slide: q2.id };
+    expect(issues(project)).toEqual([]);
+    const history = createHistory(project);
+    history.execute('slide.remove', { slideId: q2.id });
+    const now = findSlide(history.project, q1.id)!.slide.question as unknown as typeof graded;
+    expect(now.branch.correct).toBeNull();
+    expect(issues(history.project)).toEqual([]);
+    history.undo();
+    expect(
+      (findSlide(history.project, q1.id)!.slide.question as unknown as typeof graded).branch
+        .correct,
+    ).toEqual({ kind: 'slide', slide: q2.id });
   });
 });

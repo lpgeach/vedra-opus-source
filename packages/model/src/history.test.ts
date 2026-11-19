@@ -1544,6 +1544,10 @@ const stepArbitrary = fc.record({
     'bankRemove',
     'drawAdd',
     'resultAdd',
+    'questionBranch',
+    'bankRename',
+    'drawEdit',
+    'resultEdit',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1887,6 +1891,64 @@ function runStep(history: History, step: Step): void {
     case 'bankRemove': {
       const bank = at(project.banks, a);
       if (bank) history.execute('bank.remove', { bankId: bank.id });
+      return;
+    }
+    case 'questionBranch': {
+      // A question branching to another slide of the course (the Phase 7 review).
+      const quizSlide = allSlides(project).find(({ slide: each }) => each.question)?.slide;
+      const target = at(allSlides(project), c)?.slide;
+      if (!quizSlide?.question || !target) return;
+      const branch = { ...quizSlide.question.branch } as Record<string, unknown>;
+      const key = Object.keys(branch)[step.number % Object.keys(branch).length]!;
+      branch[key] = step.number % 3 ? { kind: 'slide', slide: target.id } : null;
+      history.execute('slide.setQuestion', {
+        slideId: quizSlide.id,
+        question: { ...quizSlide.question, branch } as typeof quizSlide.question,
+      });
+      return;
+    }
+    case 'bankRename': {
+      const bank = at(project.banks, a);
+      if (bank) history.execute('bank.rename', { bankId: bank.id, title: `${step.text}!` });
+      return;
+    }
+    case 'drawEdit': {
+      // A draw's settings changed, or a plain slide made one (P7.6).
+      const target = allSlides(project).find(
+        ({ slide: each }) => each.draw || (!each.question && !each.result),
+      )?.slide;
+      if (!target) return;
+      const bank = at(project.banks, b);
+      history.execute('slide.setDraw', {
+        slideId: target.id,
+        draw:
+          step.number % 4 === 0
+            ? null
+            : {
+                bank: bank?.id ?? null,
+                count: (step.number % 5) + 1,
+                order: step.number % 2 ? 'random' : 'inOrder',
+                locked:
+                  bank && step.number % 3 === 0 ? bank.slides.slice(0, 1).map((s) => s.id) : [],
+              },
+      });
+      return;
+    }
+    case 'resultEdit': {
+      // A result's settings changed (P7.7).
+      const target = allSlides(project).find(({ slide: each }) => each.result)?.slide;
+      if (!target?.result) return;
+      history.execute('slide.setResult', {
+        slideId: target.id,
+        result:
+          step.number % 5 === 0
+            ? null
+            : {
+                ...target.result,
+                passPercent: step.number % 101,
+                timer: step.number % 2 ? { seconds: 10 + (step.number % 600) } : null,
+              },
+      });
       return;
     }
     case 'resultAdd': {

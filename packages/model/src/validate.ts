@@ -1,5 +1,5 @@
 import { formatPath, ProjectValidationError } from './errors';
-import { feedbackParts, questionObjects, questionPartIds } from './questions';
+import { branchTargets, feedbackParts, questionObjects, questionPartIds } from './questions';
 import type { QuestionObject } from './questions';
 import type { ProjectIssue } from './errors';
 import { migrateToCurrent } from './migrations';
@@ -266,6 +266,15 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     }
     noTransition(slide.baseLayer, [...path, 'baseLayer']);
     if (slide.question) checkQuestion(slide, [...path, 'question'], claimId, report);
+    // Where a question branches to: a slide of the course (the Phase 7 review).
+    for (const target of slide.question ? branchTargets(slide.question) : []) {
+      if (!slideIds.has(target)) {
+        report(
+          [...path, 'question', 'branch'],
+          `a branch goes to no slide of the course: "${target}"`,
+        );
+      }
+    }
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);

@@ -44,10 +44,12 @@ export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
 export { createHistory } from './history';
 export type { Change, History, HistoryOptions, Patch } from './history';
 export {
+  branchTargets,
   choiceMarks,
   feedbackParts,
   keyComboText,
   mapFeedbackParts,
+  withoutBranchesTo,
   withoutLayer,
   NOT_A_SHORTCUT,
   pickedFrom,
