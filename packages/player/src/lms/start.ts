@@ -1,3 +1,4 @@
+import { interactionsOf } from './interactions';
 import { reportStatus } from '@eloquent/engine';
 import type { Engine } from '@eloquent/engine';
 import { everySlide } from '@eloquent/model';
@@ -104,6 +105,26 @@ export function startCourse(
     }
   };
 
+  /**
+   * Every finished question to the LMS as it is finished (P7.7): its
+   * interactions, with the seconds since its slide was entered.
+   */
+  const reportInteractions = (engine: Engine) => {
+    let enteredAt = window.performance.now();
+    engine.on((event) => {
+      if (event.type === 'slideEnter') enteredAt = window.performance.now();
+      if (event.type !== 'questionSubmit' || event.result === 'tryAgain') return;
+      if (!connected || !driver || finished) return;
+      const question = slides.get(event.slideId)?.slide.question;
+      if (!question) return;
+      const record = engine.getState().q?.[event.slideId];
+      const latency = Math.round((window.performance.now() - enteredAt) / 100) / 10;
+      for (const interaction of interactionsOf(event.slideId, question, record, latency)) {
+        driver.recordInteraction(interaction);
+      }
+    });
+  };
+
   const mount = () => {
     if (destroyed) return;
     loading?.remove();
@@ -117,6 +138,7 @@ export function startCourse(
       onStart: (engine) => {
         entered(engine);
         save(engine, true);
+        reportInteractions(engine);
         options.onStart?.(engine);
       },
       onSlideChange: (state) => {

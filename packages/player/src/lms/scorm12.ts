@@ -1,5 +1,6 @@
 import type { ReportedStatus } from '@eloquent/engine';
 import type { LmsDriver } from './driver';
+import { formatAnswer } from './driver';
 import { findApi, hasMethod } from './find-api';
 
 /** The SCORM 1.2 run-time API an LMS puts on one of the course's ancestor windows. */
@@ -85,11 +86,11 @@ export function scorm12Driver(window: Window, warn: (message: string) => void): 
     recordInteraction(interaction) {
       const n = `cmi.interactions.${interactions++}`;
       set(`${n}.id`, interaction.id);
-      // Our interaction types and results use SCORM 1.2's own words.
-      set(`${n}.type`, interaction.type);
-      set(`${n}.student_response`, interaction.response);
+      // Our interaction types and results use SCORM 1.2's own words; it has no long-fill-in.
+      set(`${n}.type`, interaction.type === 'long-fill-in' ? 'fill-in' : interaction.type);
+      set(`${n}.student_response`, formatAnswer(interaction.response, 'scorm12'));
       if (interaction.correct !== undefined)
-        set(`${n}.correct_responses.0.pattern`, interaction.correct);
+        set(`${n}.correct_responses.0.pattern`, formatAnswer(interaction.correct, 'scorm12'));
       set(`${n}.result`, interaction.result);
       if (interaction.latency !== undefined) set(`${n}.latency`, scorm12Time(interaction.latency));
     },

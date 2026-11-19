@@ -1,5 +1,6 @@
 import type { ReportedStatus } from '@eloquent/engine';
 import type { LmsDriver, LmsInteraction } from './driver';
+import { formatAnswer } from './driver';
 import { findApi, hasMethod } from './find-api';
 
 /** The SCORM 2004 run-time API (`API_1484_11`) an LMS puts on one of the course's ancestor windows. */
@@ -121,9 +122,9 @@ export function scorm2004Driver(
       // The id comes first: the LMS creates the interaction from it.
       set(`${n}.id`, interactionId(interaction.id));
       set(`${n}.type`, interaction.type);
-      set(`${n}.learner_response`, interaction.response);
+      set(`${n}.learner_response`, formatAnswer(interaction.response, 'scorm2004'));
       if (interaction.correct !== undefined)
-        set(`${n}.correct_responses.0.pattern`, interaction.correct);
+        set(`${n}.correct_responses.0.pattern`, formatAnswer(interaction.correct, 'scorm2004'));
       set(`${n}.result`, RESULT[interaction.result]);
       if (interaction.latency !== undefined)
         set(`${n}.latency`, scorm2004Time(interaction.latency));
