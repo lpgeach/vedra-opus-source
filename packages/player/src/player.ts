@@ -509,7 +509,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   let variablesChanged = false;
 
   const slideById = new Map<string, Slide>();
-  for (const scene of project.scenes)
+  // The banks' slides too: drawn questions are played from there (P7.6).
+  for (const scene of [...project.scenes, ...project.banks])
     for (const slide of scene.slides) slideById.set(slide.id, slide);
 
   const build = (slide: Slide): SlideDom => {

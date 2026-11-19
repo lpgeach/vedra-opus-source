@@ -1,4 +1,6 @@
 import {
+  createBank,
+  createDrawSlide,
   createButtonObject,
   createEmptyProject,
   createId,
@@ -403,4 +405,25 @@ it('keeps where a hotspot was marked, as the spot and the point (P7.2)', () => {
   expect(
     resumed.getView().layers[0]!.objects.find((object) => object.id === spot.id)!.visible,
   ).toBe(false);
+});
+
+it('keeps a draw and the answers to drawn bank questions (P7.6)', () => {
+  const project = createEmptyProject();
+  const pool = createBank('Pool', project.stage);
+  pool.slides.push(quizSlide('trueFalse', project.stage), quizSlide('numeric', project.stage));
+  for (const slide of pool.slides) slide.question!.feedback.by = 'none';
+  project.banks = [pool];
+  const draw = createDrawSlide(pool.id);
+  project.scenes = [{ ...createScene(), slides: [draw, createSlide('End')] }];
+  const engine = createEngine(project, { random: () => 0 });
+  engine.tick(0);
+  const first = engine.getView().slideId!;
+  const question = pool.slides.find((slide) => slide.id === first)!.question!;
+  engine.pointer('click', question.submit!);
+  const state = JSON.parse(JSON.stringify(engine.getState())) as SessionState;
+  expect(state.d?.[draw.id]).toHaveLength(2);
+  const back = decodeSession(project, encodeSession(project, state).text)!;
+  expect(back.d).toEqual(state.d);
+  expect(back.s).toBe(state.s);
+  expect(back.vis).toEqual(state.vis);
 });

@@ -1,5 +1,7 @@
 import {
+  createBank,
   createEmptyProject,
+  parseProject,
   createId,
   createScene,
   createShapeObject,
@@ -56,5 +58,19 @@ describe('scopeProject', () => {
     expect(scoped.scenes[0]!.slides[0]!.triggers).toEqual([]);
     expect(findReferenceIssues(scoped)).toEqual([]);
     expect(a.triggers).toHaveLength(2);
+  });
+});
+
+describe('scopeProject and question banks (P7.6)', () => {
+  it('plays a bank question on its own, as the only slide', () => {
+    const project = createEmptyProject('Banked');
+    const bank = createBank('Bank', project.stage);
+    project.banks = [bank];
+    const question = bank.slides[0]!;
+    const scoped = scopeProject(project, { kind: 'slide', slideId: question.id });
+    expect(scoped.banks).toEqual([]);
+    expect(scoped.scenes).toHaveLength(1);
+    expect(scoped.scenes[0]!.slides.map((slide) => slide.id)).toEqual([question.id]);
+    expect(() => parseProject(JSON.parse(JSON.stringify(scoped)))).not.toThrow();
   });
 });

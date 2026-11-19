@@ -1,5 +1,5 @@
 import type { SessionState } from '@eloquent/engine';
-import { allSlides, forEachObject } from '@eloquent/model';
+import { everySlide, forEachObject } from '@eloquent/model';
 import type { Project, SceneObject } from '@eloquent/model';
 import { encodeSession } from '@eloquent/player/suspend';
 import { SCORM12_SCHEMAS } from './scorm12-schemas';
@@ -72,7 +72,7 @@ export function worstCaseSuspendLength(project: Project): number {
       forEachObject(layer.objects, (o) => all.push(o));
     return all;
   };
-  const slides = allSlides(project).map(({ slide }) => slide);
+  const slides = everySlide(project).map(({ slide }) => slide);
   const state: SessionState = {
     v: 1,
     ...(slides[0] ? { s: slides[0].id } : {}),
@@ -105,6 +105,15 @@ export function worstCaseSuspendLength(project: Project): number {
           slide.id,
           { o, f, l: slide.layers.map((l) => l.id), t, h: objects.map((ob) => ob.id), m },
         ];
+      }),
+    ),
+    // Every draw as large as its bank allows (P7.6).
+    d: Object.fromEntries(
+      slides.flatMap((slide) => {
+        if (!slide.draw) return [];
+        const bank = project.banks.find((each) => each.id === slide.draw!.bank);
+        const ids = (bank?.slides ?? []).slice(0, slide.draw.count).map((each) => each.id);
+        return [[slide.id, ids]];
       }),
     ),
   };
