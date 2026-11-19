@@ -24,6 +24,7 @@ export type {
   ObjectView,
   PointerKind,
   KeyModifiers,
+  ResultSummary,
   SavedQuestion,
   SavedSlide,
   ScriptApi,

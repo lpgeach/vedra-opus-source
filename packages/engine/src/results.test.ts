@@ -170,3 +170,135 @@ describe('tracking by a result slide', () => {
     });
   });
 });
+
+/** A Review, Retry or Print button's action, run as the learner clicking it. */
+const press = (
+  c: ReturnType<typeof course>,
+  engine: ReturnType<typeof createEngine>,
+  action: string,
+) => {
+  const trigger = c.slides.result.triggers.find((each) => each.action.type === action)!;
+  engine.pointer('click', trigger.owner.id);
+};
+
+describe('review, retry and print from a result slide', () => {
+  it('reviews the result’s questions only, Next moving among them and on from the last back', () => {
+    const c = course();
+    const { engine } = c.start();
+    answerThrough(c, engine);
+    press(c, engine, 'reviewQuiz');
+    expect(engine.getView().slideId).toBe(c.slides.q1.id);
+    expect(engine.getView().review).toBe('correct');
+    expect(engine.getView().canPrevious).toBe(false);
+    engine.next();
+    // The drawn question, not the survey (it is not in this graded result).
+    expect(engine.getView().slideId).toBe(c.slides.banked.id);
+    expect(engine.getView().review).toBe('incorrect');
+    engine.previous();
+    expect(engine.getView().slideId).toBe(c.slides.q1.id);
+    engine.next();
+    engine.next();
+    // Past the last: review is over, back on the result slide.
+    expect(engine.getView().slideId).toBe(c.slides.result.id);
+    expect(engine.getView().review).toBeUndefined();
+  });
+
+  it('leaves review with exitReview, back to the result slide', () => {
+    const c = course();
+    // An exitReview button on q1, for the test.
+    c.slides.q1.triggers.push({
+      id: 'trigger_exit',
+      owner: { kind: 'slide', id: c.slides.q1.id },
+      event: { type: 'keyPress', key: 'x' },
+      action: { type: 'exitReview' },
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+    const { engine } = c.start();
+    answerThrough(c, engine);
+    press(c, engine, 'reviewQuiz');
+    engine.key('x');
+    expect(engine.getView().slideId).toBe(c.slides.result.id);
+    expect(engine.getView().review).toBeUndefined();
+  });
+
+  it('retries: the answers cleared, the draw made again, and back to the first question', () => {
+    const c = course();
+    // A bank of two, a draw of one: the retry may draw the other.
+    const other = quizSlide('trueFalse', c.project.stage);
+    c.project.banks[0]!.slides.push(other);
+    const { engine } = c.start();
+    // q1 answered right, then straight to the result (the draw may have drawn either).
+    engine.jumpToSlide(c.slides.q1.id);
+    engine.pointer('click', c.q1.choices[0]!.object);
+    engine.pointer('click', c.q1.submit!);
+    engine.jumpToSlide(c.slides.result.id);
+    expect(engine.getState().q![c.slides.q1.id]).toMatchObject({ r: 'c' });
+    press(c, engine, 'retryQuiz');
+    expect(engine.getView().slideId).toBe(c.slides.q1.id);
+    expect(engine.getState().q?.[c.slides.q1.id]).toBeUndefined();
+    expect(engine.getState().res).toBeUndefined();
+    // Still one drawn, and the course still has six slides.
+    expect(Object.values(engine.getState().d!)[0]).toHaveLength(1);
+    expect(engine.getView().slideCount).toBe(6);
+    // q1 can be answered again.
+    engine.pointer('click', c.q1.choices[1]!.object);
+    engine.pointer('click', c.q1.submit!);
+    expect(engine.getState().q![c.slides.q1.id]).toMatchObject({ r: 'i' });
+  });
+
+  it('gives a printable summary of the result', () => {
+    const c = course();
+    const { engine, events } = c.start();
+    answerThrough(c, engine);
+    press(c, engine, 'printResults');
+    const printed = events.find((event) => event.type === 'printResults');
+    expect(printed?.type === 'printResults' && printed.summary).toEqual({
+      course: 'Results',
+      result: 'Results',
+      kind: 'graded',
+      score: 10,
+      max: 20,
+      percent: 50,
+      passPercent: 80,
+      passed: false,
+      questions: [
+        { title: c.slides.q1.title, result: 'correct', score: 10 },
+        { title: c.slides.banked.title, result: 'incorrect', score: 0 },
+      ],
+    });
+  });
+});
+
+describe('a result timer', () => {
+  const timed = () =>
+    course((result) => {
+      result.result!.timer = { seconds: 30 };
+    });
+
+  it('starts at the first question, counts down, and at 0 takes the learner to the result', () => {
+    const c = timed();
+    const { engine } = c.start();
+    // Not started on the intro.
+    expect(engine.getView().timer).toBeUndefined();
+    // Away from a result slide the variables describe the tracked result; none is tracked here.
+    expect(engine.getView().variables['ResultTimeLeft']).toBe(0);
+    engine.jumpToSlide(c.slides.q1.id);
+    expect(engine.getView().timer).toEqual({ left: 30 });
+    // 12.5 s later: 30 − 12.5 = 17.5, shown as 18 (rounded up).
+    engine.tick(12_500);
+    expect(engine.getView().timer).toEqual({ left: 18 });
+    expect(engine.getView().variables['ResultTimeLeft']).toBe(18);
+    // Kept on resume: the time it started at.
+    const state = engine.getState();
+    expect(Object.keys(state.tm ?? {})).toEqual([c.slides.result.id]);
+    engine.tick(30_000);
+    expect(engine.getView().slideId).toBe(c.slides.result.id);
+    // On the result slide the timer has stopped.
+    expect(engine.getView().timer).toBeUndefined();
+    const resumed = c.start(state);
+    resumed.engine.jumpToSlide(c.slides.q1.id);
+    expect(resumed.engine.getView().timer!.left).toBeLessThanOrEqual(18);
+  });
+});
