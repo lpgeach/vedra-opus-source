@@ -4,6 +4,7 @@ import {
   assetMetaSchema,
   publishSettingsSchema,
   themeSchema,
+  playerSettingsSchema,
   trackingSchema,
 } from '../schema';
 import type { Project, SceneObject } from '../schema';
@@ -50,6 +51,7 @@ export const projectCommands: Pick<
   | 'project.setStageSize'
   | 'project.updateTheme'
   | 'project.setTracking'
+  | 'project.setPlayer'
   | 'project.setPublishSettings'
   | 'asset.add'
 > = {
@@ -94,6 +96,11 @@ export const projectCommands: Pick<
       if (fonts.body !== undefined) draft.theme.fonts.body = fonts.body;
     }
     assertValid(themeSchema, draft.theme, 'theme');
+  },
+
+  'project.setPlayer': (draft, { player }) => {
+    Object.assign(draft.player, player);
+    assertValid(playerSettingsSchema, draft.player, 'player');
   },
 
   'project.setTracking': (draft, { tracking }) => {

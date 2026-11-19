@@ -1548,6 +1548,7 @@ const stepArbitrary = fc.record({
     'bankRename',
     'drawEdit',
     'resultEdit',
+    'playerSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1891,6 +1892,26 @@ function runStep(history: History, step: Step): void {
     case 'bankRemove': {
       const bank = at(project.banks, a);
       if (bank) history.execute('bank.remove', { bankId: bank.id });
+      return;
+    }
+    case 'playerSet': {
+      // The player frame (P8.1): navigation, a control, and a menu entry renamed or hidden.
+      const target = at(allSlides(project), a)?.slide;
+      history.execute('project.setPlayer', {
+        player: {
+          menu: {
+            ...project.player.menu,
+            navigation: (['free', 'restricted', 'locked'] as const)[step.number % 3]!,
+            entries: target
+              ? {
+                  ...project.player.menu.entries,
+                  [target.id]: { title: step.text || null, hidden: step.number % 2 === 0 },
+                }
+              : project.player.menu.entries,
+          },
+          controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
+        },
+      });
       return;
     }
     case 'questionBranch': {

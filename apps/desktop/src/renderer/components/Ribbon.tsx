@@ -36,6 +36,7 @@ import { AnimationsTab } from './AnimationsTab';
 import { Command, Group } from './ribbon-parts';
 import { Tabs } from './Tabs';
 import { TransitionsTab } from './TransitionsTab';
+import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 
 const RIBBON_TABS = [
@@ -984,6 +985,7 @@ function DesignTab() {
   const [showTheme, setShowTheme] = useState(false);
   const [showStage, setShowStage] = useState(false);
   const [showTracking, setShowTracking] = useState(false);
+  const [showPlayer, setShowPlayer] = useState(false);
   return (
     <>
       <Group label="Theme">
@@ -1007,12 +1009,18 @@ function DesignTab() {
           label="Tracking"
           onClick={open ? () => setShowTracking(true) : undefined}
         />
+        <Command
+          icon="player"
+          label="Player…"
+          onClick={open ? () => setShowPlayer(true) : undefined}
+        />
       </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
       {showTracking && open && (
         <TrackingDialog open={open} onClose={() => setShowTracking(false)} />
       )}
+      {showPlayer && open && <PlayerDialog onClose={() => setShowPlayer(false)} />}
     </>
   );
 }

@@ -2666,6 +2666,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return taken;
     },
 
+    submitQuestion() {
+      if (!current?.slide.question) return false;
+      const moved = submitQuestion(current);
+      flush();
+      return moved;
+    },
+
     carry(objectId, x, y) {
       const changed = carryTile(objectId, x, y);
       flush();

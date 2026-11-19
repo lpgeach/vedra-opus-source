@@ -10,6 +10,10 @@ export interface Soundboard {
   report(engine: Engine): void;
   /** Make the elements do what the view says: play or pause, at the right place and volume. */
   sync(view: EngineView): void;
+  /** The learner's volume, 0 to 1, times every element's own (P8.1). */
+  setLevel(value: number): void;
+  /** The learner's playback speed, for every element (P8.1). */
+  setRate(value: number): void;
   /** After the learner allowed sound: play again what should be playing. */
   retry(view: EngineView): void;
   destroy(): void;
@@ -161,6 +165,12 @@ export function createSoundboard(
     element.currentTime = seconds;
   };
 
+  /** The learner's volume (0 to 1) and playback speed, for every element (P8.1). */
+  let level = 1;
+  let rate = 1;
+  /** The speed last given each element, so it is set once a change, not every frame. */
+  const rateApplied = new WeakMap<HTMLMediaElement, number>();
+
   const sync = (view: EngineView) => {
     if (view.slideId !== slideId) load(view.slideId);
     const wanted = new Map(view.layers.flatMap((layer) => layer.media).map((m) => [m.id, m]));
@@ -181,7 +191,15 @@ export function createSoundboard(
         note(element, false);
         continue;
       }
-      if (element.volume !== media.volume) element.volume = media.volume;
+      // The learner's volume and speed (P8.1), times the media's own.
+      const volume = media.volume * level;
+      // WebKit keeps volume as a 32-bit float, so an exact compare would set it every frame.
+      if (Math.abs(element.volume - volume) > 0.001) element.volume = volume;
+      // Only when the learner's speed changes: a video's own controls may set its rate too.
+      if (rateApplied.get(element) !== rate) {
+        element.playbackRate = rate;
+        rateApplied.set(element, rate);
+      }
       const at = offset + media.time;
       if (Math.abs(element.currentTime - at) > DRIFT) seek(element, at);
       if (element.paused) play(id, element);
@@ -198,6 +216,12 @@ export function createSoundboard(
       }
     },
     sync,
+    setLevel(value: number) {
+      level = Math.min(1, Math.max(0, value));
+    },
+    setRate(value: number) {
+      rate = value;
+    },
     retry(view) {
       for (const element of elements().values()) if (!element.paused) pause(element);
       sync(view);

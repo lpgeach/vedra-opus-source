@@ -1,0 +1,309 @@
+import type { PlayerSettings, Project } from '@eloquent/model';
+import type { EngineView } from '@eloquent/engine';
+
+/**
+ * The course player's frame (docs/briefs/P8.1-player-frame.md): the menu and
+ * how far it lets the learner go, the seekbar, and the learner's own controls.
+ */
+
+/** One entry of the menu: a slide, or a draw slide standing for what it drew. */
+export interface MenuItem {
+  /** The scene slide it is: what a jump goes to. */
+  id: string;
+  title: string;
+  /** The slides it stands for, in play order (a draw's drawn questions). */
+  slides: string[];
+}
+
+export interface MenuScene {
+  id: string;
+  title: string;
+  items: MenuItem[];
+}
+
+/**
+ * The menu from the course's scenes and slides: the author's titles in place
+ * of the slides' own, hidden entries left out, a draw as one entry for what
+ * it drew, and scenes left with no entries left out.
+ */
+export function menuTree(
+  project: Project,
+  draws: Readonly<Record<string, readonly string[]>> = {},
+): MenuScene[] {
+  const { entries } = project.player.menu;
+  return project.scenes
+    .map((scene) => ({
+      id: scene.id,
+      title: scene.title || 'Untitled scene',
+      items: scene.slides.flatMap((slide): MenuItem[] => {
+        const entry = entries[slide.id];
+        if (entry?.hidden) return [];
+        return [
+          {
+            id: slide.id,
+            title: entry?.title || slide.title || 'Untitled slide',
+            slides: slide.draw ? [...(draws[slide.id] ?? [])] : [slide.id],
+          },
+        ];
+      }),
+    }))
+    .filter((scene) => scene.items.length > 0);
+}
+
+/**
+ * Whether the menu lets the learner go to `item`: any (free), only what they
+ * have seen and where they are (restricted), or none (locked).
+ */
+export function menuAllows(
+  navigation: PlayerSettings['menu']['navigation'],
+  item: MenuItem,
+  visited: ReadonlySet<string>,
+  current: string | null,
+): boolean {
+  if (item.slides.length === 0 || navigation === 'locked') return false;
+  if (navigation === 'free') return true;
+  return item.slides.some((id) => visited.has(id) || id === current);
+}
+
+/** The speeds the learner can choose. */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+/**
+ * A clock that runs at the learner's speed: each reading moves on by the real
+ * time since the last, times the speed then in force.
+ */
+export function speedClock(real: () => number) {
+  let last = real();
+  let now = last;
+  let rate = 1;
+  return {
+    now() {
+      const t = real();
+      now += (t - last) * rate;
+      last = t;
+      return now;
+    },
+    get rate() {
+      return rate;
+    },
+    setRate(value: number) {
+      this.now();
+      rate = value;
+    },
+  };
+}
+
+/** What the frame tells the player the learner did. */
+export interface FrameEvents {
+  jump(slideId: string): void;
+  seek(seconds: number): void;
+  submit(): void;
+  volume(level: number): void;
+  speed(rate: number): void;
+}
+
+const make = <K extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] => {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+
+/**
+ * The frame's own elements, for the player to place: what goes at the start
+ * of the bar (menu button, logo), in the footer, and over the viewport (the
+ * menu and the accessibility panel); and `update`, which follows the view.
+ */
+export function createFrame(
+  document: Document,
+  project: Project,
+  root: HTMLElement,
+  logoUrl: string | null,
+  events: FrameEvents,
+) {
+  const { player } = project;
+  const { controls } = player;
+  const button = (className: string, text: string, label?: string) => {
+    const made = make(document, 'button', className, text);
+    made.type = 'button';
+    if (label) made.setAttribute('aria-label', label);
+    return made;
+  };
+
+  // The bar: the menu button and the logo.
+  const barStart: HTMLElement[] = [];
+  const menuButton = button('elo-player-menu-button', 'Menu');
+  menuButton.setAttribute('aria-expanded', 'false');
+  const menu = make(document, 'nav', 'elo-player-menu');
+  menu.setAttribute('aria-label', 'Course menu');
+  menu.hidden = true;
+  if (player.menu.show) barStart.push(menuButton);
+  if (logoUrl) {
+    const logo = make(document, 'img', 'elo-player-logo');
+    logo.src = logoUrl;
+    logo.alt = '';
+    barStart.push(logo);
+  }
+  const setMenu = (open: boolean) => {
+    menu.hidden = !open;
+    menuButton.setAttribute('aria-expanded', String(open));
+  };
+  menuButton.addEventListener('click', () => setMenu(menu.hidden === true));
+
+  // The footer's controls.
+  const seek = make(document, 'input', 'elo-player-seek');
+  seek.type = 'range';
+  seek.min = '0';
+  seek.step = '0.1';
+  seek.setAttribute('aria-label', 'Slide time');
+  seek.disabled = controls.seekbar !== 'drag';
+  seek.addEventListener('input', () => events.seek(Number(seek.value)));
+  const submit = button('elo-player-submit', 'Submit');
+  submit.hidden = true;
+  submit.addEventListener('click', () => events.submit());
+  const volume = make(document, 'input', 'elo-player-volume');
+  volume.type = 'range';
+  volume.min = '0';
+  volume.max = '1';
+  volume.step = '0.05';
+  volume.value = '1';
+  volume.setAttribute('aria-label', 'Volume');
+  volume.addEventListener('input', () => events.volume(Number(volume.value)));
+  const speed = make(document, 'select', 'elo-player-speed');
+  speed.setAttribute('aria-label', 'Playback speed');
+  for (const each of SPEEDS) {
+    const option = make(document, 'option', '', `${each}×`);
+    option.value = String(each);
+    option.selected = each === 1;
+    speed.append(option);
+  }
+  speed.addEventListener('change', () => events.speed(Number(speed.value)));
+  const fullscreen = button('elo-player-fullscreen', 'Full screen');
+  fullscreen.addEventListener('click', () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void root.requestFullscreen?.();
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = document.fullscreenElement === root;
+    fullscreen.textContent = on ? 'Exit full screen' : 'Full screen';
+    fullscreen.setAttribute('aria-pressed', String(on));
+  });
+
+  // Accessibility: caption size and the keyboard shortcuts.
+  const a11yButton = button('elo-player-a11y-button', 'Accessibility');
+  a11yButton.setAttribute('aria-expanded', 'false');
+  const a11y = make(document, 'div', 'elo-player-a11y');
+  a11y.setAttribute('role', 'dialog');
+  a11y.setAttribute('aria-label', 'Accessibility');
+  a11y.hidden = true;
+  const sizeLabel = make(document, 'label', 'elo-player-a11y-row', 'Caption size ');
+  const size = make(document, 'select', '');
+  size.setAttribute('aria-label', 'Caption size');
+  for (const [value, text] of [
+    ['normal', 'Normal'],
+    ['large', 'Large'],
+    ['larger', 'Larger'],
+  ] as const) {
+    const option = make(document, 'option', '', text);
+    option.value = value;
+    size.append(option);
+  }
+  size.addEventListener('change', () => {
+    root.dataset['captionSize'] = size.value;
+  });
+  sizeLabel.append(size);
+  const keys = make(document, 'ul', 'elo-player-shortcuts');
+  keys.setAttribute('aria-label', 'Keyboard shortcuts');
+  for (const line of [
+    'Right arrow or Page Down: the next slide',
+    'Left arrow or Page Up: the previous slide',
+    'Tab: move between choices and controls',
+    'Space or Enter: choose a choice or press a control',
+  ]) {
+    keys.append(make(document, 'li', '', line));
+  }
+  const close = button('elo-player-a11y-close', 'Close');
+  a11y.append(sizeLabel, keys, close);
+  const setA11y = (open: boolean) => {
+    a11y.hidden = !open;
+    a11yButton.setAttribute('aria-expanded', String(open));
+    if (open) size.focus();
+  };
+  a11yButton.addEventListener('click', () => setA11y(a11y.hidden === true));
+  close.addEventListener('click', () => {
+    setA11y(false);
+    a11yButton.focus();
+  });
+
+  const footer: HTMLElement[] = [];
+  if (controls.seekbar !== 'off') footer.push(seek);
+  if (controls.submit) footer.push(submit);
+  if (controls.volume) footer.push(volume);
+  if (controls.speed) footer.push(speed);
+  if (controls.accessibility) footer.push(a11yButton);
+  if (controls.fullscreen) footer.push(fullscreen);
+
+  /** The menu as the learner may use it now, rebuilt when the slide or what was seen changes. */
+  let drawn = '';
+  const drawMenu = (
+    current: string | null,
+    visited: ReadonlySet<string>,
+    draws: Record<string, readonly string[]>,
+  ) => {
+    const tree = menuTree(project, draws);
+    const key = JSON.stringify([current, [...visited], tree]);
+    if (key === drawn) return;
+    drawn = key;
+    menu.replaceChildren(
+      ...tree.map((scene) => {
+        const section = make(document, 'section', 'elo-player-menu-scene');
+        section.append(make(document, 'h2', 'elo-player-menu-title', scene.title));
+        const list = make(document, 'ol', '');
+        for (const item of scene.items) {
+          const entry = button('elo-player-menu-item', item.title);
+          entry.dataset['slideId'] = item.id;
+          if (current !== null && item.slides.includes(current)) {
+            entry.setAttribute('aria-current', 'page');
+          }
+          entry.disabled = !menuAllows(player.menu.navigation, item, visited, current);
+          entry.addEventListener('click', () => {
+            setMenu(false);
+            events.jump(item.id);
+          });
+          const li = make(document, 'li', '');
+          li.append(entry);
+          list.append(li);
+        }
+        section.append(list);
+        return section;
+      }),
+    );
+  };
+
+  return {
+    barStart,
+    footer,
+    overlays: [menu, a11y],
+    /** Follow the view: the menu, the seekbar, and Submit on question slides. */
+    update(
+      view: EngineView,
+      visited: ReadonlySet<string>,
+      draws: Record<string, readonly string[]>,
+      question: boolean,
+    ) {
+      if (player.menu.show) drawMenu(view.slideId, visited, draws);
+      const base = view.layers.find((layer) => layer.isBase);
+      if (base) {
+        seek.max = String(base.duration);
+        // Not while the learner drags it.
+        if (document.activeElement !== seek) seek.value = String(base.playhead);
+      }
+      submit.hidden = !question;
+    },
+  };
+}

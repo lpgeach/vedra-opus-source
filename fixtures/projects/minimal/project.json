@@ -1,5 +1,5 @@
 {
-  "formatVersion": 19,
+  "formatVersion": 20,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -1109,5 +1109,23 @@
     "description": "",
     "zip": false
   },
-  "banks": []
+  "banks": [],
+  "player": {
+    "title": true,
+    "logo": null,
+    "menu": {
+      "show": true,
+      "navigation": "free",
+      "entries": {}
+    },
+    "controls": {
+      "seekbar": "view",
+      "submit": false,
+      "volume": true,
+      "captions": true,
+      "speed": true,
+      "fullscreen": true,
+      "accessibility": true
+    }
+  }
 }
