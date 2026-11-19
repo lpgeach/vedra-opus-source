@@ -7,6 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.spec.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 /** Survey questions in a course (docs/briefs/P7.3-survey-types.md). */
 
 const dist = join(import.meta.dirname, '../dist');
@@ -29,8 +39,8 @@ type Of<K extends Question['kind']> = Extract<Question, { kind: K }>;
 /** A pick-many and an essay question, then an end slide. */
 function course() {
   const project: Project = createEmptyProject('Survey');
-  const pick = createQuestionSlide('pickMany', project.stage);
-  const essay = createQuestionSlide('essay', project.stage);
+  const pick = quizSlide('pickMany', project.stage);
+  const essay = quizSlide('essay', project.stage);
   project.scenes = [{ ...createScene(), slides: [pick, essay, createSlide('End')] }];
   return { project, pick: pick.question as Of<'pickMany'>, essay: essay.question as Of<'essay'> };
 }
@@ -110,7 +120,7 @@ test('a ranking: unshuffled, reordered by dragging, answered, then fixed', async
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Ranking');
-  const slide = createQuestionSlide('ranking', project.stage);
+  const slide = quizSlide('ranking', project.stage);
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
   const question = slide.question as Of<'ranking'>;
   const [first, , last] = question.items.map((item) => item.object);
@@ -153,7 +163,7 @@ test('a Likert question: one point a row, every row rated, then fixed', async ({
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Likert');
-  const slide = createQuestionSlide('likert', project.stage);
+  const slide = quizSlide('likert', project.stage);
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
   const question = slide.question as Of<'likert'>;
   const [r0, r1, r2] = question.statements.map((statement) => statement.points);

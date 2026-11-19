@@ -1,6 +1,9 @@
 import {
   allSlides,
   createChoiceObject,
+  createFeedbackLayer,
+  FEEDBACK_WORDS,
+  feedbackMasterOf,
   createLikertLabel,
   createLikertPoint,
   createDropdownObject,
@@ -15,7 +18,14 @@ import {
   plainRichText,
   withSelectedState,
 } from '@eloquent/model';
-import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
+import type {
+  ChoiceQuestion,
+  FeedbackRole,
+  Question,
+  RichText,
+  SceneObject,
+  Slide,
+} from '@eloquent/model';
 
 /** The kinds answered by picking choice objects: graded (P7.1) or survey (P7.3). */
 export type Picks = ChoiceQuestion | Extract<Question, { kind: 'pickOne' | 'pickMany' }>;
@@ -54,8 +64,15 @@ const step = (label: string, run: () => void) => {
   }
 };
 
-const objectOn = (slide: Slide, id: string | null): SceneObject | undefined =>
-  id === null ? undefined : slide.baseLayer.objects.find((object) => object.id === id);
+/** An object on the slide: its base layer, or one of its overlays (a feedback message, P7.5). */
+const objectOn = (slide: Slide, id: string | null): SceneObject | undefined => {
+  if (id === null) return undefined;
+  for (const layer of [slide.baseLayer, ...slide.layers]) {
+    const found = layer.objects.find((object) => object.id === id);
+    if (found) return found;
+  }
+  return undefined;
+};
 
 /** Change the question's settings. */
 export function setQuestion(open: OpenProject, slide: Slide, question: Question, label: string) {
@@ -922,6 +939,28 @@ export function addFreeEntry(
 ) {
   const entry = createTextEntryObject({ x: 100, y: 300 });
   addParts(open, slide, [entry], { ...question, entry: entry.id }, 'Add text entry');
+}
+
+/**
+ * Make a question's missing feedback layer for `role` from the project's
+ * feedback master, with the words it starts with (P7.5).
+ */
+export function makeFeedbackLayer(
+  open: OpenProject,
+  slide: Slide,
+  question: Question,
+  role: FeedbackRole,
+) {
+  const master = feedbackMasterOf(open.history.project);
+  if (!master) return;
+  const { layer, part, triggers } = createFeedbackLayer(master, role, FEEDBACK_WORDS[role]);
+  step('Make feedback layer', () => {
+    open.history.execute('layer.add', { slideId: slide.id, layer, triggers });
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: { ...question, feedback: { ...question.feedback, [role]: part } } as Question,
+    });
+  });
 }
 
 /** Take the question away from a slide; its objects stay as they are. */

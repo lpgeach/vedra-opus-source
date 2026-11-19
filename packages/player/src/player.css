@@ -197,3 +197,32 @@
 .elo-hotspot-mark[hidden] {
   display: none;
 }
+
+/* Review mode (P7.5): the right answer outlined in green, a wrong choice in red. */
+.elo-player-stage [data-review='right'] {
+  outline: 3px solid #1a7f37;
+  outline-offset: 3px;
+}
+.elo-player-stage [data-review='chosen'] {
+  outline: 3px dashed #c62828;
+  outline-offset: 3px;
+}
+.elo-review-banner {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-weight: 600;
+  background: #f1f3f5;
+  color: #1c2024;
+}
+.elo-review-banner[data-result='correct'] {
+  background: #dff3e4;
+  color: #145a2b;
+}
+.elo-review-banner[data-result='incorrect'] {
+  background: #fde2e2;
+  color: #8a1c1c;
+}
+.elo-review-banner[hidden] {
+  display: none;
+}

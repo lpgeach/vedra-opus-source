@@ -658,9 +658,12 @@ function LayoutGroup() {
   if (!open || view !== 'slide') return null;
   const current = currentSlide(open.project, selectedSlideId);
   if (!current) return null;
-  const layouts = open.project.masters.flatMap((master) =>
-    master.layouts.map((layout) => ({ layout, label: `${master.name} › ${layout.name}` })),
-  );
+  // Slides use slide masters' layouts only; the feedback master's are for feedback layers (P7.5).
+  const layouts = open.project.masters
+    .filter((master) => master.kind === 'slide')
+    .flatMap((master) =>
+      master.layouts.map((layout) => ({ layout, label: `${master.name} › ${layout.name}` })),
+    );
   return (
     <Group label="Layout">
       <select

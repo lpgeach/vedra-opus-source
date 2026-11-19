@@ -41,6 +41,7 @@ export const masterCommands: Pick<
 > = {
   'master.add': (draft, { master, index }) => {
     assertValid(slideMasterSchema, master, 'master');
+    if (master.kind === 'feedback') throw new CommandError('A project has one feedback master');
     assertIdsAreNew(draft, [
       master.id,
       ...idsInLayer(master.layer),
@@ -51,6 +52,7 @@ export const masterCommands: Pick<
 
   'master.remove': (draft, { masterId }) => {
     const { master, index } = requireMaster(draft, masterId);
+    if (master.kind === 'feedback') throw new CommandError('The feedback master cannot be deleted');
     detachSlides(draft, new Set(master.layouts.map((layout) => layout.id)));
     draft.masters.splice(index, 1);
   },
@@ -62,13 +64,18 @@ export const masterCommands: Pick<
 
   'layout.add': (draft, { masterId, layout, index }) => {
     const { master } = requireMaster(draft, masterId);
+    if (master.kind === 'feedback') {
+      throw new CommandError('The feedback master has its four layouts only');
+    }
     assertValid(slideLayoutSchema, layout, 'layout');
+    if (layout.role !== null) throw new CommandError('Only feedback layouts have a result');
     assertIdsAreNew(draft, [layout.id, ...idsInLayer(layout.layer)]);
     master.layouts.splice(insertionIndex(index, master.layouts.length), 0, layout);
   },
 
   'layout.remove': (draft, { layoutId }) => {
     const { layout, master, index } = requireLayout(draft, layoutId);
+    if (master.kind === 'feedback') throw new CommandError('Feedback layouts cannot be deleted');
     detachSlides(draft, new Set([layout.id]));
     master.layouts.splice(index, 1);
   },
@@ -80,7 +87,9 @@ export const masterCommands: Pick<
 
   'slide.setLayout': (draft, { slideId, layoutId, objects = [] }) => {
     const { slide } = requireSlide(draft, slideId);
-    if (layoutId !== null) requireLayout(draft, layoutId);
+    if (layoutId !== null && requireLayout(draft, layoutId).master.kind === 'feedback') {
+      throw new CommandError('A slide cannot use a feedback layout');
+    }
     slide.layoutId = layoutId;
     // Placeholder copies the caller made for this slide go on top of its own objects.
     for (const object of objects) {

@@ -7,6 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.spec.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
@@ -25,7 +35,7 @@ function page(): string {
 /** A question slide (changed by `edit`), then "Right" and "Wrong" slides. */
 function course(kind: Question['kind'], edit: (question: Question) => void = () => undefined) {
   const project: Project = createEmptyProject('Quiz');
-  const quiz = createQuestionSlide(kind, project.stage);
+  const quiz = quizSlide(kind, project.stage);
   const right = createSlide('Right');
   const wrong = createSlide('Wrong');
   edit(quiz.question!);

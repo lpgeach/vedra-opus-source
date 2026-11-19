@@ -5,6 +5,16 @@ import { createEngine } from './index';
 import { markAnswer, shuffled } from './quiz';
 import type { EngineEvent, SessionState } from './types';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.test.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 /** A question slide (changed by `edit`), then two ordinary slides. */
 function setup(
   kind: Question['kind'],
@@ -12,7 +22,7 @@ function setup(
   options: { random?: () => number; restore?: SessionState } = {},
 ) {
   const project = createEmptyProject('Quiz');
-  const quiz = createQuestionSlide(kind, project.stage);
+  const quiz = quizSlide(kind, project.stage);
   edit(quiz.question as ChoiceQuestion, quiz);
   const after = createSlide('After');
   const end = createSlide('End');

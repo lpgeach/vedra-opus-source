@@ -7,6 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.spec.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 /** Freeform questions in a course (docs/briefs/P7.4-freeform-questions.md). */
 
 const dist = join(import.meta.dirname, '../dist');
@@ -43,7 +53,7 @@ test('freeform pick many: pictures picked, shown selected, and marked', async ({
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Pictures');
-  const slide = createQuestionSlide('freePickMany', project.stage);
+  const slide = quizSlide('freePickMany', project.stage);
   const question = slide.question as Of<'freePickMany'>;
   question.choices[2]!.correct = true;
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
@@ -63,7 +73,7 @@ test('freeform shortcut key: a wrong press (an arrow) does not change slide; Ctr
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Keys');
-  const slide = createQuestionSlide('freeKey', project.stage);
+  const slide = quizSlide('freeKey', project.stage);
   const question = slide.question as Of<'freeKey'>;
   question.attempts = 3;
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
@@ -90,7 +100,7 @@ test('freeform drag and drop: Drag Over while carried, then snapped with its dro
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Sorting');
-  const slide = createQuestionSlide('freeDrag', project.stage);
+  const slide = quizSlide('freeDrag', project.stage);
   const question = slide.question as Of<'freeDrag'>;
   question.returnToStart = false;
   const [fruit] = question.targets;
@@ -141,7 +151,7 @@ test('freeform hotspot: a mark on empty slide is wrong, on the right region is r
   page: browserPage,
 }) => {
   const project: Project = createEmptyProject('Regions');
-  const slide = createQuestionSlide('freeHotspot', project.stage);
+  const slide = quizSlide('freeHotspot', project.stage);
   const question = slide.question as Of<'freeHotspot'>;
   question.attempts = 2;
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];

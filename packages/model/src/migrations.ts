@@ -1,4 +1,6 @@
 import { ProjectValidationError } from './errors';
+import { createId } from './ids';
+import { V17_FEEDBACK_MASTER } from './migration-v17-data';
 import { FORMAT_VERSION } from './schema';
 
 type RawDocument = Record<string, unknown>;
@@ -52,6 +54,33 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  16: (doc) => {
+    // v17 (docs/briefs/P7.5-feedback.md): masters have a kind and layouts a role; the
+    // project gains the default feedback master; a question's feedback words move
+    // onto feedback layers made from it.
+    const copy = structuredCloneJson(doc);
+    const masters = Array.isArray(copy['masters']) ? copy['masters'] : [];
+    for (const master of masters) {
+      if (!isRecord(master)) continue;
+      master['kind'] ??= 'slide';
+      for (const layout of Array.isArray(master['layouts']) ? master['layouts'] : []) {
+        if (isRecord(layout)) layout['role'] ??= null;
+      }
+    }
+    const stage = isRecord(copy['stage']) ? copy['stage'] : {};
+    const width = typeof stage['width'] === 'number' ? stage['width'] : 1280;
+    const height = typeof stage['height'] === 'number' ? stage['height'] : 720;
+    const feedback = v17FeedbackMaster(width, height);
+    masters.push(feedback);
+    copy['masters'] = masters;
+    for (const scene of Array.isArray(copy['scenes']) ? copy['scenes'] : []) {
+      if (!isRecord(scene) || !Array.isArray(scene['slides'])) continue;
+      for (const slide of scene['slides']) {
+        if (isRecord(slide)) v17FeedbackLayers(slide, feedback);
+      }
+    }
+    return copy;
+  },
   15: (doc) => doc,
   14: (doc) => {
     // v15: a text entry may take several lines (an essay); every one so far took one.
@@ -225,6 +254,118 @@ function eachSavedObject(doc: RawDocument, visit: (object: RawDocument) => void)
       if (isRecord(layout)) layer(layout['layer']);
     }
   }
+}
+
+/** The frozen v17 default feedback master, laid out for a `width` × `height` stage, with new ids. */
+function v17FeedbackMaster(width: number, height: number): RawDocument {
+  const master = JSON.parse(JSON.stringify(V17_FEEDBACK_MASTER)) as RawDocument;
+  const sx = width / 1280;
+  const sy = height / 720;
+  const fresh = (value: unknown, prefix: string): void => {
+    if (Array.isArray(value)) value.forEach((each) => fresh(each, prefix));
+    else if (isRecord(value)) {
+      const frame = value['frame'];
+      if (isRecord(frame) && typeof frame['x'] === 'number') {
+        frame['x'] = Math.round((frame['x'] as number) * sx);
+        frame['y'] = Math.round((frame['y'] as number) * sy);
+        frame['width'] = Math.round((frame['width'] as number) * sx);
+        frame['height'] = Math.round((frame['height'] as number) * sy);
+      }
+      for (const [key, inner] of Object.entries(value)) fresh(inner, key);
+    }
+  };
+  fresh(master, '');
+  v17RenewIds(master);
+  return master;
+}
+
+/** New ids for everything in a raw master or layer that has one (masters, layouts, layers, objects). */
+function v17RenewIds(value: unknown): void {
+  if (Array.isArray(value)) value.forEach(v17RenewIds);
+  else if (isRecord(value)) {
+    const id = value['id'];
+    if (typeof id === 'string' && /^(master|layout|layer|obj)_/.test(id)) {
+      value['id'] = createId(id.slice(0, id.indexOf('_')) as 'master' | 'layout' | 'layer' | 'obj');
+    }
+    for (const inner of Object.values(value)) v17RenewIds(inner);
+  }
+}
+
+/**
+ * A raw question slide's feedback as format 17 has it: for each result it
+ * gives feedback for, a layer copied from the feedback master with the old
+ * words in its message and a button that continues; none when it gave none.
+ */
+function v17FeedbackLayers(slide: RawDocument, master: RawDocument): void {
+  const question = slide['question'];
+  if (!isRecord(question) || !isRecord(question['feedback'])) return;
+  const old = question['feedback'];
+  const survey = 'answered' in old;
+  const attempts = question['attempts'];
+  const again = !survey && (attempts === null || (typeof attempts === 'number' && attempts > 1));
+  const roles = survey ? ['answered'] : ['correct', 'incorrect', ...(again ? ['tryAgain'] : [])];
+  const next: RawDocument = { by: old['by'] };
+  for (const role of survey ? ['answered'] : ['correct', 'incorrect', 'tryAgain'])
+    next[role] = null;
+  if (old['by'] !== 'none') {
+    const layouts = Array.isArray(master['layouts']) ? master['layouts'] : [];
+    const layers = Array.isArray(slide['layers']) ? slide['layers'] : [];
+    const triggers = Array.isArray(slide['triggers']) ? slide['triggers'] : [];
+    for (const role of roles) {
+      const layout = layouts.find((each) => isRecord(each) && each['role'] === role);
+      if (!isRecord(layout) || !isRecord(layout['layer'])) continue;
+      const layer = JSON.parse(JSON.stringify(layout['layer'])) as RawDocument;
+      v17RenewIds(layer);
+      layer['properties'] = {
+        ...(layer['properties'] as RawDocument),
+        hideOtherLayers: true,
+        pauseBaseTimeline: true,
+        blockBaseClicks: true,
+      };
+      const objects = Array.isArray(layer['objects']) ? (layer['objects'] as RawDocument[]) : [];
+      const message = objects.find(
+        (each) =>
+          each['type'] === 'text' &&
+          isRecord(each['props']) &&
+          each['props']['placeholder'] === 'content',
+      );
+      const words = typeof old[role] === 'string' ? (old[role] as string) : '';
+      if (message && isRecord(message['props'])) {
+        message['props']['placeholder'] = null;
+        message['props']['text'] =
+          words === ''
+            ? { type: 'doc', content: [] }
+            : {
+                type: 'doc',
+                content: words.split('\n').map((line) => ({
+                  type: 'paragraph',
+                  content: line === '' ? [] : [{ type: 'text', text: line }],
+                })),
+              };
+      }
+      const button = objects.find((each) => each['type'] === 'button');
+      if (button) {
+        triggers.push({
+          id: createId('trigger'),
+          owner: { kind: 'object', id: button['id'] },
+          event: { type: 'click', object: button['id'] },
+          action: { type: 'continueQuestion' },
+          conditions: null,
+          otherwise: null,
+          enabled: true,
+        });
+      }
+      layers.push(layer);
+      next[role] = {
+        layer: layer['id'],
+        message: message ? message['id'] : null,
+        button: button ? button['id'] : null,
+      };
+    }
+    slide['layers'] = layers;
+    slide['triggers'] = triggers;
+  }
+  question['feedback'] = next;
 }
 
 function structuredCloneJson(doc: RawDocument): RawDocument {

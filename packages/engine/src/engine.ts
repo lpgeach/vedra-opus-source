@@ -5,13 +5,14 @@ import {
   isBuiltInVariableName,
   isChoiceQuestion,
   choiceMarks,
+  feedbackParts,
   isSurveyQuestion,
   keyComboText,
   NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,
 } from '@eloquent/model';
-import type { BuiltInVariableName } from '@eloquent/model';
+import type { BuiltInVariableName, FeedbackRole } from '@eloquent/model';
 import type {
   AudioObject,
   VideoObject,
@@ -837,7 +838,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const dropTile = (objectId: string, x: number, y: number): boolean => {
     const rt = current;
     const question = rt?.slide.question;
-    if (!rt || !question || questionFinished(rt)) return false;
+    if (!rt || !question || questionClosed(rt)) return false;
     if (!dragTiles(question).includes(objectId)) return false;
     const objects = rt.slide.baseLayer.objects;
     const tile = objects.find((object) => object.id === objectId);
@@ -933,7 +934,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (!rt) return false;
     const question = rt.slide.question;
     let next: typeof carriedOver = null;
-    if (objectId !== null && question?.kind === 'freeDrag' && !questionFinished(rt)) {
+    if (objectId !== null && question?.kind === 'freeDrag' && !questionClosed(rt)) {
       if (dragTiles(question).includes(objectId)) {
         const target = targetUnder(rt, question, x, y);
         if (target) next = { slideId: rt.slide.id, target };
@@ -962,7 +963,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const markAt = (x: number, y: number): boolean => {
     const rt = current;
     const question = rt?.slide.question;
-    if (!rt || !question || questionFinished(rt)) return false;
+    if (!rt || !question || questionClosed(rt)) return false;
     if (question.kind === 'freeHotspot') {
       // Freeform (P7.4): the whole slide is the picture, and the spots stay visible.
       if (x < 0 || y < 0 || x > project.stage.width || y > project.stage.height) return false;
@@ -1012,6 +1013,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const enterQuestion = (rt: SlideRuntime, resumed: boolean) => {
     const question = rt.slide.question;
     if (!question) return;
+    // Under review, the answers are shown, not the feedback (P7.5).
+    if (reviewing) hideFeedback(rt, question);
     const record = questions.get(rt.slide.id);
     const restoreValues = (values: readonly string[] | undefined) => {
       inputObjects(question).forEach((id, index) => {
@@ -1039,9 +1042,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   const questionFinished = (rt: SlideRuntime) => !!questions.get(rt.slide.id)?.r;
 
+  /** Review mode (docs/briefs/P7.5-feedback.md): every question shown, none answerable. */
+  let reviewing = false;
+
+  /** A question that takes no more answers: finished, or under review. */
+  const questionClosed = (rt: SlideRuntime) => questionFinished(rt) || reviewing;
+
   /** A required question not yet finished keeps the learner from going on with Next. */
   const holdsNext = (rt: SlideRuntime | null) =>
-    !!rt?.slide.question?.required && !questionFinished(rt);
+    !!rt?.slide.question?.required && !questionClosed(rt);
 
   /**
    * A Likert answer as `markAnswer` takes it: for each statement, the position
@@ -1091,7 +1100,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   const answerKey = (key: string, held: Partial<KeyModifiers>): boolean => {
     const rt = current;
     const question = rt?.slide.question;
-    if (!rt || question?.kind !== 'freeKey' || questionFinished(rt)) return false;
+    if (!rt || question?.kind !== 'freeKey' || questionClosed(rt)) return false;
     if (NOT_A_SHORTCUT.has(key)) return false;
     const pressed = keyComboText({
       key,
@@ -1109,7 +1118,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Check the answer (the `submitInteraction` action). Returns true when it moved to another slide. */
   const submitQuestion = (rt: SlideRuntime): boolean => {
     const question = rt.slide.question;
-    if (!question || questionFinished(rt)) return false;
+    if (!question || questionClosed(rt)) return false;
     const record = questions.get(rt.slide.id) ?? { a: 0 };
     const { chosenIndexes, values, answer } = answerOf(rt, question);
     const { answered, correct, score } = markAnswer(question, answer);
@@ -1126,6 +1135,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (values.length > 0 && question.kind !== 'likert') next.v = values;
       questions.set(rt.slide.id, next);
       emit({ type: 'questionSubmit', slideId: rt.slide.id, result: 'answered', score: 0, attempt });
+      // Its Thank You layer, if it has one; its button goes on (P7.5).
+      if (showFeedback(rt, question, 'answered')) return false;
       return perform(rt, {
         type: 'jumpToSlide',
         target: question.branch.answered ?? { kind: 'next' },
@@ -1147,9 +1158,194 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       score,
       attempt,
     });
+    // The result's feedback layer, if it has one: the branch waits for its button (P7.5).
+    if (showFeedback(rt, question, last ? (correct ? 'correct' : 'incorrect') : 'tryAgain')) {
+      return false;
+    }
     if (!last) return false;
     const target = correct ? question.branch.correct : question.branch.incorrect;
     return perform(rt, { type: 'jumpToSlide', target: target ?? { kind: 'next' } });
+  };
+
+  /** The question's feedback layer for `role`, if it gives feedback and has that layer. */
+  const feedbackLayerOf = (rt: SlideRuntime, question: Question, role: FeedbackRole) => {
+    if (question.feedback.by === 'none') return null;
+    const part = feedbackParts(question).find((each) => each.role === role)?.part;
+    return part && rt.slide.layers.some((layer) => layer.id === part.layer) ? part : null;
+  };
+
+  /** Show the result's feedback layer (docs/briefs/P7.5-feedback.md). False when there is none. */
+  const showFeedback = (rt: SlideRuntime, question: Question, role: FeedbackRole): boolean => {
+    const part = feedbackLayerOf(rt, question, role);
+    if (!part) return false;
+    perform(rt, { type: 'showLayer', layer: part.layer });
+    return true;
+  };
+
+  /** Close any of the question's feedback layers that is showing. */
+  const hideFeedback = (rt: SlideRuntime, question: Question) => {
+    for (const { part } of feedbackParts(question)) {
+      if (rt.overlays.some((each) => each.layer.id === part.layer && each.shown)) {
+        perform(rt, { type: 'hideLayer', layer: part.layer });
+      }
+    }
+  };
+
+  /** The `reviewQuiz` action: review mode on, from the course's first question. */
+  const startReview = (rt: SlideRuntime): boolean => {
+    reviewing = true;
+    const first = order.find((slide) => slide.question);
+    if (!first) return false;
+    if (first.id === rt.slide.id) {
+      hideFeedback(rt, first.question!);
+      return false;
+    }
+    return perform(rt, { type: 'jumpToSlide', target: { kind: 'slide', slide: first.id } });
+  };
+
+  /**
+   * What review shows on the slide's answer objects (P7.5): `right` on what is
+   * (part of) the right answer, `chosen` on what the learner chose or put that
+   * is not. Survey questions have nothing right or wrong, so nothing.
+   */
+  const reviewMarks = (rt: SlideRuntime): Map<string, 'right' | 'chosen'> => {
+    const marks = new Map<string, 'right' | 'chosen'>();
+    const question = rt.slide.question;
+    if (!reviewing || !question || isSurveyQuestion(question)) return marks;
+    const record = questions.get(rt.slide.id);
+    const fold = (text: string, exact: boolean) =>
+      exact ? text.trim() : text.trim().toLowerCase();
+    const entry = (id: string | null, right: boolean) => {
+      if (id && (rt.inputs.get(id) ?? '') !== '') marks.set(id, right ? 'right' : 'chosen');
+    };
+    if ('choices' in question) {
+      // Choice and freeform pick kinds: the right ones, and wrong ones picked.
+      const objects = choiceObjects(rt);
+      question.choices.forEach((choice, index) => {
+        const picked = !!objects[index] && marksOf(rt, objects[index]).includes('s');
+        if (choice.correct) marks.set(choice.object, 'right');
+        else if (picked) marks.set(choice.object, 'chosen');
+      });
+      return marks;
+    }
+    const values = answerOf(rt, question).values;
+    switch (question.kind) {
+      case 'fillInBlank':
+      case 'freeText':
+        entry(
+          question.entry,
+          question.answers.some(
+            (each) =>
+              fold(each, question.caseSensitive) === fold(values[0] ?? '', question.caseSensitive),
+          ),
+        );
+        break;
+      case 'numeric':
+        entry(question.entry, record?.r === 'c');
+        break;
+      case 'matchingDropdown':
+        question.pairs.forEach((pair, i) => {
+          if (values[i]) marks.set(pair.select, values[i] === pair.match ? 'right' : 'chosen');
+        });
+        break;
+      case 'sequenceDropdown':
+        question.steps.forEach((step, i) => {
+          if (values[i]) marks.set(step.select, values[i] === step.text ? 'right' : 'chosen');
+        });
+        break;
+      case 'wordBank':
+        for (const word of question.words) {
+          if (word.correct) marks.set(word.object, 'right');
+          else if (values[0] === word.object) marks.set(word.object, 'chosen');
+        }
+        break;
+      case 'matchingDrag':
+        question.pairs.forEach((pair, i) => {
+          if (values[i]) marks.set(pair.item, values[i] === pair.target ? 'right' : 'chosen');
+        });
+        break;
+      case 'sequenceDrag':
+        question.steps.forEach((step, i) => {
+          const at = values[i];
+          if (at) marks.set(at, at === step.object ? 'right' : 'chosen');
+        });
+        break;
+      case 'freeDrag':
+        question.items.forEach((item, i) => {
+          if (!values[i]) return;
+          const on = values[i]!.split('|')[0] ?? '';
+          marks.set(item.object, on === (item.target ?? '') ? 'right' : 'chosen');
+        });
+        break;
+      case 'hotspot':
+      case 'freeHotspot': {
+        const marked = values[0] ?? '';
+        for (const spot of question.spots) {
+          if (spot.correct) marks.set(spot.object, 'right');
+          else if (spot.id === marked) marks.set(spot.object, 'chosen');
+        }
+        break;
+      }
+      case 'freeKey':
+        break;
+    }
+    return marks;
+  };
+
+  /** A question slide's result as review shows it (P7.5). */
+  const reviewResult = (rt: SlideRuntime): EngineView['review'] => {
+    if (!reviewing || !rt.slide.question) return undefined;
+    const result = questions.get(rt.slide.id)?.r;
+    return result === 'c'
+      ? 'correct'
+      : result === 'i'
+        ? 'incorrect'
+        : result === 'a'
+          ? 'answered'
+          : 'unanswered';
+  };
+
+  /**
+   * The `continueQuestion` action: close the feedback layer showing, then take
+   * the finished question's branch, or leave the learner to try again.
+   */
+  const continueQuestion = (rt: SlideRuntime): boolean => {
+    const question = rt.slide.question;
+    if (!question) return false;
+    for (const { part } of feedbackParts(question)) {
+      if (rt.overlays.some((each) => each.layer.id === part.layer && each.shown)) {
+        perform(rt, { type: 'hideLayer', layer: part.layer });
+      }
+    }
+    const result = questions.get(rt.slide.id)?.r;
+    if (!result) return false;
+    const target =
+      result === 'a' && isSurveyQuestion(question)
+        ? question.branch.answered
+        : !isSurveyQuestion(question)
+          ? result === 'c'
+            ? question.branch.correct
+            : question.branch.incorrect
+          : null;
+    return perform(rt, { type: 'jumpToSlide', target: target ?? { kind: 'next' } });
+  };
+
+  /**
+   * By-choice feedback (P7.5): the words a feedback layer's message shows in
+   * place of its own, the picked choices' feedback a line each; null when
+   * the question is not by choice or nothing picked has feedback.
+   */
+  const choiceFeedbackText = (rt: SlideRuntime, objectId: string): string | null => {
+    const question = rt.slide.question;
+    if (!question || !isChoiceQuestion(question) || question.feedback.by !== 'choice') return null;
+    const { correct, incorrect } = question.feedback;
+    if (objectId !== correct?.message && objectId !== incorrect?.message) return null;
+    const objects = choiceObjects(rt);
+    const words = question.choices
+      .filter((_, index) => objects[index] && marksOf(rt, objects[index]).includes('s'))
+      .map((choice) => choice.feedback.trim())
+      .filter((each) => each !== '');
+    return words.length > 0 ? words.join('\n') : null;
   };
 
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
@@ -1184,7 +1380,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     };
     const question = rt.slide.question;
     if (question && answerObjects(question).has(object.id)) {
-      if (questionFinished(rt)) view.locked = true;
+      if (questionClosed(rt)) view.locked = true;
       const order = questions.get(rt.slide.id)?.o;
       if (object.type === 'dropdown' && order) {
         const options =
@@ -1506,7 +1702,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     // After an exit has played out it is gone, though its time has not ended (`untilEnd`).
     if (hasExited(layer, outermost)) return false;
     // A finished question's answer can no longer be changed.
-    if (questionFinished(rt) && answerObjects(rt.slide.question!).has(outermost.id)) return false;
+    if (questionClosed(rt) && answerObjects(rt.slide.question!).has(outermost.id)) return false;
     // A disabled or hidden group takes the input of everything inside it.
     for (const each of chain) {
       const explicit = explicitOf(rt, each);
@@ -1666,6 +1862,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return false;
       case 'submitInteraction':
         return submitQuestion(rt);
+      case 'continueQuestion':
+        return continueQuestion(rt);
+      case 'reviewQuiz':
+        return startReview(rt);
       case 'moveAlongPath': {
         const layer = rt.layerOfObject.get(action.object);
         if (!layer) return false;
@@ -1869,7 +2069,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         const question = rt.slide.question;
         // Hotspot spots are the author's guides: the learner sees the picture, not them.
         const isSpot =
-          question?.kind === 'hotspot' && question.spots.some((spot) => spot.object === object.id);
+          !reviewing &&
+          question?.kind === 'hotspot' &&
+          question.spots.some((spot) => spot.object === object.id);
         const visible =
           onStage &&
           state !== 'hidden' &&
@@ -1888,12 +2090,18 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             ? { x: (moved?.x ?? 0) + (swapped?.x ?? 0), y: (moved?.y ?? 0) + (swapped?.y ?? 0) }
             : null;
         if (offset && (offset.x !== 0 || offset.y !== 0)) motion.offset = offset;
-        const input: Pick<ObjectView, 'value' | 'options' | 'locked' | 'draggable' | 'mark'> =
-          inputView(rt, object);
+        const input: Pick<
+          ObjectView,
+          'value' | 'options' | 'locked' | 'draggable' | 'mark' | 'text' | 'review'
+        > = inputView(rt, object);
+        const words = choiceFeedbackText(rt, object.id);
+        if (words !== null) input.text = words;
+        const reviewed = reviewInView.get(object.id);
+        if (reviewed) input.review = reviewed;
         if (
           question &&
           layer.isBase &&
-          !questionFinished(rt) &&
+          !questionClosed(rt) &&
           dragTiles(question).includes(object.id)
         ) {
           input.draggable = true;
@@ -1954,7 +2162,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return {};
   };
 
+  /** Review marks for the view being built (P7.5): worked out once per `getView`. */
+  let reviewInView = new Map<string, 'right' | 'chosen'>();
+
   const getView = (): EngineView => {
+    reviewInView = current ? reviewMarks(current) : new Map();
+    const review = current ? reviewResult(current) : undefined;
     const variables: Record<string, VariableValue> = {};
     for (const variable of project.variables) variables[variable.name] = values.get(variable.id)!;
     for (const { name } of BUILT_IN_VARIABLES) variables[name] = builtIn(name);
@@ -1983,6 +2196,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           }
         : {}),
       ...slideMark(),
+      ...(review ? { review } : {}),
       variables,
     };
   };

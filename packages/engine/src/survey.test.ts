@@ -5,11 +5,21 @@ import { createEngine } from './index';
 import { bestScore, markAnswer } from './quiz';
 import type { EngineEvent, SessionState } from './types';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.test.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 /** Survey question types in the engine (docs/briefs/P7.3-survey-types.md). */
 
 const stage = { width: 1280, height: 720 };
 const question = <K extends SurveyQuestion['kind']>(kind: K) =>
-  createQuestionSlide(kind, stage).question as Extract<Question, { kind: K }>;
+  quizSlide(kind, stage).question as Extract<Question, { kind: K }>;
 const typed = (...values: string[]) => ({ chosen: [], values });
 const nothing = { answered: false, correct: false, score: 0 };
 const given = { answered: true, correct: false, score: 0 };
@@ -72,7 +82,7 @@ describe('marking Likert', () => {
 
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Survey');
-  const quiz = createQuestionSlide(kind, project.stage);
+  const quiz = quizSlide(kind, project.stage);
   const end = createSlide('End');
   project.scenes = [{ ...createScene(), slides: [quiz, createSlide('After'), end] }];
   const start = (restore?: SessionState) => {

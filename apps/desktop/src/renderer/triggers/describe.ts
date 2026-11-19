@@ -111,6 +111,10 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return 'Complete the course';
     case 'submitInteraction':
       return 'Submit the question';
+    case 'continueQuestion':
+      return 'Go on from the feedback';
+    case 'reviewQuiz':
+      return 'Review the quiz';
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

@@ -45,7 +45,10 @@ export { createHistory } from './history';
 export type { Change, History, HistoryOptions, Patch } from './history';
 export {
   choiceMarks,
+  feedbackParts,
   keyComboText,
+  mapFeedbackParts,
+  withoutLayer,
   NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,

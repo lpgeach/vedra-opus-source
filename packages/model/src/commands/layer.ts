@@ -1,3 +1,4 @@
+import { withoutLayer, withoutObjects } from '../questions';
 import { allLayers, idsInLayer, triggerReferencesAny } from '../find';
 import { cuePointSchema, layerSchema, triggerSchema } from '../schema';
 import type { Project } from '../schema';
@@ -58,6 +59,9 @@ export const layerCommands: Pick<
     const { layer, slide, index } = requireOverlay(draft, layerId);
     const gone = new Set(idsInLayer(layer));
     slide.layers.splice(index, 1);
+    // A question loses the feedback layer, and anything of its on it (P7.5).
+    if (slide.question)
+      slide.question = withoutLayer(withoutObjects(slide.question, gone), layerId);
     // Triggers it owned, and triggers elsewhere that show it or use its objects, go with it.
     slide.triggers = slide.triggers.filter(
       (trigger) => !gone.has(trigger.owner.id) && !triggerReferencesAny(trigger, gone),

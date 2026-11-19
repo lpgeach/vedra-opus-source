@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitAnswer } from './course';
 import { answerDialogs, launchApp } from './launch';
 
 /** Survey questions, authored through the editor (docs/briefs/P7.3-survey-types.md). */
@@ -55,7 +56,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await type(page, 'Choice 3 text', 'Monthly');
     await form(page).getByRole('button', { name: 'Add choice', exact: true }).click();
     await type(page, 'Choice 4 text', 'Never');
-    await type(page, 'Thank-you feedback', 'Thanks for telling us.');
+    await type(page, 'Thank You feedback', 'Thanks for telling us.');
 
     // Slide 3: an essay; the slide shows a tall box.
     await insertSurvey(page, 'Essay');
@@ -84,7 +85,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await answerDialogs(app, { open: [[out]], message: [1, 1] });
     await slideItem(page, 2).click();
     await expect(form(page).getByLabel('Choice 4 text', { exact: true })).toHaveValue('Never');
-    await expect(form(page).getByLabel('Thank-you feedback', { exact: true })).toHaveValue(
+    await expect(form(page).getByLabel('Thank You feedback', { exact: true })).toHaveValue(
       'Thanks for telling us.',
     );
     await expect(
@@ -112,13 +113,13 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
     // Nothing picked: no answer yet.
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 4');
     await page.getByText('Never', { exact: true }).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
     await page.locator('textarea.elo-entry').fill('Do it for me.\nAt night.');
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {
     await browser.close();
@@ -212,12 +213,15 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
     // Nothing in the blank: no answer yet. Then any word will do.
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 4');
-    const blank = page.locator('[data-object-type="shape"]:not([data-draggable="true"])');
+    const blank = page
+      .locator('[data-object-type="shape"]:not([data-draggable="true"])')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(blank).toHaveCount(1);
     await drag(page, tile('Tea'), blank);
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
 
     // Ranking starts in the author's order: Price, Support, Speed. Speed onto Price swaps them.
@@ -227,7 +231,7 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
     await drag(page, tile('Speed'), tile('Price'));
     expect(await y('Speed')).toBeLessThan(await y('Support'));
     expect(await y('Support')).toBeLessThan(await y('Price'));
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {
     await browser.close();
@@ -323,10 +327,10 @@ test('Likert: scale and statements set up in Form View, kept, and rated in the c
     await point(0, 3).click();
     await point(1, 0).click();
     await point(2, 2).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 3');
     await point(3, 1).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 3');
   } finally {
     await browser.close();

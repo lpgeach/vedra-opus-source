@@ -399,7 +399,8 @@ AICC is deliberately omitted unless a customer needs it.
       Done in session 51: `docs/briefs/P7.3-survey-types.md`. Saved format 15; all eight kinds are inserted from Insert → Survey, edited in Form View, answered (never right or scored) and kept in the course; essays are multiline text entries.
 - [x] **P7.4 Freeform questions.** Convert any slide into a question: pick one, pick many, drag and drop (with drop targets, snapping, return-to-start options, and the three drag states), text entry, hotspot, shortcut key.
       Done in session 52: `docs/briefs/P7.4-freeform-questions.md`. Saved format 16; Insert → Convert Slide makes any of the six kinds from the slide's own objects, chosen in Form View.
-- [ ] **P7.5 Feedback.** Correct / incorrect / try again layers generated from feedback masters; Submit behaviour and `submit interaction` action; review mode showing the learner's and the correct answers.
+- [x] **P7.5 Feedback.** Correct / incorrect / try again layers generated from feedback masters; Submit behaviour and `submit interaction` action; review mode showing the learner's and the correct answers.
+      Done in session 53: `docs/briefs/P7.5-feedback.md`. Saved format 17; Luke chose an editable feedback master, words in the layers, review as an engine mode with a `reviewQuiz` action, and by-choice words on the shared layer.
 - [ ] **P7.6 Question banks and draws.** Banks; draw N questions randomly or in order; lock specific questions into a draw.
 - [ ] **P7.7 Result slides.** Graded and survey results; choose which questions or other result slides to combine; pass mark; timer; show score, review quiz, retry quiz, print results; built-in score variables; hook into P5 tracking and `cmi.interactions` / `answered` statements with correct interaction types.
       _Done when:_ fixture `quiz-basic` reports the expected score, status and per-question interactions to the mock SCORM 1.2, SCORM 2004 and xAPI harnesses, and resumes mid-quiz.

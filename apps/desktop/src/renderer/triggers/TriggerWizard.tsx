@@ -33,6 +33,8 @@ const ACTIONS: [ActionType, string][] = [
   ['executeJavaScript', 'Run JavaScript'],
   ['completeCourse', 'Complete the course'],
   ['submitInteraction', 'Submit the question'],
+  ['continueQuestion', 'Go on from the feedback'],
+  ['reviewQuiz', 'Review the quiz'],
 ];
 const EVENTS: [EventType, string][] = [
   ['click', 'the learner clicks'],
@@ -198,7 +200,10 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
     case 'completeCourse':
       return { type };
     case 'submitInteraction':
+    case 'continueQuestion':
       return c.isQuestion ? { type } : null;
+    case 'reviewQuiz':
+      return { type };
   }
 }
 

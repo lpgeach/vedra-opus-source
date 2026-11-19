@@ -1,6 +1,16 @@
 import { createId } from './ids';
-import { FORMAT_VERSION, effectDirections, transitionDirections } from './schema';
+import { renewObjectIds } from './clone';
+import {
+  FORMAT_VERSION,
+  effectDirections,
+  feedbackRoles,
+  isSurveyQuestion,
+  transitionDirections,
+} from './schema';
 import type {
+  ThemeColorSlot,
+  FeedbackPart,
+  FeedbackRole,
   Animations,
   DropdownObject,
   TextEntryObject,
@@ -142,7 +152,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     stage: { ...DEFAULT_STAGE },
     theme: { colors: { ...DEFAULT_THEME.colors }, fonts: { ...DEFAULT_THEME.fonts } },
     scenes: [createScene()],
-    masters: [],
+    masters: [createFeedbackMaster(DEFAULT_STAGE)],
     variables: [],
     assets: {},
     tracking: defaultTracking(),
@@ -452,12 +462,7 @@ export function freeformQuestion(kind: FreeformKind, submit: string | null): Que
     branch: { correct: null, incorrect: null },
     required: true,
     scoring: { by: 'question' as const, points: 10 },
-    feedback: {
-      by: 'question' as const,
-      correct: 'That’s right.',
-      incorrect: 'That’s not right.',
-      tryAgain: 'That’s not right. Try again.',
-    },
+    feedback: { by: 'question' as const, correct: null, incorrect: null, tryAgain: null },
   };
   switch (kind) {
     case 'freePickOne':
@@ -481,6 +486,8 @@ export function freeformQuestion(kind: FreeformKind, submit: string | null): Que
 /** What converting an ordinary slide into a freeform question adds to it. */
 export interface Conversion {
   question: Question;
+  /** Its feedback layers, from the feedback master (P7.5); their triggers are in `triggers`. */
+  layers: Layer[];
   /** A Submit button, unless the kind needs none (shortcut key). */
   objects: SceneObject[];
   triggers: Trigger[];
@@ -494,9 +501,21 @@ export interface Conversion {
 export function convertToQuestion(
   kind: FreeformKind,
   stage: { width: number; height: number },
+  master: SlideMaster = createFeedbackMaster(stage),
 ): Conversion {
-  if (kind === 'freeKey')
-    return { question: freeformQuestion(kind, null), objects: [], triggers: [] };
+  // A slide to gather the feedback layers on, made as a new question slide's are (P7.5).
+  const finish = (question: Question, objects: SceneObject[], triggers: Trigger[]) => {
+    const holder = createSlide();
+    holder.question = question;
+    addFeedbackLayers(holder, master);
+    return {
+      question: holder.question,
+      layers: holder.layers,
+      objects,
+      triggers: [...triggers, ...holder.triggers],
+    };
+  };
+  if (kind === 'freeKey') return finish(freeformQuestion(kind, null), [], []);
   const margin = Math.round(stage.width * 0.08);
   const submit = createButtonObject(
     'Submit',
@@ -504,10 +523,10 @@ export function convertToQuestion(
     'Submit',
   );
   submit.timing = { start: 0, duration: 'untilEnd' };
-  return {
-    question: freeformQuestion(kind, submit.id),
-    objects: [submit],
-    triggers: [
+  return finish(
+    freeformQuestion(kind, submit.id),
+    [submit],
+    [
       {
         id: createId('trigger'),
         owner: { kind: 'object', id: submit.id },
@@ -518,7 +537,7 @@ export function convertToQuestion(
         enabled: true,
       },
     ],
-  };
+  );
 }
 
 /** The default Likert scale, from one end to the other (P7.3). */
@@ -641,6 +660,7 @@ export function createQuestionSlide(
   kind: Question['kind'],
   stage: { width: number; height: number },
   title = KIND_TITLES[kind],
+  master: SlideMaster = createFeedbackMaster(stage),
 ): Slide {
   const slide = createSlide(title);
   const margin = Math.round(stage.width * 0.08);
@@ -669,14 +689,9 @@ export function createQuestionSlide(
     submit: submit.id,
     required: true,
     branch: { answered: null },
-    feedback: { by: 'question' as const, answered: 'Thank you.' },
+    feedback: { by: 'question' as const, answered: null },
   };
-  const feedback = {
-    by: 'question' as const,
-    correct: 'That’s right.',
-    incorrect: 'That’s not right.',
-    tryAgain: 'That’s not right. Try again.',
-  };
+  const feedback = { by: 'question' as const, correct: null, incorrect: null, tryAgain: null };
   let question: Question;
   switch (kind) {
     case 'multipleChoice':
@@ -1077,7 +1092,157 @@ export function createQuestionSlide(
     });
   }
   slide.question = question;
+  addFeedbackLayers(slide, master);
   return slide;
+}
+
+// ------------------------------------------------------------- feedback (P7.5)
+
+/** The words a new feedback layer says, by result (docs/briefs/P7.5-feedback.md). */
+export const FEEDBACK_WORDS: Record<FeedbackRole, string> = {
+  correct: 'That’s right.',
+  incorrect: 'That’s not right.',
+  tryAgain: 'That’s not right. Try again.',
+  answered: 'Thank you.',
+};
+
+const FEEDBACK_LOOK: Record<
+  FeedbackRole,
+  { name: string; heading: string; button: string; color: ThemeColorSlot }
+> = {
+  correct: { name: 'Correct', heading: 'Correct', button: 'Continue', color: 'accent3' },
+  incorrect: { name: 'Incorrect', heading: 'Incorrect', button: 'Continue', color: 'accent2' },
+  tryAgain: { name: 'Try Again', heading: 'Not quite', button: 'Try Again', color: 'accent4' },
+  answered: { name: 'Thank You', heading: 'Thank you', button: 'Continue', color: 'accent1' },
+};
+
+/**
+ * The default feedback master: for each result, a panel across the bottom
+ * third of the stage, outlined in a theme accent, with a heading, the message
+ * (the text with the content placeholder) and a button.
+ */
+export function createFeedbackMaster(stage: { width: number; height: number }): SlideMaster {
+  const margin = Math.round(stage.width * 0.05);
+  const top = Math.round(stage.height * 0.62);
+  // Never below a usable size, however small the stage.
+  const width = Math.max(320, stage.width - 2 * margin);
+  const height = Math.max(160, stage.height - top - margin);
+  return {
+    id: createId('master'),
+    name: 'Feedback',
+    kind: 'feedback',
+    layer: createLayer('Feedback Layer'),
+    layouts: feedbackRoles.map((role) => {
+      const look = FEEDBACK_LOOK[role];
+      const layer = createLayer(look.name);
+      const panel = createShapeObject(
+        { kind: 'roundRect', radius: 12 },
+        { x: margin, y: top, width, height },
+        'Panel',
+      );
+      panel.props.appearance = {
+        ...panel.props.appearance,
+        fill: { kind: 'solid', color: { theme: 'background' } },
+        stroke: { color: { theme: look.color }, width: 4, dash: 'solid' },
+      };
+      const heading = createTextObject(
+        look.heading,
+        { x: margin + 24, y: top + 16, width: width - 48, height: 48 },
+        'Heading',
+      );
+      const message = createTextObject(
+        '',
+        { x: margin + 24, y: top + 68, width: width - 248, height: height - 92 },
+        'Message',
+      );
+      message.props.placeholder = 'content';
+      const button = createButtonObject(
+        look.button,
+        { x: margin + width - 184, y: top + height - 72 },
+        look.button,
+      );
+      layer.objects.push(panel, heading, message, button);
+      return { id: createId('layout'), name: look.name, layer, role };
+    }),
+  };
+}
+
+/**
+ * A question slide's feedback layer for `role`, from the feedback master: an
+ * overlay with the master's and the layout's objects (new ids), the message
+ * saying `words`, and the trigger that makes its button continue.
+ */
+export function createFeedbackLayer(
+  master: SlideMaster,
+  role: FeedbackRole,
+  words: string,
+): { layer: Layer; part: FeedbackPart; triggers: Trigger[] } {
+  const layout = master.layouts.find((each) => each.role === role);
+  const layer = createLayer(FEEDBACK_LOOK[role].name);
+  layer.properties = {
+    ...layer.properties,
+    hideOtherLayers: true,
+    pauseBaseTimeline: true,
+    blockBaseClicks: true,
+  };
+  const objects = JSON.parse(
+    JSON.stringify([...master.layer.objects, ...(layout?.layer.objects ?? [])]),
+  ) as SceneObject[];
+  renewObjectIds(objects);
+  layer.objects = objects;
+  const message = objects.find(
+    (object): object is TextObject =>
+      object.type === 'text' && object.props.placeholder === 'content',
+  );
+  if (message) {
+    message.props.text = plainRichText(words);
+    message.props.placeholder = null;
+  }
+  const button = objects.find((object) => object.type === 'button');
+  const triggers: Trigger[] = button
+    ? [
+        {
+          id: createId('trigger'),
+          owner: { kind: 'object', id: button.id },
+          event: { type: 'click', object: button.id },
+          action: { type: 'continueQuestion' },
+          conditions: null,
+          otherwise: null,
+          enabled: true,
+        },
+      ]
+    : [];
+  return {
+    layer,
+    part: { layer: layer.id, message: message?.id ?? null, button: button?.id ?? null },
+    triggers,
+  };
+}
+
+/** The feedback layers a question needs: by result, and try again only with a try to spare. */
+export function feedbackRolesFor(question: Question): FeedbackRole[] {
+  if (isSurveyQuestion(question)) return ['answered'];
+  const again = question.attempts === null || question.attempts > 1;
+  return again ? ['correct', 'incorrect', 'tryAgain'] : ['correct', 'incorrect'];
+}
+
+/** Give a question slide the feedback layers its question needs and lacks, from `master`. */
+export function addFeedbackLayers(slide: Slide, master: SlideMaster): void {
+  const question = slide.question;
+  if (!question || question.feedback.by === 'none') return;
+  const feedback = question.feedback as Record<string, unknown>;
+  for (const role of feedbackRolesFor(question)) {
+    if (feedback[role]) continue;
+    const made = createFeedbackLayer(master, role, FEEDBACK_WORDS[role]);
+    slide.layers.push(made.layer);
+    slide.triggers.push(...made.triggers);
+    feedback[role] = made.part;
+  }
+}
+
+/** The project's feedback master (P7.5); a valid project has exactly one. */
+export function feedbackMasterOf(project: Project): SlideMaster | undefined {
+  return project.masters.find((master) => master.kind === 'feedback');
 }
 
 export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text Box'): TextObject {
@@ -1138,7 +1303,7 @@ export function createSlideLayout(
   for (const kind of placeholders) {
     layer.objects.push(createPlaceholder(kind, kind === 'title' ? TITLE_FRAME : CONTENT_FRAME));
   }
-  return { id: createId('layout'), name, layer };
+  return { id: createId('layout'), name, layer, role: null };
 }
 
 /** A master with three starter layouts. */
@@ -1146,6 +1311,7 @@ export function createSlideMaster(name = 'Master'): SlideMaster {
   return {
     id: createId('master'),
     name,
+    kind: 'slide',
     layer: createLayer(`${name} Layer`),
     layouts: [
       createSlideLayout('Title and Content', ['title', 'content']),

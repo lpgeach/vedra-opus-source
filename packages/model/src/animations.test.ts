@@ -158,9 +158,10 @@ describe('effects and paths in the saved format', () => {
     };
     const migrated = migrateToCurrent(v8) as typeof v8 & { formatVersion: number };
     expect(migrated.formatVersion).toBeGreaterThanOrEqual(9);
-    // a, g, b, c, d, e.
+    // a, g, b, c, d, e (not the feedback master a later format adds, P7.5).
+    const before = { ...migrated, masters: migrated.masters.slice(0, 1) };
     expect(
-      JSON.stringify(migrated).match(
+      JSON.stringify(before).match(
         /"animations":\{"entrance":null,"exit":null,"motionPaths":\[\]\}/g,
       ),
     ).toHaveLength(6);

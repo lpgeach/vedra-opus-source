@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitAnswer } from './course';
 import { answerDialogs, launchApp } from './launch';
 
 const ribbon = (page: Page, name: string) =>
@@ -102,12 +103,12 @@ test('fill in the blank and matching: set up in Form View, kept, and answered in
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
     await page.locator('input.elo-entry').fill('  paris ');
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
     for (const [index, capital] of ['Paris', 'Rome', 'Madrid'].entries()) {
       await page.getByLabel(`Match ${index + 1}`, { exact: true }).selectOption(capital);
     }
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {
     await browser.close();
@@ -229,11 +230,14 @@ test('drag question types: set up in Form View, kept, and answered in the course
 
     // The right word goes in the blank; the other tiles stay where they were.
     const tile = page.locator('[data-draggable="true"]').filter({ hasText: 'Paris' });
-    const blank = page.locator('[data-object-type="shape"]:not([data-draggable="true"])');
+    const blank = page
+      .locator('[data-object-type="shape"]:not([data-draggable="true"])')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(tile).toHaveCount(1);
     await expect(blank).toHaveCount(1);
     await drag(page, tile, blank);
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 5');
 
     // Each item onto its own target, found by the words set in Form View.
@@ -244,7 +248,7 @@ test('drag question types: set up in Form View, kept, and answered in the course
     await drag(page, item('France'), target('Paris'));
     await drag(page, item('Italy'), target('Rome'));
     await drag(page, item('Spain'), target('Madrid'));
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 5');
 
     // Sequence: each tile onto the place its step occupies in the factory layout.
@@ -259,7 +263,7 @@ test('drag question types: set up in Form View, kept, and answered in the course
       const tile = page.locator('[data-draggable="true"]').filter({ hasText: text });
       await dragToPoint(page, tile, at(102 + 160, 216 + index * 64 + 24));
     }
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 5 of 5');
   } finally {
     await browser.close();
@@ -330,7 +334,7 @@ test('hotspot: set up in Form View, kept, and answered in the course', async () 
       stage.y + 376 * (stage.height / 720),
     );
     await expect(page.locator('.elo-hotspot-mark')).toBeVisible();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 3');
   } finally {
     await browser.close();

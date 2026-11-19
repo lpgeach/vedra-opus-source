@@ -16,6 +16,7 @@ import {
   serializeProject,
   createQuestionSlide,
   convertToQuestion,
+  feedbackMasterOf,
 } from '@eloquent/model';
 import type {
   History,
@@ -463,7 +464,13 @@ export const editor = {
     const current = currentSlide(open.project, state.selectedSlideId);
     const sceneId = current?.scene.id ?? open.project.scenes[0]?.id;
     if (!sceneId) return;
-    const slide = createQuestionSlide(kind, open.project.stage);
+    // Its feedback layers come from the project's own feedback master (P7.5).
+    const slide = createQuestionSlide(
+      kind,
+      open.project.stage,
+      undefined,
+      feedbackMasterOf(open.project),
+    );
     open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
     setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
   },
@@ -479,12 +486,17 @@ export const editor = {
     // Only a real slide that is not a question yet (not a master or a layer being edited).
     if (!current || current.isMaster || current.alsoBeneath || current.slide.question) return;
     const slide = current.slide;
-    const { question, objects, triggers } = convertToQuestion(kind, open.project.stage);
+    const { question, objects, triggers, layers } = convertToQuestion(
+      kind,
+      open.project.stage,
+      feedbackMasterOf(open.project),
+    );
     editor.beginGesture('Convert to question');
     try {
       for (const object of objects) {
         open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
       }
+      for (const layer of layers) open.history.execute('layer.add', { slideId: slide.id, layer });
       for (const trigger of triggers) {
         open.history.execute('trigger.add', { slideId: slide.id, trigger });
       }
