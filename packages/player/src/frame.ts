@@ -299,7 +299,8 @@ export function createFrame(
       draws: Record<string, readonly string[]>,
       question: boolean,
     ) {
-      if (player.menu.show) drawMenu(view.slideId, visited, draws);
+      // Under a lightbox, the menu shows the slide beneath it (P8.4; the Phase 8 review).
+      if (player.menu.show) drawMenu(view.lightbox?.underSlideId ?? view.slideId, visited, draws);
       const base = view.layers.find((layer) => layer.isBase);
       if (base) {
         seek.max = String(base.duration);

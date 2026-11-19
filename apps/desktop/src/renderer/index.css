@@ -2521,7 +2521,11 @@ fieldset p.muted {
 
 /* Design → Player… (P8.1) */
 .player-dialog {
-  min-width: 420px;
+  /* Wide enough for a resource row; rows wrap below that (the Phase 8 review). */
+  width: min(720px, 94vw);
+  max-width: min(720px, 94vw);
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 .player-dialog fieldset {
   margin: 0 0 12px;
@@ -2565,6 +2569,7 @@ fieldset p.muted {
 /* The Player dialog's Tabs section (P8.2) */
 .player-tab-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 4px 0;

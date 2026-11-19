@@ -1,5 +1,5 @@
 import { triggerReferencesAny, withoutBranchesTo } from '@eloquent/model';
-import type { Project, Slide } from '@eloquent/model';
+import type { PlayerSettings, Project, Slide } from '@eloquent/model';
 
 export type PreviewScope =
   { kind: 'project' } | { kind: 'scene'; sceneId: string } | { kind: 'slide'; slideId: string };
@@ -26,6 +26,25 @@ function withoutRemoved(slide: Slide, removed: ReadonlySet<string>): Slide {
   };
 }
 
+/** The player's menu and lightbox tabs, naming no slide in `removed` (the Phase 8 review). */
+function playerWithout(player: PlayerSettings, removed: ReadonlySet<string>): PlayerSettings {
+  return {
+    ...player,
+    menu: {
+      ...player.menu,
+      entries: Object.fromEntries(
+        Object.entries(player.menu.entries).filter(([id]) => !removed.has(id)),
+      ),
+    },
+    tabs: {
+      ...player.tabs,
+      custom: player.tabs.custom.map((tab) =>
+        tab.lightbox && removed.has(tab.lightbox.slide) ? { ...tab, lightbox: null } : tab,
+      ),
+    },
+  };
+}
+
 export function scopeProject(project: Project, scope: PreviewScope): Project {
   if (scope.kind === 'project') return project;
   // A question bank's slide plays on its own, as the course's only slide (P7.6).
@@ -49,6 +68,7 @@ export function scopeProject(project: Project, scope: PreviewScope): Project {
         },
       ],
       banks: [],
+      player: playerWithout(project.player, others),
       tracking:
         project.tracking.completion.kind === 'result'
           ? { ...project.tracking, completion: { kind: 'trigger' } }
@@ -72,6 +92,7 @@ export function scopeProject(project: Project, scope: PreviewScope): Project {
   );
   return {
     ...project,
+    player: playerWithout(project.player, removed),
     // Nothing may name a slide left out (the Phase 7 review): tracking, results, branches.
     tracking:
       project.tracking.completion.kind === 'result' &&

@@ -87,7 +87,9 @@ test('a lightbox button and a lightbox tab survive saving and work in the publis
     );
     await openPlayerDialog(page);
     const does = playerDialog(page).getByLabel('Custom tab 1 does', { exact: true });
-    await expect(does.locator('option:checked')).toHaveText(/as a lightbox/);
+    await expect(does.locator('option:checked')).toHaveText(
+      'Opens slide 2 (“Untitled Slide”) as a lightbox',
+    );
     await playerDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
 
     await ribbon(page, 'Home');

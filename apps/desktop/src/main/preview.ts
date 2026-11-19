@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { publishWeb, scopeProject } from '@eloquent/publish';
 import type { PreviewScope } from '@eloquent/publish';
 import type { Project } from '@eloquent/model';
-import { mimeTypeForExtension } from './project/assets';
+import { mimeTypeForExtension, RESOURCE_EXTENSIONS } from './project/assets';
 import { assetPath } from './project/paths';
 import { PREVIEW_SCHEME } from './project/protocol';
 
@@ -68,6 +68,25 @@ const TOOLBAR = `
 </script>
 `;
 
+/**
+ * The course file a preview window asked to open (Phase 8 review): one of its
+ * own `content/assets/<hash>.<ext>`, of a type the Resources tab takes. Null
+ * for anything else, another preview's included.
+ */
+export function previewFile(url: string, token: string): { hash: string; ext: string } | null {
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    return null;
+  }
+  if (address.protocol !== `${PREVIEW_SCHEME}:` || !token || address.hostname !== token)
+    return null;
+  const match = /^\/content\/assets\/([0-9a-f]{64})\.([a-z0-9]+)$/.exec(address.pathname);
+  if (!match || !RESOURCE_EXTENSIONS.includes(match[2]!)) return null;
+  return { hash: match[1]!, ext: match[2]! };
+}
+
 export interface PreviewRequest {
   project: Project;
   workspaceDir: string;
@@ -78,6 +97,8 @@ export interface PreviewRequest {
 export class Previews {
   private files = new Map<string, string | Uint8Array>();
   private token = '';
+  /** The open project's working copy, where a course file the preview opens is kept. */
+  private workspaceDir = '';
   private window: BrowserWindow | undefined;
 
   constructor(
@@ -118,6 +139,7 @@ export class Previews {
     const page = files.get('index.html') as string;
     files.set('index.html', page.replace('</body>', `${TOOLBAR}</body>`));
     this.files = files;
+    this.workspaceDir = workspaceDir;
     this.token = randomBytes(16).toString('hex');
 
     const window = this.window && !this.window.isDestroyed() ? this.window : this.createWindow();
@@ -155,6 +177,12 @@ export class Previews {
     // A course's "open URL" trigger: web pages go to the learner's browser, never into the app.
     window.webContents.setWindowOpenHandler(({ url }) => {
       if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
+      // A course file (the Resources tab, "open a file"): the project's own copy,
+      // in the system's app for it, as a learner's browser would open it.
+      const file = previewFile(url, this.token);
+      if (file && this.files.has(`content/assets/${file.hash}.${file.ext}`) && this.workspaceDir) {
+        void shell.openPath(assetPath(this.workspaceDir, file.hash, file.ext));
+      }
       return { action: 'deny' };
     });
     window.webContents.on('will-navigate', (event, target) => {
