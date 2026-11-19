@@ -4,6 +4,7 @@
  * written back whenever a change is finished (see docs/briefs/P2.1).
  */
 import { useSyncExternalStore } from 'react';
+import type { PlayerPreset } from '@eloquent/model';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import type {
   BottomTab,
@@ -81,6 +82,18 @@ export const ui = {
 
   resetLayout(): void {
     set({ ...settings, layout: DEFAULT_SETTINGS.layout });
+    persist();
+  },
+
+  /** Keep a player preset (P8.3), replacing one of the same name. */
+  savePlayerPreset(preset: PlayerPreset): void {
+    const others = settings.playerPresets.filter((each) => each.name !== preset.name);
+    set({ ...settings, playerPresets: [...others, preset].slice(-50) });
+    persist();
+  },
+
+  deletePlayerPreset(id: string): void {
+    set({ ...settings, playerPresets: settings.playerPresets.filter((each) => each.id !== id) });
     persist();
   },
 

@@ -3,6 +3,8 @@
  * theme. They belong to the installation, not to a project, so they live in
  * `settings.json` in the user-data folder and never in a `.eloquent` file.
  */
+import { playerPresetSchema } from '@eloquent/model';
+import type { PlayerPreset } from '@eloquent/model';
 import { z } from 'zod';
 
 export const PANELS = ['left', 'right', 'bottom'] as const;
@@ -45,6 +47,8 @@ export interface Settings {
   theme: ThemeChoice;
   layout: Record<PanelName, PanelState> & { leftTab: LeftTab; bottomTab: BottomTab };
   view: ViewSettings;
+  /** Saved looks for the course player (P8.3), for any project on this machine. */
+  playerPresets: PlayerPreset[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     guideX: [],
     guideY: [],
   },
+  playerPresets: [],
 };
 
 const panel = z.object({ size: z.number().int().min(0).max(10_000), collapsed: z.boolean() });
@@ -89,6 +94,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     guideX: guides,
     guideY: guides,
   }),
+  playerPresets: z.array(playerPresetSchema).max(50),
 });
 
 const defaults = DEFAULT_SETTINGS.layout;
@@ -114,6 +120,17 @@ const lenientSchema = z.object({
     })
     .catch(defaults),
   view: lenientView.catch(viewDefaults),
+  // Each preset on its own: a damaged one is dropped, and the others kept.
+  playerPresets: z
+    .array(z.unknown())
+    .catch([])
+    .transform((list) =>
+      list.flatMap((each) => {
+        const preset = playerPresetSchema.safeParse(each);
+        return preset.success ? [preset.data] : [];
+      }),
+    )
+    .catch([]),
 });
 
 /**
@@ -134,5 +151,6 @@ function structuredDefaults(): Settings {
     theme: DEFAULT_SETTINGS.theme,
     layout: { left: { ...left }, right: { ...right }, bottom: { ...bottom }, leftTab, bottomTab },
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
+    playerPresets: [],
   };
 }

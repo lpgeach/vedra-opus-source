@@ -1,5 +1,5 @@
 {
-  "formatVersion": 21,
+  "formatVersion": 22,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -1578,6 +1578,17 @@
         "show": true
       },
       "custom": []
+    },
+    "look": {
+      "scheme": "dark",
+      "accent": "#2f6fed",
+      "font": "system",
+      "controlsAt": "bottom",
+      "menuSide": "left"
+    },
+    "labels": {
+      "language": "en",
+      "words": {}
     }
   },
   "publish": {

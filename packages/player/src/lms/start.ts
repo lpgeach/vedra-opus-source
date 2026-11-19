@@ -1,7 +1,7 @@
 import { interactionsOf } from './interactions';
 import { reportStatus } from '@eloquent/engine';
 import type { Engine } from '@eloquent/engine';
-import { everySlide } from '@eloquent/model';
+import { everySlide, labelText } from '@eloquent/model';
 import type { Project } from '@eloquent/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
@@ -168,7 +168,7 @@ export function startCourse(
     loading = document.createElement('div');
     loading.className = 'elo-player elo-loading';
     loading.setAttribute('role', 'status');
-    loading.textContent = 'Loading…';
+    loading.textContent = labelText(project.player.labels, 'loading');
     container.append(loading);
     void driver.ready().then(mount);
   } else {

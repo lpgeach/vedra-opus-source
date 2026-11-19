@@ -226,7 +226,7 @@ export function PlayerTabs({ open }: { open: OpenProject }) {
  * A text field kept when it loses focus (or on Enter, for one line). A
  * required one left blank goes back to what it was.
  */
-function CommitField({
+export function CommitField({
   label,
   value,
   maxLength,

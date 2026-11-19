@@ -43,6 +43,14 @@ describe('player settings', () => {
         notes: { show: true },
         custom: [],
       },
+      look: {
+        scheme: 'dark',
+        accent: '#2f6fed',
+        font: 'system',
+        controlsAt: 'bottom',
+        menuSide: 'left',
+      },
+      labels: { language: 'en', words: {} },
     });
     expect(issues(project)).toEqual([]);
   });

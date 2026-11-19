@@ -2584,3 +2584,19 @@ fieldset p.muted {
 .player-glossary-row {
   align-items: flex-start;
 }
+
+/* The Player dialog's Words (P8.3) */
+.player-word-english {
+  flex: 0 0 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-word-input {
+  flex: 1;
+  display: flex;
+}
+.player-word-input input {
+  flex: 1;
+  min-width: 0;
+}

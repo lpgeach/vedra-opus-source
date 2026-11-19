@@ -6,11 +6,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P8.1** (player frame, PR #62).
-- **P8.2** (player tabs) on `wp/p8.2-player-tabs`, once its PR is merged.
-  - **Final state and verification:** `logs/2026-11-19-session-58.md`.
-  - **Design and acceptance:** `docs/briefs/P8.2-player-tabs.md`.
-- **Still to come:** P8.3 to P8.6, then the Phase 8 review. Luke asked (session 58) to go through all of Phase 8 and then review it.
+- **`master`:** everything up to and including **P8.2** (player tabs, PR #63).
+- **P8.3** (player appearance and labels) on `wp/p8.3-player-appearance`, once its PR is merged.
+  - **Final state and verification:** `logs/2026-11-19-session-59.md`.
+  - **Design and acceptance:** `docs/briefs/P8.3-player-appearance.md`.
+- **Still to come:** P8.4 to P8.6, then the Phase 8 review. Luke asked (session 58) to go through all of Phase 8 and then review it.
 
 To pick up:
 

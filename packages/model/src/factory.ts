@@ -1,4 +1,5 @@
 import { createId } from './ids';
+import { defaultLabels, defaultLook } from './player-look';
 import { renewObjectIds } from './clone';
 import {
   FORMAT_VERSION,
@@ -1467,6 +1468,8 @@ export function defaultPlayer(): PlayerSettings {
       notes: { show: true },
       custom: [],
     },
+    look: defaultLook(),
+    labels: defaultLabels(),
   };
 }
 
