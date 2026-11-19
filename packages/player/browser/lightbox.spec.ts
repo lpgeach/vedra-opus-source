@@ -99,6 +99,16 @@ test('a button opens a lightbox over the slide, which stays drawn behind it; Clo
   ).toBeVisible();
   // The slide count is the slide under it.
   await expect(browserPage.locator('.elo-player-position')).toHaveText('Slide 1 of 3');
+  // Keyboard focus moved into the lightbox (the Phase 8 review).
+  await expect(
+    lightboxBar(browserPage).getByRole('button', { name: 'Close', exact: true }),
+  ).toBeFocused();
+  // So does the menu: it marks the slide under the lightbox (P8.4 rule 6; the Phase 8 review).
+  await browserPage.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(
+    browserPage.getByRole('navigation', { name: 'Course menu' }).locator('[aria-current="page"]'),
+  ).toHaveText('One');
+  await browserPage.getByRole('button', { name: 'Menu', exact: true }).click();
   // No controls: Close only.
   await expect(lightboxBar(browserPage).getByRole('button')).toHaveText(['Close']);
   await lightboxBar(browserPage).getByRole('button', { name: 'Close', exact: true }).click();

@@ -182,6 +182,18 @@ export const sceneCommands: SceneCommands = {
     assertFitsIn(bank, from.slide);
     // A slide leaving its bank is no longer locked into draws from it.
     if (from.scene.id !== target.id) unlockRemoved(draft, new Set([slideId]));
+    // A slide going from a scene into a bank leaves the course (the Phase 8 review):
+    // other slides' jumps and lightboxes to it go, and so do branches, results,
+    // menu entries and tabs that named it, as when a slide is removed.
+    const fromBank = draft.banks.some((each) => each.id === from.scene.id);
+    if (bank && !fromBank) {
+      const moved = new Set([slideId]);
+      for (const { slide } of everySlide(draft)) {
+        if (slide.id === slideId) continue;
+        slide.triggers = slide.triggers.filter((trigger) => !triggerReferencesAny(trigger, moved));
+      }
+      forgetResultsOf(draft, moved);
+    }
     if (from.scene.id === target.id) {
       moveWithin(target.slides, from.index, index);
       return;

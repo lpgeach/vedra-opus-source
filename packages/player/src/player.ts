@@ -824,6 +824,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       else delete root.dataset['lightbox'];
       lightboxBar.hidden = !inLightbox;
       fit();
+      // Keyboard focus goes with it (the Phase 8 review): into the lightbox, whose
+      // slide replaces the one the learner pressed, and back to the course after.
+      if (inLightbox) {
+        window.queueMicrotask(() => lightboxClose.focus());
+      } else if (
+        !root.contains(document.activeElement) ||
+        document.activeElement === document.body
+      ) {
+        root.focus();
+      }
     }
     lightboxPrevious.hidden = lightboxNext.hidden = !lightbox?.controls;
     lightboxPrevious.disabled = !view.canPrevious;

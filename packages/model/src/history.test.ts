@@ -1559,6 +1559,7 @@ const stepArbitrary = fc.record({
     'lookSet',
     'lightboxSet',
     'courseActionAdd',
+    'slideToBank',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1921,6 +1922,18 @@ function runStep(history: History, step: Step): void {
           },
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
+      });
+      return;
+    }
+    case 'slideToBank': {
+      // A question slide of a scene moved into a bank, leaving the course (the Phase 8 review).
+      const bank = at(project.banks, b);
+      const question = allSlides(project).filter(({ slide: each }) => each.question)[a % 7];
+      if (!bank || !question) return;
+      history.execute('slide.move', {
+        slideId: question.slide.id,
+        sceneId: bank.id,
+        index: step.number % (bank.slides.length + 1),
       });
       return;
     }

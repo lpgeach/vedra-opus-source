@@ -106,6 +106,48 @@ describe('lightboxes in the model', () => {
     );
   });
 
+  it('a slide moved into a question bank leaves the course: nothing in it names it (the Phase 8 review)', () => {
+    const { project, one } = course();
+    const quiz = createQuestionSlide('multipleChoice', project.stage);
+    project.scenes[0]!.slides.push(quiz);
+    const bank = project.banks[0]!;
+    // Named by another slide's jump and lightbox, a branch, the menu and a tab.
+    const jump = opens(one.id, quiz.id);
+    jump.event = { type: 'timelineEnd', layer: one.baseLayer.id };
+    const jumpTo = { ...jump, id: createId('trigger') };
+    jumpTo.action = { type: 'jumpToSlide', target: { kind: 'slide', slide: quiz.id } };
+    one.triggers.push(jump, jumpTo);
+    const other = createQuestionSlide('trueFalse', project.stage);
+    (other.question as { branch: { correct: unknown } }).branch.correct = {
+      kind: 'slide',
+      slide: quiz.id,
+    };
+    project.scenes[0]!.slides.push(other);
+    project.player.menu.entries[quiz.id] = { title: 'Quiz', hidden: false };
+    project.player.tabs.custom = [
+      { id: 'tab_q', label: 'Quiz', lightbox: { slide: quiz.id, controls: false } },
+    ];
+    // Its own trigger stays with it.
+    const own = {
+      ...opens(quiz.id, one.id),
+      event: { type: 'timelineEnd' as const, layer: quiz.baseLayer.id },
+    };
+    quiz.triggers.push(own);
+    expect(issues(project)).toEqual([]);
+
+    const history = createHistory(parseProject(JSON.parse(JSON.stringify(project))));
+    history.execute('slide.move', { slideId: quiz.id, sceneId: bank.id, index: 0 });
+    const moved = history.project;
+    expect(issues(moved)).toEqual([]);
+    expect(moved.scenes[0]!.slides[0]!.triggers).toEqual([]);
+    expect(moved.player.menu.entries[quiz.id]).toBeUndefined();
+    expect(moved.player.tabs.custom[0]!.lightbox).toBeNull();
+    // A question slide has triggers of its own (Submit and the like); this one is among them.
+    expect(moved.banks[0]!.slides[0]!.triggers.map((each) => each.id)).toContain(own.id);
+    history.undo();
+    expect(history.project.player.menu.entries[quiz.id]).toEqual({ title: 'Quiz', hidden: false });
+  });
+
   it('migrate from format 22: existing custom tabs run triggers', () => {
     const old = JSON.parse(JSON.stringify(createEmptyProject())) as Record<string, unknown>;
     old['formatVersion'] = 22;

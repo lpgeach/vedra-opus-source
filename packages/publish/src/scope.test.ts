@@ -106,3 +106,32 @@ describe('scopeProject keeps Phase 7 references valid (the Phase 7 review)', () 
     });
   });
 });
+
+describe('scopeProject keeps Phase 8 references valid (the Phase 8 review)', () => {
+  it('drops menu entries for slides left out, and frees a tab that opened one as a lightbox', () => {
+    const { project, a, b, c } = course();
+    project.player.menu.entries[b.id] = { title: 'Bee', hidden: false };
+    project.player.menu.entries[a.id] = { title: 'Ay', hidden: false };
+    project.player.tabs.custom = [
+      { id: 'tab_box', label: 'Box', lightbox: { slide: c.id, controls: false } },
+    ];
+    for (const slideId of [a.id, b.id, c.id]) {
+      const scoped = scopeProject(project, { kind: 'slide', slideId });
+      expect(() => parseProject(JSON.parse(JSON.stringify(scoped))), slideId).not.toThrow();
+    }
+    const onlyA = scopeProject(project, { kind: 'slide', slideId: a.id });
+    expect(Object.keys(onlyA.player.menu.entries)).toEqual([a.id]);
+    expect(onlyA.player.tabs.custom[0]!.lightbox).toBeNull();
+    // The whole scene that holds C keeps its lightbox tab.
+    const sceneTwo = scopeProject(project, { kind: 'scene', sceneId: project.scenes[1]!.id });
+    expect(sceneTwo.player.tabs.custom[0]!.lightbox).toEqual({ slide: c.id, controls: false });
+    // A bank question played on its own: none of the course's slides are there.
+    const bank = createBank('Bank', project.stage);
+    project.banks = [bank];
+    const banked = scopeProject(project, { kind: 'slide', slideId: bank.slides[0]!.id });
+    expect(() => parseProject(JSON.parse(JSON.stringify(banked)))).not.toThrow();
+    expect(banked.player.menu.entries).toEqual({});
+    // The course itself is untouched.
+    expect(Object.keys(project.player.menu.entries)).toHaveLength(2);
+  });
+});
