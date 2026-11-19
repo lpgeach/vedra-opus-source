@@ -485,3 +485,94 @@
   outline: 2px solid var(--elo-accent, #2f6fed);
   outline-offset: 2px;
 }
+
+/* Small screens and touch (P8.5). */
+.elo-player-viewport {
+  /* A sideways swipe is the player's; the browser keeps vertical panning and its own pinch zoom. */
+  touch-action: pan-y pinch-zoom;
+}
+.elo-player-more[hidden],
+.elo-player-break {
+  display: none;
+}
+.elo-player[data-compact='true'] .elo-player-bar {
+  min-width: 0;
+}
+.elo-player[data-compact='true'] .elo-player-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.elo-player[data-compact='true'] .elo-player-tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.elo-player[data-compact='true'] .elo-player-footer {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+}
+/* Compact: the extra controls only when More is open, on a row above the rest. */
+.elo-player[data-compact='true'] .elo-player-extra {
+  display: none;
+}
+.elo-player[data-compact='true'][data-more='true'] .elo-player-extra {
+  display: revert;
+  order: -2;
+}
+.elo-player[data-compact='true'][data-more='true'] .elo-player-seek.elo-player-extra {
+  display: block;
+  flex: 1 1 100%;
+}
+.elo-player[data-compact='true'][data-more='true'] .elo-player-break {
+  display: block;
+  order: -1;
+  flex-basis: 100%;
+  height: 0;
+}
+/* The menu and the tab panels cover the course. */
+.elo-player[data-compact='true'] .elo-player-viewport > .elo-player-menu,
+.elo-player[data-compact='true'] .elo-player-viewport > .elo-player-tab-panel {
+  width: 100%;
+  inset: 0;
+  box-sizing: border-box;
+}
+@media (pointer: coarse) {
+  .elo-player-bar button,
+  .elo-player-footer button,
+  .elo-player-footer select,
+  .elo-player-lightbox-bar button,
+  .elo-player-menu-item {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.elo-player-rotate {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--elo-sheet-bg);
+  color: var(--elo-sheet-fg);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+}
+.elo-player-rotate[hidden] {
+  display: none;
+}
+.elo-player-rotate button {
+  padding: 4px 12px;
+  border: 1px solid var(--elo-border);
+  border-radius: 4px;
+  background: var(--elo-control);
+  color: var(--elo-fg);
+  font: inherit;
+}

@@ -54,6 +54,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  // v24 (docs/briefs/P8.5-responsive.md) added label words: a v23 file is valid as it is.
+  23: (doc) => structuredCloneJson(doc),
   22: (doc) => {
     // v23 (docs/briefs/P8.4-lightbox.md): custom tabs can open a lightbox; existing ones run triggers.
     const copy = structuredCloneJson(doc);

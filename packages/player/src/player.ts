@@ -33,6 +33,7 @@ import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
 import { createTabs } from './tabs';
 import { applyLook } from './look';
+import { attachResponsive } from './responsive';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -328,7 +329,19 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   captionsButton.setAttribute('aria-label', say('captions'));
   captionsButton.setAttribute('aria-pressed', 'false');
   captionsButton.hidden = !hasCaptions || !project.player.controls.captions;
-  footer.append(previous, position, captionsButton, ...chrome.footer, next);
+  // On a small screen (P8.5): More shows the controls that do not fit, on a row of their own.
+  const more = el(document, 'button', 'elo-player-more', say('more'));
+  more.type = 'button';
+  const extras = chrome.footer.filter((each) => !each.classList.contains('elo-player-submit'));
+  const extrasBreak = el(document, 'span', 'elo-player-break');
+  footer.append(previous, position, captionsButton, ...chrome.footer, more, extrasBreak, next);
+  // A landscape course on a portrait phone: a hint to turn it (P8.5).
+  const rotateHint = el(document, 'div', 'elo-player-rotate');
+  rotateHint.setAttribute('role', 'status');
+  rotateHint.append(el(document, 'span', '', say('rotateHint')));
+  const rotateDismiss = el(document, 'button', 'elo-player-rotate-dismiss', say('dismiss'));
+  rotateDismiss.type = 'button';
+  rotateHint.append(rotateDismiss);
   /** Where captions show: on the stage, so they scale with it. For the eye only; screen readers have the media. */
   const captionBand = el(document, 'div', 'elo-player-captions');
   captionBand.setAttribute('aria-hidden', 'true');
@@ -346,7 +359,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const lightboxClose = el(document, 'button', 'elo-player-lightbox-close', say('close'));
   for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
   lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
-  viewport.append(lightboxBar);
+  viewport.append(lightboxBar, rotateHint);
   root.append(bar, viewport, footer);
   container.append(root);
 
@@ -976,6 +989,30 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   });
 
   const listeners: Array<() => void> = [];
+  // Small screens and touch (P8.5): swipes do what the arrow keys do.
+  listeners.push(
+    attachResponsive({
+      root,
+      viewport,
+      stage: size,
+      more,
+      extras,
+      hint: rotateHint,
+      dismiss: rotateDismiss,
+      ownsPointer: (target) =>
+        chainOf(target).some((id) => objectView(id)?.draggable) ||
+        (target instanceof window.Element &&
+          target.closest(
+            'input, select, textarea, .elo-player-menu, .elo-player-tab-panel, .elo-player-a11y, .elo-player-lightbox-bar',
+          ) !== null),
+      onSwipe: (direction) => {
+        const { controls } = engine.getView();
+        if (direction === 'next' && controls.next) engine.next();
+        else if (direction === 'previous' && controls.previous) engine.previous();
+        draw();
+      },
+    }),
+  );
   const listen = <T extends Event>(
     target: EventTarget,
     type: string,
