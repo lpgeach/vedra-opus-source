@@ -1,6 +1,6 @@
 import { idsInScene, idsInSlide, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
-import { questionPartIds } from '../questions';
+import { branchTargets, questionPartIds, withoutBranchesTo } from '../questions';
 import { drawSchema, resultSchema, sceneSchema, slideSchema } from '../schema';
 import { everySlide } from '../traverse';
 import { CommandError } from './types';
@@ -50,6 +50,12 @@ type SceneCommands = Pick<
  * slides, and if the tracked result went, track by trigger instead.
  */
 function forgetResultsOf(project: Project, removedIds: ReadonlySet<string>): void {
+  // Questions that branched to a removed slide go on to the next slide instead.
+  for (const { slide } of everySlide(project)) {
+    if (slide.question && branchTargets(slide.question).some((id) => removedIds.has(id))) {
+      slide.question = withoutBranchesTo(slide.question, removedIds);
+    }
+  }
   for (const { slide } of everySlide(project)) {
     const include = slide.result?.include;
     if (include?.kind === 'chosen' && include.slides.some((id) => removedIds.has(id))) {
@@ -186,7 +192,9 @@ export const sceneCommands: SceneCommands = {
     for (const { slide } of everySlide(draft)) {
       if (slide.draw?.bank === bankId) slide.draw = { ...slide.draw, bank: null, locked: [] };
     }
-    removeTriggersReferencing(draft, new Set(idsInScene(bank)));
+    const removed = new Set(idsInScene(bank));
+    removeTriggersReferencing(draft, removed);
+    forgetResultsOf(draft, removed);
   },
 
   'bank.rename': (draft, { bankId, title }) => {

@@ -11,6 +11,7 @@ import type {
 
 type Parts = NonNullable<ObjectView['parts']>;
 import {
+  choiceMarks,
   forEachObject,
   plainRichText,
   resolveObjectState,
@@ -473,6 +474,49 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
   };
 
+  /**
+   * The marks a question is answered with, made accessible (the Phase 7
+   * review): radio buttons (in a set) or checkboxes, checked when selected,
+   * named by their words, or a Likert point by its statement and scale point,
+   * and reached with Tab. Redrawing replaces attributes, so this follows it.
+   */
+  const markChoices = (slide: Slide, view: EngineView, slideDom: SlideDom) => {
+    const question = slide.question;
+    if (!question) return;
+    const objects = new Map(slide.baseLayer.objects.map((object) => [object.id, object]));
+    const wordsOf = (id: string | null | undefined) => {
+      const object = id ? objects.get(id) : undefined;
+      return object && object.type !== 'group' && 'text' in object.props && object.props.text
+        ? richTextWords(object.props.text)
+        : '';
+    };
+    const names = new Map<string, string>();
+    if (question.kind === 'likert') {
+      question.statements.forEach((statement) => {
+        statement.points.forEach((point, column) => {
+          names.set(point, `${wordsOf(statement.text)}: ${wordsOf(question.labels[column])}`);
+        });
+      });
+    }
+    const states = new Map(
+      view.layers.flatMap((layer) => layer.objects).map((object) => [object.id, object]),
+    );
+    for (const id of choiceMarks(question)) {
+      const element = slideDom.objects.get(id);
+      const object = objects.get(id);
+      if (!element || !object) continue;
+      const shown = states.get(id);
+      element.dataset['choice'] = 'true';
+      element.setAttribute('role', object.buttonSet ? 'radio' : 'checkbox');
+      element.setAttribute('aria-checked', String(shown?.state === 'selected'));
+      element.setAttribute(
+        'aria-label',
+        names.get(id) || object.a11y.altText || wordsOf(id) || object.name,
+      );
+      element.tabIndex = 0;
+    }
+  };
+
   /** Show the learner's hotspot mark where the engine says it is. */
   const drawMark = (view: EngineView, slideDom: SlideDom) => {
     // A picture's mark (P7.2), or a freeform hotspot's on the slide itself (P7.4).
@@ -699,6 +743,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         }
       }
     }
+    if (slide) markChoices(slide, view, dom);
     const sig = signature(view);
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -729,6 +774,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         else delete element.dataset['review'];
       }
     }
+    if (slide) markChoices(slide, view, dom);
     // A running result timer (P7.7): the time left, as minutes and seconds.
     timerLabel.hidden = !view.timer;
     if (view.timer) {
@@ -1080,6 +1126,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
+    // Space or Enter on a question's choice chooses it, as a click does (the Phase 7 review).
+    if (event.key === ' ' || event.key === 'Enter') {
+      const choice = event.target instanceof window.HTMLElement ? event.target : null;
+      const id = choice?.dataset['choice'] === 'true' ? choice.dataset['objectId'] : undefined;
+      if (id) {
+        event.preventDefault();
+        press('click', id);
+        return;
+      }
+    }
     // Typing an answer is not pressing keys for triggers or for moving between slides.
     const target = event.target;
     if (
@@ -1209,4 +1265,15 @@ export function resultsPage(summary: ResultSummary): string {
     (summary.kind === 'graded' ? '<th>Points</th>' : '') +
     `</tr></thead><tbody>${rows}</tbody></table></body></html>`
   );
+}
+
+/** The words of rich text, paragraphs joined by spaces. */
+function richTextWords(doc: { content?: unknown[] }): string {
+  const words = (node: unknown): string => {
+    const record = node as { type?: string; text?: string; content?: unknown[] };
+    return record.type === 'text'
+      ? (record.text ?? '')
+      : (record.content ?? []).map(words).join('');
+  };
+  return (doc.content ?? []).map(words).join(' ').trim();
 }

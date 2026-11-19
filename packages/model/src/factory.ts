@@ -1113,9 +1113,10 @@ const FEEDBACK_LOOK: Record<
   FeedbackRole,
   { name: string; heading: string; button: string; color: ThemeColorSlot }
 > = {
-  correct: { name: 'Correct', heading: 'Correct', button: 'Continue', color: 'accent3' },
-  incorrect: { name: 'Incorrect', heading: 'Incorrect', button: 'Continue', color: 'accent2' },
-  tryAgain: { name: 'Try Again', heading: 'Not quite', button: 'Try Again', color: 'accent4' },
+  // In the default theme accent2 is green-blue, accent4 red and accent3 amber (the Phase 7 review).
+  correct: { name: 'Correct', heading: 'Correct', button: 'Continue', color: 'accent2' },
+  incorrect: { name: 'Incorrect', heading: 'Incorrect', button: 'Continue', color: 'accent4' },
+  tryAgain: { name: 'Try Again', heading: 'Not quite', button: 'Try Again', color: 'accent3' },
   answered: { name: 'Thank You', heading: 'Thank you', button: 'Continue', color: 'accent1' },
 };
 
@@ -1153,8 +1154,9 @@ export function createFeedbackMaster(stage: { width: number; height: number }): 
         { x: margin + 24, y: top + 16, width: width - 48, height: 48 },
         'Heading',
       );
+      // Words the author can see on the master; each question's own replace them.
       const message = createTextObject(
-        '',
+        'The feedback words go here.',
         { x: margin + 24, y: top + 68, width: width - 248, height: height - 92 },
         'Message',
       );

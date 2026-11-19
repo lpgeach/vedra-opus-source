@@ -69,6 +69,7 @@ export function DrawForm({ open, slide }: { open: OpenProject; slide: Slide }) {
           <p className="muted">
             {bank.slides.length} {bank.slides.length === 1 ? 'question' : 'questions'} in “
             {bank.title}”; a learner meets each at most once.
+            {draw.count > bank.slides.length && ` Only ${bank.slides.length} can be drawn from it.`}
           </p>
         )}
       </Row>
