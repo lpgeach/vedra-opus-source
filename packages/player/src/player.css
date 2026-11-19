@@ -16,6 +16,9 @@
 
 .elo-player-bar {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 8px 16px;
   background: #11181c;
   font-weight: 600;
@@ -208,7 +211,6 @@
   outline-offset: 3px;
 }
 .elo-review-banner {
-  margin-left: auto;
   padding: 2px 10px;
   border-radius: 4px;
   font-weight: 600;
