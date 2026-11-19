@@ -100,6 +100,11 @@ export interface ObjectView {
   draggable?: true;
   /** A hotspot picture: where the learner marked it, in stage units (P7.2). */
   mark?: { x: number; y: number };
+  /**
+   * Plain words drawn in place of the object's own, a paragraph a line: a
+   * feedback message showing the picked choices' feedback (P7.5).
+   */
+  text?: string;
 }
 
 export interface LayerView {

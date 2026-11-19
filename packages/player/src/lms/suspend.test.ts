@@ -14,6 +14,16 @@ import type { SessionState } from '@eloquent/engine';
 import { describe, expect, it } from 'vitest';
 import { compress, decodeSession, decompress, encodeSession } from './suspend';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.test.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 describe('compression', () => {
   it('round-trips text of every size, including non-ASCII and long repeats', () => {
     const samples = [
@@ -193,8 +203,8 @@ describe('suspend data and motion paths (P6.5)', () => {
 describe('suspend data and questions (P7.1)', () => {
   it('keeps answers, attempts and the shuffled order through encoding', () => {
     const project = createEmptyProject();
-    const answered = createQuestionSlide('multipleChoice', project.stage);
-    const pending = createQuestionSlide('multipleResponse', project.stage);
+    const answered = quizSlide('multipleChoice', project.stage);
+    const pending = quizSlide('multipleResponse', project.stage);
     (pending.question as ChoiceQuestion).shuffle = true;
     (pending.question as ChoiceQuestion).attempts = 3;
     project.scenes = [{ ...createScene(), slides: [answered, pending, createSlide('End')] }];
@@ -220,8 +230,8 @@ describe('suspend data and questions (P7.1)', () => {
 
 it('keeps what was typed and chosen in graded questions (P7.2)', () => {
   const project = createEmptyProject();
-  const blank = createQuestionSlide('fillInBlank', project.stage);
-  const matching = createQuestionSlide('matchingDropdown', project.stage);
+  const blank = quizSlide('fillInBlank', project.stage);
+  const matching = quizSlide('matchingDropdown', project.stage);
   project.scenes = [{ ...createScene(), slides: [blank, matching, createSlide('End')] }];
   const engine = createEngine(project, { random: () => 0 });
   engine.tick(0);
@@ -239,8 +249,8 @@ it('keeps what was typed and chosen in graded questions (P7.2)', () => {
 
 it('keeps answered survey questions: no score, picks and what was typed (P7.3)', () => {
   const project = createEmptyProject();
-  const pick = createQuestionSlide('pickMany', project.stage);
-  const essay = createQuestionSlide('essay', project.stage);
+  const pick = quizSlide('pickMany', project.stage);
+  const essay = quizSlide('essay', project.stage);
   project.scenes = [{ ...createScene(), slides: [pick, essay, createSlide('End')] }];
   const engine = createEngine(project);
   engine.tick(0);
@@ -260,10 +270,7 @@ it('keeps answered survey questions: no score, picks and what was typed (P7.3)',
   expect(back.q).toEqual(state.q);
   // A course changed since, where the survey slide became a graded one: not answered there.
   const changed = structuredClone(project);
-  changed.scenes[0]!.slides[0]!.question = createQuestionSlide(
-    'multipleResponse',
-    project.stage,
-  ).question;
+  changed.scenes[0]!.slides[0]!.question = quizSlide('multipleResponse', project.stage).question;
   const text = encodeSession(project, state).text;
   const other = decodeSession(changed, text);
   // The record is still read (same slides), but a survey result is not a graded one.
@@ -272,8 +279,8 @@ it('keeps answered survey questions: no score, picks and what was typed (P7.3)',
 
 it('keeps freeform picks and a shortcut key’s presses (P7.4)', () => {
   const project = createEmptyProject();
-  const pick = createQuestionSlide('freePickMany', project.stage);
-  const key = createQuestionSlide('freeKey', project.stage);
+  const pick = quizSlide('freePickMany', project.stage);
+  const key = quizSlide('freeKey', project.stage);
   (key.question as { attempts: number }).attempts = 2;
   project.scenes = [{ ...createScene(), slides: [pick, key, createSlide('End')] }];
   const engine = createEngine(project);
@@ -293,7 +300,7 @@ it('keeps freeform picks and a shortcut key’s presses (P7.4)', () => {
 
 it('keeps where freeform drag items were put, on targets or off (P7.4)', () => {
   const project = createEmptyProject();
-  const drag = createQuestionSlide('freeDrag', project.stage);
+  const drag = quizSlide('freeDrag', project.stage);
   const question = drag.question as { items: { object: string }[]; returnToStart: boolean };
   question.returnToStart = false;
   project.scenes = [{ ...createScene(), slides: [drag, createSlide('End')] }];
@@ -311,7 +318,7 @@ it('keeps where freeform drag items were put, on targets or off (P7.4)', () => {
 
 it('keeps a Likert question’s ratings (P7.3)', () => {
   const project = createEmptyProject();
-  const likert = createQuestionSlide('likert', project.stage);
+  const likert = quizSlide('likert', project.stage);
   project.scenes = [{ ...createScene(), slides: [likert, createSlide('End')] }];
   const engine = createEngine(project);
   engine.tick(0);
@@ -327,8 +334,8 @@ it('keeps a Likert question’s ratings (P7.3)', () => {
 
 it('keeps a ranking’s order and the word in a which-word blank (P7.3)', () => {
   const project = createEmptyProject();
-  const word = createQuestionSlide('whichWord', project.stage);
-  const ranking = createQuestionSlide('ranking', project.stage);
+  const word = quizSlide('whichWord', project.stage);
+  const ranking = quizSlide('ranking', project.stage);
   project.scenes = [{ ...createScene(), slides: [word, ranking, createSlide('End')] }];
   const engine = createEngine(project);
   engine.tick(0);
@@ -351,7 +358,7 @@ it('keeps a ranking’s order and the word in a which-word blank (P7.3)', () => 
 
 it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () => {
   const project = createEmptyProject();
-  const matching = createQuestionSlide('matchingDrag', project.stage);
+  const matching = quizSlide('matchingDrag', project.stage);
   project.scenes = [{ ...createScene(), slides: [matching, createSlide('End')] }];
   const engine = createEngine(project, { random: () => 0 });
   engine.tick(0);
@@ -377,7 +384,7 @@ it('keeps where tiles were dropped in drag questions, as object ids (P7.2)', () 
 
 it('keeps where a hotspot was marked, as the spot and the point (P7.2)', () => {
   const project = createEmptyProject();
-  const hotspot = createQuestionSlide('hotspot', project.stage);
+  const hotspot = quizSlide('hotspot', project.stage);
   project.scenes = [{ ...createScene(), slides: [hotspot, createSlide('End')] }];
   const engine = createEngine(project);
   engine.tick(0);

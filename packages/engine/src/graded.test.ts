@@ -5,9 +5,19 @@ import { createEngine } from './index';
 import { markAnswer, readNumber } from './quiz';
 import type { EngineEvent, SessionState } from './types';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.test.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 const stage = { width: 1280, height: 720 };
 const question = <K extends Question['kind']>(kind: K) =>
-  createQuestionSlide(kind, stage).question as Extract<Question, { kind: K }>;
+  quizSlide(kind, stage).question as Extract<Question, { kind: K }>;
 const typed = (...values: string[]) => ({ chosen: [], values });
 
 describe('marking the graded kinds', () => {
@@ -251,7 +261,7 @@ describe('answering a hotspot', () => {
 /** A question slide of `kind`, then an ordinary slide. */
 function course(kind: Question['kind'], options: { random?: () => number } = {}) {
   const project = createEmptyProject('Graded');
-  const quiz = createQuestionSlide(kind, project.stage);
+  const quiz = quizSlide(kind, project.stage);
   project.scenes = [{ ...createScene(), slides: [quiz, createSlide('After')] }];
   const start = (restore?: SessionState) => {
     const engine = createEngine(project, { ...options, ...(restore ? { restore } : {}) });

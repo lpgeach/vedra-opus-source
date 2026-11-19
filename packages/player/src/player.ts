@@ -9,7 +9,12 @@ import type {
 } from '@eloquent/engine';
 
 type Parts = NonNullable<ObjectView['parts']>;
-import { forEachObject, resolveObjectState, variableValueText } from '@eloquent/model';
+import {
+  forEachObject,
+  plainRichText,
+  resolveObjectState,
+  variableValueText,
+} from '@eloquent/model';
 import type { Project, SceneObject, Slide } from '@eloquent/model';
 import {
   applyTextAutofit,
@@ -567,8 +572,17 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
   const drawnParts = new Map<string, Parts>();
 
+  /** Words the engine puts in place of an object's own (P7.5), by object id. */
+  const drawnText = new Map<string, string>();
+  /** The object with `text` as its words, when it has words. */
+  const withText = (object: SceneObject, text: string | undefined): SceneObject =>
+    text === undefined || object.type === 'group' || !('text' in object.props)
+      ? object
+      : ({ ...object, props: { ...object.props, text: plainRichText(text) } } as SceneObject);
+
   const redraw = (element: HTMLElement, object: SceneObject, state: string, parts?: Parts) => {
-    const fresh = toDom(renderObject(resolveTree(object, state, parts), context, state), document);
+    const shown = withText(resolveTree(object, state, parts), drawnText.get(object.id));
+    const fresh = toDom(renderObject(shown, context, state), document);
     for (const name of element.getAttributeNames()) element.removeAttribute(name);
     for (const name of fresh.getAttributeNames()) {
       element.setAttribute(name, fresh.getAttribute(name)!);
@@ -595,7 +609,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       view.canPrevious,
       view.controls.previous,
       view.controls.next,
-      view.layers.map((l) => [l.id, l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts])]),
+      view.layers.map((l) => [
+        l.id,
+        l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts, o.text]),
+      ]),
     ]);
 
   const draw = () => {
@@ -677,7 +694,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         if (!element) continue;
         const drawn = dom.drawn.get(object.id);
         const parts = object.parts ? JSON.stringify(object.parts) : '';
-        if (drawn && (drawn.state !== object.state || drawn.parts !== parts)) {
+        const textChanged = (drawnText.get(object.id) ?? null) !== (object.text ?? null);
+        if (textChanged) {
+          if (object.text === undefined) drawnText.delete(object.id);
+          else drawnText.set(object.id, object.text);
+        }
+        if (drawn && (drawn.state !== object.state || drawn.parts !== parts || textChanged)) {
           redraw(element, drawn.object, object.state, object.parts);
           drawn.state = object.state;
           drawn.parts = parts;

@@ -4,11 +4,21 @@ import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { EngineEvent, SessionState } from './types';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.test.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 /** Freeform questions in the engine (docs/briefs/P7.4-freeform-questions.md). */
 
 function course<K extends Question['kind']>(kind: K) {
   const project = createEmptyProject('Freeform');
-  const quiz = createQuestionSlide(kind, project.stage);
+  const quiz = quizSlide(kind, project.stage);
   project.scenes = [{ ...createScene(), slides: [quiz, createSlide('After')] }];
   const question = quiz.question as Extract<Question, { kind: K }>;
   const start = (restore?: SessionState) => {

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitAnswer } from './course';
 import { answerDialogs, launchApp } from './launch';
 
 const ribbon = (page: Page, name: string) =>
@@ -114,10 +115,10 @@ test('a multiple-choice question: made in Form View, seen in Slide View, kept, a
     await expect(position).toHaveText('Slide 2 of 3');
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
     await page.getByText('Rome', { exact: true }).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 3');
     await page.getByText('Paris', { exact: true }).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 3');
   } finally {
     await browser.close();

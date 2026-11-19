@@ -7,6 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * A question slide whose Submit takes its branch at once: feedback none, so
+ * no feedback layer waits for the learner (feedback.spec.ts tests those, P7.5).
+ */
+const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
+  const slide = createQuestionSlide(...args);
+  slide.question!.feedback.by = 'none';
+  return slide;
+};
+
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
@@ -25,14 +35,14 @@ function page(): string {
 /** A fill-in-the-blank, a numeric and a matching question, then an end slide. */
 function course() {
   const project: Project = createEmptyProject('Graded');
-  const blank = createQuestionSlide('fillInBlank', project.stage);
+  const blank = quizSlide('fillInBlank', project.stage);
   (blank.question as Extract<Question, { kind: 'fillInBlank' }>).answers = ['Paris'];
-  const numeric = createQuestionSlide('numeric', project.stage);
+  const numeric = quizSlide('numeric', project.stage);
   (numeric.question as Extract<Question, { kind: 'numeric' }>).answers = [
     { op: 'between', from: 9, to: 11 },
   ];
   numeric.question!.attempts = 2;
-  const matching = createQuestionSlide('matchingDropdown', project.stage);
+  const matching = quizSlide('matchingDropdown', project.stage);
   project.scenes = [{ ...createScene(), slides: [blank, numeric, matching, createSlide('End')] }];
   return {
     project,
@@ -97,9 +107,9 @@ test('typed and chosen answers: fill in the blank, numeric and matching, marked 
 /** A word bank, a drag matching and a drag sequence question, then an end slide. */
 function dragCourse() {
   const project: Project = createEmptyProject('Dragging');
-  const bank = createQuestionSlide('wordBank', project.stage);
-  const matching = createQuestionSlide('matchingDrag', project.stage);
-  const sequence = createQuestionSlide('sequenceDrag', project.stage);
+  const bank = quizSlide('wordBank', project.stage);
+  const matching = quizSlide('matchingDrag', project.stage);
+  const sequence = quizSlide('sequenceDrag', project.stage);
   project.scenes = [{ ...createScene(), slides: [bank, matching, sequence, createSlide('End')] }];
   /** The middle of an object as its slide places it, in stage units. */
   const middle = (slide: typeof bank, id: string) => {
@@ -146,7 +156,7 @@ async function dragTo(browserPage: Page, id: string, to: { x: number; y: number 
 /** A hotspot with two tries, then an end slide. */
 function hotspotCourse() {
   const project: Project = createEmptyProject('Hotspot');
-  const slide = createQuestionSlide('hotspot', project.stage);
+  const slide = quizSlide('hotspot', project.stage);
   slide.question!.attempts = 2;
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
   const question = slide.question as Extract<Question, { kind: 'hotspot' }>;

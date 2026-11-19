@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitAnswer } from './course';
 import { answerDialogs, launchApp } from './launch';
 
 /** Freeform questions, made by converting slides (docs/briefs/P7.4-freeform-questions.md). */
@@ -116,9 +117,11 @@ test('pick one and shortcut key: slides converted, set up, kept, and answered', 
     await shapes.nth(1).click();
     await expect(shapes.nth(0)).toHaveAttribute('data-state', 'normal');
     await expect(shapes.nth(1)).toHaveAttribute('data-state', 'selected');
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 3');
     await page.keyboard.press('Control+k');
+    // Right: the Correct feedback layer, whose Continue moves on (P7.5).
+    await page.getByText('Continue', { exact: true }).filter({ visible: true }).click();
     await expect(position).toHaveText('Slide 3 of 3');
   } finally {
     await browser.close();
@@ -195,7 +198,7 @@ test('drag and drop: a slide converted, items and targets chosen, kept, and answ
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 2');
   } finally {
     await browser.close();
@@ -262,10 +265,10 @@ test('hotspot: a slide converted, its right region ticked, kept, and marked righ
       .filter({ visible: true });
     // The rectangle (wrong), then the ellipse (right).
     await shapes.nth(0).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 1 of 2');
     await shapes.nth(1).click();
-    await page.getByText('Submit', { exact: true }).click();
+    await submitAnswer(page);
     await expect(position).toHaveText('Slide 2 of 2');
   } finally {
     await browser.close();
