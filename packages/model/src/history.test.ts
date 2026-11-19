@@ -59,6 +59,7 @@ import type {
   SceneObject,
   ShapeObject,
   Trigger,
+  TriggerAction,
 } from './index';
 
 // ------------------------------------------------------------------ helpers
@@ -1557,6 +1558,7 @@ const stepArbitrary = fc.record({
     'notesSet',
     'lookSet',
     'lightboxSet',
+    'courseActionAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1918,6 +1920,31 @@ function runStep(history: History, step: Step): void {
               : project.player.menu.entries,
           },
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
+        },
+      });
+      return;
+    }
+    case 'courseActionAdd': {
+      // One of plan 4.2's last actions on a slide (P8.6).
+      const target = at(allSlides(project), a)?.slide;
+      if (!target) return;
+      const actions: TriggerAction[] = [
+        { type: 'restartCourse' },
+        { type: 'exitCourse' },
+        { type: 'printSlide' },
+        { type: 'sendEmail', to: 'a@b.example', subject: step.text, body: '%Score%' },
+        { type: 'seekTimeline', layer: target.baseLayer.id, time: step.number % 10 },
+      ];
+      history.execute('trigger.add', {
+        slideId: target.id,
+        trigger: {
+          id: createId('trigger'),
+          owner: { kind: 'slide', id: target.id },
+          event: { type: 'timelineEnd', layer: target.baseLayer.id },
+          action: actions[step.number % actions.length]!,
+          conditions: null,
+          otherwise: null,
+          enabled: true,
         },
       });
       return;

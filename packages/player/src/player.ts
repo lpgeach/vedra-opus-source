@@ -78,6 +78,11 @@ export interface PlayerOptions {
    * once the learner has said whether to continue. LMS drivers save here.
    */
   onStart?: (engine: Engine) => void;
+  /**
+   * The learner left with an "exit course" trigger (P8.6), before the player
+   * tries to close the window. `startCourse` tells the LMS here.
+   */
+  onExit?: () => void;
 }
 
 export interface Player {
@@ -973,6 +978,36 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     printed.print();
   };
 
+  /** Leave (P8.6): the LMS is told, then the window closes, or says the course has ended. */
+  let ended = false;
+  const exitCourse = () => {
+    if (ended) return;
+    ended = true;
+    options.onExit?.();
+    window.close();
+    // A browser lets a page close only a window it opened: otherwise, say so.
+    for (const part of [bar, viewport, footer]) part.inert = true;
+    sound.sync({ ...engine.getView(), layers: [] });
+    const notice = el(document, 'div', 'elo-player-ended');
+    notice.setAttribute('role', 'status');
+    notice.textContent = say('courseEnded');
+    root.append(notice);
+    root.dataset['ended'] = 'true';
+  };
+  /** Move focus to an object on the slide (P8.6); a hidden one is skipped. */
+  const focusObject = (slideId: string, objectId: string) => {
+    if (dom?.slideId !== slideId) return;
+    const element = dom.objects.get(objectId);
+    if (!element) return;
+    const shown = engine
+      .getView()
+      .layers.flatMap((layer) => layer.objects)
+      .find((object) => object.id === objectId);
+    if (!shown?.visible) return;
+    if (!element.hasAttribute('tabindex')) element.tabIndex = -1;
+    element.focus();
+  };
+
   // The first slide was entered as the engine was made, before this listened.
   refreshSeen();
   const stopEngineEvents = engine.on((event) => {
@@ -980,6 +1015,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (event.type === 'openUrl') openUrl(event.url);
     if (event.type === 'warning') options.onWarning?.(event.message);
     if (event.type === 'printResults') printResults(event.summary);
+    // The rest of plan 4.2's actions (docs/briefs/P8.6-course-actions.md).
+    if (event.type === 'exitCourse') exitCourse();
+    if (event.type === 'print') window.print();
+    if (event.type === 'openFile') {
+      const meta = project.assets[event.asset];
+      if (meta) window.open(assetUrl(event.asset, meta.ext), '_blank', 'noopener,noreferrer');
+    }
+    if (event.type === 'focus') focusObject(event.slideId, event.objectId);
     if (event.type === 'trackingChange') options.onTrackingChange?.(event.tracking);
     if (event.type === 'slideEnter') {
       dirty = true;
@@ -1387,6 +1430,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   // ------------------------------------------------------------------- loop
   const tick = (nowMs: number = clock()) => {
+    // After an exit, nothing plays on.
+    if (ended) return;
     // Sound first: audio that keeps a layer's time moves its playhead.
     sound.report(engine);
     engine.tick(nowMs);

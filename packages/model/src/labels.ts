@@ -47,6 +47,7 @@ export const DEFAULT_LABELS = {
   more: 'More',
   rotateHint: 'Turn your device sideways for a bigger view.',
   dismiss: 'Dismiss',
+  courseEnded: 'The course has ended. You can close this page now.',
   courseTabs: 'Course tabs',
   resources: 'Resources',
   glossary: 'Glossary',

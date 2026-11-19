@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 24;
+export const FORMAT_VERSION = 25;
 
 // ---------------------------------------------------------------- primitives
 
@@ -648,6 +648,28 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   /** Play a slide of the course over this one, which waits untouched (P8.4, plan section 5). */
   z.strictObject({ type: z.literal('openLightbox'), slide: idSchema, controls: z.boolean() }),
   z.strictObject({ type: z.literal('closeLightbox') }),
+  /** The session again from the first slide; completion stays (P8.6). */
+  z.strictObject({ type: z.literal('restartCourse') }),
+  /** Leave the course: the LMS is told, then the window closes or says the course has ended. */
+  z.strictObject({ type: z.literal('exitCourse') }),
+  /** Open the learner's mail with this message; %Variable% filled in when sent. */
+  z.strictObject({
+    type: z.literal('sendEmail'),
+    to: z
+      .string()
+      .max(320)
+      .regex(/^[^?&#]*$/, 'an address with no ?, & or #'),
+    subject: z.string().max(500),
+    body: z.string().max(5000),
+  }),
+  /** Print the current slide. */
+  z.strictObject({ type: z.literal('printSlide') }),
+  /** Open one of the course's files or pictures in a new tab. */
+  z.strictObject({ type: z.literal('openFile'), asset: assetHashSchema }),
+  /** Move keyboard focus to an object on the slide. */
+  z.strictObject({ type: z.literal('setFocus'), object: idSchema }),
+  /** Move a layer's playhead, as the seekbar does. */
+  z.strictObject({ type: z.literal('seekTimeline'), layer: idSchema, time: nonNegative }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 

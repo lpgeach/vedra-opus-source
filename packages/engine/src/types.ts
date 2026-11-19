@@ -23,6 +23,11 @@ export type EngineEvent =
   | { type: 'timelineReaches'; slideId: string; layerId: string; time: number }
   /** A trigger asked to open a web address. The view opens it (the engine cannot). */
   | { type: 'openUrl'; url: string }
+  /** Course actions the view carries out (P8.6): leave, print the slide, open a file, move focus. */
+  | { type: 'exitCourse' }
+  | { type: 'print' }
+  | { type: 'openFile'; asset: string }
+  | { type: 'focus'; slideId: string; objectId: string }
   /** Completion (or, with quizzes, success) changed. LMS drivers commit on this. */
   | { type: 'trackingChange'; tracking: TrackingState }
   /** An audio object played to its end. */
@@ -289,6 +294,8 @@ export interface Engine {
   openLightbox(slideId: string, controls?: boolean): boolean;
   /** Back to the slide under the lightbox, as it was. False when none is open. */
   closeLightbox(): boolean;
+  /** Start the session again from the first slide, as the restart-course action does (P8.6). */
+  restart(): void;
   /** Move a layer's playhead (clamped to its timeline), firing what it crosses. */
   seek(layerId: string, seconds: number): void;
   setPaused(layerId: string, paused: boolean): void;

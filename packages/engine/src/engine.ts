@@ -11,6 +11,8 @@ import {
   NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,
+  replaceVariableReferences,
+  variableValueText,
 } from '@eloquent/model';
 import type { BuiltInVariableName, FeedbackRole } from '@eloquent/model';
 import type {
@@ -1610,6 +1612,74 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** The slide transition under way, if any: it plays on the engine clock, from the slide left. */
   let slideTransition: { transition: Transition; time: number; from: string } | null = null;
 
+  // ------------------------------------------------- restart, email, seek (P8.6)
+
+  /** Move a shown layer's playhead, clamped to its length, as the seekbar does. */
+  const seekLayer = (rt: SlideRuntime, layer: LayerRuntime, seconds: number) => {
+    const from = layer.playhead;
+    layer.playhead = Math.min(layer.layer.timeline.duration, Math.max(0, seconds));
+    // Moving on counts as time passing for the paths running on this layer;
+    // moving back leaves them where they are.
+    advanceRuns(rt, layer.playhead - from, (_, run) => run.layer === layer);
+    settle(rt, layer, Math.min(from, layer.playhead), true);
+  };
+
+  /** Text with its %Variable% references filled in from the session. */
+  const withVariables = (text: string) =>
+    replaceVariableReferences(text, (name) => {
+      if (isBuiltInVariableName(name))
+        return variableValueText(builtIn(name as BuiltInVariableName));
+      const variable = variableByName.get(name.toLowerCase());
+      return variable ? variableValueText(values.get(variable.id)!) : undefined;
+    });
+
+  /** A `mailto:` link for a send-email action, its words filled in and encoded. */
+  const mailtoLink = (action: { to: string; subject: string; body: string }) => {
+    const fields = [
+      ['subject', withVariables(action.subject)],
+      ['body', withVariables(action.body)],
+    ].filter(([, value]) => value !== '');
+    const query = fields.map(([key, value]) => `${key}=${encodeURIComponent(value!)}`).join('&');
+    return `mailto:${encodeURIComponent(action.to.trim()).replace(/%40/g, '@')}${query ? `?${query}` : ''}`;
+  };
+
+  /**
+   * Start the session again from the first slide (P8.6): variables, slides
+   * seen and their memory, answers, results, timers and draws all as new.
+   * Completion stays: an LMS cannot take it back.
+   */
+  const restartCourse = () => {
+    // Leave where the learner is, as any move does; its memory is cleared below.
+    if (under) closeLightbox();
+    leaveSlide();
+    slideTransition = null;
+    const changed = project.variables.filter(
+      (variable) => values.get(variable.id) !== variable.default,
+    );
+    for (const variable of project.variables) values.set(variable.id, variable.default);
+    visited.clear();
+    saved.clear();
+    questions.clear();
+    results.clear();
+    timers.clear();
+    reviewing = false;
+    reviewScope = null;
+    const fresh = drawAll(project, undefined, options.random ?? Math.random);
+    draws.clear();
+    for (const [id, drawn] of fresh) draws.set(id, drawn);
+    rebuildOrder();
+    for (const variable of changed) {
+      emit({
+        type: 'variableChange',
+        variableId: variable.id,
+        name: variable.name,
+        value: variable.default,
+      });
+    }
+    const first = order[0];
+    if (first) enterSlide(first);
+  };
+
   // ---------------------------------------------------------------- lightbox
 
   /**
@@ -2148,6 +2218,30 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'openUrl':
         emit({ type: 'openUrl', url: action.url });
         return false;
+      // The rest of plan 4.2's actions (docs/briefs/P8.6-course-actions.md).
+      case 'restartCourse':
+        restartCourse();
+        return true;
+      case 'exitCourse':
+        emit({ type: 'exitCourse' });
+        return false;
+      case 'sendEmail':
+        emit({ type: 'openUrl', url: mailtoLink(action) });
+        return false;
+      case 'printSlide':
+        emit({ type: 'print' });
+        return false;
+      case 'openFile':
+        emit({ type: 'openFile', asset: action.asset });
+        return false;
+      case 'setFocus':
+        emit({ type: 'focus', slideId: rt.slide.id, objectId: action.object });
+        return false;
+      case 'seekTimeline': {
+        const layer = layersOf(rt).find((each) => each.layer.id === action.layer);
+        if (layer?.shown) seekLayer(rt, layer, action.time);
+        return false;
+      }
       case 'submitInteraction':
         return submitQuestion(rt);
       case 'continueQuestion':
@@ -2677,12 +2771,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     seek(layerId, seconds) {
       const layer = requireLayer(layerId);
       if (!current || !layer.shown) return;
-      const from = layer.playhead;
-      layer.playhead = Math.min(layer.layer.timeline.duration, Math.max(0, seconds));
-      // Moving on counts as time passing for the paths running on this layer;
-      // moving back leaves them where they are.
-      advanceRuns(current, layer.playhead - from, (_, run) => run.layer === layer);
-      settle(current, layer, Math.min(from, layer.playhead), true);
+      seekLayer(current, layer, seconds);
+      flush();
+    },
+
+    restart() {
+      restartCourse();
       flush();
     },
 
