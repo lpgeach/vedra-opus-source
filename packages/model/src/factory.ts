@@ -8,6 +8,7 @@ import {
   transitionDirections,
 } from './schema';
 import type {
+  PlayerSettings,
   ThemeColorSlot,
   FeedbackPart,
   FeedbackRole,
@@ -159,6 +160,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     variables: [],
     assets: {},
     tracking: defaultTracking(),
+    player: defaultPlayer(),
     publish: defaultPublishSettings(),
   };
 }
@@ -1441,4 +1443,22 @@ export function createResultSlide(
     layers: { passed: passed.id, failed: failed.id },
   };
   return slide;
+}
+
+/** The player frame a new course has (docs/briefs/P8.1-player-frame.md). */
+export function defaultPlayer(): PlayerSettings {
+  return {
+    title: true,
+    logo: null,
+    menu: { show: true, navigation: 'free', entries: {} },
+    controls: {
+      seekbar: 'view',
+      submit: false,
+      volume: true,
+      captions: true,
+      speed: true,
+      fullscreen: true,
+      accessibility: true,
+    },
+  };
 }

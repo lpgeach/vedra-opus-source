@@ -316,6 +316,11 @@ export interface Engine {
    */
   drop(objectId: string, x: number, y: number): boolean;
   /**
+   * Submit the current slide's question, as its Submit button does (the player's
+   * own Submit, P8.1). False when there is none to submit, or it moved on.
+   */
+  submitQuestion(): boolean;
+  /**
    * Where a carried freeform drag item's middle is now, in stage units (P7.4),
    * or null when it is let go: the target under it is drawn in its Drag Over
    * state. Returns whether that changed what is drawn.

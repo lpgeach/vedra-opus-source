@@ -62,6 +62,10 @@ function forgetResultsOf(project: Project, removedIds: ReadonlySet<string>): voi
       include.slides = include.slides.filter((id) => !removedIds.has(id));
     }
   }
+  // The player's menu forgets removed slides (P8.1).
+  for (const id of Object.keys(project.player.menu.entries)) {
+    if (removedIds.has(id)) delete project.player.menu.entries[id];
+  }
   const completion = project.tracking.completion;
   if (completion.kind === 'result' && removedIds.has(completion.slide)) {
     project.tracking.completion = { kind: 'trigger' };

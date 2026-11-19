@@ -2518,3 +2518,28 @@ fieldset p.muted {
   flex: 1;
   min-width: 0;
 }
+
+/* Design → Player… (P8.1) */
+.player-dialog {
+  min-width: 420px;
+}
+.player-dialog fieldset {
+  margin: 0 0 12px;
+}
+.player-menu-scene h3 {
+  margin: 8px 0 4px;
+}
+.player-menu-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+}
+.player-menu-entry input[type='text'] {
+  flex: 1;
+}
+.player-menu-number {
+  min-width: 2ch;
+  text-align: right;
+  color: var(--fg-muted);
+}

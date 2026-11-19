@@ -228,6 +228,19 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     };
     if (walk(slide.id)) report([...path, 'result', 'include'], 'result slides include each other');
   }
+  // The player's menu entries name scene slides; its logo is a picture (P8.1).
+  for (const id of Object.keys(project.player.menu.entries)) {
+    if (!sceneSlides.has(id)) {
+      report(
+        ['player', 'menu', 'entries', id],
+        `a menu entry names no slide of the course: "${id}"`,
+      );
+    }
+  }
+  const logo = project.player.logo;
+  if (logo !== null && project.assets[logo]?.kind !== 'image') {
+    report(['player', 'logo'], 'the logo is a picture of the course');
+  }
   const completion = project.tracking.completion;
   if (completion.kind === 'result') {
     const tracked = sceneSlides.get(completion.slide);

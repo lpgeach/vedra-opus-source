@@ -30,6 +30,7 @@ import {
 } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
+import { createFrame, speedClock } from './frame';
 import './player.css';
 
 /** What the learner did, in terms triggers will understand (P4.3). */
@@ -198,7 +199,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     runScript,
     reducedMotion,
   });
-  const clock = options.clock ?? (() => window.performance.now());
+  // The learner's playback speed scales the course's clock (P8.1).
+  const timing = speedClock(options.clock ?? (() => window.performance.now()));
+  const clock = () => timing.now();
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
@@ -221,7 +224,40 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   root.setAttribute('role', 'application');
   root.setAttribute('aria-label', project.title || 'Course');
   const bar = el(document, 'div', 'elo-player-bar');
-  bar.append(el(document, 'span', 'elo-player-title', project.title));
+  // The frame the author set up (docs/briefs/P8.1-player-frame.md).
+  const logo = project.player.logo;
+  const chrome = createFrame(
+    document,
+    project,
+    root,
+    logo ? assetUrl(logo, project.assets[logo]?.ext ?? '') : null,
+    {
+      jump: (slideId) => {
+        engine.jumpToSlide(slideId);
+        draw();
+      },
+      seek: (seconds) => {
+        const base = engine.getView().layers.find((layer) => layer.isBase);
+        if (base) engine.seek(base.id, seconds);
+        draw();
+      },
+      submit: () => {
+        engine.submitQuestion();
+        draw();
+      },
+      volume: (level) => {
+        sound.setLevel(level);
+        sound.sync(engine.getView());
+      },
+      speed: (rate) => {
+        timing.setRate(rate);
+        sound.setRate(rate);
+        sound.sync(engine.getView());
+      },
+    },
+  );
+  bar.append(...chrome.barStart);
+  if (project.player.title) bar.append(el(document, 'span', 'elo-player-title', project.title));
   // Under review (P7.5): the question slide's result, said in words.
   const timerLabel = el(document, 'span', 'elo-result-timer');
   timerLabel.setAttribute('role', 'timer');
@@ -265,14 +301,15 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   captionsButton.type = 'button';
   captionsButton.setAttribute('aria-label', 'Captions');
   captionsButton.setAttribute('aria-pressed', 'false');
-  captionsButton.hidden = !hasCaptions;
-  footer.append(previous, position, captionsButton, next);
+  captionsButton.hidden = !hasCaptions || !project.player.controls.captions;
+  footer.append(previous, position, captionsButton, ...chrome.footer, next);
   /** Where captions show: on the stage, so they scale with it. For the eye only; screen readers have the media. */
   const captionBand = el(document, 'div', 'elo-player-captions');
   captionBand.setAttribute('aria-hidden', 'true');
   captionBand.dataset['testid'] = 'player-captions';
   captionBand.hidden = true;
   let captionsOn = false;
+  viewport.append(...chrome.overlays);
   root.append(bar, viewport, footer);
   container.append(root);
 
@@ -677,10 +714,17 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       ]),
     ]);
 
+  /** What the menu needs of the session: slides seen and what was drawn, as of the last slide change. */
+  let seen = { visited: new Set<string>(), draws: {} as Record<string, readonly string[]> };
+  const refreshSeen = () => {
+    const state = engine.getState();
+    seen = { visited: new Set(state.vis ?? []), draws: state.d ?? {} };
+  };
   const draw = () => {
     const view = engine.getView();
     sound.sync(view);
     const slide = view.slideId ? slideById.get(view.slideId) : undefined;
+    chrome.update(view, seen.visited, seen.draws, !!slide?.question);
     if (!slide) {
       stage.replaceChildren();
       dom = null;
@@ -838,6 +882,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     printed.print();
   };
 
+  // The first slide was entered as the engine was made, before this listened.
+  refreshSeen();
   const stopEngineEvents = engine.on((event) => {
     if (event.type === 'variableChange') variablesChanged = true;
     if (event.type === 'openUrl') openUrl(event.url);
@@ -846,6 +892,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (event.type === 'trackingChange') options.onTrackingChange?.(event.tracking);
     if (event.type === 'slideEnter') {
       dirty = true;
+      refreshSeen();
       options.onSlideChange?.(engine.getState());
     }
   });

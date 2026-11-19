@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 19;
+export const FORMAT_VERSION = 20;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1276,6 +1276,39 @@ export type Tracking = z.infer<typeof trackingSchema>;
  * dialog opens as they left it (P5.6). The output folder is not here: it is
  * a path on one computer, so the app keeps it on that computer.
  */
+/**
+ * The course player's frame (docs/briefs/P8.1-player-frame.md): the bar, the
+ * menu and how far it lets the learner go, and which controls it shows.
+ */
+export const playerSettingsSchema = z.strictObject({
+  /** Show the course title in the bar. */
+  title: z.boolean(),
+  /** An image of the course shown at the start of the bar. */
+  logo: assetHashSchema.nullable(),
+  menu: z.strictObject({
+    show: z.boolean(),
+    /** Free: any slide; restricted: slides visited and the current one; locked: none. */
+    navigation: z.enum(['free', 'restricted', 'locked']),
+    /** What the author changed, by scene slide id: a title of its own, or left out. */
+    entries: z.record(
+      idSchema,
+      z.strictObject({ title: z.string().max(200).nullable(), hidden: z.boolean() }),
+    ),
+  }),
+  controls: z.strictObject({
+    seekbar: z.enum(['off', 'view', 'drag']),
+    /** A Submit button for the current slide's question. */
+    submit: z.boolean(),
+    volume: z.boolean(),
+    /** The CC button, when the course has captions. */
+    captions: z.boolean(),
+    speed: z.boolean(),
+    fullscreen: z.boolean(),
+    accessibility: z.boolean(),
+  }),
+});
+export type PlayerSettings = z.infer<typeof playerSettingsSchema>;
+
 export const publishSettingsSchema = z.strictObject({
   target: z.enum(['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
   scorm2004Edition: z.union([z.literal(2), z.literal(3), z.literal(4)]),
@@ -1308,6 +1341,8 @@ export const projectSchema = z.strictObject({
   variables: z.array(variableSchema),
   assets: z.record(assetHashSchema, assetMetaSchema),
   tracking: trackingSchema,
+  /** The course player's frame (P8.1). */
+  player: playerSettingsSchema,
   publish: publishSettingsSchema,
 });
 export type Project = z.infer<typeof projectSchema>;

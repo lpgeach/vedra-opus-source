@@ -1,6 +1,7 @@
 import type { Draft } from 'immer';
 import type {
   Draw,
+  PlayerSettings,
   Result,
   Animations,
   Question,
@@ -82,6 +83,8 @@ export interface CommandMap {
   };
   /** How the course reports to an LMS; parts left out stay as they are. */
   'project.setTracking': { tracking: Partial<Tracking> };
+  /** The player frame (P8.1); parts left out stay as they are. */
+  'project.setPlayer': { player: Partial<PlayerSettings> };
   /** How the course is published; parts left out stay as they are. */
   'project.setPublishSettings': { settings: Partial<PublishSettings> };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
