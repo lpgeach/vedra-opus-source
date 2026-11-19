@@ -46,7 +46,8 @@ function converted(kind: FreeformKind) {
   };
   slide.baseLayer.objects.push(title, cat, dog, sound);
   project.scenes[0]!.slides = [slide];
-  const { question, objects, triggers } = convertToQuestion(kind, project.stage);
+  const { question, objects, triggers, layers } = convertToQuestion(kind, project.stage);
+  slide.layers.push(...layers);
   slide.baseLayer.objects.push(...objects);
   slide.triggers.push(...triggers);
   slide.question = question;
@@ -61,12 +62,14 @@ describe('converting a slide into a freeform question', () => {
       expect(issues(project)).toEqual([]);
       const submit = slide.baseLayer.objects.find((object) => object.id === question.submit);
       expect(submit?.type).toBe('button');
-      expect(slide.triggers).toEqual([
-        expect.objectContaining({
-          event: { type: 'click', object: submit!.id },
-          action: { type: 'submitInteraction' },
-        }),
+      // Submit's trigger, then the feedback layers' buttons' (P7.5): Correct and Incorrect.
+      expect(slide.triggers.map((trigger) => trigger.action.type)).toEqual([
+        'submitInteraction',
+        'continueQuestion',
+        'continueQuestion',
       ]);
+      expect(slide.triggers[0]!.event).toEqual({ type: 'click', object: submit!.id });
+      expect(slide.layers.map((layer) => layer.name)).toEqual(['Correct', 'Incorrect']);
       expect(question).toMatchObject({ prompt: null, attempts: 1, scoring: { points: 10 } });
     },
   );
@@ -75,7 +78,11 @@ describe('converting a slide into a freeform question', () => {
     const { project, slide, question } = converted('freeKey');
     expect(issues(project)).toEqual([]);
     expect(question.submit).toBeNull();
-    expect(slide.triggers).toEqual([]);
+    // No Submit trigger: only the feedback layers' buttons continue (P7.5).
+    expect(slide.triggers.map((trigger) => trigger.action.type)).toEqual([
+      'continueQuestion',
+      'continueQuestion',
+    ]);
     expect(question.kind === 'freeKey' && keyComboText(question.key)).toBe('');
   });
 
@@ -150,12 +157,17 @@ describe('freeform helpers', () => {
 });
 
 describe('format 16', () => {
-  it('reads a format-15 project unchanged', () => {
+  it('reads a format-15 project with its slides unchanged', () => {
     const project = createEmptyProject('Old');
-    const v15 = { ...JSON.parse(JSON.stringify(project)), formatVersion: 15 };
+    // A format-15 project: no feedback master yet (format 17 adds it, P7.5).
+    const v15 = {
+      ...JSON.parse(JSON.stringify(project)),
+      formatVersion: 15,
+      masters: [],
+    } as Record<string, unknown>;
     const migrated = migrateToCurrent(v15) as Record<string, unknown>;
-    expect(FORMAT_VERSION).toBe(16);
-    expect(migrated).toEqual({ ...v15, formatVersion: 16 });
+    expect(migrated['formatVersion']).toBe(FORMAT_VERSION);
+    expect(migrated['scenes']).toEqual(v15['scenes']);
     expect(() => parseProject(migrated)).not.toThrow();
   });
 });

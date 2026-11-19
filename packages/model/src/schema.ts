@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 16;
+export const FORMAT_VERSION = 17;
 
 // ---------------------------------------------------------------- primitives
 
@@ -626,6 +626,13 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['playMedia', 'pauseMedia', 'stopMedia']), object: idSchema }),
   /** Check the answer to the slide's own question (docs/briefs/P7.1-question-model.md). */
   z.strictObject({ type: z.literal('submitInteraction') }),
+  /**
+   * Go on from the slide's feedback layer (docs/briefs/P7.5-feedback.md): take
+   * the branch once the question is finished, or close the layer to try again.
+   */
+  z.strictObject({ type: z.literal('continueQuestion') }),
+  /** Show every question's answers for review, from the first question (P7.5). */
+  z.strictObject({ type: z.literal('reviewQuiz') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
 ]);
@@ -765,10 +772,23 @@ export const numericConditionSchema = z.discriminatedUnion('op', [
 ]);
 export type NumericCondition = z.infer<typeof numericConditionSchema>;
 
-const feedbackTexts = {
-  correct: z.string().max(2000),
-  incorrect: z.string().max(2000),
-  tryAgain: z.string().max(2000),
+/**
+ * One of a question slide's feedback layers (docs/briefs/P7.5-feedback.md):
+ * the overlay layer, its message (a text object on it, holding the words) and
+ * its button (which continues). Generated from the feedback master.
+ */
+export const feedbackPartSchema = z.strictObject({
+  layer: idSchema,
+  message: idSchema.nullable(),
+  button: idSchema.nullable(),
+});
+export type FeedbackPart = z.infer<typeof feedbackPartSchema>;
+
+/** The layers a graded question shows after Submit, by result. */
+const feedbackLayers = {
+  correct: feedbackPartSchema.nullable(),
+  incorrect: feedbackPartSchema.nullable(),
+  tryAgain: feedbackPartSchema.nullable(),
 };
 const byQuestion = z.strictObject({ by: z.literal('question'), points: finite.min(0).max(1000) });
 
@@ -792,7 +812,7 @@ const questionCommon = {
 const wholeQuestion = {
   ...questionCommon,
   scoring: byQuestion,
-  feedback: z.strictObject({ by: z.enum(['question', 'none']), ...feedbackTexts }),
+  feedback: z.strictObject({ by: z.enum(['question', 'none']), ...feedbackLayers }),
 };
 
 /** The kinds answered by choosing among choice objects. */
@@ -806,7 +826,7 @@ const choiceQuestion = <K extends ChoiceKind>(kind: K) =>
     choices: z.array(questionChoiceSchema).max(20),
     scoring: z.discriminatedUnion('by', [byQuestion, z.strictObject({ by: z.literal('choice') })]),
     shuffle: z.boolean(),
-    feedback: z.strictObject({ by: z.enum(['question', 'choice', 'none']), ...feedbackTexts }),
+    feedback: z.strictObject({ by: z.enum(['question', 'choice', 'none']), ...feedbackLayers }),
   });
 
 /**
@@ -821,7 +841,10 @@ const surveyCommon = {
   /** Where the learner goes once it is answered; null is the next slide. */
   branch: z.strictObject({ answered: jumpTargetSchema.nullable() }),
   /** The thank-you shown once it is answered (P7.5). */
-  feedback: z.strictObject({ by: z.enum(['question', 'none']), answered: z.string().max(2000) }),
+  feedback: z.strictObject({
+    by: z.enum(['question', 'none']),
+    answered: feedbackPartSchema.nullable(),
+  }),
 };
 
 /** The survey kinds: nothing in them is right or wrong. */
@@ -1135,16 +1158,24 @@ export type Scene = z.infer<typeof sceneSchema>;
 
 // ------------------------------------------------------------------- masters
 
+/** What a feedback master's layout is for (P7.5); a slide master's layouts have none. */
+export const feedbackRoles = ['correct', 'incorrect', 'tryAgain', 'answered'] as const;
+export type FeedbackRole = (typeof feedbackRoles)[number];
+
 export const slideLayoutSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1),
   layer: layerSchema,
+  /** On the feedback master, the result it shows (P7.5); null on a slide master. */
+  role: z.enum(feedbackRoles).nullable(),
 });
 export type SlideLayout = z.infer<typeof slideLayoutSchema>;
 
 export const slideMasterSchema = z.strictObject({
   id: idSchema,
   name: z.string().min(1),
+  /** A slide master, or the project's one feedback master (P7.5). */
+  kind: z.enum(['slide', 'feedback']),
   /** Drawn beneath every layout of this master. */
   layer: layerSchema,
   layouts: z.array(slideLayoutSchema),

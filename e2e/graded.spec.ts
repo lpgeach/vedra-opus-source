@@ -229,7 +229,10 @@ test('drag question types: set up in Form View, kept, and answered in the course
 
     // The right word goes in the blank; the other tiles stay where they were.
     const tile = page.locator('[data-draggable="true"]').filter({ hasText: 'Paris' });
-    const blank = page.locator('[data-object-type="shape"]:not([data-draggable="true"])');
+    const blank = page
+      .locator('[data-object-type="shape"]:not([data-draggable="true"])')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(tile).toHaveCount(1);
     await expect(blank).toHaveCount(1);
     await drag(page, tile, blank);

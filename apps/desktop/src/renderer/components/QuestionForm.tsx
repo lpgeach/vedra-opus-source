@@ -11,6 +11,7 @@ import {
   setWords,
   stopBeingQuestion,
 } from '../question-edit';
+import { FeedbackWords } from './FeedbackWords';
 import { Answers } from './QuestionAnswers';
 import { Words } from './QuestionWords';
 import { NumericInput } from './NumericInput';
@@ -267,26 +268,14 @@ export function QuestionForm({ open, slide }: { open: OpenProject; slide: Slide 
               {choice && <option value="choice">By choice</option>}
               <option value="none">None</option>
             </select>
-            {graded.feedback.by === 'question' &&
-              (['correct', 'incorrect', 'tryAgain'] as const).map((which) => (
-                <Words
-                  key={which}
-                  label={
-                    {
-                      correct: 'Correct feedback',
-                      incorrect: 'Incorrect feedback',
-                      tryAgain: 'Try again feedback',
-                    }[which]
-                  }
-                  value={graded.feedback[which]}
-                  onCommit={(text) =>
-                    set({ feedback: { ...graded.feedback, [which]: text } }, 'Change feedback')
-                  }
-                />
-              ))}
-            <p className="muted">
-              The feedback is shown to the learner from P7.5 on; it is kept now.
-            </p>
+            {graded.feedback.by !== 'none' && (
+              <FeedbackWords open={open} slide={slide} question={graded} />
+            )}
+            {graded.feedback.by === 'choice' && (
+              <p className="muted">
+                By choice, the Correct and Incorrect layers show the feedback of the choice picked.
+              </p>
+            )}
           </Row>
 
           <Row label="Then">
@@ -413,15 +402,8 @@ function SurveyRows({
           <option value="none">None</option>
         </select>
         {question.feedback.by === 'question' && (
-          <Words
-            label="Thank-you feedback"
-            value={question.feedback.answered}
-            onCommit={(text) =>
-              set({ feedback: { ...question.feedback, answered: text } }, 'Change feedback')
-            }
-          />
+          <FeedbackWords open={open} slide={slide} question={question} />
         )}
-        <p className="muted">The feedback is shown to the learner from P7.5 on; it is kept now.</p>
       </Row>
 
       <Row label="Then">

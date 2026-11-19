@@ -66,8 +66,10 @@ describe('transitions in the saved format', () => {
     };
     const migrated = migrateToCurrent(v9) as typeof v9 & { formatVersion: number };
     expect(migrated.formatVersion).toBeGreaterThanOrEqual(10);
-    // The slide, its base layer and overlay, the master's layer and the layout's.
-    expect(JSON.stringify(migrated).match(/"transition":null/g)).toHaveLength(5);
+    // The slide, its base layer and overlay, the master's layer and the layout's (not
+    // those of the feedback master a later format adds, P7.5).
+    const before = { ...migrated, masters: migrated.masters.slice(0, 1) };
+    expect(JSON.stringify(before).match(/"transition":null/g)).toHaveLength(5);
     expect(JSON.stringify(v9)).not.toContain('transition');
   });
 });

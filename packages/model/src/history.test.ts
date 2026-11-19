@@ -11,6 +11,7 @@ import {
   createZoomRegion,
   createQuestionSlide,
   convertToQuestion,
+  feedbackMasterOf,
   isChoiceQuestion,
   isSurveyQuestion,
   questionObjects,
@@ -380,17 +381,19 @@ describe('master and layout commands', () => {
 
   it('adds, renames and removes masters and layouts, each undoable', () => {
     const { history, master } = withMaster();
-    expect(history.project.masters).toHaveLength(1);
+    // A project also has its feedback master (P7.5), which stays first.
+    const own = () => history.project.masters.find((m) => m.id === master.id)!;
+    expect(history.project.masters.map((m) => m.kind)).toEqual(['feedback', 'slide']);
     history.execute('master.rename', { masterId: master.id, name: 'Brand' });
-    expect(history.project.masters[0]!.name).toBe('Brand');
+    expect(own().name).toBe('Brand');
     const extra = createSlideLayout('Two Titles', ['title']);
     history.execute('layout.add', { masterId: master.id, layout: extra });
-    expect(history.project.masters[0]!.layouts).toHaveLength(4);
+    expect(own().layouts).toHaveLength(4);
     history.execute('layout.rename', { layoutId: extra.id, name: 'Section' });
     history.execute('layout.remove', { layoutId: extra.id });
-    expect(history.project.masters[0]!.layouts).toHaveLength(3);
+    expect(own().layouts).toHaveLength(3);
     history.undo();
-    expect(history.project.masters[0]!.layouts[3]!.name).toBe('Section');
+    expect(own().layouts[3]!.name).toBe('Section');
     expect(() => history.execute('master.rename', { masterId: 'nope', name: 'x' })).toThrow(
       CommandError,
     );
@@ -438,9 +441,10 @@ describe('master and layout commands', () => {
     const logo = createShapeObject({ kind: 'rect' });
     history.execute('object.add', { layerId: master.layer.id, object: logo });
     history.execute('object.update', { objectId: logo.id, changes: { frame: { x: 5 } } });
-    expect(history.project.masters[0]!.layer.objects[0]!.frame.x).toBe(5);
+    const own = () => history.project.masters.find((m) => m.id === master.id)!;
+    expect(own().layer.objects[0]!.frame.x).toBe(5);
     history.execute('object.remove', { objectIds: [logo.id] });
-    expect(history.project.masters[0]!.layer.objects).toHaveLength(0);
+    expect(own().layer.objects).toHaveLength(0);
   });
 });
 
@@ -1870,10 +1874,16 @@ function runStep(history: History, step: Step): void {
       // An ordinary slide converted into a freeform question (P7.4), its objects chosen as choices.
       if (!slide || slide.question) return;
       const kind = FREEFORM_KINDS[step.number % FREEFORM_KINDS.length]!;
-      const { question, objects, triggers } = convertToQuestion(kind, project.stage);
+      const { question, objects, triggers, layers } = convertToQuestion(
+        kind,
+        project.stage,
+        feedbackMasterOf(project),
+      );
       for (const object of objects) {
         history.execute('object.add', { layerId: slide.baseLayer.id, object });
       }
+      // Its feedback layers (P7.5) first: their buttons' triggers are among `triggers`.
+      for (const layer of layers) history.execute('layer.add', { slideId: slide.id, layer });
       for (const each of triggers)
         history.execute('trigger.add', { slideId: slide.id, trigger: each });
       const own = slide.baseLayer.objects.filter(
@@ -1923,7 +1933,7 @@ function runStep(history: History, step: Step): void {
               ...question,
               required: settings.required,
               branch: { answered: step.number % 2 ? null : { kind: 'next' } },
-              feedback: { by: step.number % 3 ? 'question' : 'none', answered: `Thanks ${c}` },
+              feedback: { ...question.feedback, by: step.number % 3 ? 'question' : 'none' },
               ...('shuffle' in question ? { shuffle: step.number % 2 === 0 } : {}),
             }
           : isChoiceQuestion(question)
@@ -2069,13 +2079,17 @@ function runStep(history: History, step: Step): void {
     case 'masterAdd':
       return history.execute('master.add', { master: createSlideMaster(step.text || 'M') });
     case 'masterRemove': {
-      const master = at(project.masters, a);
+      // The feedback master stays (P7.5); slide masters can go.
+      const master = at(
+        project.masters.filter((m) => m.kind === 'slide'),
+        a,
+      );
       if (master) history.execute('master.remove', { masterId: master.id });
       return;
     }
     case 'layoutSet': {
       if (!slide) return;
-      const layouts = project.masters.flatMap((m) => m.layouts);
+      const layouts = project.masters.filter((m) => m.kind === 'slide').flatMap((m) => m.layouts);
       const layout = at(layouts, c);
       history.execute('slide.setLayout', {
         slideId: slide.id,

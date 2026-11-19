@@ -1,5 +1,31 @@
 import { createId } from './ids';
-import type { KeyCombo, Question, SceneObject } from './schema';
+import type { FeedbackPart, FeedbackRole, KeyCombo, Question, SceneObject } from './schema';
+
+/** A question's feedback layers that exist, by result (P7.5). */
+export function feedbackParts(question: Question): { role: FeedbackRole; part: FeedbackPart }[] {
+  const feedback = question.feedback as Partial<Record<FeedbackRole, FeedbackPart | null>>;
+  const out: { role: FeedbackRole; part: FeedbackPart }[] = [];
+  for (const role of ['correct', 'incorrect', 'tryAgain', 'answered'] as const) {
+    const part = feedback[role];
+    if (part) out.push({ role, part });
+  }
+  return out;
+}
+
+/** The question with its feedback parts changed by `change` (null takes a part away). */
+export function mapFeedbackParts(
+  question: Question,
+  change: (part: FeedbackPart) => FeedbackPart | null,
+): Question {
+  const feedback: Record<string, unknown> = { ...question.feedback };
+  for (const { role, part } of feedbackParts(question)) feedback[role] = change(part);
+  return { ...question, feedback } as Question;
+}
+
+/** The question without the feedback layer `layerId` (deleted from the slide). */
+export function withoutLayer(question: Question, layerId: string): Question {
+  return mapFeedbackParts(question, (part) => (part.layer === layerId ? null : part));
+}
 
 /** Keys that only modify another (and Tab, kept for moving around): never a shortcut's answer. */
 export const NOT_A_SHORTCUT = new Set([
@@ -181,7 +207,13 @@ export function questionPartIds(question: Question): string[] {
  */
 export function withoutObjects(question: Question, removed: ReadonlySet<string>): Question {
   const keep = (id: string | null) => (id !== null && removed.has(id) ? null : id);
-  const base = { ...question, prompt: keep(question.prompt), submit: keep(question.submit) };
+  // A deleted feedback message or button is no longer the layer's (P7.5).
+  const kept = mapFeedbackParts(question, (part) => ({
+    ...part,
+    message: keep(part.message),
+    button: keep(part.button),
+  }));
+  const base = { ...kept, prompt: keep(kept.prompt), submit: keep(kept.submit) };
   switch (base.kind) {
     case 'multipleChoice':
     case 'multipleResponse':

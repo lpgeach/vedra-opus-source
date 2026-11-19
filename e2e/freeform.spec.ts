@@ -107,7 +107,10 @@ test('pick one and shortcut key: slides converted, set up, kept, and answered', 
     const position = page.locator('.elo-player-position');
     await expect(position).toHaveText('Slide 1 of 3');
     // The shapes in the order they were drawn: the ellipse is the second.
-    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    const shapes = page
+      .locator('.elo-player-stage [data-object-type="shape"]')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(shapes).toHaveCount(3);
     await shapes.nth(0).click();
     await shapes.nth(1).click();
@@ -176,7 +179,10 @@ test('drag and drop: a slide converted, items and targets chosen, kept, and answ
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
     const position = page.locator('.elo-player-position');
-    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    const shapes = page
+      .locator('.elo-player-stage [data-object-type="shape"]')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(shapes).toHaveCount(2);
     await expect(shapes.nth(0)).toHaveAttribute('data-draggable', 'true');
     const box = async (n: number) => {
@@ -250,7 +256,10 @@ test('hotspot: a slide converted, its right region ticked, kept, and marked righ
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
     const position = page.locator('.elo-player-position');
-    const shapes = page.locator('.elo-player-stage [data-object-type="shape"]');
+    const shapes = page
+      .locator('.elo-player-stage [data-object-type="shape"]')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     // The rectangle (wrong), then the ellipse (right).
     await shapes.nth(0).click();
     await page.getByText('Submit', { exact: true }).click();

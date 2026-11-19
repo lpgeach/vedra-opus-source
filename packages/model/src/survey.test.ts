@@ -46,14 +46,22 @@ describe('survey questions in the saved format', () => {
   it.each([...STEP_A, ...STEP_B, ...STEP_C])(
     'makes a valid %s slide with no score, attempts or right answer',
     (kind) => {
-      const { project, question } = surveyProject(kind);
+      const { project, slide, question } = surveyProject(kind);
       expect(issues(project)).toEqual([]);
       expect(isSurveyQuestion(question)).toBe(true);
       expect(isChoiceQuestion(question)).toBe(false);
       expect(question).not.toHaveProperty('scoring');
       expect(question).not.toHaveProperty('attempts');
       expect(question.branch).toEqual({ answered: null });
-      expect(question.feedback).toEqual({ by: 'question', answered: 'Thank you.' });
+      // The thank-you is a feedback layer on the slide (P7.5), its message saying so.
+      expect(question.feedback.by).toBe('question');
+      if (!isSurveyQuestion(question)) throw new Error('a survey');
+      const part = question.feedback.answered!;
+      const layer = slide.layers.find((each) => each.id === part.layer)!;
+      expect(layer.name).toBe('Thank You');
+      expect(JSON.stringify(layer.objects.find((o) => o.id === part.message))).toContain(
+        'Thank you.',
+      );
     },
   );
 
@@ -256,6 +264,16 @@ describe('format 15: text entries may be multiline', () => {
     const slide = createQuestionSlide('fillInBlank', project.stage);
     const loose = createTextEntryObject({}, true);
     project.scenes[0]!.slides = [slide];
+    // As format 14 had it: no feedback master or feedback layers, and words on the question (P7.5).
+    project.masters = [];
+    slide.layers = [];
+    slide.triggers = slide.triggers.filter((t) => t.action.type !== 'continueQuestion');
+    (slide.question as unknown as Record<string, unknown>)['feedback'] = {
+      by: 'question',
+      correct: 'Right',
+      incorrect: 'Wrong',
+      tryAgain: 'Again',
+    };
     slide.layers.push({
       ...slide.baseLayer,
       id: 'layer-x',

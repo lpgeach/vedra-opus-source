@@ -1666,6 +1666,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return false;
       case 'submitInteraction':
         return submitQuestion(rt);
+      // P7.5 steps B (feedback layers) and C (review) give these their behaviour.
+      case 'continueQuestion':
+      case 'reviewQuiz':
+        return false;
       case 'moveAlongPath': {
         const layer = rt.layerOfObject.get(action.object);
         if (!layer) return false;

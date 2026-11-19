@@ -1,9 +1,9 @@
 import { formatPath, ProjectValidationError } from './errors';
-import { questionObjects, questionPartIds } from './questions';
+import { feedbackParts, questionObjects, questionPartIds } from './questions';
 import type { QuestionObject } from './questions';
 import type { ProjectIssue } from './errors';
 import { migrateToCurrent } from './migrations';
-import { projectSchema } from './schema';
+import { feedbackRoles, projectSchema } from './schema';
 import type { Layer, Project, SceneObject, Slide, Trigger } from './schema';
 import { allSlides, forEachObject, slideLayers } from './traverse';
 
@@ -145,15 +145,32 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
   };
 
   const layoutIds = new Set<string>();
+  // One feedback master, with one layout for each result (P7.5).
+  const feedbackMasters = project.masters.filter((master) => master.kind === 'feedback');
+  if (feedbackMasters.length !== 1) {
+    report(['masters'], 'a project has exactly one feedback master');
+  }
   project.masters.forEach((master, masterIndex) => {
     const masterPath: Path = ['masters', masterIndex];
     claimId(master.id, masterPath);
+    const roles = master.layouts.map((layout) => layout.role);
+    if (master.kind === 'feedback') {
+      if (
+        roles.length !== feedbackRoles.length ||
+        !feedbackRoles.every((role) => roles.includes(role))
+      ) {
+        report([...masterPath, 'layouts'], 'the feedback master has one layout for each result');
+      }
+    } else if (roles.some((role) => role !== null)) {
+      report([...masterPath, 'layouts'], 'only the feedback master’s layouts have results');
+    }
     checkLayer(master.layer, [...masterPath, 'layer']);
     noTransition(master.layer, [...masterPath, 'layer']);
     master.layouts.forEach((layout, layoutIndex) => {
       const layoutPath: Path = [...masterPath, 'layouts', layoutIndex];
       claimId(layout.id, layoutPath);
-      layoutIds.add(layout.id);
+      // Slides are laid out on slide masters only.
+      if (master.kind === 'slide') layoutIds.add(layout.id);
       checkLayer(layout.layer, [...layoutPath, 'layer']);
       noTransition(layout.layer, [...layoutPath, 'layer']);
     });
@@ -224,6 +241,22 @@ function checkQuestion(
     need(part.id, part.type, [...path, part.role], part.role);
   }
   for (const id of questionPartIds(question)) claimId(id, [...path, 'parts']);
+  // Feedback layers (P7.5): overlays of this slide; the message a text, the button a button, on it.
+  for (const { role, part } of feedbackParts(question)) {
+    const at: Path = [...path, 'feedback', role];
+    const layer = slide.layers.find((each) => each.id === part.layer);
+    if (!layer) {
+      report(at, `no overlay layer with id "${part.layer}" on the slide`);
+      continue;
+    }
+    const on = (id: string, type: SceneObject['type'], what: string) => {
+      const object = layer.objects.find((each) => each.id === id);
+      if (!object) report(at, `the ${what} is not on the ${role} feedback layer`);
+      else if (object.type !== type) report(at, `the ${what} must be a ${type} object`);
+    };
+    if (part.message) on(part.message, 'text', 'message');
+    if (part.button) on(part.button, 'button', 'button');
+  }
 }
 
 /** Triggers may only refer to things on their own slide, plus variables and other slides. */

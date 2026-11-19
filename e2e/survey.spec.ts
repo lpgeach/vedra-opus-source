@@ -55,7 +55,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await type(page, 'Choice 3 text', 'Monthly');
     await form(page).getByRole('button', { name: 'Add choice', exact: true }).click();
     await type(page, 'Choice 4 text', 'Never');
-    await type(page, 'Thank-you feedback', 'Thanks for telling us.');
+    await type(page, 'Thank You feedback', 'Thanks for telling us.');
 
     // Slide 3: an essay; the slide shows a tall box.
     await insertSurvey(page, 'Essay');
@@ -84,7 +84,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await answerDialogs(app, { open: [[out]], message: [1, 1] });
     await slideItem(page, 2).click();
     await expect(form(page).getByLabel('Choice 4 text', { exact: true })).toHaveValue('Never');
-    await expect(form(page).getByLabel('Thank-you feedback', { exact: true })).toHaveValue(
+    await expect(form(page).getByLabel('Thank You feedback', { exact: true })).toHaveValue(
       'Thanks for telling us.',
     );
     await expect(
@@ -214,7 +214,10 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
     // Nothing in the blank: no answer yet. Then any word will do.
     await page.getByText('Submit', { exact: true }).click();
     await expect(position).toHaveText('Slide 2 of 4');
-    const blank = page.locator('[data-object-type="shape"]:not([data-draggable="true"])');
+    const blank = page
+      .locator('[data-object-type="shape"]:not([data-draggable="true"])')
+      // What the learner sees: not the hidden feedback layers' panels (P7.5).
+      .filter({ visible: true });
     await expect(blank).toHaveCount(1);
     await drag(page, tile('Tea'), blank);
     await page.getByText('Submit', { exact: true }).click();

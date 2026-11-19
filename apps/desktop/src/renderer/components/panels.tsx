@@ -160,6 +160,10 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
     (m) => m.id === masterTargetId || m.layouts.some((l) => l.id === masterTargetId),
   );
   const label = 'Masters panel';
+  // Slide masters, then the one feedback master (P7.5), which keeps its four layouts.
+  const slideMasters = project.masters.filter((m) => m.kind === 'slide');
+  const listed = [...slideMasters, ...project.masters.filter((m) => m.kind === 'feedback')];
+  const fixed = owner?.kind === 'feedback';
 
   const finish = (id: string, value: string | null) => {
     setRenaming(null);
@@ -212,12 +216,12 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
         <CollapseButton name="left" label={label} />
       </header>
       <div className="panel-body master-list" data-testid="master-list">
-        {project.masters.length === 0 && (
+        {slideMasters.length === 0 && (
           <Placeholder>
             No masters yet. Add one to give slides shared backgrounds and layouts.
           </Placeholder>
         )}
-        {project.masters.map((master) => (
+        {listed.map((master) => (
           <section key={master.id} aria-label={master.name}>
             <button
               className="master-item"
@@ -246,7 +250,7 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
         <div className="master-actions" role="toolbar" aria-label="Master actions">
           <button
             onClick={() => {
-              const master = createSlideMaster(`Master ${project.masters.length + 1}`);
+              const master = createSlideMaster(`Master ${slideMasters.length + 1}`);
               history.execute('master.add', { master });
               editor.openMaster(master.id);
             }}
@@ -254,9 +258,9 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
             Add master
           </button>
           <button
-            disabled={!owner}
+            disabled={!owner || fixed}
             onClick={() => {
-              if (!owner) return;
+              if (!owner || fixed) return;
               const layout = createSlideLayout(`Layout ${owner.layouts.length + 1}`);
               history.execute('layout.add', { masterId: owner.id, layout });
               editor.openMaster(layout.id);
@@ -268,9 +272,9 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
             Rename
           </button>
           <button
-            disabled={!target}
+            disabled={!target || fixed}
             onClick={() => {
-              if (!masterTargetId) return;
+              if (!masterTargetId || fixed) return;
               if (isLayout) history.execute('layout.remove', { layoutId: masterTargetId });
               else history.execute('master.remove', { masterId: masterTargetId });
               editor.openMaster();
