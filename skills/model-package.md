@@ -31,6 +31,7 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **Question banks hold question slides only**, outside the course. `allSlides` is the course (scenes, in order); `everySlide` adds the banks' slides. Jumps, branches and results name scene slides only; draws name a bank and that bank's slides.
 - **There is exactly one feedback master** (`kind: 'feedback'`), with one layout per result role; slides use slide masters' layouts only.
 - **Tracking by a result names a graded result slide.** Removing it falls back to `{ kind: 'trigger' }`; removing any slide clears what named it (branches, results' chosen slides, draws' locks).
+- **The player's menu entries name scene slides only** (Phase 8), and only those the author changed; removing a slide drops its entry. The player's logo is an image asset.
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
 
 ## Editing a project: commands and history

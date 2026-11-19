@@ -409,7 +409,7 @@ AICC is deliberately omitted unless a customer needs it.
 
 ### Phase 8 — Player and course-level features → **M6**
 
-- [ ] **P8.1 Player frame.** Menu (auto-generated from scenes and slides, editable titles, hide items, free / restricted / locked navigation), seekbar (with drag enable/disable), previous/next/submit, volume, captions toggle, playback speed, full screen, accessibility controls, course title, logo.
+- [x] **P8.1 Player frame.** Menu (auto-generated from scenes and slides, editable titles, hide items, free / restricted / locked navigation), seekbar (with drag enable/disable), previous/next/submit, volume, captions toggle, playback speed, full screen, accessibility controls, course title, logo.
 - [ ] **P8.2 Player tabs.** Resources (files and links), glossary, slide notes, custom tabs that open a lightbox slide or fire triggers.
 - [ ] **P8.3 Player appearance and text labels.** Colours, fonts, light/dark, layout of controls, editable label strings per language (foundation for P10 localisation), saved player presets.
 - [ ] **P8.4 Lightbox slides.** `open lightbox` / `close lightbox` actions per section 5, with optional navigation controls.
