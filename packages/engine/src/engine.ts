@@ -6,6 +6,8 @@ import {
   isChoiceQuestion,
   choiceMarks,
   isSurveyQuestion,
+  keyComboText,
+  NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,
 } from '@eloquent/model';
@@ -36,7 +38,7 @@ import type { ConditionWorld } from './triggers';
 import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
-import { markAnswer, shuffled } from './quiz';
+import { freePlace, markAnswer, shuffled } from './quiz';
 import type { TrackingState } from './tracking';
 import type {
   Engine,
@@ -46,6 +48,7 @@ import type {
   EngineView,
   LayerView,
   MediaView,
+  KeyModifiers,
   ObjectView,
   SavedQuestion,
   SavedSlide,
@@ -673,6 +676,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'shortAnswer':
       case 'essay':
       case 'howMany':
+      case 'freeText':
         return question.entry ? [question.entry] : [];
       case 'matchingDropdown':
         return question.pairs.map((pair) => pair.select);
@@ -714,6 +718,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'sequenceDrag':
         return question.steps.map((step) => step.object);
       case 'ranking':
+      case 'freeDrag':
         return question.items.map((item) => item.object);
       default:
         return [];
@@ -745,6 +750,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           return target;
         });
       }
+      case 'freeDrag': {
+        // Each item's place (`target|x|y`) or '' for home; a place on no known target is home.
+        const targets = new Set(question.targets);
+        return question.items.map((_, index) => {
+          const value = saved[index] ?? '';
+          const place = freePlace(value);
+          return place && (place.target === '' || targets.has(place.target)) ? value : '';
+        });
+      }
       case 'sequenceDrag':
       case 'ranking': {
         // Ranking is not shuffled: unmoved, its tiles stand in the author's order.
@@ -766,7 +780,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   /** A hotspot's remembered answer: the spot id, then the mark's position. */
   const hotspotValues = (rt: SlideRuntime, question: Question): string[] =>
-    question.kind === 'hotspot' ? [...(questions.get(rt.slide.id)?.v ?? [])] : [];
+    question.kind === 'hotspot' || question.kind === 'freeHotspot'
+      ? [...(questions.get(rt.slide.id)?.v ?? [])]
+      : [];
 
   const middleOf = (object: SceneObject): Point => ({
     x: object.frame.x + object.frame.width / 2,
@@ -805,6 +821,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'sequenceDrag':
       case 'ranking':
         return moveTo(dragTiles(question)[now.indexOf(objectId)]);
+      case 'freeDrag': {
+        // Its middle where it was put (a target's middle when snapped).
+        const place = freePlace(now[question.items.findIndex((item) => item.object === objectId)]!);
+        if (!place) return null;
+        const from = middleOf(own);
+        return { x: place.x - from.x, y: place.y - from.y };
+      }
       default:
         return null;
     }
@@ -851,6 +874,19 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         }
         break;
       }
+      case 'freeDrag': {
+        const index = question.items.findIndex((item) => item.object === objectId);
+        const target = targetUnder(rt, question, x, y);
+        if (target) {
+          const at = question.snap
+            ? middleOf(objects.find((each) => each.id === target)!)
+            : { x, y };
+          now[index] = `${target}|${Math.round(at.x)}|${Math.round(at.y)}`;
+        } else {
+          now[index] = question.returnToStart ? '' : `|${Math.round(x)}|${Math.round(y)}`;
+        }
+        break;
+      }
       case 'sequenceDrag':
       case 'ranking': {
         // The places are where the steps' (or items') tiles stand in the slide.
@@ -863,15 +899,91 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return false;
     }
     const record = questions.get(rt.slide.id) ?? { a: 0 };
-    questions.set(rt.slide.id, { ...record, v: now });
+    // A drop can change drawn states: a freeform item's Drop Correct or Incorrect (P7.4).
+    changeStates(rt, () => questions.set(rt.slide.id, { ...record, v: now }));
     return true;
+  };
+
+  /**
+   * The freeform drag target under a point: the last of the question's targets
+   * whose frame contains it (P7.4).
+   */
+  const targetUnder = (
+    rt: SlideRuntime,
+    question: Extract<Question, { kind: 'freeDrag' }>,
+    x: number,
+    y: number,
+  ): string | null => {
+    const objects = rt.slide.baseLayer.objects;
+    for (let i = question.targets.length - 1; i >= 0; i--) {
+      const frame = objects.find((object) => object.id === question.targets[i])?.frame;
+      if (frame && x >= frame.x && x <= frame.x + frame.width && y >= frame.y) {
+        if (y <= frame.y + frame.height) return question.targets[i]!;
+      }
+    }
+    return null;
+  };
+
+  /** The target a carried freeform item is over now, drawn in its Drag Over state (P7.4). */
+  let carriedOver: { slideId: string; target: string } | null = null;
+
+  /** See `Engine.carry`. */
+  const carryTile = (objectId: string | null, x = 0, y = 0): boolean => {
+    const rt = current;
+    if (!rt) return false;
+    const question = rt.slide.question;
+    let next: typeof carriedOver = null;
+    if (objectId !== null && question?.kind === 'freeDrag' && !questionFinished(rt)) {
+      if (dragTiles(question).includes(objectId)) {
+        const target = targetUnder(rt, question, x, y);
+        if (target) next = { slideId: rt.slide.id, target };
+      }
+    }
+    if (next?.target === carriedOver?.target && next?.slideId === carriedOver?.slideId) {
+      return false;
+    }
+    return changeStates(rt, () => {
+      carriedOver = next;
+    });
+  };
+
+  /** A freeform drag item's drop state from where it is (P7.4), or null. */
+  const dropStateOf = (rt: SlideRuntime, object: SceneObject): string | null => {
+    const question = rt.slide.question;
+    if (question?.kind !== 'freeDrag') return null;
+    const index = question.items.findIndex((item) => item.object === object.id);
+    if (index < 0) return null;
+    const place = freePlace(placements(rt, question)[index] ?? '');
+    if (!place || place.target === '') return null;
+    return place.target === question.items[index]!.target ? 'dropCorrect' : 'dropIncorrect';
   };
 
   /** Mark a hotspot picture: remember the spot under the point and the point itself. */
   const markAt = (x: number, y: number): boolean => {
     const rt = current;
     const question = rt?.slide.question;
-    if (!rt || !question || question.kind !== 'hotspot' || questionFinished(rt)) return false;
+    if (!rt || !question || questionFinished(rt)) return false;
+    if (question.kind === 'freeHotspot') {
+      // Freeform (P7.4): the whole slide is the picture, and the spots stay visible.
+      if (x < 0 || y < 0 || x > project.stage.width || y > project.stage.height) return false;
+      const spot = question.spots.find((each) => {
+        const frame = rt.slide.baseLayer.objects.find((item) => item.id === each.object)?.frame;
+        return (
+          !!frame &&
+          x >= frame.x &&
+          x <= frame.x + frame.width &&
+          y >= frame.y &&
+          y <= frame.y + frame.height
+        );
+      });
+      const record = questions.get(rt.slide.id) ?? { a: 0 };
+      questions.set(rt.slide.id, {
+        ...record,
+        v: [spot?.id ?? '', String(Math.round(x)), String(Math.round(y))],
+      });
+      return true;
+    }
+    if (question.kind !== 'hotspot') return false;
     const pictureId = question.picture;
     const picture = rt.slide.baseLayer.objects.find((object) => object.id === pictureId);
     if (!picture || !acceptsInput(rt, picture)) return false;
@@ -955,11 +1067,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const values =
       dragTiles(question).length > 0
         ? placements(rt, question)
-        : question.kind === 'hotspot'
+        : question.kind === 'hotspot' || question.kind === 'freeHotspot'
           ? hotspotValues(rt, question)
           : question.kind === 'likert'
             ? likertValues(question, chosenIndexes)
-            : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
+            : question.kind === 'freeKey'
+              ? [...(questions.get(rt.slide.id)?.v ?? [])]
+              : inputObjects(question).map((id) => rt.inputs.get(id) ?? '');
     return {
       chosenIndexes,
       values,
@@ -968,6 +1082,28 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         values,
       },
     };
+  };
+
+  /**
+   * A key press on an unfinished shortcut-key question (P7.4): it is the answer,
+   * kept as its text (`Ctrl+S`) and marked at once. False when it is not one.
+   */
+  const answerKey = (key: string, held: Partial<KeyModifiers>): boolean => {
+    const rt = current;
+    const question = rt?.slide.question;
+    if (!rt || question?.kind !== 'freeKey' || questionFinished(rt)) return false;
+    if (NOT_A_SHORTCUT.has(key)) return false;
+    const pressed = keyComboText({
+      key,
+      ctrl: !!held.ctrl,
+      alt: !!held.alt,
+      shift: !!held.shift,
+      meta: !!held.meta,
+    });
+    const record = questions.get(rt.slide.id) ?? { a: 0 };
+    questions.set(rt.slide.id, { ...record, v: [pressed] });
+    submitQuestion(rt);
+    return true;
   };
 
   /** Check the answer (the `submitInteraction` action). Returns true when it moved to another slide. */
@@ -1000,7 +1136,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (last) {
       next.r = correct ? 'c' : 'i';
       next.s = score;
-      if (isChoiceQuestion(question)) next.c = chosenIndexes;
+      if (choiceMarks(question).length > 0) next.c = chosenIndexes;
     }
     if (values.length > 0) next.v = values;
     questions.set(rt.slide.id, next);
@@ -1019,7 +1155,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /** Where shuffled choices are drawn: each in the place of the one its turn gave it. */
   const shuffleOffset = (rt: SlideRuntime, objectId: string): Point | null => {
     const question = rt.slide.question;
-    if (!question || !('choices' in question) || !question.shuffle) return null;
+    if (!question || !('choices' in question) || !('shuffle' in question) || !question.shuffle) {
+      return null;
+    }
     const order = questions.get(rt.slide.id)?.o;
     if (!order) return null;
     const objects = choiceObjects(rt);
@@ -1312,6 +1450,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (explicit === 'disabled' || explicit === 'hidden') return explicit;
     if (rt.down.has(object.id) && has(object, 'down')) return 'down';
     if (rt.hover.has(object.id) && has(object, 'hover')) return 'hover';
+    // Freeform drag and drop (P7.4): a target under a carried item, then an item's drop.
+    if (
+      carriedOver?.target === object.id &&
+      carriedOver.slideId === rt.slide.id &&
+      has(object, 'dragOver')
+    ) {
+      return 'dragOver';
+    }
+    const dropped = dropStateOf(rt, object);
+    if (dropped && has(object, dropped)) return dropped;
     const marks = marksOf(rt, object);
     for (let i = marks.length - 1; i >= 0; i--) {
       const stateId = marks[i] === 's' ? 'selected' : 'visited';
@@ -1834,8 +1982,21 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             },
           }
         : {}),
+      ...slideMark(),
       variables,
     };
+  };
+
+  /** A freeform hotspot's mark, on the slide itself (P7.4). */
+  const slideMark = (): Pick<EngineView, 'mark'> => {
+    const question = current?.slide.question;
+    if (!current || question?.kind !== 'freeHotspot') return {};
+    const [, x, y] = hotspotValues(current, question);
+    const px = Number(x);
+    const py = Number(y);
+    return x !== undefined && Number.isFinite(px) && Number.isFinite(py)
+      ? { mark: { x: px, y: py } }
+      : {};
   };
 
   return {
@@ -1920,9 +2081,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     drop(objectId, x, y) {
+      carryTile(null);
       const taken = dropTile(objectId, x, y);
       flush();
       return taken;
+    },
+
+    carry(objectId, x, y) {
+      const changed = carryTile(objectId, x, y);
+      flush();
+      return changed;
     },
 
     mark(x, y) {
@@ -1987,9 +2155,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return true;
     },
 
-    key(key) {
+    key(key, modifiers = {}) {
+      if (answerKey(key, modifiers)) {
+        flush();
+        return true;
+      }
       emit({ type: 'keyPress', key });
       flush();
+      return false;
     },
 
     setObjectState(objectId, stateId) {

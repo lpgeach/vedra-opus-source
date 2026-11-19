@@ -45,6 +45,8 @@ export { createHistory } from './history';
 export type { Change, History, HistoryOptions, Patch } from './history';
 export {
   choiceMarks,
+  keyComboText,
+  NOT_A_SHORTCUT,
   pickedFrom,
   questionObjects,
   questionPartIds,

@@ -15,6 +15,7 @@ import {
   resolveObjectState,
   serializeProject,
   createQuestionSlide,
+  convertToQuestion,
 } from '@eloquent/model';
 import type {
   History,
@@ -25,6 +26,7 @@ import type {
   SceneObject,
   Slide,
   Question,
+  FreeformKind,
 } from '@eloquent/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
@@ -464,6 +466,33 @@ export const editor = {
     const slide = createQuestionSlide(kind, open.project.stage);
     open.history.execute('slide.add', { sceneId, slide, index: current ? current.index + 1 : 0 });
     setState({ selectedSlideId: slide.id, selection: [], questionView: 'form' });
+  },
+
+  /**
+   * Convert the current slide into a freeform question (docs/briefs/P7.4-freeform-questions.md):
+   * the question, and a Submit button with its trigger, as one undo step; then Form View.
+   */
+  convertSlide(kind: FreeformKind): void {
+    const open = state.open;
+    if (!open) return;
+    const current = currentSlide(open.project, state.selectedSlideId);
+    // Only a real slide that is not a question yet (not a master or a layer being edited).
+    if (!current || current.isMaster || current.alsoBeneath || current.slide.question) return;
+    const slide = current.slide;
+    const { question, objects, triggers } = convertToQuestion(kind, open.project.stage);
+    editor.beginGesture('Convert to question');
+    try {
+      for (const object of objects) {
+        open.history.execute('object.add', { layerId: slide.baseLayer.id, object });
+      }
+      for (const trigger of triggers) {
+        open.history.execute('trigger.add', { slideId: slide.id, trigger });
+      }
+      open.history.execute('slide.setQuestion', { slideId: slide.id, question });
+    } finally {
+      editor.commitGesture();
+    }
+    setState({ selection: [], questionView: 'form' });
   },
 
   setQuestionView: (questionView: 'form' | 'slide') => setState({ questionView }),

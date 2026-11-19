@@ -31,6 +31,13 @@ import {
   setWordCorrect,
   setWords,
 } from '../question-edit';
+import {
+  FreeDragAnswers,
+  FreeHotspotAnswers,
+  FreeKeyAnswers,
+  FreePickAnswers,
+  FreeTextEntry,
+} from './FreeformAnswers';
 import { NumericInput } from './NumericInput';
 import { Words } from './QuestionWords';
 
@@ -72,6 +79,22 @@ export function Answers(props: AnswersProps) {
       return <RankingAnswers {...props} question={question} />;
     case 'likert':
       return <LikertAnswers {...props} question={question} />;
+    case 'freePickOne':
+    case 'freePickMany':
+      return <FreePickAnswers {...props} question={question} />;
+    case 'freeText':
+      return (
+        <>
+          <FreeTextEntry {...props} question={question} />
+          <BlankAnswers {...props} question={question} />
+        </>
+      );
+    case 'freeKey':
+      return <FreeKeyAnswers {...props} question={question} />;
+    case 'freeDrag':
+      return <FreeDragAnswers {...props} question={question} />;
+    case 'freeHotspot':
+      return <FreeHotspotAnswers {...props} question={question} />;
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
@@ -385,10 +408,10 @@ function ChoiceAnswers({ open, slide, question, words }: AnswersProps<ChoiceQues
   );
 }
 
-type Blank = Extract<Question, { kind: 'fillInBlank' }>;
+type Blank = Extract<Question, { kind: 'fillInBlank' | 'freeText' }>;
 
 function BlankAnswers({ open, slide, question }: AnswersProps<Blank>) {
-  const set = (patch: Partial<Blank>, label: string) =>
+  const set = (patch: { answers?: string[]; caseSensitive?: boolean }, label: string) =>
     setQuestion(open, slide, { ...question, ...patch }, label);
   return (
     <>

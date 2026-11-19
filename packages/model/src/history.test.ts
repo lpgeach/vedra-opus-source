@@ -10,6 +10,7 @@ import {
   createTransition,
   createZoomRegion,
   createQuestionSlide,
+  convertToQuestion,
   isChoiceQuestion,
   isSurveyQuestion,
   questionObjects,
@@ -1530,6 +1531,7 @@ const stepArbitrary = fc.record({
     'zoomAdd',
     'questionAdd',
     'questionEdit',
+    'questionConvert',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1557,7 +1559,15 @@ const QUESTION_KINDS = [
   'whichWord',
   'ranking',
   'likert',
+  'freePickOne',
+  'freePickMany',
+  'freeText',
+  'freeKey',
+  'freeDrag',
+  'freeHotspot',
 ] as const;
+
+const FREEFORM_KINDS = ['freePickOne', 'freePickMany', 'freeText', 'freeKey', 'freeDrag'] as const;
 
 function runStep(history: History, step: Step): void {
   const { project } = history;
@@ -1856,6 +1866,45 @@ function runStep(history: History, step: Step): void {
         index: b % (scene.slides.length + 1),
       });
       return;
+    case 'questionConvert': {
+      // An ordinary slide converted into a freeform question (P7.4), its objects chosen as choices.
+      if (!slide || slide.question) return;
+      const kind = FREEFORM_KINDS[step.number % FREEFORM_KINDS.length]!;
+      const { question, objects, triggers } = convertToQuestion(kind, project.stage);
+      for (const object of objects) {
+        history.execute('object.add', { layerId: slide.baseLayer.id, object });
+      }
+      for (const each of triggers)
+        history.execute('trigger.add', { slideId: slide.id, trigger: each });
+      const own = slide.baseLayer.objects.filter(
+        (object) => object.type !== 'audio' && object.type !== 'zoomRegion',
+      );
+      history.execute('slide.setQuestion', {
+        slideId: slide.id,
+        question:
+          question.kind === 'freePickOne' || question.kind === 'freePickMany'
+            ? {
+                ...question,
+                choices: own.slice(0, 3).map((object, index) => ({
+                  id: createId('choice'),
+                  object: object.id,
+                  correct: index === c % 3,
+                })),
+              }
+            : question.kind === 'freeDrag' && own.length >= 3
+              ? {
+                  ...question,
+                  targets: [own[2]!.id],
+                  items: own.slice(0, 2).map((object, index) => ({
+                    id: createId('choice'),
+                    object: object.id,
+                    target: index === c % 2 ? own[2]!.id : null,
+                  })),
+                }
+              : question,
+      });
+      return;
+    }
     case 'questionEdit': {
       // As Form View changes it: settings, and sometimes a choice object deleted on the stage.
       const quiz = slide?.question

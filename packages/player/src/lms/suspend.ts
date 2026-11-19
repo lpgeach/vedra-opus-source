@@ -6,13 +6,7 @@
  * 2. The JSON of that is compressed with LZW and written in URL-safe base64.
  * 3. If it is still too long, detail is dropped in a fixed order.
  */
-import {
-  allSlides,
-  choiceMarks,
-  forEachObject,
-  isChoiceQuestion,
-  isSurveyQuestion,
-} from '@eloquent/model';
+import { allSlides, choiceMarks, forEachObject, isSurveyQuestion } from '@eloquent/model';
 import type { Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
 import type { SavedQuestion, SavedSlide, SessionState } from '@eloquent/engine';
 
@@ -219,8 +213,8 @@ function expand(project: Project, data: Compact): SessionState {
     if (r === 1 || r === 2) {
       record.r = r === 1 ? 'c' : 'i';
       record.s = s;
-      // Only a choice question has chosen choices.
-      if (isChoiceQuestion(slide.question)) record.c = c;
+      // Only a question answered by marking choices has chosen ones (freeform picks too, P7.4).
+      if (choiceMarks(slide.question).length > 0) record.c = c;
     } else if (r === 3 && isSurveyQuestion(slide.question)) {
       // A survey answered (P7.3): no score; picks and Likert points are chosen choices.
       record.r = 'a';

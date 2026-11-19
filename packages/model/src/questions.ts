@@ -1,5 +1,35 @@
 import { createId } from './ids';
-import type { Question, SceneObject } from './schema';
+import type { KeyCombo, Question, SceneObject } from './schema';
+
+/** Keys that only modify another (and Tab, kept for moving around): never a shortcut's answer. */
+export const NOT_A_SHORTCUT = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'AltGraph',
+  'CapsLock',
+  'Fn',
+  'OS',
+  'Tab',
+]);
+
+/**
+ * A key and its modifiers as one text, `Ctrl+Shift+S`: how Form View shows a
+ * shortcut, and what the engine compares (a single character without case).
+ */
+export function keyComboText(combo: KeyCombo): string {
+  if (combo.key === '') return '';
+  const key =
+    combo.key === ' ' ? 'Space' : combo.key.length === 1 ? combo.key.toUpperCase() : combo.key;
+  const held = [
+    combo.ctrl && 'Ctrl',
+    combo.alt && 'Alt',
+    combo.shift && 'Shift',
+    combo.meta && 'Meta',
+  ].filter((each): each is string => !!each);
+  return [...held, key].join('+');
+}
 
 /**
  * What each kind of question is made of (docs/briefs/P7.2-graded-types.md), so
@@ -10,7 +40,8 @@ import type { Question, SceneObject } from './schema';
 export interface QuestionObject {
   id: string;
   role: string;
-  type: SceneObject['type'];
+  /** The type it must be, or `onStage` for any object the learner can see (freeform, P7.4). */
+  type: SceneObject['type'] | 'onStage';
 }
 
 /** Every object the question names, with the type each must be. */
@@ -32,11 +63,30 @@ export function questionObjects(question: Question): QuestionObject[] {
         out.push({ id: choice.object, role: 'choice', type: 'choice' });
       }
       break;
+    case 'freePickOne':
+    case 'freePickMany':
+      for (const choice of question.choices) {
+        out.push({ id: choice.object, role: 'choice', type: 'onStage' });
+      }
+      break;
+    case 'freeKey':
+      break;
+    case 'freeHotspot':
+      for (const spot of question.spots)
+        out.push({ id: spot.object, role: 'spot', type: 'onStage' });
+      break;
+    case 'freeDrag':
+      for (const item of question.items)
+        out.push({ id: item.object, role: 'item', type: 'onStage' });
+      for (const target of question.targets)
+        out.push({ id: target, role: 'target', type: 'onStage' });
+      break;
     case 'fillInBlank':
     case 'numeric':
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
+    case 'freeText':
       if (question.entry) out.push({ id: question.entry, role: 'text entry', type: 'textEntry' });
       break;
     case 'matchingDropdown':
@@ -91,7 +141,13 @@ export function questionPartIds(question: Question): string[] {
     case 'trueFalse':
     case 'pickOne':
     case 'pickMany':
+    case 'freePickOne':
+    case 'freePickMany':
       return question.choices.map((choice) => choice.id);
+    case 'freeDrag':
+      return question.items.map((item) => item.id);
+    case 'freeHotspot':
+      return question.spots.map((spot) => spot.id);
     case 'matchingDropdown':
       return question.pairs.map((pair) => pair.id);
     case 'sequenceDropdown':
@@ -113,6 +169,8 @@ export function questionPartIds(question: Question): string[] {
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
+    case 'freeText':
+    case 'freeKey':
       return [];
   }
 }
@@ -131,6 +189,27 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     case 'pickOne':
     case 'pickMany':
       return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'freePickOne':
+    case 'freePickMany':
+      return { ...base, choices: base.choices.filter((choice) => !removed.has(choice.object)) };
+    case 'freeKey':
+      return base;
+    case 'freeHotspot':
+      return { ...base, spots: base.spots.filter((spot) => !removed.has(spot.object)) };
+    case 'freeDrag': {
+      // A deleted target is no item's any more.
+      const targets = base.targets.filter((target) => !removed.has(target));
+      return {
+        ...base,
+        targets,
+        items: base.items
+          .filter((item) => !removed.has(item.object))
+          .map((item) => ({
+            ...item,
+            target: item.target !== null && targets.includes(item.target) ? item.target : null,
+          })),
+      };
+    }
     case 'trueFalse': {
       // True/false keeps both its choices; without one it is multiple choice (undo brings it back).
       const choices = base.choices.filter((choice) => !removed.has(choice.object));
@@ -143,6 +222,7 @@ export function withoutObjects(question: Question, removed: ReadonlySet<string>)
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
+    case 'freeText':
       return { ...base, entry: keep(base.entry) };
     case 'matchingDropdown':
       return {
@@ -219,6 +299,22 @@ export function renewPartIds(question: Question): Question {
         ...question,
         choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
       };
+    case 'freePickOne':
+    case 'freePickMany':
+      return {
+        ...question,
+        choices: question.choices.map((choice) => ({ ...choice, id: createId('choice') })),
+      };
+    case 'freeDrag':
+      return {
+        ...question,
+        items: question.items.map((item) => ({ ...item, id: createId('choice') })),
+      };
+    case 'freeHotspot':
+      return {
+        ...question,
+        spots: question.spots.map((spot) => ({ ...spot, id: createId('choice') })),
+      };
     case 'matchingDropdown':
       return {
         ...question,
@@ -272,6 +368,8 @@ export function renewPartIds(question: Question): Question {
     case 'shortAnswer':
     case 'essay':
     case 'howMany':
+    case 'freeText':
+    case 'freeKey':
       return question;
   }
 }
@@ -298,6 +396,8 @@ export function pickedFrom(question: Question): readonly { id: string; object: s
     case 'trueFalse':
     case 'pickOne':
     case 'pickMany':
+    case 'freePickOne':
+    case 'freePickMany':
       return question.choices;
     default:
       return [];

@@ -1,15 +1,15 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, and at the end of session 51 (P7.3), so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, and at the end of sessions 51 (P7.3) and 52 (P7.4), so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P7.3** (survey question types), once its PR from `wp/p7.3-survey-types` is merged.
-  - **Final state and verification:** `logs/2026-11-19-session-51.md`.
-  - **Design and acceptance:** `docs/briefs/P7.3-survey-types.md`.
-- **Still to come:** P7.4 to P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
+- **`master`:** everything up to and including **P7.4** (freeform questions), once its PR from `wp/p7.4-freeform` is merged. P7.3 was merged in PR #56.
+  - **Final state and verification:** `logs/2026-11-19-session-52.md`.
+  - **Design and acceptance:** `docs/briefs/P7.4-freeform-questions.md`.
+- **Still to come:** P7.5 to P7.7 (the rest of Phase 7), then the Phase 7 review on `check/phase-7`.
 
 To pick up:
 

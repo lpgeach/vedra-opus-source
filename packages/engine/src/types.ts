@@ -163,6 +163,8 @@ export interface EngineView {
    * shape, while a zoom region has zoomed in; absent when it is all of it.
    */
   camera?: { x: number; y: number; width: number; height: number };
+  /** A freeform hotspot's mark on the slide, in stage units (P7.4). */
+  mark?: { x: number; y: number };
 }
 
 /** What a slide needs remembered so that it can be resumed. */
@@ -222,6 +224,14 @@ export interface SavedQuestion {
   v?: string[];
 }
 
+/** The modifier keys held with a key press. */
+export interface KeyModifiers {
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
 export interface Engine {
   /** Move time on to `nowMs` (any steady clock, milliseconds). */
   tick(nowMs: number): void;
@@ -267,14 +277,24 @@ export interface Engine {
    */
   drop(objectId: string, x: number, y: number): boolean;
   /**
+   * Where a carried freeform drag item's middle is now, in stage units (P7.4),
+   * or null when it is let go: the target under it is drawn in its Drag Over
+   * state. Returns whether that changed what is drawn.
+   */
+  carry(objectId: string | null, x?: number, y?: number): boolean;
+  /**
    * The learner marked a hotspot question's picture at (x, y), in stage units
    * (P7.2). The spot under the mark, if any, is remembered for Submit, and the
    * mark itself is shown. Returns false unless it is an unfinished hotspot's
    * picture.
    */
   mark(x: number, y: number): boolean;
-  /** A key the learner pressed, for key-press triggers. */
-  key(key: string): void;
+  /**
+   * A key the learner pressed, with the modifiers held. On an unfinished
+   * shortcut-key question (P7.4) the press is the answer, marked at once, and
+   * nothing else happens: true. Otherwise it is for key-press triggers: false.
+   */
+  key(key: string, modifiers?: Partial<KeyModifiers>): boolean;
   /** A state the object does not have is ignored. Returns whether the state changed. */
   setObjectState(objectId: string, stateId: string): boolean;
   getVariable(name: string): VariableValue | undefined;

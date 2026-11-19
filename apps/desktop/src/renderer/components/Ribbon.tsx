@@ -5,7 +5,7 @@ import {
   shapePresetLabel,
   shapePresetNames,
 } from '@eloquent/model';
-import type { Question, RichText, ShapeGeometry } from '@eloquent/model';
+import type { FreeformKind, Question, RichText, ShapeGeometry } from '@eloquent/model';
 import { closedPath } from '@eloquent/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -802,6 +802,16 @@ const QUESTION_KINDS: [Question['kind'], string][] = [
   ['hotspot', 'Hotspot'],
 ];
 
+/** What Insert → Convert Slide makes of the current slide (docs/briefs/P7.4-freeform-questions.md). */
+const FREEFORM_KINDS: [FreeformKind, string][] = [
+  ['freePickOne', 'Pick One'],
+  ['freePickMany', 'Pick Many'],
+  ['freeDrag', 'Drag and Drop'],
+  ['freeText', 'Text Entry'],
+  ['freeHotspot', 'Hotspot'],
+  ['freeKey', 'Shortcut Key'],
+];
+
 /** The survey question slides Insert → Survey makes (docs/briefs/P7.3-survey-types.md). */
 const SURVEY_KINDS: [Question['kind'], string][] = [
   ['likert', 'Likert'],
@@ -934,6 +944,14 @@ function InsertTab() {
           items={QUESTION_KINDS.map(([kind, label]) => ({
             label,
             onClick: () => editor.addQuestionSlide(kind),
+          }))}
+        />
+        <CommandMenu
+          icon="convert"
+          label="Convert Slide"
+          items={FREEFORM_KINDS.map(([kind, label]) => ({
+            label,
+            onClick: () => editor.convertSlide(kind),
           }))}
         />
         <CommandMenu

@@ -455,11 +455,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   /** Show the learner's hotspot mark where the engine says it is. */
   const drawMark = (view: EngineView, slideDom: SlideDom) => {
-    const marked = view.layers.flatMap((layer) => layer.objects).find((object) => object.mark);
-    slideDom.mark.hidden = !marked?.mark;
-    if (marked?.mark) {
-      slideDom.mark.style.left = `${marked.mark.x}px`;
-      slideDom.mark.style.top = `${marked.mark.y}px`;
+    // A picture's mark (P7.2), or a freeform hotspot's on the slide itself (P7.4).
+    const at =
+      view.mark ??
+      view.layers.flatMap((layer) => layer.objects).find((object) => object.mark)?.mark;
+    slideDom.mark.hidden = !at;
+    if (at) {
+      slideDom.mark.style.left = `${at.x}px`;
+      slideDom.mark.style.top = `${at.y}px`;
     }
   };
 
@@ -803,6 +806,36 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     engine.mark(x, y);
   };
 
+  /**
+   * A freeform hotspot (P7.4): a click anywhere on the stage marks the slide
+   * there, except on the question's Submit button. Stage units come from the
+   * stage's box and the camera, so a zoomed-in slide marks where it is shown.
+   */
+  let markFrom: { x: number; y: number } | null = null;
+  listen<MouseEvent>(stage, 'mousedown', (event) => {
+    markFrom = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+  });
+  listen<MouseEvent>(stage, 'mouseup', (event) => {
+    const from = markFrom;
+    markFrom = null;
+    if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_FROM_PX) return;
+    const view = engine.getView();
+    const question = view.slideId ? slideById.get(view.slideId)?.question : undefined;
+    if (question?.kind !== 'freeHotspot') return;
+    if (question.submit && chainOf(event.target).includes(question.submit)) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const camera = view.camera ?? {
+      x: 0,
+      y: 0,
+      width: project.stage.width,
+      height: project.stage.height,
+    };
+    const x = camera.x + ((event.clientX - rect.left) / rect.width) * camera.width;
+    const y = camera.y + ((event.clientY - rect.top) / rect.height) * camera.height;
+    if (engine.mark(x, y)) draw();
+  });
+
   /** A press, release or click on the innermost object; the engine passes it out through its groups. */
   const press = (
     kind: 'down' | 'up' | 'click' | 'doubleClick' | 'rightClick',
@@ -903,6 +936,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const shown = element.getBoundingClientRect().width / (element.offsetWidth || 1) || scale;
     carried.dx = screenX / shown;
     carried.dy = screenY / shown;
+    // A freeform target under the item shows its Drag Over state (P7.4).
+    const object = dom?.drawn.get(carried.id)?.object;
+    if (object) {
+      const offset = objectView(carried.id)?.offset ?? { x: 0, y: 0 };
+      const x = object.frame.x + object.frame.width / 2 + offset.x + carried.dx;
+      const y = object.frame.y + object.frame.height / 2 + offset.y + carried.dy;
+      if (engine.carry(carried.id, x, y)) draw();
+    }
     placeCarried();
   });
   const letGo = (event: PointerEvent, drop: boolean) => {
@@ -910,6 +951,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     const { id, dx, dy, moving } = carried;
     carried = null;
     if (!moving) return;
+    if (!drop) engine.carry(null);
     dropped = true;
     const element = dom?.objects.get(id);
     if (element) {
@@ -970,8 +1012,20 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       return;
     }
     options.onInput?.({ type: 'keyPress', key: event.key });
+    // A shortcut-key question takes the press as its answer, and then it does
+    // nothing else, the browser's own action included where it can be stopped (P7.4).
+    const held = {
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      shift: event.shiftKey,
+      meta: event.metaKey,
+    };
+    if (engine.key(event.key, held)) {
+      event.preventDefault();
+      draw();
+      return;
+    }
     // Key-press triggers first; the built-in keys still move between slides.
-    engine.key(event.key);
     const { controls } = engine.getView();
     // The keys do what the buttons do, so a hidden button's key does nothing.
     if ((event.key === 'ArrowRight' || event.key === 'PageDown') && controls.next) engine.next();

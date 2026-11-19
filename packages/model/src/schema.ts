@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-export const FORMAT_VERSION = 15;
+export const FORMAT_VERSION = 16;
 
 // ---------------------------------------------------------------- primitives
 
@@ -874,6 +874,38 @@ const stepSchema = z.strictObject({
   text: z.string().min(1).max(200),
 });
 
+/** A freeform choice or spot (P7.4): any object on the stage, right or not. */
+const freeChoiceSchema = z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() });
+
+/** The kinds made by converting an ordinary slide (docs/briefs/P7.4-freeform-questions.md). */
+export const freeformKinds = [
+  'freePickOne',
+  'freePickMany',
+  'freeText',
+  'freeKey',
+  'freeDrag',
+  'freeHotspot',
+] as const;
+export type FreeformKind = (typeof freeformKinds)[number];
+
+const freePick = <K extends 'freePickOne' | 'freePickMany'>(kind: K) =>
+  z.strictObject({
+    kind: z.literal(kind),
+    ...wholeQuestion,
+    /** Objects the learner selects by clicking (each has a Selected state). */
+    choices: z.array(freeChoiceSchema).max(20),
+  });
+
+/** A key and the modifiers held with it; `key` as browsers name it, '' while unset. */
+export const keyComboSchema = z.strictObject({
+  key: z.string().max(40),
+  ctrl: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  meta: z.boolean(),
+});
+export type KeyCombo = z.infer<typeof keyComboSchema>;
+
 /**
  * What makes a slide a question. Its parts are ordinary objects on the slide's
  * base layer, named by id; the kinds differ in which parts they have.
@@ -944,6 +976,41 @@ export const questionSchema = z
         .array(z.strictObject({ id: idSchema, object: idSchema, correct: z.boolean() }))
         .max(10),
     }),
+    freePick('freePickOne'),
+    freePick('freePickMany'),
+    z.strictObject({
+      kind: z.literal('freeText'),
+      ...wholeQuestion,
+      entry: idSchema.nullable(),
+      answers: z.array(z.string().min(1).max(200)).max(20),
+      caseSensitive: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('freeDrag'),
+      ...wholeQuestion,
+      /** Objects the learner carries, and the target each belongs on (null: none, a decoy). */
+      items: z
+        .array(z.strictObject({ id: idSchema, object: idSchema, target: idSchema.nullable() }))
+        .max(20),
+      /** Objects items are dropped on. */
+      targets: z.array(idSchema).max(20),
+      /** A dropped item's middle moves to its target's middle. */
+      snap: z.boolean(),
+      /** An item dropped off every target goes home; otherwise it stays where it was let go. */
+      returnToStart: z.boolean(),
+    }),
+    z.strictObject({
+      kind: z.literal('freeHotspot'),
+      ...wholeQuestion,
+      /** Regions of the slide (any objects); the learner marks anywhere on it. */
+      spots: z.array(freeChoiceSchema).max(20),
+    }),
+    z.strictObject({
+      kind: z.literal('freeKey'),
+      ...wholeQuestion,
+      /** The key to press; each press is an answer. */
+      key: keyComboSchema,
+    }),
     surveyPick('pickOne'),
     surveyPick('pickMany'),
     surveyEntry('shortAnswer'),
@@ -975,6 +1042,24 @@ export const questionSchema = z
     }),
   ])
   .superRefine((question, context) => {
+    if (question.kind === 'freeDrag') {
+      question.items.forEach((item, index) => {
+        if (item.target !== null && !question.targets.includes(item.target)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['items', index, 'target'],
+            message: 'an item belongs on one of the question’s targets, or none',
+          });
+        }
+      });
+    }
+    if (question.kind === 'freePickOne' && question.choices.filter((c) => c.correct).length > 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['choices'],
+        message: 'a pick-one question has at most one correct answer',
+      });
+    }
     if (question.kind === 'multipleChoice' || question.kind === 'trueFalse') {
       if (question.choices.filter((choice) => choice.correct).length > 1) {
         context.addIssue({

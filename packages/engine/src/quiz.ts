@@ -1,4 +1,4 @@
-import { isSurveyQuestion } from '@eloquent/model';
+import { isChoiceQuestion, isSurveyQuestion, keyComboText } from '@eloquent/model';
 import type { NumericCondition, Question, SurveyQuestion } from '@eloquent/model';
 
 /**
@@ -22,6 +22,16 @@ export interface Marked {
 export interface Answer {
   chosen: readonly string[];
   values: readonly string[];
+}
+
+/**
+ * Where a freeform drag item is (P7.4), from its saved value: `target|x|y`,
+ * the target possibly empty (left off every target) and the item's middle in
+ * stage units; '' (or anything else) is home, null.
+ */
+export function freePlace(value: string): { target: string; x: number; y: number } | null {
+  const match = /^([^|]*)\|(-?\d+(?:\.\d+)?)\|(-?\d+(?:\.\d+)?)$/.exec(value);
+  return match ? { target: match[1]!, x: Number(match[2]), y: Number(match[3]) } : null;
 }
 
 /** A number as a learner might type it: `3.5`, or `3,5` where a comma is the decimal mark. */
@@ -88,6 +98,33 @@ export function markAnswer(question: Question, answer: Answer): Marked {
             );
       return { answered: picked.size > 0, correct, score };
     }
+    case 'freePickOne':
+    case 'freePickMany': {
+      // Freeform picks (P7.4): the objects selected, scored by question.
+      const picked = new Set(answer.chosen);
+      const right = question.choices.filter((choice) => choice.correct).map((choice) => choice.id);
+      return whole(
+        picked.size > 0,
+        right.length > 0 &&
+          right.every((id) => picked.has(id)) &&
+          [...picked].every((id) => right.includes(id)),
+      );
+    }
+    case 'freeDrag': {
+      // Each item's place: right when it is on the target it belongs on, or on none for a decoy.
+      const on = question.items.map((_, i) => freePlace(answer.values[i] ?? '')?.target ?? '');
+      return whole(
+        question.items.length > 0 && answer.values.some((value) => freePlace(value) !== null),
+        question.items.every((item, i) => on[i] === (item.target ?? '')),
+      );
+    }
+    case 'freeKey': {
+      // The key pressed, as its text (`Ctrl+S`).
+      const pressed = answer.values[0] ?? '';
+      const wanted = keyComboText(question.key);
+      return whole(pressed !== '', wanted !== '' && pressed === wanted);
+    }
+    case 'freeText':
     case 'fillInBlank': {
       const typed = (answer.values[0] ?? '').trim();
       const fold = (text: string) =>
@@ -141,6 +178,7 @@ export function markAnswer(question: Question, answer: Answer): Marked {
         question.steps.every((step, i) => order[i] === step.object),
       );
     }
+    case 'freeHotspot':
     case 'hotspot': {
       // The engine has worked out which spot the learner's mark is in: its id,
       // then the mark's position in stage units. A mark outside every spot gets ''.
@@ -186,7 +224,7 @@ function markSurvey(question: SurveyQuestion, answer: Answer): Marked {
 /** The most points the question can give: what a correct answer is worth (0 for a survey). */
 export function bestScore(question: Question): number {
   if (isSurveyQuestion(question)) return 0;
-  if (question.scoring.by === 'question' || !('choices' in question)) {
+  if (question.scoring.by === 'question' || !isChoiceQuestion(question)) {
     return question.scoring.by === 'question' ? question.scoring.points : 0;
   }
   const points = question.choices.filter((choice) => choice.correct).map((choice) => choice.points);

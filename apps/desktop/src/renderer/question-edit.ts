@@ -7,11 +7,13 @@ import {
   createDropTarget,
   createId,
   createSpot,
+  createTextEntryObject,
   createTextObject,
   createTile,
   isChoiceQuestion,
   likertGrid,
   plainRichText,
+  withSelectedState,
 } from '@eloquent/model';
 import type { ChoiceQuestion, Question, RichText, SceneObject, Slide } from '@eloquent/model';
 
@@ -796,6 +798,137 @@ export function deleteLikertStatement(
     open.history.execute('object.remove', { objectIds: [statement.text, ...statement.points] });
     relayLikert(open, slide.id, area);
   });
+}
+
+// ---------------------------------------------------------------- freeform (P7.4)
+
+type FreePick = Extract<Question, { kind: 'freePickOne' | 'freePickMany' }>;
+
+/** The button set a freeform pick-one question's choices share, or null for pick many. */
+const freeSetOf = (slide: Slide, question: FreePick): string | null => {
+  if (question.kind !== 'freePickOne') return null;
+  for (const choice of question.choices) {
+    const set = objectOn(slide, choice.object)?.buttonSet;
+    if (set) return set;
+  }
+  return createId('obj');
+};
+
+/**
+ * Make an object on the slide one of a freeform pick question's choices, or
+ * stop it being one. A new choice gets a Selected state if it has none, and
+ * for pick one joins the question's button set.
+ */
+export function setFreeChoice(
+  open: OpenProject,
+  slide: Slide,
+  question: FreePick,
+  objectId: string,
+  on: boolean,
+) {
+  const object = objectOn(slide, objectId);
+  if (!object) return;
+  if (!on) {
+    step('Remove choice', () => {
+      if (question.kind === 'freePickOne' && object.buttonSet !== null) {
+        open.history.execute('object.update', { objectId, changes: { buttonSet: null } });
+      }
+      open.history.execute('slide.setQuestion', {
+        slideId: slide.id,
+        question: {
+          ...question,
+          choices: question.choices.filter((choice) => choice.object !== objectId),
+        },
+      });
+    });
+    return;
+  }
+  if (question.choices.some((choice) => choice.object === objectId)) return;
+  const set = freeSetOf(slide, question);
+  const selected = withSelectedState(object).states.find((state) => state.id === 'selected')!;
+  step('Add choice', () => {
+    if (!object.states.some((state) => state.id === 'selected')) {
+      open.history.execute('state.add', { objectId, state: selected });
+    }
+    if (object.buttonSet !== set) {
+      open.history.execute('object.update', { objectId, changes: { buttonSet: set } });
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: {
+        ...question,
+        choices: [
+          ...question.choices,
+          { id: createId('choice'), object: objectId, correct: false },
+        ],
+      },
+    });
+  });
+}
+
+/** Mark a freeform choice right or not; pick one has one right answer. */
+export function setFreeCorrect(
+  open: OpenProject,
+  slide: Slide,
+  question: FreePick,
+  index: number,
+  correct: boolean,
+) {
+  const choices = question.choices.map((choice, i) => ({
+    ...choice,
+    correct: i === index ? correct : question.kind === 'freePickOne' ? false : choice.correct,
+  }));
+  setQuestion(open, slide, { ...question, choices }, 'Change correct answer');
+}
+
+/** Switch a freeform pick between one and many: the choices' button set follows. */
+export function setFreePickKind(
+  open: OpenProject,
+  slide: Slide,
+  question: FreePick,
+  kind: 'freePickOne' | 'freePickMany',
+) {
+  if (kind === question.kind) return;
+  const set = kind === 'freePickOne' ? createId('obj') : null;
+  const first = question.choices.findIndex((choice) => choice.correct);
+  step('Change question type', () => {
+    for (const choice of question.choices) {
+      if (objectOn(slide, choice.object)) {
+        open.history.execute('object.update', {
+          objectId: choice.object,
+          changes: { buttonSet: set },
+        });
+      }
+    }
+    open.history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: {
+        ...question,
+        kind,
+        choices: question.choices.map((choice, index) => ({
+          ...choice,
+          correct: kind === 'freePickOne' ? index === first : choice.correct,
+        })),
+      },
+    });
+  });
+}
+
+/** Add a text entry to a freeform text question's slide and make it the question's. */
+export function addFreeEntry(
+  open: OpenProject,
+  slide: Slide,
+  question: Extract<Question, { kind: 'freeText' }>,
+) {
+  const entry = createTextEntryObject({ x: 100, y: 300 });
+  addParts(open, slide, [entry], { ...question, entry: entry.id }, 'Add text entry');
+}
+
+/** Take the question away from a slide; its objects stay as they are. */
+export function stopBeingQuestion(open: OpenProject, slide: Slide) {
+  step('Stop being a question', () =>
+    open.history.execute('slide.setQuestion', { slideId: slide.id, question: null }),
+  );
 }
 
 // ---------------------------------------------------------------- hotspot (P7.2 step C)
