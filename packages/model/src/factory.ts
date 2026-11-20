@@ -421,6 +421,26 @@ export function createChoiceObject(
   };
 }
 
+/** A stock checkbox (P9.3): a square choice of its own, Normal and Selected. */
+export function createCheckboxObject(text = 'Checkbox', frame: FrameInput = {}): ChoiceObject {
+  return createChoiceObject(text, 'checkbox', { width: 280, ...frame }, 'Checkbox');
+}
+
+/**
+ * A stock radio button (P9.3): a round choice in the button set `group`,
+ * which selects one of its members at a time; a new group when none is given.
+ */
+export function createRadioObject(
+  text = 'Radio button',
+  group: string = createId('obj'),
+  frame: FrameInput = {},
+): ChoiceObject {
+  return {
+    ...createChoiceObject(text, 'radio', { width: 280, ...frame }, 'Radio Button'),
+    buttonSet: group,
+  };
+}
+
 /** A box the learner types an answer in (P7.2); `multiline` for an essay (P7.3). */
 export function createTextEntryObject(
   frame: FrameInput = {},

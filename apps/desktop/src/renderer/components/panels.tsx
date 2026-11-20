@@ -1,4 +1,5 @@
 import {
+  choiceMarks,
   createPlaceholder,
   createSlideLayout,
   createSlideMaster,
@@ -892,6 +893,49 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           </p>
         </section>
       )}
+      {sameType &&
+        first.type === 'choice' &&
+        !(current?.slide.question && choiceMarks(current.slide.question).includes(first.id)) && (
+          <section data-testid="choice-format">
+            <h3 className="panel-subtitle">
+              {first.props.mark === 'radio' ? 'Radio button' : 'Checkbox'}
+            </h3>
+            {first.props.mark === 'radio' && (
+              <label className="field">
+                <span>Group</span>
+                <input
+                  key={`${first.id}:group`}
+                  aria-label="Radio group"
+                  maxLength={80}
+                  defaultValue={first.buttonSet ?? ''}
+                  onBlur={(e) => {
+                    const buttonSet = e.target.value.trim() || null;
+                    if (buttonSet !== first.buttonSet) updateSelected(() => ({ buttonSet }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                  }}
+                />
+              </label>
+            )}
+            <label className="field-check">
+              <input
+                type="checkbox"
+                aria-label="Starts checked"
+                checked={first.initialState === 'selected'}
+                onChange={(e) =>
+                  updateSelected(() => ({ initialState: e.target.checked ? 'selected' : 'normal' }))
+                }
+              />
+              Starts checked
+            </label>
+            <p className="muted">
+              {first.props.mark === 'radio'
+                ? 'Radio buttons with the same group name select one at a time. Edit the words on the stage.'
+                : 'A click checks or unchecks it. Edit the words on the stage.'}
+            </p>
+          </section>
+        )}
       {sameType && first.type === 'textEntry' && (
         <section data-testid="field-format">
           <h3 className="panel-subtitle">{first.props.numeric ? 'Numeric entry' : 'Text entry'}</h3>
