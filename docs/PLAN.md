@@ -421,7 +421,7 @@ AICC is deliberately omitted unless a customer needs it.
 - [x] **P9.1 Hotspots and markers** (markers with title, text, media, audio; pulse animation).
 - [x] **P9.2 Data-entry fields** (text and numeric entry bound to variables; `control loses focus` event).
 - [x] **P9.3 Checkboxes and radio buttons** as stock stateful objects.
-- [ ] **P9.4 Sliders and dials** bound to number variables, with range, step and their move events.
+- [x] **P9.4 Sliders and dials** bound to number variables, with range, step and their move events.
 - [ ] **P9.5 Scrolling panels.**
 - [ ] **P9.6 Web objects** (URL or local folder embedded in a sandboxed iframe; in-slide or new window).
 - [ ] **P9.7 Intersection events** (`objects intersect` / `stop intersecting`) and drag-and-drop outside quiz slides.
