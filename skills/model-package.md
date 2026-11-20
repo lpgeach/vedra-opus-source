@@ -38,6 +38,7 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **A bound data-entry field's variable exists and is of its type** (text, or number for a numeric field). Removing a variable or changing its type unbinds fields that no longer match.
 - **Only an object at the top of a layer can be dragged** (`drag`, P9.7). `object.update` refuses `drag` inside a group, and grouping clears it, as for animations. The drag and intersection events name objects on the slide; removing an object removes the triggers that name it as a target or other.
 - **A graphic's drawing can only describe shapes** (P9.8): fixed elements, fixed attributes, each value by pattern, paints by name or hex. Never widen `graphicAttrsSchema` to `style`, `href` or event attributes; a project file is untrusted input that render writes into the page.
+- **Every table row has one cell per column** (P9.9). Change a table's grid only through the helpers in `table.ts`, which keep it so.
 - **A lightbox is a scene slide that is not a draw.** A slide that opens as a lightbox cannot become a draw; removing it removes the triggers that open it and frees a tab that opened it.
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
 

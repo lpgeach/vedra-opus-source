@@ -1,5 +1,5 @@
-import { forEachObject } from '@vedraopus/model';
-import type { Frame, RichText, SceneObject } from '@vedraopus/model';
+import { findObject, forEachObject, tableLayout, withCell } from '@vedraopus/model';
+import type { Frame, RichText, SceneObject, TableObject } from '@vedraopus/model';
 import {
   applyTextAutofit,
   createAnimator,
@@ -115,6 +115,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     selection,
     zoom: zoomSetting,
     editingTextId,
+    editingCell,
     playhead,
     timelinePreview,
     stateEdit,
@@ -138,8 +139,10 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     const found = current.slide.baseLayer.objects.find((o) => o.id === editingTextId);
     if (!found) return null;
     if (found.type === 'text' || found.type === 'shape' || found.type === 'button') return found;
+    // A table's cell (P9.9): the editor sits over that cell.
+    if (found.type === 'table' && editingCell) return found;
     return null;
-  }, [editingTextId, current]);
+  }, [editingTextId, editingCell, current]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -349,6 +352,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
 
   const textProps = (
     object: SceneObject,
+    cell: { row: number; column: number } | null = null,
   ): {
     doc: RichText;
     padding: number;
@@ -366,7 +370,35 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
     if (object.type === 'shape' && object.props.text)
       return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+    if (object.type === 'table' && cell) {
+      const doc = object.props.rows[cell.row]?.cells[cell.column]?.text;
+      if (doc) return { doc, padding: object.props.padding, align: 'start', autofit: 'none' };
+    }
     return null;
+  };
+
+  /** Where a table's cell is on the slide (P9.9). */
+  const cellFrame = (table: TableObject, cell: { row: number; column: number }): Frame => {
+    const layout = tableLayout(table.props, table.frame.width, table.frame.height);
+    const column = layout.columns[cell.column]!;
+    const row = layout.rows[cell.row]!;
+    return {
+      x: table.frame.x + column.x,
+      y: table.frame.y + row.y,
+      width: column.width,
+      height: row.height,
+      rotation: 0,
+    };
+  };
+
+  /** The table cell under a stage point, if there is one. */
+  const cellAt = (table: TableObject, point: Point) => {
+    const layout = tableLayout(table.props, table.frame.width, table.frame.height);
+    const x = point.x - table.frame.x;
+    const y = point.y - table.frame.y;
+    const column = layout.columns.findIndex((each) => x >= each.x && x <= each.x + each.width);
+    const row = layout.rows.findIndex((each) => y >= each.y && y <= each.y + each.height);
+    return column >= 0 && row >= 0 ? { row, column } : null;
   };
 
   /**
@@ -374,9 +406,24 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
    * a click outside the box clears `editingTextId` first and the editor commits
    * as it goes away, so by then the store no longer says what was being edited.
    */
-  const commitTextEdit = (id: string, doc: RichText, framePatch?: Partial<Frame>) => {
+  const commitTextEdit = (
+    id: string,
+    doc: RichText,
+    framePatch?: Partial<Frame>,
+    cell: { row: number; column: number } | null = null,
+  ) => {
     const openState = getEditorState().open;
     if (!openState) {
+      editor.stopEditingText();
+      return;
+    }
+    if (cell) {
+      // One table cell (P9.9): the rest of the table as it is now.
+      const table = findObject(openState.project, id)?.object;
+      if (table?.type === 'table' && table.props.rows[cell.row]?.cells[cell.column]) {
+        const { rows } = withCell(table.props, cell.row, cell.column, { text: doc });
+        openState.history.execute('object.update', { objectId: id, changes: { props: { rows } } });
+      }
       editor.stopEditingText();
       return;
     }
@@ -391,6 +438,11 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     const point = toStage(event);
     const hit = objectAt(point);
     if (!hit) return;
+    if (hit.type === 'table') {
+      const cell = cellAt(hit, point);
+      if (cell) editor.startEditingText(hit.id, cell);
+      return;
+    }
     const tp = textProps(hit);
     if (!tp) return;
     // Shapes can have no text yet; initialize if needed.
@@ -984,6 +1036,11 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                         object={object}
                         context={context}
                         editingText={editingTextId === object.id}
+                        editingCell={
+                          editingTextId === object.id && object.type === 'table' && editingCell
+                            ? `${editingCell.row}:${editingCell.column}`
+                            : undefined
+                        }
                         // Drawn in the state being edited (a choice's mark fills when selected).
                         state={stateEdit?.objectId === object.id ? stateEdit.stateId : 'normal'}
                       />
@@ -991,17 +1048,25 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 )}
                 {editingObject &&
                   (() => {
-                    const tp = textProps(editingObject);
+                    const cell = editingObject.type === 'table' ? editingCell : null;
+                    const tp = textProps(editingObject, cell);
                     if (!tp) return null;
                     return (
                       <TextEditor
-                        object={editingObject}
+                        key={cell ? `${cell.row}:${cell.column}` : 'text'}
+                        object={
+                          editingObject.type === 'table' && cell
+                            ? { ...editingObject, frame: cellFrame(editingObject, cell) }
+                            : editingObject
+                        }
                         doc={tp.doc}
                         padding={tp.padding}
                         align={tp.align}
                         autofit={tp.autofit}
                         context={context}
-                        onCommit={(doc, patch) => commitTextEdit(editingObject.id, doc, patch)}
+                        onCommit={(doc, patch) =>
+                          commitTextEdit(editingObject.id, doc, patch, cell)
+                        }
                         onCancel={() => editor.stopEditingText()}
                       />
                     );

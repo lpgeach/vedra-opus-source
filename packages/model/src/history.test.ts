@@ -6,6 +6,13 @@ import {
   cloneLayer,
   createButtonObject,
   createGraphicObject,
+  createTableObject,
+  plainRichText,
+  withCell,
+  withColumnAdded,
+  withColumnRemoved,
+  withRowAdded,
+  withRowRemoved,
   createAudioObject,
   createEffect,
   createTransition,
@@ -1575,6 +1582,7 @@ const stepArbitrary = fc.record({
     'webAdd',
     'dragSet',
     'graphicAdd',
+    'tableEdit',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1953,6 +1961,50 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'tableEdit': {
+      // A table added, or one there changed: a row or column in or out, a cell's text or fill (P9.9).
+      if (!slide) return;
+      const existing = slide.baseLayer.objects.find((each) => each.type === 'table');
+      if (!existing || existing.type !== 'table') {
+        history.execute('object.add', {
+          layerId: slide.baseLayer.id,
+          object: createTableObject(1 + (step.number % 4), 1 + (step.number % 5)),
+        });
+        return;
+      }
+      const grid = { columns: existing.props.columns, rows: existing.props.rows };
+      const row = b % grid.rows.length;
+      const column = c % grid.columns.length;
+      let next: typeof grid;
+      try {
+        switch (step.number % 5) {
+          case 0:
+            next = withRowAdded(grid, row);
+            break;
+          case 1:
+            next = withColumnAdded(grid, column);
+            break;
+          case 2:
+            next = withRowRemoved(grid, row);
+            break;
+          case 3:
+            next = withColumnRemoved(grid, column);
+            break;
+          default:
+            next = withCell(grid, row, column, {
+              text: plainRichText(step.text),
+              fill: step.number % 2 === 0 ? null : { theme: 'accent3' },
+            });
+        }
+      } catch {
+        return; // At a limit: no change.
+      }
+      history.execute('object.update', {
+        objectId: existing.id,
+        changes: { props: { columns: next.columns, rows: next.rows } },
+      });
       return;
     }
     case 'graphicAdd': {

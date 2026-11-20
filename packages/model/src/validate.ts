@@ -67,6 +67,18 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'table') {
+      // One cell per column in every row (P9.9).
+      const columns = object.props.columns.length;
+      object.props.rows.forEach((row, index) => {
+        if (row.cells.length !== columns) {
+          report(
+            [...path, 'props', 'rows', index, 'cells'],
+            `a row needs one cell for each of the ${columns} columns`,
+          );
+        }
+      });
+    }
     if (object.drag !== null && path.includes('children')) {
       // Inside a group it moves with the group (P9.7).
       report([...path, 'drag'], 'only an object at the top of a layer can be dragged');

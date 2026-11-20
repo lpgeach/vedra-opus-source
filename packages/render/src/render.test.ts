@@ -19,6 +19,9 @@ import {
   createSliderObject,
   createWebObject,
   createGraphicObject,
+  createTableObject,
+  plainRichText,
+  withCell,
   createDialObject,
   shapePreset,
 } from '@vedraopus/model';
@@ -1066,5 +1069,70 @@ describe('graphics (P9.8)', () => {
     expect(markup).toContain('<svg');
     expect(markup).toContain('d="M2 9.5L12 20Z"');
     expect(markup).not.toContain('ink');
+  });
+});
+
+describe('tables (P9.9)', () => {
+  const project = createEmptyProject();
+  project.theme.colors.accent1 = '#224488';
+  project.theme.colors.background = '#ffffff';
+  const ctx = createRenderContext(project, { assetUrl: () => undefined });
+  const table = () => {
+    const made = createTableObject(3, 3, { width: 400, height: 150 });
+    made.props.columns = [1, 2, 1];
+    made.props.rows = withCell(made.props, 0, 0, { text: plainRichText('Name') }).rows;
+    made.props.rows = withCell(made.props, 1, 1, { text: plainRichText('Body') }).rows;
+    return made;
+  };
+
+  it('is an HTML table: columns by share, rows by share, header cells as th with scope', () => {
+    const node = renderObject(table(), ctx);
+    const element = only(node, 'table');
+    expect(element.style).toMatchObject({ 'table-layout': 'fixed', 'border-collapse': 'collapse' });
+    expect(find(node, 'col').map((col) => col.style['width'])).toEqual(['100px', '200px', '100px']);
+    expect(find(node, 'tr').map((row) => row.style['height'])).toEqual(['50px', '50px', '50px']);
+    const headers = find(node, 'th');
+    expect(headers).toHaveLength(3);
+    expect(headers.every((cell) => cell.attrs['scope'] === 'col')).toBe(true);
+    expect(headers[0]!.style['background']).toBe('#224488');
+    expect(find(node, 'td')).toHaveLength(6);
+    // Header text takes the header colour; body text the theme's.
+    expect(JSON.stringify(headers[0])).toContain('Name');
+    expect(JSON.stringify(headers[0])).toContain('#ffffff');
+    expect(JSON.stringify(find(node, 'td')[1])).toContain('Body');
+  });
+
+  it('draws a header column, bands, its own cell fill, borders and padding', () => {
+    const made = table();
+    made.props.headerColumn = true;
+    made.props.bandFill = '#eeeeee';
+    made.props.borderWidth = 2;
+    made.props.borderColor = '#ff0000';
+    made.props.padding = 12;
+    made.props.rows = withCell(made.props, 1, 2, { fill: '#00ff00' }).rows;
+    const node = renderObject(made, ctx);
+    const rows = find(node, 'tr');
+    // Row 2 (the first body row) has a header cell first, scoped to the row.
+    const second = rows[1]!.children as RenderNode[];
+    expect(second[0]!.tag).toBe('th');
+    expect(second[0]!.attrs['scope']).toBe('row');
+    expect(second[2]!.style['background']).toBe('#00ff00');
+    // Bands start on the second body row.
+    const third = rows[2]!.children as RenderNode[];
+    expect(third[1]!.style['background']).toBe('#eeeeee');
+    expect(second[1]!.style['background']).toBeUndefined();
+    expect(second[1]!.style['border']).toBe('2px solid #ff0000');
+    made.props.borderWidth = 0;
+    expect(find(renderObject(made, ctx), 'td')[0]!.style['border']).toBe('none');
+  });
+
+  it('is named by its alt text, and writes static markup with void columns', () => {
+    const made = table();
+    made.a11y.altText = 'Prices';
+    expect(only(renderObject(made, ctx), 'table').attrs['aria-label']).toBe('Prices');
+    const markup = toMarkup(renderObject(made, ctx));
+    expect(markup).toContain('<col style=');
+    expect(markup).not.toContain('</col>');
+    expect(markup).toContain('scope="col"');
   });
 });

@@ -107,6 +107,8 @@ export interface EditorState {
   selection: readonly string[];
   /** The object whose text is being edited in place on the stage, if any. */
   editingTextId: string | null;
+  /** The cell being edited when `editingTextId` is a table (P9.9). */
+  editingCell: { row: number; column: number } | null;
   /** A question slide shows its form or the slide itself (docs/briefs/P7.1-question-model.md). */
   questionView: 'form' | 'slide';
   /** The motion path chosen for editing on the selected object (docs/briefs/P6.5-animations.md). */
@@ -137,6 +139,7 @@ let state: EditorState = {
   speechDialog: null,
   selection: [],
   editingTextId: null,
+  editingCell: null,
   questionView: 'form',
   motionPath: null,
   drawingPathFor: null,
@@ -425,9 +428,10 @@ export const editor = {
   },
 
   /** Editing text brings the text tools forward. */
-  startEditingText(objectId: string): void {
+  startEditingText(objectId: string, cell: { row: number; column: number } | null = null): void {
     setState({
       editingTextId: objectId,
+      editingCell: cell,
       selection: [objectId],
       ribbonTab: 'text',
       ribbonReturnTab: state.ribbonTab === 'text' ? state.ribbonReturnTab : state.ribbonTab,

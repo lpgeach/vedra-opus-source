@@ -26,12 +26,13 @@ import type {
   DialObject,
   WebObject,
   GraphicObject,
+  TableObject,
   GraphicNode,
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
 } from '@vedraopus/model';
-import { textOnAccent } from '@vedraopus/model';
+import { tableLayout, textOnAccent } from '@vedraopus/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
 import {
@@ -283,6 +284,99 @@ function renderImage(object: ImageObject, context: RenderContext): RenderNode {
         display: 'block',
       },
     }),
+  ]);
+}
+
+/**
+ * A table (docs/briefs/P9.9-tables.md): a real HTML table filling the frame, its
+ * columns and rows sized by their shares, headers as `th` with `scope`, each
+ * cell's rich text drawn as a text box's is, from its top left.
+ */
+function renderTable(object: TableObject, context: RenderContext): RenderNode {
+  const { props } = object;
+  const layout = tableLayout(props, object.frame.width, object.frame.height);
+  const border =
+    props.borderWidth > 0
+      ? `${num(props.borderWidth)}px solid ${resolveColor(props.borderColor, context)}`
+      : 'none';
+  const headerFill = resolveColor(props.headerFill, context);
+  const headerText = resolveColor(props.headerText, context);
+  const band = props.bandFill === null ? null : resolveColor(props.bandFill, context);
+  const firstBody = props.headerRow ? 1 : 0;
+  const rows = props.rows.map((row, r) =>
+    h(
+      'tr',
+      { style: { height: px(layout.rows[r]!.height) } },
+      row.cells.map((cell, c) => {
+        const header = (props.headerRow && r === 0) || (props.headerColumn && c === 0);
+        const banded = band !== null && r >= firstBody && (r - firstBody) % 2 === 1;
+        const fill =
+          cell.fill !== null
+            ? resolveColor(cell.fill, context)
+            : header
+              ? headerFill
+              : banded
+                ? band
+                : null;
+        return h(
+          header ? 'th' : 'td',
+          {
+            attrs: {
+              scope: header ? (props.headerRow && r === 0 ? 'col' : 'row') : null,
+              'data-cell': `${r}:${c}`,
+            },
+            style: {
+              position: 'relative',
+              padding: '0',
+              border,
+              background: fill,
+              'vertical-align': 'top',
+              'font-weight': 'normal',
+              'text-align': 'left',
+              overflow: 'hidden',
+            },
+          },
+          [
+            renderTextBlock(cell.text, context, {
+              padding: props.padding,
+              align: 'start',
+              ...(header ? { color: headerText } : {}),
+            }),
+          ],
+        );
+      }),
+    ),
+  );
+  const named = object.a11y.visibleToAssistiveTech && object.a11y.altText.trim() !== '';
+  return wrapper(object, {}, [
+    h(
+      'table',
+      {
+        attrs: {
+          class: 'vo-table',
+          'aria-label': named ? object.a11y.altText : null,
+          'aria-hidden': object.a11y.visibleToAssistiveTech ? null : 'true',
+        },
+        style: {
+          position: 'absolute',
+          left: '0',
+          top: '0',
+          width: px(object.frame.width),
+          height: px(object.frame.height),
+          'table-layout': 'fixed',
+          'border-collapse': 'collapse',
+          'border-spacing': '0',
+        },
+      },
+      [
+        h(
+          'colgroup',
+          {},
+          layout.columns.map((column) => h('col', { style: { width: px(column.width) } })),
+        ),
+        h('tbody', {}, rows),
+      ],
+    ),
   ]);
 }
 
@@ -1166,6 +1260,8 @@ export function renderObject(
       return renderWeb(object, context);
     case 'graphic':
       return renderGraphic(object, context);
+    case 'table':
+      return renderTable(object, context);
     case 'group':
       return renderGroup(object, context);
   }
