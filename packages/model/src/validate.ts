@@ -67,6 +67,19 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'web' && object.props.source.kind === 'folder') {
+      // A web folder's start page is one of its files, and each file is the project's (P9.6).
+      const { files, entry } = object.props.source;
+      if (!(entry in files)) {
+        report(
+          [...path, 'props', 'source', 'entry'],
+          `the start page "${entry}" is not in the folder`,
+        );
+      }
+      for (const [file, hash] of Object.entries(files)) {
+        checkAsset(hash, [...path, 'props', 'source', 'files', file]);
+      }
+    }
     if (object.type === 'slider' || object.type === 'dial') {
       // A slider's or dial's range, step, start and variable (P9.4).
       const { min, max, step, initial, variable } = object.props;

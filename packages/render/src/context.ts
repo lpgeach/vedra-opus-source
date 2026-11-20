@@ -38,6 +38,14 @@ export interface RenderContext {
    * Elsewhere (the editor, thumbnails) they are pictures of themselves.
    */
   liveMedia: boolean;
+  /**
+   * Where a web object's folder page is served from (P9.6): the published
+   * course's `content/web/<id>/<path>`, or Preview's. Left out, a folder shows
+   * its placeholder.
+   */
+  webUrl?: (objectId: string, path: string) => string | undefined;
+  /** False where an address must not be loaded (Preview): it shows a placeholder to open it. */
+  remoteWeb?: boolean;
 }
 
 export interface RenderContextOptions {
@@ -48,6 +56,8 @@ export interface RenderContextOptions {
   mediaMarkers?: boolean;
   /** Default false. */
   liveMedia?: boolean;
+  webUrl?: RenderContext['webUrl'];
+  remoteWeb?: boolean;
 }
 
 export function createRenderContext(
@@ -65,6 +75,8 @@ export function createRenderContext(
     mediaMarkers: options.mediaMarkers ?? false,
     liveMedia: options.liveMedia ?? false,
     ...(options.variables ? { variables: options.variables } : {}),
+    ...(options.webUrl ? { webUrl: options.webUrl } : {}),
+    ...(options.remoteWeb === false ? { remoteWeb: false } : {}),
   };
 }
 

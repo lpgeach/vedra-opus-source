@@ -1,6 +1,9 @@
 import {
+  allLayers,
   choiceMarks,
   createPlaceholder,
+  forEachObject,
+  WEB_URL,
   createSlideLayout,
   createSlideMaster,
   findSlide,
@@ -409,7 +412,16 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
 }
 
 function MediaList({ open }: Pick<WithProject, 'open'>) {
-  const assets = Object.entries(open.project.assets);
+  // A web object's folder files (P9.6) would bury the author's media: they are not listed.
+  const folderFiles = new Set<string>();
+  for (const { layer } of allLayers(open.project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'web' && object.props.source.kind === 'folder') {
+        for (const hash of Object.values(object.props.source.files)) folderFiles.add(hash);
+      }
+    });
+  }
+  const assets = Object.entries(open.project.assets).filter(([hash]) => !folderFiles.has(hash));
   return (
     <>
       {assets.length === 0 && (
@@ -936,6 +948,78 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {sameType && first.type === 'web' && (
+        <section data-testid="web-format">
+          <h3 className="panel-subtitle">Web object</h3>
+          <CommitField
+            label="Web object title"
+            value={first.props.title}
+            maxLength={200}
+            required
+            onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+          />
+          <label className="field">
+            <span>Shown</span>
+            <select
+              aria-label="Web object shown"
+              value={first.props.display}
+              onChange={(e) =>
+                updateSelected(() => ({
+                  props: { display: e.target.value as 'inline' | 'window' },
+                }))
+              }
+            >
+              <option value="inline">In the slide</option>
+              <option value="window">In a new window, from a button</option>
+            </select>
+          </label>
+          {first.props.source.kind === 'url' ? (
+            <CommitField
+              label="Web address"
+              value={first.props.source.url}
+              maxLength={2000}
+              required
+              onCommit={(url) => {
+                if (WEB_URL.test(url)) {
+                  updateSelected(() => ({ props: { source: { kind: 'url', url } } }));
+                } else {
+                  editor.showError('A web address starts with https:// or http://.');
+                }
+              }}
+            />
+          ) : (
+            <label className="field">
+              <span>Starts at</span>
+              <select
+                aria-label="Web object start page"
+                value={first.props.source.entry}
+                onChange={(e) => {
+                  const { source } = first.props;
+                  if (source.kind === 'folder') {
+                    updateSelected(() => ({
+                      props: { source: { ...source, entry: e.target.value } },
+                    }));
+                  }
+                }}
+              >
+                {Object.keys(first.props.source.files)
+                  .filter((path) => /\.html?$/i.test(path))
+                  .sort()
+                  .map((path) => (
+                    <option key={path} value={path}>
+                      {path}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <p className="muted">
+            {first.props.source.kind === 'url'
+              ? 'The page loads in the published course, in a sandbox. The editor and Preview do not load it.'
+              : `${Object.keys(first.props.source.files).length} files from a folder, run in a sandbox in Preview and the course.`}
+          </p>
+        </section>
+      )}
       {sameType && first.type === 'group' && (
         <section data-testid="group-format">
           <h3 className="panel-subtitle">{first.scroll ? 'Scrolling panel' : 'Group'}</h3>

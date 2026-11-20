@@ -55,6 +55,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:saveAs': (json) => sessions.saveAs(json),
     'project:importAssets': () => sessions.importAssets(),
     'project:importFiles': () => sessions.importFiles(),
+    'project:importWebFolder': () => sessions.importWebFolder(),
     'project:storeRecording': (bytes) => sessions.storeRecording(bytes),
     'speech:voices': async () => {
       const provider = sessions.speech;

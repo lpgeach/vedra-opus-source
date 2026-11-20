@@ -1,4 +1,4 @@
-import { serializeProject } from '@vedraopus/model';
+import { allLayers, forEachObject, serializeProject, WEB_PATH } from '@vedraopus/model';
 import type { AssetMeta, Project } from '@vedraopus/model';
 
 export type PublishData = Uint8Array | string;
@@ -20,6 +20,11 @@ export interface WebPublishOptions {
   lms?: LmsTarget;
   /** What the course is about: the page's description, and the package's where it has one. */
   description?: string;
+  /**
+   * For the editor's Preview (P9.6): web objects from an address show a
+   * placeholder instead of loading, so nothing leaves the machine.
+   */
+  preview?: boolean;
 }
 
 /** SCORM 2004 editions: the 2nd keeps less suspend data and its manifest differs. */
@@ -66,6 +71,32 @@ export class PublishCancelled extends Error {
   }
 }
 
+/** Every web object's folder in the course (P9.6): its object id and its files by path. */
+export function webFolders(project: Project): { id: string; files: Record<string, string> }[] {
+  const found: { id: string; files: Record<string, string> }[] = [];
+  for (const { layer } of allLayers(project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'web' && object.props.source.kind === 'folder') {
+        found.push({ id: object.id, files: object.props.source.files });
+      }
+    });
+  }
+  return found;
+}
+
+/** A copy of the project whose web folders list no files. */
+function withoutFolderFiles(project: Project): Project {
+  const copy = JSON.parse(JSON.stringify(project)) as Project;
+  for (const { layer } of allLayers(copy)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'web' && object.props.source.kind === 'folder') {
+        object.props.source.files = {};
+      }
+    });
+  }
+  return copy;
+}
+
 const HASH = /^[0-9a-f]{64}$/;
 const EXT = /^[a-z0-9]{1,8}$/;
 
@@ -86,7 +117,12 @@ export function courseDataScript(project: Project): string {
 }
 
 /** The page that loads the player and the data and starts the course. */
-export function indexHtml(title: string, lms?: LmsTarget, description = ''): string {
+export function indexHtml(
+  title: string,
+  lms?: LmsTarget,
+  description = '',
+  preview = false,
+): string {
   const connect = connectOptions(lms);
   return `<!doctype html>
 <html lang="en">
@@ -103,7 +139,8 @@ ${description.trim() ? `<meta name="description" content="${escapeHtml(descripti
 <script src="player/player.js"></script>
 <script>
 window.VEDRAOPUS_PLAYER = VedraOpusPlayer.startCourse(document.getElementById('course'), window.VEDRAOPUS_COURSE, {
-  ${connect}assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
+  ${connect}assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; },
+  webUrl: function (id, path) { return 'content/web/' + id + '/' + path; }${preview ? ',\n  remoteWeb: false' : ''}
 });
 </script>
 </body>
@@ -131,7 +168,23 @@ export async function publishWeb(
     }
   }
 
-  const total = 4 + assets.length;
+  // Web objects' folders (P9.6): each written under content/web/<id>/ with its
+  // own paths; their files are not written again under content/assets/ unless
+  // something else in the course uses them too.
+  const folders = webFolders(course);
+  for (const { files } of folders) {
+    for (const path of Object.keys(files)) {
+      if (!WEB_PATH.test(path)) throw new Error(`A web folder has an unusable path (${path}).`);
+    }
+  }
+  // The course as text without the folders' file lists: a hash still in it is used elsewhere.
+  const rest = JSON.stringify({ ...withoutFolderFiles(course), assets: {} });
+  const folderOnly = new Set(
+    folders.flatMap(({ files }) => Object.values(files)).filter((hash) => !rest.includes(hash)),
+  );
+  const written = assets.filter(([hash]) => !folderOnly.has(hash));
+  const total =
+    4 + written.length + folders.reduce((n, { files }) => n + Object.keys(files).length, 0);
   const files: string[] = [];
   const put = async (path: string, data: PublishData) => {
     if (options.signal?.aborted) throw new PublishCancelled();
@@ -143,10 +196,17 @@ export async function publishWeb(
   await put('player/player.js', options.player.js);
   await put('player/player.css', options.player.css);
   await put('content/data.js', courseDataScript(course));
-  for (const [hash, meta] of assets) {
+  for (const [hash, meta] of written) {
     if (options.signal?.aborted) throw new PublishCancelled();
     await put(`content/assets/${hash}.${meta.ext}`, await options.readAsset(hash, meta));
   }
-  await put('index.html', indexHtml(title, options.lms, options.description));
+  for (const { id, files } of folders) {
+    for (const [path, hash] of Object.entries(files)) {
+      const meta = course.assets[hash];
+      if (!meta) throw new Error(`A web folder lists a file the project does not have (${path}).`);
+      await put(`content/web/${id}/${path}`, await options.readAsset(hash, meta));
+    }
+  }
+  await put('index.html', indexHtml(title, options.lms, options.description, options.preview));
   return { files };
 }

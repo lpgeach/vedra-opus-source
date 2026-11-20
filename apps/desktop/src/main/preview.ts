@@ -135,6 +135,8 @@ export class Previews {
       player,
       readAsset: (hash, meta) => readFile(assetPath(workspaceDir, hash, meta.ext)),
       write: async (path, data) => void files.set(path, data),
+      // Web objects from an address are not loaded here (P9.6).
+      preview: true,
     });
     const page = files.get('index.html') as string;
     files.set('index.html', page.replace('</body>', `${TOOLBAR}</body>`));

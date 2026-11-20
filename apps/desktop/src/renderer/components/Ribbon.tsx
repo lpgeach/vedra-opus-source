@@ -944,6 +944,14 @@ function InsertTab() {
         <Command icon="marker" label="Marker" onClick={stage.insertMarker} />
         <Command icon="scroll" label="Scrolling Panel" onClick={stage.scrollingPanel} />
         <CommandMenu
+          icon="web"
+          label="Web Object"
+          items={[
+            { label: 'From a Web Address', onClick: stage.insertWebAddress },
+            { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
+          ]}
+        />
+        <CommandMenu
           icon="field"
           label="Data Entry"
           items={[

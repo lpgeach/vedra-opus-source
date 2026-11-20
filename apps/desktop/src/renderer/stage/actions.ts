@@ -13,6 +13,7 @@ import {
   createTextEntryObject,
   createCheckboxObject,
   createSliderObject,
+  createWebObject,
   createDialObject,
   createRadioObject,
   createShapeObject,
@@ -240,6 +241,40 @@ export const stage = {
         numeric ? 'Numeric Entry' : 'Text Entry',
       ),
     );
+  },
+
+  /** A web page from an address (P9.6): the Format panel takes the real one. */
+  insertWebAddress(): void {
+    if (!editing()) return;
+    stage.insert(createWebObject({ kind: 'url', url: 'https://example.com' }, 'Web page'));
+  },
+
+  /**
+   * Ask for a folder of web pages and put it on the slide as a web object
+   * (P9.6), its files kept as assets: one undo step.
+   */
+  async insertWebFolder(): Promise<void> {
+    const context = editing();
+    if (!context) return;
+    const { folder, error } = await window.vedraopus.project.importWebFolder();
+    if (error) {
+      editor.showError(error);
+      return;
+    }
+    if (!folder) return;
+    const files: Record<string, string> = {};
+    asOneStep('Insert web object', () => {
+      for (const file of folder.files) {
+        context.history.execute('asset.add', { hash: file.hash, meta: file.meta });
+        files[file.path] = file.hash;
+      }
+      stage.insert(
+        createWebObject(
+          { kind: 'folder', files, entry: folder.entry },
+          folder.name.slice(0, 200) || 'Web page',
+        ),
+      );
+    });
   },
 
   /** A slider and a dial the learner moves to choose a number (P9.4). */
