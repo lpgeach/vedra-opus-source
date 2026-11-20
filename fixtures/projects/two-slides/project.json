@@ -1,5 +1,5 @@
 {
-  "formatVersion": 30,
+  "formatVersion": 31,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -69,6 +69,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -124,6 +125,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -195,6 +197,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "image",
                 "props": {
                   "asset": "2f30a27fe5645d478daabfde4338553c7dec6c45dcd205d7c8b38ce06b56c815",
@@ -250,6 +253,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -401,6 +405,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -456,6 +461,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "group",
                 "children": [
                   {
@@ -492,6 +498,7 @@
                       "exit": null,
                       "motionPaths": []
                     },
+                    "drag": null,
                     "type": "shape",
                     "props": {
                       "geometry": {
@@ -543,6 +550,7 @@
                       "exit": null,
                       "motionPaths": []
                     },
+                    "drag": null,
                     "type": "shape",
                     "props": {
                       "geometry": {
@@ -710,6 +718,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -770,6 +779,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -825,6 +835,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -870,6 +881,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -958,6 +970,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -1018,6 +1031,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1073,6 +1087,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1118,6 +1133,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -1206,6 +1222,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -1266,6 +1283,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1321,6 +1339,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1366,6 +1385,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -1454,6 +1474,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -1514,6 +1535,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1569,6 +1591,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1614,6 +1637,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {

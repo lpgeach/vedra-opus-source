@@ -67,6 +67,10 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.drag !== null && path.includes('children')) {
+      // Inside a group it moves with the group (P9.7).
+      report([...path, 'drag'], 'only an object at the top of a layer can be dragged');
+    }
     if (object.type === 'web' && object.props.source.kind === 'folder') {
       // A web folder's start page is one of its files, and each file is the project's (P9.6).
       const { files, entry } = object.props.source;
@@ -540,6 +544,16 @@ function checkTrigger(
       break;
     case 'mediaCompletes':
       needAudio(event.object, [...eventPath, 'object']);
+      break;
+    case 'draggedOver':
+    case 'droppedOn':
+      needObject(event.object, [...eventPath, 'object']);
+      needObject(event.target, [...eventPath, 'target']);
+      break;
+    case 'intersects':
+    case 'stopsIntersecting':
+      needObject(event.object, [...eventPath, 'object']);
+      needObject(event.other, [...eventPath, 'other']);
       break;
     case 'controlMoves': {
       needObject(event.object, [...eventPath, 'object']);

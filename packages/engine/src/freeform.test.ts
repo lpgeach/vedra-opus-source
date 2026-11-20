@@ -203,6 +203,18 @@ describe('freeform drag and drop', () => {
     void fruit;
   });
 
+  it('keeps the question’s rules for its items even when they are made draggable (P9.7)', () => {
+    const { quiz, fruit, apple, start } = setup();
+    for (const object of quiz.baseLayer.objects) object.drag = { returnToStart: false };
+    const { engine, view } = start();
+    // Snapped to the bin's middle, recorded as the answer: not left where it was let go.
+    engine.drop(apple, 700, 250);
+    expect(view(apple)!.offset).toEqual({ x: 548, y: 56 });
+    expect(engine.getState().q![quiz.id]!.v).toEqual([`${fruit}|750|296`, '', '']);
+    engine.drop(apple, 50, 600);
+    expect(view(apple)!.offset).toBeUndefined();
+  });
+
   it('draws a target in Drag Over while an item is carried over it', () => {
     const { fruit, veg, apple, withStates, start } = setup();
     withStates(fruit, 'dragOver');

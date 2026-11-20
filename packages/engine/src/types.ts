@@ -37,6 +37,18 @@ export type EngineEvent =
   /** A slider or dial moved to a new value, after a bound variable was written (P9.4). */
   | { type: 'controlMoves'; slideId: string; objectId: string }
   /**
+   * A free-draggable object's middle came over another object (`draggedOver`),
+   * or was let go on it (`droppedOn`). The target is at the top of its layer (P9.7).
+   */
+  | { type: 'draggedOver' | 'droppedOn'; slideId: string; objectId: string; targetId: string }
+  /** Two objects a trigger names began, or stopped, overlapping (P9.7). Ids in sorted order. */
+  | {
+      type: 'objectsIntersect' | 'objectsSeparate';
+      slideId: string;
+      objectId: string;
+      otherId: string;
+    }
+  /**
    * An object's entrance or exit finished, or a run of one of its motion paths
    * (`path` is the path's id). `layerId` and `time` are where on its layer's
    * timeline that happened, when it was the playhead that got there.
@@ -346,7 +358,9 @@ export interface Engine {
    * stage units (P7.2). On a place that takes it, it goes there: a word into
    * the blank, an item onto a target, a step into another's place (the two
    * swap); whatever was there goes back. Anywhere else it goes back.
-   * Returns false when the object is not a tile that can be dragged now.
+   * An object the author made draggable (P9.7) stays where it is let go, or
+   * goes back if it returns to start; the object under its middle is told.
+   * Returns false when the object is not one that can be dragged now.
    */
   drop(objectId: string, x: number, y: number): boolean;
   /**
@@ -357,7 +371,9 @@ export interface Engine {
   /**
    * Where a carried freeform drag item's middle is now, in stage units (P7.4),
    * or null when it is let go: the target under it is drawn in its Drag Over
-   * state. Returns whether that changed what is drawn.
+   * state. A draggable object (P9.7) does the same for any object under it,
+   * and its intersections are checked where it is carried.
+   * Returns whether that changed what is drawn.
    */
   carry(objectId: string | null, x?: number, y?: number): boolean;
   /**

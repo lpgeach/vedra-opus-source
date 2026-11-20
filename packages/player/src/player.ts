@@ -1292,7 +1292,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   });
 
   // ---------------------------------------------------------------- dragging (P7.2)
-  // A drag question's tile follows the pointer once it has moved a few pixels,
+  // A drag question's tile, or an object the author made draggable (P9.7),
+  // follows the pointer once it has moved a few pixels,
   // and is dropped where it is let go (`engine.drop`); a press that does not move
   // is still a click. Pointer events, so that touch can drag too. There is no
   // keyboard dragging: the dropdown kinds are the accessible way for now (P10.1).

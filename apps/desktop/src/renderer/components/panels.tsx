@@ -1020,6 +1020,44 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           </p>
         </section>
       )}
+      {current &&
+        selected.every(
+          (o) =>
+            o.type !== 'zoomRegion' &&
+            [current.slide.baseLayer, ...current.slide.layers].some((layer) =>
+              layer.objects.includes(o),
+            ),
+        ) && (
+          <section data-testid="drag-format">
+            <h3 className="panel-subtitle">Dragging</h3>
+            <label className="field-check">
+              <input
+                type="checkbox"
+                aria-label="Learners can drag it"
+                checked={first.drag !== null}
+                onChange={(e) =>
+                  updateSelected(() => ({
+                    drag: e.target.checked ? { returnToStart: false } : null,
+                  }))
+                }
+              />
+              Learners can drag it
+            </label>
+            {first.drag && (
+              <label className="field-check">
+                <input
+                  type="checkbox"
+                  aria-label="Goes back after it is dropped"
+                  checked={first.drag.returnToStart}
+                  onChange={(e) =>
+                    updateSelected(() => ({ drag: { returnToStart: e.target.checked } }))
+                  }
+                />
+                Goes back after it is dropped
+              </label>
+            )}
+          </section>
+        )}
       {sameType && first.type === 'group' && (
         <section data-testid="group-format">
           <h3 className="panel-subtitle">{first.scroll ? 'Scrolling panel' : 'Group'}</h3>

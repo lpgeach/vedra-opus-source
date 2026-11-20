@@ -81,6 +81,9 @@ export const objectCommands: ObjectCommands = {
           removedPaths,
         );
     }
+    if (changes.drag && siblings !== layer.objects) {
+      throw new CommandError('An object inside a group moves with it, so it cannot be dragged');
+    }
     let { frame, props } = changes;
     const { timing, a11y } = changes;
     const rest: Record<string, unknown> = { ...changes };
@@ -221,6 +224,8 @@ export const objectCommands: ObjectCommands = {
         );
       }
       member.object.animations = noAnimations();
+      // A dragged object inside a group would leave it behind (P9.7).
+      member.object.drag = null;
     }
 
     // Keep the members' z-order, and put the group where the topmost one was.
