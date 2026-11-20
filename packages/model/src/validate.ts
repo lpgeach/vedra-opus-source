@@ -67,6 +67,27 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'textEntry') {
+      // A data-entry field's variable and limits (P9.2).
+      const { variable, numeric, min, max } = object.props;
+      if (variable !== null) {
+        const bound = project.variables.find((each) => each.id === variable);
+        const wanted = numeric ? 'number' : 'text';
+        if (!bound) report([...path, 'props', 'variable'], `no variable with id "${variable}"`);
+        else if (bound.type !== wanted) {
+          report(
+            [...path, 'props', 'variable'],
+            `a ${numeric ? 'numeric' : 'text'} field binds a ${wanted} variable`,
+          );
+        }
+      }
+      if (!numeric && (min !== null || max !== null)) {
+        report([...path, 'props', 'min'], 'only a numeric field has a least or greatest value');
+      }
+      if (min !== null && max !== null && min > max) {
+        report([...path, 'props', 'max'], 'the greatest value is less than the least');
+      }
+    }
     if (object.type === 'marker') {
       // A marker's label: a picture or video, and a sound (P9.1).
       const { media, audio } = object.props;
@@ -489,6 +510,14 @@ function checkTrigger(
     case 'mediaCompletes':
       needAudio(event.object, [...eventPath, 'object']);
       break;
+    case 'controlLosesFocus': {
+      needObject(event.object, [...eventPath, 'object']);
+      const control = objects.get(event.object);
+      if (control && control.type !== 'textEntry' && control.type !== 'dropdown') {
+        report([...eventPath, 'object'], `"${control.name}" is not a text entry or dropdown`);
+      }
+      break;
+    }
     case 'animationCompletes': {
       needObject(event.object, [...eventPath, 'object']);
       const { animation } = event;

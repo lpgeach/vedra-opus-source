@@ -32,6 +32,8 @@ export type EngineEvent =
   | { type: 'trackingChange'; tracking: TrackingState }
   /** An audio object played to its end. */
   | { type: 'mediaComplete'; slideId: string; objectId: string }
+  /** Focus left a text entry or dropdown, after a bound field wrote its variable (P9.2). */
+  | { type: 'controlLosesFocus'; slideId: string; objectId: string }
   /**
    * An object's entrance or exit finished, or a run of one of its motion paths
    * (`path` is the path's id). `layerId` and `time` are where on its layer's
@@ -325,6 +327,11 @@ export interface Engine {
    * Returns false when it takes no input (off stage, or a finished question's).
    */
   input(objectId: string, value: string): boolean;
+  /**
+   * Focus left a text entry or dropdown (P9.2): a bound field writes its
+   * variable, then `controlLosesFocus` is raised. False when it is not one.
+   */
+  blur(objectId: string): boolean;
   /**
    * The learner let go of a drag question's tile with its middle at (x, y), in
    * stage units (P7.2). On a place that takes it, it goes there: a word into

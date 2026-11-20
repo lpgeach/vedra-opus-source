@@ -892,6 +892,65 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           </p>
         </section>
       )}
+      {sameType && first.type === 'textEntry' && (
+        <section data-testid="field-format">
+          <h3 className="panel-subtitle">{first.props.numeric ? 'Numeric entry' : 'Text entry'}</h3>
+          <label className="field">
+            <span>Placeholder</span>
+            <input
+              key={`${first.id}:placeholder`}
+              aria-label="Field placeholder"
+              maxLength={200}
+              defaultValue={first.props.placeholder}
+              onBlur={(e) => {
+                const placeholder = e.target.value;
+                if (placeholder !== first.props.placeholder) {
+                  updateSelected(() => ({ props: { placeholder } }));
+                }
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>Variable</span>
+            <select
+              aria-label="Field variable"
+              value={first.props.variable ?? ''}
+              onChange={(e) =>
+                updateSelected(() => ({ props: { variable: e.target.value || null } }))
+              }
+            >
+              <option value="">None</option>
+              {open.project.variables
+                .filter((each) => each.type === (first.props.numeric ? 'number' : 'text'))
+                .map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {first.props.numeric && (
+            <div className="field-grid">
+              {(['min', 'max'] as const).map((key) => (
+                <label key={key} className="field">
+                  <span>{key === 'min' ? 'Least' : 'Greatest'}</span>
+                  <NumericInput
+                    aria-label={key === 'min' ? 'Field least value' : 'Field greatest value'}
+                    value={first.props[key] === null ? '' : String(first.props[key])}
+                    undoLabel="Change the field’s limits"
+                    onValue={(n) => updateSelected(() => ({ props: { [key]: n } }))}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="muted">
+            {first.props.numeric
+              ? 'A number variable shows here, and what the learner types is written to it when they leave the field.'
+              : 'A text variable shows here, and what the learner types is written to it when they leave the field.'}
+          </p>
+        </section>
+      )}
       {sameType && first.type === 'hotspot' && (
         <section>
           <h3 className="panel-subtitle">Hotspot</h3>

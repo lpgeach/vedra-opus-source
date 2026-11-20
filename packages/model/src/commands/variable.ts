@@ -1,4 +1,5 @@
-import { triggerReferencesAny } from '../find';
+import { allLayers, triggerReferencesAny } from '../find';
+import { forEachObject } from '../traverse';
 import { variableSchema } from '../schema';
 import type { Project } from '../schema';
 import { everySlide } from '../traverse';
@@ -6,6 +7,18 @@ import { isBuiltInVariableName, mapProjectText, VARIABLE_REFERENCE } from '../va
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex } from './util';
+
+/** Unbind the data-entry fields (P9.2) whose variable is gone or no longer of their type. */
+function unbindFields(project: Project): void {
+  for (const { layer } of allLayers(project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type !== 'textEntry' || object.props.variable === null) return;
+      const bound = project.variables.find((each) => each.id === object.props.variable);
+      const wanted = object.props.numeric ? 'number' : 'text';
+      if (!bound || bound.type !== wanted) object.props.variable = null;
+    });
+  }
+}
 
 function requireVariable(project: Project, variableId: string) {
   const index = project.variables.findIndex((each) => each.id === variableId);
@@ -52,6 +65,7 @@ export const variableCommands: Pick<
     if (changes.type !== undefined) variable.type = changes.type;
     if (changes.default !== undefined) variable.default = changes.default;
     assertValid(variableSchema, variable, `variable "${variable.name}"`);
+    if (changes.type !== undefined) unbindFields(draft);
   },
 
   'variable.remove': (draft, { variableId }) => {
@@ -63,5 +77,6 @@ export const variableCommands: Pick<
         slide.triggers = slide.triggers.filter((trigger) => !triggerReferencesAny(trigger, gone));
       }
     }
+    unbindFields(draft);
   },
 };

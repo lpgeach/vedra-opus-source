@@ -10,6 +10,7 @@ import {
   createHotspotObject,
   createImageObject,
   createMarkerObject,
+  createTextEntryObject,
   createShapeObject,
   createTextObject,
   createVideoObject,
@@ -223,6 +224,18 @@ export const stage = {
       return;
     }
     stage.insert(createHotspotObject({ width: 200, height: 120 }));
+  },
+
+  /** A field the learner types into, outside a question, to bind to a variable (P9.2). */
+  insertField(numeric: boolean): void {
+    if (!editing()) return;
+    stage.insert(
+      createTextEntryObject(
+        { width: 280, height: 44 },
+        numeric,
+        numeric ? 'Numeric Entry' : 'Text Entry',
+      ),
+    );
   },
 
   /** A small icon that opens its own label in the course (P9.1). */

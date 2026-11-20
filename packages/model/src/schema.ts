@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 26;
+export const FORMAT_VERSION = 27;
 
 // ---------------------------------------------------------------- primitives
 
@@ -477,6 +477,14 @@ export const textEntryObjectSchema = z.strictObject({
     numeric: z.boolean(),
     /** Takes several lines, for an essay (P7.3); a textarea in a course. */
     multiline: z.boolean(),
+    /**
+     * The variable it shows and writes when it loses focus (P9.2): a text
+     * variable, or a number variable for a numeric field.
+     */
+    variable: idSchema.nullable(),
+    /** A numeric field's least and greatest values (P9.2). */
+    min: finite.nullable(),
+    max: finite.nullable(),
   }),
 });
 export type TextEntryObject = z.infer<typeof textEntryObjectSchema>;
@@ -625,6 +633,8 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('variableChange'), variable: idSchema }),
   /** An audio or video object played to its end. */
   z.strictObject({ type: z.literal('mediaCompletes'), object: idSchema }),
+  /** Focus left a text entry or dropdown, after any variable it is bound to was written (P9.2). */
+  z.strictObject({ type: z.literal('controlLosesFocus'), object: idSchema }),
   /** An object's entrance, exit or a run of one of its motion paths finished. */
   z.strictObject({
     type: z.literal('animationCompletes'),

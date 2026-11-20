@@ -28,6 +28,7 @@ import {
   defaultPublishSettings,
   createHistory,
   createId,
+  createTextEntryObject,
   notesFromText,
   opensAsLightbox,
   presetOf,
@@ -1563,6 +1564,7 @@ const stepArbitrary = fc.record({
     'lightboxSet',
     'courseActionAdd',
     'slideToBank',
+    'fieldBind',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1737,7 +1739,11 @@ function runStep(history: History, step: Step): void {
       if (variable) {
         history.execute('variable.update', {
           variableId: variable.id,
-          changes: { name: `V${createId('var').slice(4)}`, default: step.number },
+          // A number default only for a number variable: fieldBind (P9.2) adds text ones.
+          changes:
+            variable.type === 'number'
+              ? { name: `V${createId('var').slice(4)}`, default: step.number }
+              : { name: `V${createId('var').slice(4)}` },
         });
       }
       return;
@@ -1926,6 +1932,50 @@ function runStep(history: History, step: Step): void {
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
       });
+      return;
+    }
+    case 'fieldBind': {
+      // A data-entry field bound to a new variable, with a loses-focus trigger (P9.2);
+      // sometimes the variable changes type, which unbinds the field.
+      if (!slide) return;
+      const numeric = step.number % 2 === 0;
+      const variable = {
+        id: createId('var'),
+        name: `Field${step.number}x${a}`,
+        type: numeric ? ('number' as const) : ('text' as const),
+        default: numeric ? 0 : '',
+      };
+      if (
+        project.variables.some((each) => each.name.toLowerCase() === variable.name.toLowerCase())
+      ) {
+        return;
+      }
+      history.execute('variable.add', { variable });
+      const field = createTextEntryObject({ x: 20, y: 20 }, numeric);
+      field.props.variable = variable.id;
+      if (numeric && step.number % 4 === 0) {
+        field.props.min = 0;
+        field.props.max = step.number;
+      }
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: field });
+      history.execute('trigger.add', {
+        slideId: slide.id,
+        trigger: {
+          id: createId('trigger'),
+          owner: { kind: 'object', id: field.id },
+          event: { type: 'controlLosesFocus', object: field.id },
+          action: { type: 'toggleVariable', variable: variable.id },
+          conditions: null,
+          otherwise: null,
+          enabled: true,
+        },
+      });
+      if (step.number % 3 === 0) {
+        history.execute('variable.update', {
+          variableId: variable.id,
+          changes: numeric ? { type: 'text', default: '' } : { type: 'number', default: 0 },
+        });
+      }
       return;
     }
     case 'slideToBank': {

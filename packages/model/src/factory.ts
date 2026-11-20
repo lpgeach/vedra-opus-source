@@ -435,6 +435,9 @@ export function createTextEntryObject(
       placeholder: numeric ? 'Type a number' : 'Type your answer',
       numeric,
       multiline,
+      variable: null,
+      min: null,
+      max: null,
     },
   };
 }

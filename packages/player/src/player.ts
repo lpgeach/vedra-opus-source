@@ -1365,6 +1365,25 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   };
   listen<Event>(stage, 'input', typed);
   listen<Event>(stage, 'change', typed);
+  // Data-entry fields (P9.2): focus leaving writes a bound field's variable and
+  // raises "control loses focus"; Enter in a one-line field takes the focus away.
+  listen<FocusEvent>(stage, 'focusout', (event) => {
+    const field = event.target;
+    if (!(
+      field instanceof window.HTMLInputElement ||
+      field instanceof window.HTMLTextAreaElement ||
+      field instanceof window.HTMLSelectElement
+    )) {
+      return;
+    }
+    const id = chainOf(field)[0];
+    if (id && engine.blur(id)) draw();
+  });
+  listen<KeyboardEvent>(stage, 'keydown', (event) => {
+    if (event.key === 'Enter' && event.target instanceof window.HTMLInputElement) {
+      event.target.blur();
+    }
+  });
 
   listen<KeyboardEvent>(root, 'keydown', (event) => {
     // Escape closes an open marker label first (P9.1).
