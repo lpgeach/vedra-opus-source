@@ -382,9 +382,18 @@ button.link {
   display: flex;
   height: 76px;
   padding: 4px 8px;
+  /*
+   * A narrow window scrolls the commands sideways, not the whole window (Phase 9
+   * review): by the wheel, by Tab, or by a command scrolling into view. No
+   * scrollbar, so the ribbon is the same height on every tab.
+   */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .ribbon-group {
+  flex: none;
   display: flex;
   flex-direction: column;
   padding: 0 8px;
