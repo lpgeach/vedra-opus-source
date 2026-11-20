@@ -29,6 +29,8 @@ import {
   createHistory,
   createId,
   createTextEntryObject,
+  createSliderObject,
+  createDialObject,
   notesFromText,
   opensAsLightbox,
   presetOf,
@@ -1565,6 +1567,7 @@ const stepArbitrary = fc.record({
     'courseActionAdd',
     'slideToBank',
     'fieldBind',
+    'controlBind',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1932,6 +1935,40 @@ function runStep(history: History, step: Step): void {
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
       });
+      return;
+    }
+    case 'controlBind': {
+      // A slider or dial bound to a new number variable, with a moves trigger (P9.4).
+      if (!slide) return;
+      const variable = {
+        id: createId('var'),
+        name: `Ctl${step.number}x${a}`,
+        type: 'number' as const,
+        default: 0,
+      };
+      if (
+        project.variables.some((each) => each.name.toLowerCase() === variable.name.toLowerCase())
+      ) {
+        return;
+      }
+      history.execute('variable.add', { variable });
+      const control = step.number % 2 === 0 ? createSliderObject() : createDialObject();
+      control.props.variable = variable.id;
+      control.props.max = 10 + (step.number % 50);
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: control });
+      history.execute('trigger.add', {
+        slideId: slide.id,
+        trigger: {
+          id: createId('trigger'),
+          owner: { kind: 'object', id: control.id },
+          event: { type: 'controlMoves', object: control.id },
+          action: { type: 'jumpToSlide', target: { kind: 'next' } },
+          conditions: null,
+          otherwise: null,
+          enabled: true,
+        },
+      });
+      if (step.number % 3 === 0) history.execute('variable.remove', { variableId: variable.id });
       return;
     }
     case 'fieldBind': {

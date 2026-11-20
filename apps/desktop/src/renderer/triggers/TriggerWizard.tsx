@@ -64,6 +64,7 @@ const EVENTS: [EventType, string][] = [
   ['variableChange', 'a variable changes:'],
   ['mediaCompletes', 'media completes:'],
   ['controlLosesFocus', 'a control loses focus:'],
+  ['controlMoves', 'a slider or dial moves:'],
   ['animationCompletes', 'an animation completes:'],
 ];
 /** What a new script starts as: a reminder of what it can reach. */
@@ -109,6 +110,8 @@ function choices(open: OpenProject, slide: Slide) {
     media,
     /** Text entries and dropdowns, for "a control loses focus" (P9.2). */
     fields: objects.filter((o) => o.type === 'textEntry' || o.type === 'dropdown'),
+    /** Sliders and dials, for "a slider or dial moves" (P9.4). */
+    movers: objects.filter((o) => o.type === 'slider' || o.type === 'dial'),
     withPaths,
     animated,
     layers,
@@ -286,6 +289,10 @@ function blankEvent(
     case 'controlLosesFocus': {
       const field = c.fields.find((o) => o.id === objectId) ?? c.fields[0];
       return field ? { type, object: field.id } : null;
+    }
+    case 'controlMoves': {
+      const control = c.movers.find((o) => o.id === objectId) ?? c.movers[0];
+      return control ? { type, object: control.id } : null;
     }
     case 'animationCompletes': {
       const animated = c.animated.find((o) => o.id === objectId) ?? c.animated[0];
@@ -825,6 +832,15 @@ function EventFields({
           value={event.variable}
           options={c.variables.map((v) => [v.id, v.name] as const)}
           onChange={(variable) => onChange({ ...event, variable })}
+        />
+      );
+    case 'controlMoves':
+      return (
+        <Pick
+          label="Event slider or dial"
+          value={event.object}
+          options={c.movers.map((o) => [o.id, o.name] as const)}
+          onChange={(object) => onChange({ ...event, object })}
         />
       );
     case 'controlLosesFocus':

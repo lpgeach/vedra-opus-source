@@ -18,7 +18,13 @@ export {
 } from './geometry';
 export { h, styleText, toDom, toMarkup } from './node';
 export type { RenderChild, RenderNode } from './node';
-export { renderInheritedLayers, renderLayer, renderObject, renderSlide } from './objects';
+export {
+  DIAL_SWEEP,
+  renderInheritedLayers,
+  renderLayer,
+  renderObject,
+  renderSlide,
+} from './objects';
 export { TEXT_CLASS, renderRichText } from './text';
 export { applyTextAutofit, measureGrowHeight } from './autofit';
 export { createAnimator, effectKeyframes, objectBounds, rotatedBounds } from './animation';

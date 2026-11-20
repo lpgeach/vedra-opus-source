@@ -67,6 +67,24 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'slider' || object.type === 'dial') {
+      // A slider's or dial's range, step, start and variable (P9.4).
+      const { min, max, step, initial, variable } = object.props;
+      if (min >= max)
+        report([...path, 'props', 'max'], 'the greatest value is not more than the least');
+      else if (step > max - min)
+        report([...path, 'props', 'step'], 'the step is bigger than the range');
+      if (initial < min || initial > max) {
+        report([...path, 'props', 'initial'], 'the starting value is outside the range');
+      }
+      if (variable !== null) {
+        const bound = project.variables.find((each) => each.id === variable);
+        if (!bound) report([...path, 'props', 'variable'], `no variable with id "${variable}"`);
+        else if (bound.type !== 'number') {
+          report([...path, 'props', 'variable'], 'a slider or dial binds a number variable');
+        }
+      }
+    }
     if (object.type === 'textEntry') {
       // A data-entry field's variable and limits (P9.2).
       const { variable, numeric, min, max } = object.props;
@@ -510,6 +528,14 @@ function checkTrigger(
     case 'mediaCompletes':
       needAudio(event.object, [...eventPath, 'object']);
       break;
+    case 'controlMoves': {
+      needObject(event.object, [...eventPath, 'object']);
+      const control = objects.get(event.object);
+      if (control && control.type !== 'slider' && control.type !== 'dial') {
+        report([...eventPath, 'object'], `"${control.name}" is not a slider or dial`);
+      }
+      break;
+    }
     case 'controlLosesFocus': {
       needObject(event.object, [...eventPath, 'object']);
       const control = objects.get(event.object);

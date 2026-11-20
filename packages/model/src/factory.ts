@@ -23,6 +23,8 @@ import type {
   ZoomRegionObject,
   HotspotObject,
   MarkerObject,
+  SliderObject,
+  DialObject,
   Transition,
   TransitionKind,
   Effect,
@@ -419,6 +421,59 @@ export function createChoiceObject(
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
     props: { text: plainRichText(text), mark, padding: 8 },
   };
+}
+
+/** A slider from 0 to 10 in steps of 1, across, starting at 0 (docs/briefs/P9.4-sliders-dials.md). */
+export function createSliderObject(frame: FrameInput = {}, name = 'Slider'): SliderObject {
+  return {
+    ...objectBase(name, { width: 320, height: 40, ...frame }),
+    type: 'slider',
+    props: {
+      variable: null,
+      min: 0,
+      max: 10,
+      step: 1,
+      initial: 0,
+      orientation: 'horizontal',
+      color: { theme: 'accent1' },
+      trackColor: '#d6dbe1',
+    },
+  };
+}
+
+/** A dial from 0 to 10 in steps of 1, starting at 0 (P9.4). */
+export function createDialObject(frame: FrameInput = {}, name = 'Dial'): DialObject {
+  return {
+    ...objectBase(name, { width: 120, height: 120, ...frame }),
+    type: 'dial',
+    props: {
+      variable: null,
+      min: 0,
+      max: 10,
+      step: 1,
+      initial: 0,
+      color: { theme: 'accent1' },
+      trackColor: '#d6dbe1',
+    },
+  };
+}
+
+/**
+ * A slider's or dial's value as it can be (P9.4): within its range, and a whole
+ * number of steps from its least value. Rounded to clear floating-point dust.
+ */
+export function snapToStep(
+  props: { min: number; max: number; step: number },
+  value: number,
+): number {
+  const { min, max, step } = props;
+  if (!Number.isFinite(value)) return min;
+  const clamped = Math.min(max, Math.max(min, value));
+  // 0.35 / 0.1 is 3.4999999999999996 in floating point: clear that first, so a
+  // value exactly halfway rounds up as it should.
+  const steps = Math.round(Number(((clamped - min) / step).toFixed(9)));
+  const snapped = Math.min(max, min + steps * step);
+  return Number(snapped.toFixed(10));
 }
 
 /** A stock checkbox (P9.3): a square choice of its own, Normal and Selected. */

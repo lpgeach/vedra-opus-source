@@ -34,6 +34,8 @@ export type EngineEvent =
   | { type: 'mediaComplete'; slideId: string; objectId: string }
   /** Focus left a text entry or dropdown, after a bound field wrote its variable (P9.2). */
   | { type: 'controlLosesFocus'; slideId: string; objectId: string }
+  /** A slider or dial moved to a new value, after a bound variable was written (P9.4). */
+  | { type: 'controlMoves'; slideId: string; objectId: string }
   /**
    * An object's entrance or exit finished, or a run of one of its motion paths
    * (`path` is the path's id). `layerId` and `time` are where on its layer's
@@ -120,6 +122,8 @@ export interface ObjectView {
   offset?: { x: number; y: number };
   /** A text entry's or dropdown's value: what the learner typed or chose (P7.2). */
   value?: string;
+  /** A slider's or dial's value (P9.4). */
+  controlValue?: number;
   /** A question's dropdown: its options, in the order to show them (shuffled). */
   options?: string[];
   /** Part of a finished question: it shows its answer and takes no more. */
@@ -332,6 +336,11 @@ export interface Engine {
    * variable, then `controlLosesFocus` is raised. False when it is not one.
    */
   blur(objectId: string): boolean;
+  /**
+   * The learner moved a slider or dial toward `value` (P9.4): it goes to the
+   * nearest step in range. True when that is a new value.
+   */
+  moveControl(objectId: string, value: number): boolean;
   /**
    * The learner let go of a drag question's tile with its middle at (x, y), in
    * stage units (P7.2). On a place that takes it, it goes there: a word into

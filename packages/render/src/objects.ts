@@ -22,6 +22,8 @@ import type {
   HotspotObject,
   MarkerIcon,
   MarkerObject,
+  SliderObject,
+  DialObject,
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
@@ -703,6 +705,187 @@ function renderMarker(object: MarkerObject, context: RenderContext): RenderNode 
   return node;
 }
 
+/** Where a slider's or dial's value sits in its range, 0 to 1 (P9.4). */
+const controlFraction = (props: { min: number; max: number }, value: number) =>
+  props.max > props.min
+    ? Math.min(1, Math.max(0, (value - props.min) / (props.max - props.min)))
+    : 0;
+
+/**
+ * A slider (docs/briefs/P9.4-sliders-dials.md). In a course, a native range
+ * input the player keeps in step with the engine; elsewhere, a picture of
+ * one at its initial value: a track, the filled part, and a round thumb.
+ */
+function renderSlider(object: SliderObject, context: RenderContext): RenderNode {
+  const { props } = object;
+  const color = resolveColor(props.color, context);
+  const track = resolveColor(props.trackColor, context);
+  const vertical = props.orientation === 'vertical';
+  if (context.liveMedia) {
+    return wrapper(object, {}, [
+      h('input', {
+        attrs: {
+          type: 'range',
+          class: 'vo-slider',
+          min: String(props.min),
+          max: String(props.max),
+          step: String(props.step),
+          value: String(props.initial),
+          'aria-label': object.a11y.altText || object.name,
+          'aria-orientation': vertical ? 'vertical' : false,
+        },
+        style: {
+          width: '100%',
+          height: '100%',
+          margin: '0',
+          'accent-color': color,
+          'writing-mode': vertical && 'vertical-lr',
+          direction: vertical && 'rtl',
+        },
+      }),
+    ]);
+  }
+  const { width, height } = object.frame;
+  const along = vertical ? height : width;
+  const across = vertical ? width : height;
+  const thickness = Math.max(4, Math.min(10, across / 4));
+  const knob = Math.max(thickness * 1.8, Math.min(across, 24)) / 2;
+  const start = knob;
+  const length = Math.max(0, along - 2 * knob);
+  const at = start + length * controlFraction(props, props.initial);
+  const mid = across / 2;
+  const bar = (from: number, to: number, fill: string) =>
+    h('rect', {
+      attrs: vertical
+        ? {
+            x: num(mid - thickness / 2),
+            y: num(along - to),
+            width: num(thickness),
+            height: num(Math.max(0, to - from)),
+            rx: num(thickness / 2),
+            fill,
+          }
+        : {
+            x: num(from),
+            y: num(mid - thickness / 2),
+            width: num(Math.max(0, to - from)),
+            height: num(thickness),
+            rx: num(thickness / 2),
+            fill,
+          },
+    });
+  return wrapper(object, {}, [
+    canvas(width, height, [
+      bar(start, start + length, track),
+      bar(start, at, color),
+      h('circle', {
+        attrs: vertical
+          ? {
+              cx: num(mid),
+              cy: num(along - at),
+              r: num(knob),
+              fill: color,
+              stroke: '#ffffff',
+              'stroke-width': 2,
+            }
+          : {
+              cx: num(at),
+              cy: num(mid),
+              r: num(knob),
+              fill: color,
+              stroke: '#ffffff',
+              'stroke-width': 2,
+            },
+      }),
+    ]),
+  ]);
+}
+
+/** A dial's sweep: from 135° left of straight up to 135° right of it (P9.4). */
+export const DIAL_SWEEP = 270;
+/** The dial's arc on a 100 × 100 grid: radius 40 about the middle, through the bottom gap. */
+const DIAL_ARC = 'M21.716 78.284A40 40 0 1 1 78.284 78.284';
+
+/**
+ * A dial (P9.4): a track arc, the arc filled to its value, and a pointer.
+ * In a course it is a slider to the keyboard and screen readers, and the
+ * player moves the filled arc (`.vo-dial-value`) and pointer (`.vo-dial-pointer`).
+ */
+function renderDial(object: DialObject, context: RenderContext): RenderNode {
+  const { props } = object;
+  const color = resolveColor(props.color, context);
+  const track = resolveColor(props.trackColor, context);
+  const fraction = controlFraction(props, props.initial);
+  const angle = -DIAL_SWEEP / 2 + fraction * DIAL_SWEEP;
+  const live = context.liveMedia;
+  const node = wrapper(object, {}, [
+    h(
+      'svg',
+      {
+        attrs: {
+          width: num(Math.max(object.frame.width, 1)),
+          height: num(Math.max(object.frame.height, 1)),
+          viewBox: '0 0 100 100',
+          preserveAspectRatio: 'xMidYMid meet',
+          'aria-hidden': 'true',
+        },
+        style: { position: 'absolute', left: '0', top: '0', display: 'block', overflow: 'visible' },
+      },
+      [
+        h('path', {
+          attrs: {
+            d: DIAL_ARC,
+            fill: 'none',
+            stroke: track,
+            'stroke-width': 10,
+            'stroke-linecap': 'round',
+          },
+        }),
+        h('path', {
+          attrs: {
+            class: 'vo-dial-value',
+            d: DIAL_ARC,
+            fill: 'none',
+            stroke: color,
+            'stroke-width': 10,
+            'stroke-linecap': 'round',
+            pathLength: 100,
+            'stroke-dasharray': `${num(fraction * 100)} 100`,
+          },
+        }),
+        h('circle', {
+          attrs: { cx: 50, cy: 50, r: 28, fill: '#ffffff', stroke: track, 'stroke-width': 2 },
+        }),
+        h('g', { attrs: { class: 'vo-dial-pointer', transform: `rotate(${num(angle)} 50 50)` } }, [
+          h('line', {
+            attrs: {
+              x1: 50,
+              y1: 50,
+              x2: 50,
+              y2: 28,
+              stroke: color,
+              'stroke-width': 6,
+              'stroke-linecap': 'round',
+            },
+          }),
+        ]),
+      ],
+    ),
+  ]);
+  if (live) {
+    node.attrs = {
+      ...node.attrs,
+      role: 'slider',
+      tabindex: '0',
+      'aria-label': object.a11y.altText || object.name,
+      'aria-valuemin': String(props.min),
+      'aria-valuemax': String(props.max),
+      'aria-valuenow': String(props.initial),
+    };
+  }
+  return node;
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
@@ -751,6 +934,10 @@ export function renderObject(
       return renderHotspot(object, context);
     case 'marker':
       return renderMarker(object, context);
+    case 'slider':
+      return renderSlider(object, context);
+    case 'dial':
+      return renderDial(object, context);
     case 'group':
       return renderGroup(object, context);
   }

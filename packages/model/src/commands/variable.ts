@@ -12,9 +12,11 @@ import { assertIdsAreNew, assertValid, insertionIndex } from './util';
 function unbindFields(project: Project): void {
   for (const { layer } of allLayers(project)) {
     forEachObject(layer.objects, (object) => {
-      if (object.type !== 'textEntry' || object.props.variable === null) return;
+      // Text entries (P9.2), and sliders and dials (P9.4), which bind number variables.
+      if (object.type !== 'textEntry' && object.type !== 'slider' && object.type !== 'dial') return;
+      if (object.props.variable === null) return;
       const bound = project.variables.find((each) => each.id === object.props.variable);
-      const wanted = object.props.numeric ? 'number' : 'text';
+      const wanted = object.type === 'textEntry' && !object.props.numeric ? 'text' : 'number';
       if (!bound || bound.type !== wanted) object.props.variable = null;
     });
   }

@@ -16,6 +16,8 @@ import {
   createZoomRegion,
   createHotspotObject,
   createMarkerObject,
+  createSliderObject,
+  createDialObject,
   shapePreset,
 } from '@vedraopus/model';
 import type { Appearance, Project, SceneObject } from '@vedraopus/model';
@@ -816,5 +818,58 @@ describe('hotspots and markers (P9.1)', () => {
     marker.props.pulse = true;
     expect(renderObject(marker, course).attrs['data-pulse']).toBe('true');
     expect(renderObject(marker, course).attrs['data-object-type']).toBe('marker');
+  });
+});
+
+describe('sliders and dials (P9.4)', () => {
+  it('a slider is a picture at its initial value outside a course, and a range input in one', () => {
+    const project = createEmptyProject();
+    const picture = createRenderContext(project, { assetUrl: () => undefined });
+    const live = createRenderContext(project, { assetUrl: () => undefined, liveMedia: true });
+    const slider = createSliderObject({ x: 0, y: 0, width: 320, height: 40 });
+    Object.assign(slider.props, { min: 0, max: 10, initial: 5, color: '#123456' });
+    const nodes = all(renderObject(slider, picture));
+    const [track, filled] = nodes.filter((node) => node.tag === 'rect');
+    // The filled part reaches halfway along the track: 5 of 0 to 10.
+    expect(Number(filled!.attrs['width'])).toBeCloseTo(Number(track!.attrs['width']) / 2, 1);
+    expect(nodes.find((node) => node.tag === 'circle')?.attrs['fill']).toBe('#123456');
+    const input = all(renderObject(slider, live)).find((node) => node.tag === 'input')!;
+    expect(input.attrs).toMatchObject({
+      type: 'range',
+      min: '0',
+      max: '10',
+      step: '1',
+      value: '5',
+    });
+    slider.props.orientation = 'vertical';
+    const upright = all(renderObject(slider, live)).find((node) => node.tag === 'input')!;
+    expect(upright.attrs['aria-orientation']).toBe('vertical');
+  });
+
+  it('a dial draws its arc filled to its value and a pointer, and is a slider in a course', () => {
+    const project = createEmptyProject();
+    const dial = createDialObject();
+    Object.assign(dial.props, { min: 0, max: 100, step: 1, initial: 25 });
+    const picture = all(
+      renderObject(dial, createRenderContext(project, { assetUrl: () => undefined })),
+    );
+    // A quarter of the sweep: 25 of 100 is 25% of the arc, and the pointer at -135 + 0.25 × 270 = -67.5°.
+    expect(
+      picture.find((node) => node.attrs['class'] === 'vo-dial-value')?.attrs['stroke-dasharray'],
+    ).toBe('25 100');
+    expect(
+      picture.find((node) => node.attrs['class'] === 'vo-dial-pointer')?.attrs['transform'],
+    ).toBe('rotate(-67.5 50 50)');
+    const live = renderObject(
+      dial,
+      createRenderContext(project, { assetUrl: () => undefined, liveMedia: true }),
+    );
+    expect(live.attrs).toMatchObject({
+      role: 'slider',
+      tabindex: '0',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': '25',
+    });
   });
 });
