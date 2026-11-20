@@ -24,6 +24,7 @@ import type {
   MarkerObject,
   SliderObject,
   DialObject,
+  WebObject,
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
@@ -705,6 +706,92 @@ function renderMarker(object: MarkerObject, context: RenderContext): RenderNode 
   return node;
 }
 
+/** What a web object's frame is allowed (P9.6): scripts and forms, never the course's origin. */
+export const WEB_SANDBOX = 'allow-scripts allow-forms allow-popups';
+
+/**
+ * A web object (docs/briefs/P9.6-web-objects.md). In a course: a sandboxed
+ * frame, or for "in a new window" a button (the player opens the page).
+ * Elsewhere, and for a folder with nowhere to load from: a placeholder naming
+ * the page, so the editor never loads anything.
+ */
+function renderWeb(object: WebObject, context: RenderContext): RenderNode {
+  const { source, display, title } = object.props;
+  const src = source.kind === 'url' ? source.url : context.webUrl?.(object.id, source.entry);
+  // In Preview an address is never loaded (P9.6): it falls through to the placeholder.
+  const loadable = src && !(source.kind === 'url' && context.remoteWeb === false);
+  if (context.liveMedia && loadable) {
+    if (display === 'window') {
+      return wrapper(object, {}, [
+        h(
+          'button',
+          {
+            attrs: { type: 'button', class: 'vo-web-open', 'data-web-src': src },
+            style: {
+              width: '100%',
+              height: '100%',
+              font: '600 16px sans-serif',
+              cursor: 'pointer',
+            },
+          },
+          [title],
+        ),
+      ]);
+    }
+    return wrapper(object, {}, [
+      h('iframe', {
+        attrs: {
+          class: 'vo-web',
+          src,
+          title,
+          sandbox: WEB_SANDBOX,
+          referrerpolicy: 'no-referrer',
+          loading: 'lazy',
+        },
+        style: { width: '100%', height: '100%', border: '0', background: '#ffffff' },
+      }),
+    ]);
+  }
+  const named = source.kind === 'url' ? source.url : `Folder: ${source.entry}`;
+  // Preview: an address is not loaded, but the author may open it in their browser.
+  const openable = context.liveMedia && source.kind === 'url' && context.remoteWeb === false;
+  return wrapper(
+    object,
+    {
+      border: `2px dashed ${MARKER.line}`,
+      'box-sizing': 'border-box',
+      background: MARKER.fill,
+      display: 'flex',
+      'flex-direction': 'column',
+      'align-items': 'center',
+      'justify-content': 'center',
+      gap: '6px',
+      overflow: 'hidden',
+      color: MARKER.line,
+      font: '600 14px sans-serif',
+      'text-align': 'center',
+    },
+    [
+      h('span', { attrs: { class: 'vo-web-title' } }, [title]),
+      h(
+        'span',
+        {
+          attrs: { class: 'vo-web-source' },
+          style: { 'font-weight': '400', 'word-break': 'break-all' },
+        },
+        [named],
+      ),
+      openable
+        ? h(
+            'button',
+            { attrs: { type: 'button', class: 'vo-web-open', 'data-web-src': source.url } },
+            ['Open in browser'],
+          )
+        : null,
+    ],
+  );
+}
+
 /** Where a slider's or dial's value sits in its range, 0 to 1 (P9.4). */
 const controlFraction = (props: { min: number; max: number }, value: number) =>
   props.max > props.min
@@ -1030,6 +1117,8 @@ export function renderObject(
       return renderSlider(object, context);
     case 'dial':
       return renderDial(object, context);
+    case 'web':
+      return renderWeb(object, context);
     case 'group':
       return renderGroup(object, context);
   }

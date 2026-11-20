@@ -1,4 +1,9 @@
-import { createEmptyProject, createTextObject, parseProject } from '@vedraopus/model';
+import {
+  createEmptyProject,
+  createTextObject,
+  createWebObject,
+  parseProject,
+} from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './index';
@@ -100,5 +105,71 @@ describe('publishWeb', () => {
     });
     await expect(run).rejects.toBeInstanceOf(PublishCancelled);
     expect(written).toEqual(['player/player.js', 'player/player.css']);
+  });
+});
+
+describe('publishWeb and web objects (P9.6)', () => {
+  const PAGE = 'c'.repeat(64);
+  const SCRIPT = 'd'.repeat(64);
+  function withFolder(alsoUsed = false) {
+    const project = projectWithAsset();
+    project.assets[PAGE] = {
+      kind: 'file',
+      fileName: 'index.html',
+      ext: 'html',
+      mimeType: 'text/html',
+      byteLength: 3,
+    };
+    project.assets[SCRIPT] = {
+      kind: 'file',
+      fileName: 'app.js',
+      ext: 'js',
+      mimeType: 'text/javascript',
+      byteLength: 3,
+    };
+    const web = createWebObject({
+      kind: 'folder',
+      files: { 'index.html': PAGE, 'js/my app.js': SCRIPT },
+      entry: 'index.html',
+    });
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(web);
+    if (alsoUsed)
+      project.player.tabs.resources.items.push({
+        id: 'res_a',
+        title: 'Script',
+        target: { kind: 'file', asset: SCRIPT },
+      });
+    return { project, web };
+  }
+
+  it('writes a folder under content/web/<id>/ by its paths, and not again among the assets', async () => {
+    const { project, web } = withFolder();
+    const { run, written } = collect(project);
+    const report = await run;
+    expect(report.files).toEqual(
+      expect.arrayContaining([
+        `content/web/${web.id}/index.html`,
+        `content/web/${web.id}/js/my app.js`,
+      ]),
+    );
+    expect(written.has(`content/assets/${PAGE}.html`)).toBe(false);
+    expect(written.has(`content/assets/${SCRIPT}.js`)).toBe(false);
+    // The ordinary asset is still written.
+    expect(written.has(`content/assets/${HASH}.png`)).toBe(true);
+  });
+
+  it('writes a folder file among the assets too when something else uses it', async () => {
+    const { project } = withFolder(true);
+    const { run, written } = collect(project);
+    await run;
+    expect(written.has(`content/assets/${SCRIPT}.js`)).toBe(true);
+  });
+
+  it('tells the player where folders are, and in Preview not to load addresses', () => {
+    expect(indexHtml('T')).toContain(
+      "webUrl: function (id, path) { return 'content/web/' + id + '/' + path; }",
+    );
+    expect(indexHtml('T')).not.toContain('remoteWeb');
+    expect(indexHtml('T', undefined, '', true)).toContain('remoteWeb: false');
   });
 });

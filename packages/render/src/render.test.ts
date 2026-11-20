@@ -17,6 +17,7 @@ import {
   createHotspotObject,
   createMarkerObject,
   createSliderObject,
+  createWebObject,
   createDialObject,
   shapePreset,
 } from '@vedraopus/model';
@@ -929,5 +930,62 @@ describe('scrolling panels (P9.5)', () => {
       createRenderContext(createEmptyProject(), { assetUrl: () => undefined, liveMedia: true }),
     );
     expect(live.style['height']).toBe('400px');
+  });
+});
+
+describe('web objects (P9.6)', () => {
+  const project = createEmptyProject();
+  const live = (extra: Partial<Parameters<typeof createRenderContext>[1]> = {}) =>
+    createRenderContext(project, {
+      assetUrl: () => undefined,
+      liveMedia: true,
+      webUrl: (id, path) => `content/web/${id}/${path}`,
+      ...extra,
+    });
+  const url = () => createWebObject({ kind: 'url', url: 'https://example.com/a' }, 'Example');
+  const folder = () =>
+    createWebObject(
+      { kind: 'folder', files: { 'index.html': 'f'.repeat(64) }, entry: 'index.html' },
+      'Game',
+    );
+
+  it('in a course, a sandboxed frame from the address or the folder', () => {
+    const fromUrl = all(renderObject(url(), live())).find((node) => node.tag === 'iframe')!;
+    expect(fromUrl.attrs).toMatchObject({
+      src: 'https://example.com/a',
+      title: 'Example',
+      sandbox: 'allow-scripts allow-forms allow-popups',
+      referrerpolicy: 'no-referrer',
+    });
+    expect(fromUrl.attrs['sandbox']).not.toContain('allow-same-origin');
+    const web = folder();
+    const fromFolder = all(renderObject(web, live())).find((node) => node.tag === 'iframe')!;
+    expect(fromFolder.attrs['src']).toBe(`content/web/${web.id}/index.html`);
+  });
+
+  it('shown in a new window: a button naming the page', () => {
+    const web = url();
+    web.props.display = 'window';
+    const button = all(renderObject(web, live())).find((node) => node.tag === 'button')!;
+    expect(button.attrs).toMatchObject({
+      class: 'vo-web-open',
+      'data-web-src': 'https://example.com/a',
+    });
+    expect(button.children).toEqual(['Example']);
+  });
+
+  it('elsewhere, and for an address in Preview, a placeholder that loads nothing', () => {
+    const editor = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
+    for (const web of [url(), folder()]) {
+      expect(all(renderObject(web, editor)).some((node) => node.tag === 'iframe')).toBe(false);
+    }
+    expect(JSON.stringify(renderObject(folder(), editor))).toContain('Folder: index.html');
+    const preview = all(renderObject(url(), live({ remoteWeb: false })));
+    expect(preview.some((node) => node.tag === 'iframe')).toBe(false);
+    expect(preview.find((node) => node.tag === 'button')?.children).toEqual(['Open in browser']);
+    // A folder still runs in Preview: it is the project's own copy.
+    expect(
+      all(renderObject(folder(), live({ remoteWeb: false }))).some((node) => node.tag === 'iframe'),
+    ).toBe(true);
   });
 });

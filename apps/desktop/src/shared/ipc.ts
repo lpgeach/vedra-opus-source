@@ -56,6 +56,16 @@ export interface SpeechVoices {
   hint: string | null;
 }
 
+/** A folder of web pages copied in (P9.6), or why not; null `folder` when cancelled. */
+export interface WebFolderResult {
+  folder: {
+    name: string;
+    files: { path: string; hash: string; meta: AssetMeta }[];
+    entry: string;
+  } | null;
+  error: string | null;
+}
+
 export interface ImportResult {
   imported: ImportedAsset[];
   /** Messages, written for the author, for files that could not be imported. */
@@ -110,6 +120,8 @@ export const ipcChannels = {
   'project:importAssets': { args: none },
   /** Shows the file dialog for the Resources tab and copies the chosen files in (P8.2). */
   'project:importFiles': { args: none },
+  /** Shows the folder dialog and copies a folder of web pages into the project (P9.6). */
+  'project:importWebFolder': { args: none },
   /** Ask for a VTT or SRT file and return its text (P6.4); null when cancelled. */
   'project:openCaptions': { args: none },
   /**
@@ -220,6 +232,7 @@ export interface IpcResults {
   'project:saveAs': SaveResult;
   'project:importAssets': ImportResult;
   'project:importFiles': ImportResult;
+  'project:importWebFolder': WebFolderResult;
   'project:storeRecording': ImportedAsset;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
@@ -297,6 +310,7 @@ export interface VedraOpusApi {
     saveAs(projectJson: string): Promise<SaveResult>;
     importAssets(): Promise<ImportResult>;
     importFiles(): Promise<ImportResult>;
+    importWebFolder(): Promise<WebFolderResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     openCaptions(): Promise<{ fileName: string; text: string } | null>;
     saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;

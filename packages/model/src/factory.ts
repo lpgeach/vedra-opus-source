@@ -24,6 +24,7 @@ import type {
   HotspotObject,
   MarkerObject,
   SliderObject,
+  WebObject,
   DialObject,
   Transition,
   TransitionKind,
@@ -420,6 +421,19 @@ export function createChoiceObject(
     type: 'choice',
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
     props: { text: plainRichText(text), mark, padding: 8 },
+  };
+}
+
+/** A web page from an address, shown in the slide (docs/briefs/P9.6-web-objects.md). */
+export function createWebObject(
+  source: WebObject['props']['source'],
+  title = 'Web page',
+  frame: FrameInput = {},
+): WebObject {
+  return {
+    ...objectBase('Web Object', { width: 640, height: 400, ...frame }),
+    type: 'web',
+    props: { source, display: 'inline', title },
   };
 }
 

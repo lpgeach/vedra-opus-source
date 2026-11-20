@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 29;
+export const FORMAT_VERSION = 30;
 
 // ---------------------------------------------------------------- primitives
 
@@ -565,6 +565,36 @@ export const sliderObjectSchema = z.strictObject({
 });
 export type SliderObject = z.infer<typeof sliderObjectSchema>;
 
+/** A web page's address a web object may load: http or https only (P9.6). */
+export const WEB_URL = /^https?:\/\/\S+$/i;
+/**
+ * A path inside a web folder (P9.6): relative, parts joined by `/`, no `..`,
+ * no empty part, no backslash or colon.
+ */
+export const WEB_PATH = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[^/\\:]+(?:\/[^/\\:]+)*$/;
+
+/** A web page on a slide, from an address or a folder of the author's (P9.6). */
+export const webObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('web'),
+  props: z.strictObject({
+    source: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('url'), url: z.string().max(2000).regex(WEB_URL) }),
+      z.strictObject({
+        kind: z.literal('folder'),
+        /** Every file, by its path in the folder. */
+        files: z.record(z.string().max(500).regex(WEB_PATH), assetHashSchema),
+        /** The page it starts at. */
+        entry: z.string().max(500).regex(WEB_PATH),
+      }),
+    ]),
+    display: z.enum(['inline', 'window']),
+    /** The window button's words, and the frame's accessible name. */
+    title: z.string().min(1).max(200),
+  }),
+});
+export type WebObject = z.infer<typeof webObjectSchema>;
+
 /** A knob turned through three quarters of a circle (P9.4). */
 export const dialObjectSchema = z.strictObject({
   ...objectBase,
@@ -596,6 +626,7 @@ export type SceneObject =
   | MarkerObject
   | SliderObject
   | DialObject
+  | WebObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -624,6 +655,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     markerObjectSchema,
     sliderObjectSchema,
     dialObjectSchema,
+    webObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,

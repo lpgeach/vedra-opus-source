@@ -11,6 +11,7 @@ import { basename, extname, join } from 'node:path';
 import type {
   ImportedAsset,
   ImportResult,
+  WebFolderResult,
   OpenResult,
   RecentFile,
   RecoverableProject,
@@ -26,6 +27,7 @@ import {
   UnsupportedAssetError,
 } from './assets';
 import type { MediaOptions } from './assets';
+import { importWebFolder, WebFolderError } from './web-folder';
 import { makeSpeech } from '../speech/make';
 import type { SpeechRequest } from '../speech/make';
 import type { SpeechProvider } from '../speech/providers';
@@ -277,6 +279,30 @@ export class ProjectSessions {
   }
 
   /** Shows the file dialog for the Resources tab (P8.2): documents and pictures. */
+  /** Shows the folder dialog for a web object's folder of pages (P9.6). */
+  async importWebFolder(): Promise<WebFolderResult> {
+    const session = this.requireSession();
+    const window = this.getWindow();
+    const options = { properties: ['openDirectory' as const] };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const chosen = result.filePaths[0];
+    if (result.canceled || !chosen) return { folder: null, error: null };
+    try {
+      const imported = await importWebFolder(session.workspace.dir, chosen);
+      return { folder: { name: basename(chosen), ...imported }, error: null };
+    } catch (error) {
+      return {
+        folder: null,
+        error:
+          error instanceof WebFolderError
+            ? error.message
+            : `"${basename(chosen)}" could not be read.`,
+      };
+    }
+  }
+
   async importFiles(): Promise<ImportResult> {
     const session = this.requireSession();
     const window = this.getWindow();

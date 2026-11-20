@@ -4,6 +4,7 @@ import {
   createId,
   createScene,
   createSlide,
+  createWebObject,
 } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
@@ -144,5 +145,29 @@ describe('SCORM 1.2 publishing', () => {
     const { report } = await publish(big);
     expect(report.suspendEstimate).toBe(estimate);
     expect(report.warnings).toEqual([expect.stringContaining('SCORM 1.2 keeps 4,096')]);
+  });
+});
+
+describe('SCORM 1.2 and web objects (P9.6)', () => {
+  it('lists a web folder’s files in the manifest', async () => {
+    const project = course();
+    const page = 'e'.repeat(64);
+    project.assets[page] = {
+      kind: 'file',
+      fileName: 'index.html',
+      ext: 'html',
+      mimeType: 'text/html',
+      byteLength: 3,
+    };
+    const web = createWebObject({
+      kind: 'folder',
+      files: { 'index.html': page },
+      entry: 'index.html',
+    });
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(web);
+    const { written } = await publish(project);
+    expect(written.get('imsmanifest.xml')).toContain(
+      `<file href="content/web/${web.id}/index.html"/>`,
+    );
   });
 });

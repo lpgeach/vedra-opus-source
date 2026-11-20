@@ -51,6 +51,13 @@ export type PlayerInput =
 export interface PlayerOptions {
   /** Where the browser finds an asset. Default: `assets/<hash>.<ext>`, relative to the page. */
   assetUrl?: (hash: string, ext: string) => string;
+  /**
+   * Where a web object's folder page is (P9.6), its path already URL-encoded.
+   * Default: `web/<id>/<path>` beside the page.
+   */
+  webUrl?: (objectId: string, path: string) => string;
+  /** False in the editor's Preview (P9.6): a web page from an address is not loaded. */
+  remoteWeb?: boolean;
   /** A saved session to continue. */
   restore?: SessionState;
   /** Milliseconds from a steady clock. Default: `performance.now`. */
@@ -221,6 +228,13 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
+    // A web folder's pages (P9.6), each part of the path encoded.
+    webUrl: (objectId, path) =>
+      (options.webUrl ?? ((id: string, p: string) => `web/${id}/${p}`))(
+        objectId,
+        path.split('/').map(encodeURIComponent).join('/'),
+      ),
+    remoteWeb: options.remoteWeb !== false,
     idPrefix: 'play-',
     // Video plays here: in its own element, with its controls if it has them.
     liveMedia: true,
@@ -1571,6 +1585,13 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   listen(lightboxNext, 'click', () => {
     engine.next();
     draw();
+  });
+  // A web object shown "in a new window" (P9.6): its button opens the page in a new tab.
+  listen<MouseEvent>(stage, 'click', (event) => {
+    const target = event.target instanceof window.Element ? event.target : null;
+    const opener = target?.closest<HTMLElement>('.vo-web-open');
+    const src = opener?.dataset['webSrc'];
+    if (src) window.open(src, '_blank', 'noopener,noreferrer');
   });
   listen(lightboxClose, 'click', () => {
     engine.closeLightbox();

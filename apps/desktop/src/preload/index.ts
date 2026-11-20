@@ -32,6 +32,7 @@ const api: VedraOpusApi = {
     saveAs: (projectJson) => invoke('project:saveAs', projectJson),
     importAssets: () => invoke('project:importAssets'),
     importFiles: () => invoke('project:importFiles'),
+    importWebFolder: () => invoke('project:importWebFolder'),
     storeRecording: (bytes) => invoke('project:storeRecording', bytes),
     openCaptions: () => invoke('project:openCaptions'),
     saveCaptions: (files) => invoke('project:saveCaptions', files),

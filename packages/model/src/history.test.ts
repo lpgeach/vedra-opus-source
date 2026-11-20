@@ -30,6 +30,7 @@ import {
   createId,
   createTextEntryObject,
   createSliderObject,
+  createWebObject,
   createDialObject,
   notesFromText,
   opensAsLightbox,
@@ -1569,6 +1570,7 @@ const stepArbitrary = fc.record({
     'fieldBind',
     'controlBind',
     'scrollSet',
+    'webAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1936,6 +1938,17 @@ function runStep(history: History, step: Step): void {
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
       });
+      return;
+    }
+    case 'webAdd': {
+      // A web object from an address, in the slide or a new window (P9.6).
+      if (!slide) return;
+      const web = createWebObject(
+        { kind: 'url', url: `https://example.com/${step.number}` },
+        step.text.trim() || 'Page',
+      );
+      web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
       return;
     }
     case 'scrollSet': {
