@@ -1454,13 +1454,27 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         return;
       }
     }
-    // A focused scrolling panel scrolls with these keys, as the browser does (P9.5).
+    // A focused scrolling panel scrolls with these keys (P9.5), the same in every
+    // browser: WebKit's own Home stopped a few pixels short of the top.
     if (
-      ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key) &&
       event.target instanceof window.HTMLElement &&
       event.target.classList.contains('vo-scroll-panel')
     ) {
-      return;
+      const panel = event.target;
+      const page = Math.max(20, panel.clientHeight - 20);
+      const to = {
+        ArrowUp: panel.scrollTop - 40,
+        ArrowDown: panel.scrollTop + 40,
+        PageUp: panel.scrollTop - page,
+        PageDown: panel.scrollTop + page,
+        Home: 0,
+        End: panel.scrollHeight,
+      }[event.key];
+      if (to !== undefined) {
+        event.preventDefault();
+        panel.scrollTop = to;
+        return;
+      }
     }
     // A focused dial takes the arrow, page, Home and End keys (P9.4).
     if (sliders.key(event)) return;
