@@ -358,7 +358,8 @@ function renderPanorama(object: PanoramaObject, context: RenderContext): RenderN
                     'data-kind': spot.kind,
                     'data-yaw': num(spot.yaw),
                     'data-pitch': num(spot.pitch),
-                    'aria-label': spot.name,
+                    // Its name starts with the number it shows (WCAG 2.5.3, P10.1).
+                    'aria-label': `${index + 1}: ${spot.name}`,
                     'aria-haspopup': spot.kind === 'marker' ? 'dialog' : null,
                   },
                   style: { position: 'absolute', left: '0', top: '0' },
