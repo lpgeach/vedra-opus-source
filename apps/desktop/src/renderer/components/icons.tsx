@@ -90,6 +90,13 @@ const paths = {
       <path d="m8.25 7.75 2.5 1.5-2.5 1.5z" />
     </>
   ),
+  panorama: (
+    <>
+      <ellipse cx="8" cy="8" rx="5.75" ry="5.75" />
+      <ellipse cx="8" cy="8" rx="5.75" ry="2.25" />
+      <path d="M8 2.25v11.5" />
+    </>
+  ),
   table: (
     <>
       <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1" />

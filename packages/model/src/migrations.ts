@@ -54,6 +54,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  // v34 (docs/briefs/P9.10-panoramas.md) added 360° images and their spot events: a v33 file is valid as it is.
+  33: (doc) => structuredCloneJson(doc),
   // v33 (docs/briefs/P9.9-tables.md) added table objects: a v32 file is valid as it is.
   32: (doc) => structuredCloneJson(doc),
   // v32 (docs/briefs/P9.8-icons-library.md) added graphic objects: a v31 file is valid as it is.

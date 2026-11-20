@@ -27,6 +27,7 @@ import type {
   WebObject,
   GraphicObject,
   TableObject,
+  PanoramaObject,
   GraphicNode,
   ChoiceObject,
   DropdownObject,
@@ -283,6 +284,133 @@ function renderImage(object: ImageObject, context: RenderContext): RenderNode {
         'max-width': 'none',
         display: 'block',
       },
+    }),
+  ]);
+}
+
+/**
+ * Where a direction is on a flat equirectangular picture, as fractions of its
+ * width and height: yaw −180° is the left edge, pitch 90° the top (P9.10).
+ */
+export function panoramaPoint(yaw: number, pitch: number): { x: number; y: number } {
+  return { x: (yaw + 180) / 360, y: (90 - pitch) / 180 };
+}
+
+/** The other way: the direction at a point of the flat picture (fractions, clamped). */
+export function panoramaDirection(x: number, y: number): { yaw: number; pitch: number } {
+  const clamp = (value: number) => Math.min(1, Math.max(0, value));
+  return { yaw: clamp(x) * 360 - 180, pitch: 90 - clamp(y) * 180 };
+}
+
+/**
+ * A 360° image (docs/briefs/P9.10-panoramas.md). In a course: a focusable view
+ * the player draws the sphere into, with each spot a real button it places over
+ * it. Elsewhere (the editor, thumbnails): the whole picture flat, each spot a dot
+ * where it is, numbered in the editor.
+ */
+function renderPanorama(object: PanoramaObject, context: RenderContext): RenderNode {
+  const { props } = object;
+  const { width, height } = object.frame;
+  const url = context.assetUrl(props.asset);
+  if (!url) {
+    return wrapper(object, { overflow: 'hidden' }, [
+      canvas(width, height, [
+        h('path', { attrs: { d: roundRectPath(width, height, 0), fill: MISSING.fill } }),
+      ]),
+    ]);
+  }
+  if (context.liveMedia) {
+    const name = object.a11y.altText.trim() || object.name;
+    return wrapper(object, { overflow: 'hidden', background: '#000000' }, [
+      h(
+        'div',
+        {
+          attrs: {
+            class: 'vo-panorama',
+            'data-panorama-src': url,
+            'data-mode': props.mode,
+            'data-yaw': num(props.start.yaw),
+            'data-pitch': num(props.start.pitch),
+            'data-fov': num(props.start.fov),
+            role: 'group',
+            'aria-label': name,
+            'aria-roledescription': '360°',
+            tabindex: '0',
+          },
+          style: { position: 'absolute', inset: '0', overflow: 'hidden', cursor: 'grab' },
+        },
+        [
+          h('canvas', {
+            attrs: { class: 'vo-panorama-view', 'aria-hidden': 'true' },
+            style: { position: 'absolute', inset: '0', width: '100%', height: '100%' },
+          }),
+          h(
+            'div',
+            { attrs: { class: 'vo-panorama-spots' }, style: { position: 'absolute', inset: '0' } },
+            props.spots.map((spot, index) =>
+              h(
+                'button',
+                {
+                  attrs: {
+                    type: 'button',
+                    class: 'vo-panorama-spot',
+                    'data-spot-id': spot.id,
+                    'data-kind': spot.kind,
+                    'data-yaw': num(spot.yaw),
+                    'data-pitch': num(spot.pitch),
+                    'aria-label': spot.name,
+                    'aria-haspopup': spot.kind === 'marker' ? 'dialog' : null,
+                  },
+                  style: { position: 'absolute', left: '0', top: '0' },
+                },
+                [String(index + 1)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ]);
+  }
+  const numbered = context.mediaMarkers;
+  return wrapper(object, { overflow: 'hidden' }, [
+    h('img', {
+      attrs: { src: url, alt: object.a11y.altText, draggable: 'false', class: 'vo-panorama-flat' },
+      style: {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        width: px(width),
+        height: px(height),
+        'max-width': 'none',
+        display: 'block',
+      },
+    }),
+    ...props.spots.map((spot, index) => {
+      const at = panoramaPoint(spot.yaw, spot.pitch);
+      const size = numbered ? 22 : 14;
+      return h(
+        'div',
+        {
+          attrs: { class: 'vo-panorama-dot', 'data-spot-id': spot.id },
+          style: {
+            position: 'absolute',
+            left: px(at.x * width - size / 2),
+            top: px(at.y * height - size / 2),
+            width: px(size),
+            height: px(size),
+            'border-radius': '50%',
+            background: spot.kind === 'marker' ? '#ffffff' : 'rgba(255, 255, 255, 0.35)',
+            border: '2px solid #1c2024',
+            'box-sizing': 'border-box',
+            color: '#1c2024',
+            'font-size': '11px',
+            'line-height': px(size - 4),
+            'text-align': 'center',
+            'font-family': 'sans-serif',
+          },
+        },
+        numbered ? [String(index + 1)] : [],
+      );
     }),
   ]);
 }
@@ -1262,6 +1390,8 @@ export function renderObject(
       return renderGraphic(object, context);
     case 'table':
       return renderTable(object, context);
+    case 'panorama':
+      return renderPanorama(object, context);
     case 'group':
       return renderGroup(object, context);
   }

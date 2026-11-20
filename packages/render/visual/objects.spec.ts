@@ -8,6 +8,8 @@ import {
   createDialObject,
   createGraphicObject,
   createTableObject,
+  createPanoramaObject,
+  createPanoramaSpot,
   withCell,
   createButtonObject,
   createEmptyProject,
@@ -447,4 +449,17 @@ test('table', async ({ page }) => {
     `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(table, context))}</body></html>`,
   );
   await expect(page).toHaveScreenshot('table.png');
+});
+
+test('panorama-flat', async ({ page }) => {
+  // A 360° image (P9.10) as thumbnails draw it: the whole picture, a dot at each spot (a marker, a hotspot).
+  const panorama = createPanoramaObject(IMAGE, { x: 10, y: 20, width: 300, height: 150 });
+  panorama.props.spots = [
+    createPanoramaSpot('Door', 90, 30),
+    createPanoramaSpot('Window', -120, -20, 'hotspot'),
+  ];
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(panorama, context))}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('panorama-flat.png');
 });

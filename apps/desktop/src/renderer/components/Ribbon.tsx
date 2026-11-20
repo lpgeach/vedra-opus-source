@@ -940,6 +940,11 @@ function InsertTab() {
         <ShapeGallery />
         <Command icon="icons" label="Icons…" onClick={() => editor.setLibraryOpen(true)} />
         <Command icon="table" label="Table" onClick={stage.insertTable} />
+        <Command
+          icon="panorama"
+          label="360° Image…"
+          onClick={() => void stage.insertPanoramaFromFile()}
+        />
         <Command icon="button" label="Button" onClick={stage.insertButton} />
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
         <Command icon="hotspot" label="Hotspot" onClick={stage.insertHotspot} />

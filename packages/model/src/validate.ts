@@ -48,7 +48,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     if (!stateIds.has(object.initialState)) {
       report([...path, 'initialState'], `object has no state "${object.initialState}"`);
     }
-    if (object.type === 'image' || object.type === 'audio') {
+    if (object.type === 'image' || object.type === 'audio' || object.type === 'panorama') {
       checkAsset(object.props.asset, [...path, 'props', 'asset']);
     }
     const kindOf = (hash: string) =>
@@ -65,6 +65,16 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         if (cue.end > object.props.length + 0.01) {
           report([...path, 'props', 'captions', index, 'end'], 'caption ends after the media does');
         }
+      });
+    }
+    if (object.type === 'panorama') {
+      // A picture, and spots with ids of their own (P9.10).
+      const kind = kindOf(object.props.asset);
+      if (kind && kind !== 'image') {
+        report([...path, 'props', 'asset'], 'a 360° image must use a picture');
+      }
+      object.props.spots.forEach((spot, index) => {
+        claimId(spot.id, [...path, 'props', 'spots', index]);
       });
     }
     if (object.type === 'table') {
@@ -567,6 +577,21 @@ function checkTrigger(
       needObject(event.object, [...eventPath, 'object']);
       needObject(event.other, [...eventPath, 'other']);
       break;
+    case 'spotClicked':
+    case 'panoramaVisited': {
+      needObject(event.object, [...eventPath, 'object']);
+      const panorama = objects.get(event.object);
+      if (panorama && panorama.type !== 'panorama') {
+        report([...eventPath, 'object'], `"${panorama.name}" is not a 360° image`);
+      } else if (
+        panorama?.type === 'panorama' &&
+        event.type === 'spotClicked' &&
+        !panorama.props.spots.some((spot) => spot.id === event.spot)
+      ) {
+        report([...eventPath, 'spot'], `"${panorama.name}" has no spot with id "${event.spot}"`);
+      }
+      break;
+    }
     case 'controlMoves': {
       needObject(event.object, [...eventPath, 'object']);
       const control = objects.get(event.object);

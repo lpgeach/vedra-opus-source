@@ -34,6 +34,9 @@ export function renewObjectIds(
       for (const cue of object.props.captions) cue.id = fresh(cue.id, 'caption');
     }
     for (const motion of object.animations.motionPaths) motion.id = fresh(motion.id, 'path');
+    if (object.type === 'panorama') {
+      for (const spot of object.props.spots) spot.id = fresh(spot.id, 'spot');
+    }
   });
   return ids;
 }

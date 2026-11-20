@@ -20,6 +20,8 @@ import {
   createWebObject,
   createGraphicObject,
   createTableObject,
+  createPanoramaObject,
+  createPanoramaSpot,
   plainRichText,
   withCell,
   createDialObject,
@@ -35,6 +37,8 @@ import {
   gradientLine,
   h,
   linePath,
+  panoramaDirection,
+  panoramaPoint,
   renderLayer,
   renderObject,
   renderSlide,
@@ -1134,5 +1138,75 @@ describe('tables (P9.9)', () => {
     expect(markup).toContain('<col style=');
     expect(markup).not.toContain('</col>');
     expect(markup).toContain('scope="col"');
+  });
+});
+
+describe('360° images (P9.10)', () => {
+  const PICTURE = 'a'.repeat(64);
+  const project = createEmptyProject();
+  project.assets[PICTURE] = {
+    kind: 'image',
+    fileName: 'room.jpg',
+    ext: 'jpg',
+    mimeType: 'image/jpeg',
+    byteLength: 1,
+  };
+  const panorama = () => {
+    const made = createPanoramaObject(PICTURE, { width: 400, height: 200 });
+    made.props.spots = [
+      createPanoramaSpot('Door', 90, 0),
+      createPanoramaSpot('Sky', 0, 90, 'hotspot'),
+    ];
+    return made;
+  };
+  const flat = (markers = false) =>
+    createRenderContext(project, { assetUrl: (hash) => `asset://${hash}`, mediaMarkers: markers });
+
+  it('maps directions to the flat picture and back', () => {
+    expect(panoramaPoint(0, 0)).toEqual({ x: 0.5, y: 0.5 });
+    expect(panoramaPoint(-180, 90)).toEqual({ x: 0, y: 0 });
+    expect(panoramaPoint(90, -45)).toEqual({ x: 0.75, y: 0.75 });
+    expect(panoramaDirection(0.75, 0.25)).toEqual({ yaw: 90, pitch: 45 });
+    expect(panoramaDirection(-1, 2)).toEqual({ yaw: -180, pitch: -90 });
+  });
+
+  it('outside a course: the whole picture flat, a dot at each spot, numbered in the editor', () => {
+    const node = renderObject(panorama(), flat());
+    expect(only(node, 'img').attrs['src']).toBe(`asset://${PICTURE}`);
+    const dots = all(node).filter((each) => each.attrs['class'] === 'vo-panorama-dot');
+    expect(dots).toHaveLength(2);
+    // Yaw 90 is three quarters across, the horizon half way down; the dot is 14 across.
+    expect(dots[0]!.style).toMatchObject({ left: '293px', top: '93px' });
+    expect(dots[0]!.children).toEqual([]);
+    const editor = all(renderObject(panorama(), flat(true))).filter(
+      (each) => each.attrs['class'] === 'vo-panorama-dot',
+    );
+    expect(editor.map((dot) => dot.children)).toEqual([['1'], ['2']]);
+  });
+
+  it('in a course: a focusable view with its start, and a button per spot named by it', () => {
+    const live = createRenderContext(project, {
+      assetUrl: (hash) => `content/${hash}`,
+      liveMedia: true,
+    });
+    const made = panorama();
+    made.props.mode = 'guided';
+    made.props.start = { yaw: 30, pitch: -10, fov: 60 };
+    const node = renderObject(made, live);
+    const view = all(node).find((each) => each.attrs['class'] === 'vo-panorama')!;
+    expect(view.attrs).toMatchObject({
+      'data-panorama-src': `content/${PICTURE}`,
+      'data-mode': 'guided',
+      'data-yaw': '30',
+      'data-pitch': '-10',
+      'data-fov': '60',
+      tabindex: '0',
+      'aria-label': '360° Image',
+    });
+    expect(find(node, 'canvas')).toHaveLength(1);
+    const buttons = find(node, 'button');
+    expect(buttons.map((button) => button.attrs['aria-label'])).toEqual(['Door', 'Sky']);
+    expect(buttons[0]!.attrs['aria-haspopup']).toBe('dialog');
+    expect(buttons[1]!.attrs['aria-haspopup']).toBeUndefined();
   });
 });

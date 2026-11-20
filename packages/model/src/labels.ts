@@ -66,6 +66,10 @@ export const DEFAULT_LABELS = {
   resultsPassed: 'Passed.',
   resultsNotPassed: 'Not passed.',
   resultsAnsweredCount: 'Answered: {score} of {max}.',
+  // 360° images (P9.10).
+  panorama: '360° view',
+  spotPrevious: 'Previous spot',
+  spotNext: 'Next spot',
 } as const;
 
 export type LabelKey = keyof typeof DEFAULT_LABELS;

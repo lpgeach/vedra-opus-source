@@ -20,6 +20,8 @@ export { h, styleText, toDom, toMarkup } from './node';
 export type { RenderChild, RenderNode } from './node';
 export {
   DIAL_SWEEP,
+  panoramaDirection,
+  panoramaPoint,
   renderInheritedLayers,
   renderLayer,
   renderObject,

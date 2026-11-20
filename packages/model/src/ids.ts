@@ -26,7 +26,9 @@ export type IdPrefix =
   | 'res'
   | 'term'
   // A saved player look (P8.3).
-  | 'preset';
+  | 'preset'
+  // A 360° image's spot (P9.10).
+  | 'spot';
 
 /** A new unique id such as `slide_k3x9…`. Unique across the project, not just per kind. */
 export function createId(prefix: IdPrefix): string {

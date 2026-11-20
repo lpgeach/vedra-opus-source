@@ -24,6 +24,8 @@ export interface Names {
   file(hash: string): string;
   /** An object's motion path by its id. */
   path(objectId: string, pathId: string): string;
+  /** A 360° image's spot by its id (P9.10). */
+  spot(objectId: string, spotId: string): string;
 }
 
 export function namesFor(project: Project, slide: Slide): Names {
@@ -57,6 +59,14 @@ export function namesFor(project: Project, slide: Slide): Names {
     path: (objectId, pathId) =>
       objects.get(objectId)?.animations.motionPaths.find((each) => each.id === pathId)?.name ??
       'a missing path',
+    spot: (objectId, spotId) => {
+      const panorama = objects.get(objectId);
+      const spot =
+        panorama?.type === 'panorama'
+          ? panorama.props.spots.find((each) => each.id === spotId)
+          : undefined;
+      return spot ? quote(spot.name) : 'a missing spot';
+    },
   };
 }
 
@@ -194,6 +204,10 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when ${names.object(event.object)} loses focus`;
     case 'controlMoves':
       return `when ${names.object(event.object)} moves`;
+    case 'spotClicked':
+      return `when the learner opens ${names.spot(event.object, event.spot)} in ${names.object(event.object)}`;
+    case 'panoramaVisited':
+      return `when every spot in ${names.object(event.object)} has been opened`;
     case 'draggedOver':
       return `when the learner drags ${names.object(event.object)} over ${names.object(event.target)}`;
     case 'droppedOn':

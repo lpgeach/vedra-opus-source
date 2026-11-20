@@ -337,6 +337,81 @@
   display: none;
 }
 
+/* 360° images (P9.10): spots over the view, a marker's label, guided buttons. */
+.vo-panorama:focus-visible {
+  outline: 3px solid var(--vo-link);
+  outline-offset: -3px;
+}
+.vo-panorama:active {
+  cursor: grabbing;
+}
+.vo-panorama-spot {
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--vo-sheet-fg);
+  background: var(--vo-sheet-bg);
+  color: var(--vo-sheet-fg);
+  font:
+    700 14px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+.vo-panorama-spot[data-kind='hotspot'] {
+  background: rgb(255 255 255 / 0.25);
+}
+.vo-panorama-spot[data-visited='true'] {
+  border-color: var(--vo-link);
+}
+.vo-panorama-spot:focus-visible {
+  outline: 3px solid var(--vo-link);
+  outline-offset: 2px;
+}
+.vo-panorama-label {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  max-height: 60%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--vo-sheet-bg);
+  color: var(--vo-sheet-fg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  font:
+    400 16px/1.4 system-ui,
+    sans-serif;
+}
+.vo-panorama-label h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.vo-panorama-label p {
+  margin: 0 0 6px;
+}
+.vo-panorama-label-close,
+.vo-panorama-guide button {
+  border: 1px solid var(--vo-border);
+  border-radius: 6px;
+  background: var(--vo-control);
+  color: var(--vo-fg);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.vo-panorama-guide {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+
 /* Review mode (P7.5): the right answer outlined in green, a wrong choice in red. */
 .vo-player-stage [data-review='right'] {
   outline: 3px solid #1a7f37;

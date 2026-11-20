@@ -48,6 +48,7 @@ import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
+import { PanoramaFormat } from './PanoramaFormat';
 import { TableFormat } from './TableFormat';
 
 const TAB_LABELS = {
@@ -949,6 +950,13 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {selected.length === 1 && first.type === 'panorama' && (
+        <PanoramaFormat
+          key={first.id}
+          panorama={first}
+          update={(changes) => updateSelected(() => ({ props: changes }))}
+        />
+      )}
       {selected.length === 1 && first.type === 'table' && (
         <TableFormat
           key={first.id}

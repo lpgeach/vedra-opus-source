@@ -27,6 +27,8 @@ import type {
   WebObject,
   GraphicObject,
   TableObject,
+  PanoramaObject,
+  PanoramaSpot,
   DialObject,
   Transition,
   TransitionKind,
@@ -425,6 +427,28 @@ export function createChoiceObject(
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
     props: { text: plainRichText(text), mark, padding: 8 },
   };
+}
+
+/**
+ * A 360° image of a picture (docs/briefs/P9.10-panoramas.md): a 640 × 360
+ * window looking at the middle of the picture, free to explore, no spots yet.
+ */
+export function createPanoramaObject(asset: AssetHash, frame: FrameInput = {}): PanoramaObject {
+  return {
+    ...objectBase('360° Image', { width: 640, height: 360, ...frame }),
+    type: 'panorama',
+    props: { asset, mode: 'free', start: { yaw: 0, pitch: 0, fov: 75 }, spots: [] },
+  };
+}
+
+/** A spot on a 360° image, looking that way: a marker, unless `kind` says hotspot. */
+export function createPanoramaSpot(
+  name: string,
+  yaw = 0,
+  pitch = 0,
+  kind: PanoramaSpot['kind'] = 'marker',
+): PanoramaSpot {
+  return { id: createId('spot'), name, kind, yaw, pitch, title: name, body: '' };
 }
 
 /**
