@@ -264,6 +264,79 @@
   display: none;
 }
 
+/* Hotspots and markers are pressable (P9.1). */
+.elo-player-stage [data-object-type='hotspot'],
+.elo-player-stage [data-object-type='marker'] {
+  cursor: pointer;
+}
+.elo-player-stage [data-object-type='marker'][data-pulse='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--elo-accent, #2f6fed);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: elo-marker-pulse 1.8s ease-out infinite;
+}
+@keyframes elo-marker-pulse {
+  from {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.elo-player[data-reduced-motion='true'] [data-object-type='marker'][data-pulse='true']::after {
+  animation: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .elo-player-stage [data-object-type='marker'][data-pulse='true']::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* A marker's label: the player's own sheet over the stage, in stage pixels. */
+.elo-marker-label {
+  position: absolute;
+  z-index: 1200;
+  box-sizing: border-box;
+  max-width: 320px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--elo-sheet-bg);
+  color: var(--elo-sheet-fg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  font:
+    400 18px/1.4 system-ui,
+    sans-serif;
+}
+.elo-marker-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.elo-marker-label p {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}
+.elo-marker-label p:last-of-type {
+  margin-bottom: 0;
+}
+.elo-marker-media {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  margin-top: 8px;
+}
+.elo-marker-sound {
+  display: none;
+}
+
 /* Review mode (P7.5): the right answer outlined in green, a wrong choice in red. */
 .elo-player-stage [data-review='right'] {
   outline: 3px solid #1a7f37;

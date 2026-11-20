@@ -101,7 +101,8 @@ export function preparePaste(
 
 /**
  * Objects as they can be on a master or layout, which the engine draws but
- * does not play: without zoom regions and without animations. `changed` says
+ * does not play: without objects the learner presses, zoom regions or
+ * animations. `changed` says
  * whether anything was taken away, so the author can be told.
  */
 export function forMasters(objects: readonly SceneObject[]): {
@@ -111,7 +112,9 @@ export function forMasters(objects: readonly SceneObject[]): {
   let changed = false;
   const kept = objects
     .filter((object) => {
-      if (object.type !== 'zoomRegion') return true;
+      if (object.type !== 'zoomRegion' && object.type !== 'hotspot' && object.type !== 'marker') {
+        return true;
+      }
       changed = true;
       return false;
     })

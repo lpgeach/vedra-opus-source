@@ -10,6 +10,8 @@ import type { MarkerObject, Project, SceneObject, Slide } from '@eloquent/model'
 
 /** How wide a label may be, in stage pixels, and its gap from the marker. */
 export const LABEL_WIDTH = 320;
+const MEDIA_WIDTH = LABEL_WIDTH - 28;
+const MEDIA_HEIGHT = Math.round((MEDIA_WIDTH * 9) / 16);
 const GAP = 8;
 
 /**
@@ -65,8 +67,12 @@ export function createMarkers(
     }
   }
 
-  let open: { marker: MarkerObject; label: HTMLElement; sound: HTMLAudioElement | null } | null =
-    null;
+  let open: {
+    marker: MarkerObject;
+    label: HTMLElement;
+    sound: HTMLAudioElement | null;
+    element: HTMLElement | null;
+  } | null = null;
   let elements = new Map<string, HTMLElement>();
 
   const make = <K extends keyof HTMLElementTagNameMap>(
@@ -84,7 +90,7 @@ export function createMarkers(
     if (!open) return false;
     open.sound?.pause();
     open.label.remove();
-    elements.get(open.marker.id)?.setAttribute('aria-expanded', 'false');
+    open.element?.setAttribute('aria-expanded', 'false');
     open = null;
     return true;
   };
@@ -107,11 +113,15 @@ export function createMarkers(
         video.src = url;
         video.controls = true;
         video.playsInline = true;
+        video.width = MEDIA_WIDTH;
+        video.height = MEDIA_HEIGHT;
         label.append(video);
       } else {
         const picture = make('img', 'elo-marker-media');
         picture.src = url;
         picture.alt = '';
+        picture.width = MEDIA_WIDTH;
+        picture.height = MEDIA_HEIGHT;
         label.append(picture);
       }
     }
@@ -121,7 +131,7 @@ export function createMarkers(
     const at = labelPlace(
       marker.frame,
       { width: LABEL_WIDTH, height: label.offsetHeight },
-      stage.ownerDocument.defaultView ? readStageSize() : project.stage,
+      project.stage,
     );
     label.style.left = `${at.x}px`;
     label.style.top = `${at.y}px`;
@@ -133,12 +143,13 @@ export function createMarkers(
       sound.src = events.assetUrl(props.audio, audio.ext);
       sound.volume = Math.min(1, Math.max(0, events.level()));
       sound.playbackRate = events.rate();
+      label.append(sound);
       void sound.play().catch(() => undefined);
     }
-    open = { marker, label, sound };
-    elements.get(marker.id)?.setAttribute('aria-expanded', 'true');
+    const element = elements.get(marker.id) ?? null;
+    open = { marker, label, sound, element };
+    element?.setAttribute('aria-expanded', 'true');
   };
-  const readStageSize = () => ({ width: project.stage.width, height: project.stage.height });
 
   /** A click, or Enter or Space, on a marker that opens on click: open or close its label. */
   const activate = (id: string): void => {
@@ -213,6 +224,7 @@ export function createMarkers(
       if (open && (!drawn.has(open.marker.id) || !visible(open.marker.id))) close();
       if (open && !open.label.isConnected) {
         open.sound?.pause();
+        open.element?.setAttribute('aria-expanded', 'false');
         open = null;
       }
     },

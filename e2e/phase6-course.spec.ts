@@ -290,7 +290,7 @@ test('Master View keeps what does not play there off its layers, and dialogs clo
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await menu(app, 'edit.paste');
     await expect(page.getByTestId('error')).toContainText(
-      'Animations and zoom regions play only on slides',
+      'Animations, zoom regions, hotspots and markers play only on slides',
     );
     await ribbon(page, 'Animations');
     await expect(page.getByTestId('animations-hint')).toContainText('not on masters');

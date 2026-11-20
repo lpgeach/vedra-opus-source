@@ -8,6 +8,8 @@ import {
   createAudioObject,
   createEffect,
   createTransition,
+  createHotspotObject,
+  createMarkerObject,
   createZoomRegion,
   createQuestionSlide,
   allSlides,
@@ -1542,6 +1544,7 @@ const stepArbitrary = fc.record({
     'animate',
     'pathRemove',
     'zoomAdd',
+    'markersAdd',
     'questionAdd',
     'questionEdit',
     'questionConvert',
@@ -2272,6 +2275,29 @@ function runStep(history: History, step: Step): void {
         history.execute('object.update', {
           objectId: region.id,
           changes: { props: { speed: (step.number % 30) / 10 } },
+        });
+      }
+      return;
+    case 'markersAdd':
+      // The two new objects (P9.1), with the edits the Format panel can make.
+      if (slide) {
+        const hotspot = createHotspotObject(
+          { x: 20, y: 30 },
+          step.number % 2 ? 'ellipse' : 'rect',
+          step.text || 'Hotspot',
+        );
+        history.execute('object.add', { layerId: slide.baseLayer.id, object: hotspot });
+        const marker = createMarkerObject({ x: 200, y: 120 }, step.text || 'Marker');
+        history.execute('object.add', { layerId: slide.baseLayer.id, object: marker });
+        history.execute('object.update', {
+          objectId: marker.id,
+          changes: {
+            props: {
+              body: step.text,
+              opensOn: step.number % 2 ? 'hover' : 'click',
+              pulse: step.number % 3 === 0,
+            },
+          },
         });
       }
       return;

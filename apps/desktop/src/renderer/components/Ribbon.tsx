@@ -940,6 +940,8 @@ function InsertTab() {
         <ShapeGallery />
         <Command icon="button" label="Button" onClick={stage.insertButton} />
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
+        <Command icon="hotspot" label="Hotspot" onClick={stage.insertHotspot} />
+        <Command icon="marker" label="Marker" onClick={stage.insertMarker} />
       </Group>
       <Group label="Questions">
         <CommandMenu

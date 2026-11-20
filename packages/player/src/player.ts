@@ -31,6 +31,7 @@ import {
 } from '@eloquent/render';
 import type { RenderContext } from '@eloquent/render';
 import { createSoundboard } from './audio';
+import { createMarkers } from './markers';
 import { createTabs } from './tabs';
 import { applyLook } from './look';
 import { attachResponsive } from './responsive';
@@ -213,6 +214,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // The learner's playback speed scales the course's clock (P8.1).
   const timing = speedClock(options.clock ?? (() => window.performance.now()));
   const clock = () => timing.now();
+  // The frame's starting values; a marker's sound follows later changes (P9.1).
+  let learnerLevel = 1;
+  let learnerRate = 1;
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
@@ -261,10 +265,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         draw();
       },
       volume: (level) => {
+        learnerLevel = level;
         sound.setLevel(level);
         sound.sync(engine.getView());
       },
       speed: (rate) => {
+        learnerRate = rate;
         timing.setRate(rate);
         sound.setRate(rate);
         sound.sync(engine.getView());
@@ -306,6 +312,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   stage.style.background = project.theme.colors.background;
   stage.setAttribute('data-testid', 'player-stage');
   viewport.append(stage);
+  // Hotspots and markers, and the label a marker opens (P9.1).
+  const markers = createMarkers(document, project, stage, {
+    assetUrl,
+    level: () => learnerLevel,
+    rate: () => learnerRate,
+  });
   const footer = el(document, 'div', 'elo-player-footer');
   const previous = el(document, 'button', 'elo-player-previous', say('previous'));
   const next = el(document, 'button', 'elo-player-next', say('next'));
@@ -623,6 +635,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
   };
 
+  /** Button semantics for hotspots and markers, reapplied after every redraw (P9.1). */
+  const markObjects = (view: EngineView, slideDom: SlideDom) => {
+    const shown = new Map(
+      view.layers.flatMap((layer) => layer.objects).map((object) => [object.id, object.visible]),
+    );
+    markers.mark(slideDom.objects, (id) => shown.get(id) ?? false);
+  };
+
   /** Show the learner's hotspot mark where the engine says it is. */
   const drawMark = (view: EngineView, slideDom: SlideDom) => {
     // A picture's mark (P7.2), or a freeform hotspot's on the slide itself (P7.4).
@@ -674,6 +694,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     for (const slide of scene.slides) slideById.set(slide.id, slide);
 
   const build = (slide: Slide): SlideDom => {
+    markers.close();
     const root = el(document, 'div', 'elo-player-slide');
     // Opaque, so a slide covering another hides it.
     root.style.background = project.theme.colors.background;
@@ -796,6 +817,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     chrome.update(view, seen.visited, seen.draws, !!slide?.question);
     tabs.update(view.slideId);
     if (!slide) {
+      markers.close();
       stage.replaceChildren();
       dom = null;
       position.textContent = say('noSlides');
@@ -819,6 +841,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       underlay = null;
     }
     if (inLightbox !== !!lightbox) {
+      markers.close();
       inLightbox = !!lightbox;
       if (inLightbox) root.dataset['lightbox'] = 'true';
       else delete root.dataset['lightbox'];
@@ -894,6 +917,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }
     }
     if (slide) markChoices(slide, view, dom);
+    markObjects(view, dom);
     const sig = signature(view);
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -925,6 +949,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }
     }
     if (slide) markChoices(slide, view, dom);
+    markObjects(view, dom);
     // A running result timer (P7.7): the time left, as minutes and seconds.
     timerLabel.hidden = !view.timer;
     if (view.timer) {
@@ -993,6 +1018,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const exitCourse = () => {
     if (ended) return;
     ended = true;
+    markers.close();
     options.onExit?.();
     window.close();
     // A browser lets a page close only a window it opened: otherwise, say so.
@@ -1183,6 +1209,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   ) => {
     const slideId = engine.getView().slideId;
     if (!engine.pointer(kind, objectId)) return;
+    if (kind === 'click') markers.activate(objectId);
     if (kind === 'click' && at) markHotspot(objectId, at);
     const reported = {
       click: 'click',
@@ -1340,7 +1367,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   listen<Event>(stage, 'change', typed);
 
   listen<KeyboardEvent>(root, 'keydown', (event) => {
-    // Escape closes an open tab panel (P8.2), and does nothing else.
+    // Escape closes an open marker label first (P9.1).
+    if (event.key === 'Escape' && markers.close()) {
+      event.preventDefault();
+      return;
+    }
+    // Then an open tab panel (P8.2).
     if (event.key === 'Escape' && tabs.close()) {
       event.preventDefault();
       return;
@@ -1352,10 +1384,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       return;
     }
     if (event.target instanceof window.HTMLButtonElement && event.key === ' ') return;
-    // Space or Enter on a question's choice chooses it, as a click does (the Phase 7 review).
+    // Space or Enter chooses a question's choice, or presses a hotspot or marker,
+    // as a click does (the Phase 7 review and P9.1).
     if (event.key === ' ' || event.key === 'Enter') {
-      const choice = event.target instanceof window.HTMLElement ? event.target : null;
-      const id = choice?.dataset['choice'] === 'true' ? choice.dataset['objectId'] : undefined;
+      const element = event.target instanceof window.HTMLElement ? event.target : null;
+      const id =
+        element?.dataset['choice'] === 'true' || element?.dataset['press'] === 'true'
+          ? element.dataset['objectId']
+          : undefined;
       if (id) {
         event.preventDefault();
         press('click', id);
@@ -1468,6 +1504,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       resizeObserver.disconnect();
       stopEngineEvents();
       for (const remove of listeners) remove();
+      markers.destroy();
       sound.destroy();
       root.remove();
     },
