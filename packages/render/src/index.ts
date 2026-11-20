@@ -1,5 +1,5 @@
 /**
- * @eloquent/render — draws project objects as HTML and SVG, identically in
+ * @vedraopus/render — draws project objects as HTML and SVG, identically in
  * the editor, in preview and in published courses.
  *
  * Renderers are pure functions from model objects to a plain description of

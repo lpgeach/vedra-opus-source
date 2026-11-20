@@ -1,4 +1,4 @@
-import type { Transition } from '@eloquent/model';
+import type { Transition } from '@vedraopus/model';
 import { num } from './node';
 
 /**

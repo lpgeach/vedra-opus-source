@@ -8,13 +8,13 @@
 const MIN_SCALE = 0.2;
 
 /**
- * Apply shrink-to-fit scaling to any `.elo-text[data-autofit="shrinkText"]`
+ * Apply shrink-to-fit scaling to any `.vo-text[data-autofit="shrinkText"]`
  * elements inside `root`. Safe to call repeatedly.
  */
 export function applyTextAutofit(root: ParentNode = document): void {
-  const blocks = root.querySelectorAll<HTMLElement>('.elo-text[data-autofit="shrinkText"]');
+  const blocks = root.querySelectorAll<HTMLElement>('.vo-text[data-autofit="shrinkText"]');
   for (const block of blocks) {
-    const content = block.querySelector<HTMLElement>('.elo-rich-text');
+    const content = block.querySelector<HTMLElement>('.vo-rich-text');
     if (!content) continue;
     // Reset before measuring.
     content.style.transform = '';
@@ -52,7 +52,7 @@ export function measureGrowHeight(
   padding: number,
   minHeight = 1,
 ): number | null {
-  const content = block.querySelector<HTMLElement>('.elo-rich-text');
+  const content = block.querySelector<HTMLElement>('.vo-rich-text');
   if (!content) return null;
   const contentHeight = content.scrollHeight;
   return Math.max(minHeight, Math.ceil(contentHeight + padding * 2));

@@ -1,5 +1,5 @@
 /*
- * Eloquent's look: neutral greys, one indigo accent, flat surfaces divided by
+ * Vedra Opus's look: neutral greys, one indigo accent, flat surfaces divided by
  * hairlines, on a 4 px spacing grid. Every colour is a custom property defined
  * once below as light-dark(light, dark). Which applies comes from
  * `color-scheme`: both by default, so the system decides, or one of them when
@@ -1136,28 +1136,28 @@ button.link {
 }
 
 /* Rich text (static render and TipTap editor must look the same). */
-.elo-rich-text {
+.vo-rich-text {
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
-.elo-rich-text p {
+.vo-rich-text p {
   margin: 0;
 }
-.elo-rich-text ul,
-.elo-rich-text ol {
+.vo-rich-text ul,
+.vo-rich-text ol {
   margin: 0;
   padding-left: 1.4em;
 }
-.elo-rich-text ul {
+.vo-rich-text ul {
   list-style-type: disc;
 }
-.elo-rich-text ol {
+.vo-rich-text ol {
   list-style-type: decimal;
 }
-.elo-rich-text li {
+.vo-rich-text li {
   margin: 0;
 }
-.elo-rich-text a {
+.vo-rich-text a {
   color: #0b57d0;
   text-decoration: underline;
 }

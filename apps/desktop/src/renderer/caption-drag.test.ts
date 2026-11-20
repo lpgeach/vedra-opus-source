@@ -1,4 +1,4 @@
-import type { CaptionCue } from '@eloquent/model';
+import type { CaptionCue } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { dragCue, gripAt } from './caption-drag';
 

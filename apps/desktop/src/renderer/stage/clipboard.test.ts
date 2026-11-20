@@ -5,8 +5,8 @@ import {
   createMotionPath,
   createShapeObject,
   createZoomRegion,
-} from '@eloquent/model';
-import type { AssetHash, AssetMeta } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { AssetHash, AssetMeta } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { forMasters, parseObjects, preparePaste, serializeObjects } from './clipboard';
 import { leavesOf } from './transform';
@@ -32,12 +32,12 @@ describe('clipboard payload', () => {
     expect(parseObjects(serializeObjects(objects))).toEqual(objects);
   });
 
-  it('ignores text that is not an Eloquent payload', () => {
+  it('ignores text that is not an Vedra Opus payload', () => {
     expect(parseObjects('')).toBeNull();
     expect(parseObjects('hello')).toBeNull();
     expect(parseObjects('{"objects": []}')).toBeNull();
-    expect(parseObjects('{"eloquent": 2, "objects": []}')).toBeNull();
-    expect(parseObjects('{"eloquent": 1, "objects": [{"type": "nope"}]}')).toBeNull();
+    expect(parseObjects('{"vedraopus": 2, "objects": []}')).toBeNull();
+    expect(parseObjects('{"vedraopus": 1, "objects": [{"type": "nope"}]}')).toBeNull();
   });
 });
 

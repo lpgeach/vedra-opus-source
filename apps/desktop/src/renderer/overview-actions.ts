@@ -1,4 +1,4 @@
-import { cloneScene, cloneSlide, createScene, createSlide, findSlide } from '@eloquent/model';
+import { cloneScene, cloneSlide, createScene, createSlide, findSlide } from '@vedraopus/model';
 import { editor, getEditorState } from './project-store';
 
 /** Overview commands. Each is one history step, so each undoes in one go. */

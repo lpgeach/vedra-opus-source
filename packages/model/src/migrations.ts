@@ -485,7 +485,7 @@ export function migrateToCurrent(raw: unknown): unknown {
     throw new ProjectValidationError([
       {
         path: 'formatVersion',
-        message: `this project was saved by a newer version of Eloquent (format ${version}; this version reads up to ${FORMAT_VERSION})`,
+        message: `this project was saved by a newer version of Vedra Opus (format ${version}; this version reads up to ${FORMAT_VERSION})`,
       },
     ]);
   }

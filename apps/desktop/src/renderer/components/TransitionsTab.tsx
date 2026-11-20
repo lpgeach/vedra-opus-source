@@ -3,8 +3,8 @@ import {
   createTransition,
   transitionDirections,
   transitionKinds,
-} from '@eloquent/model';
-import type { Transition, TransitionDirection, TransitionKind } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Transition, TransitionDirection, TransitionKind } from '@vedraopus/model';
 import { previewTransition } from '../stage/transition-preview';
 import { editedSlide, editor, useEditor } from '../project-store';
 import { NumericInput } from './NumericInput';

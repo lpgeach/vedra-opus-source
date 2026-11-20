@@ -1,6 +1,11 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { ChoiceQuestion, Question, Slide } from '@eloquent/model';
-import { createEngine } from '@eloquent/engine';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { ChoiceQuestion, Question, Slide } from '@vedraopus/model';
+import { createEngine } from '@vedraopus/engine';
 import { describe, expect, it } from 'vitest';
 import { formatAnswer } from './driver';
 import type { InteractionAnswer } from './driver';

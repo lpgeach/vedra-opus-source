@@ -1,5 +1,5 @@
-import { createEmptyProject, defaultPublishSettings } from '@eloquent/model';
-import type { Project, PublishSettings } from '@eloquent/model';
+import { createEmptyProject, defaultPublishSettings } from '@vedraopus/model';
+import type { Project, PublishSettings } from '@vedraopus/model';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,7 +16,7 @@ let out: string;
 let player: string;
 
 beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'eloquent-publish-test-'));
+  root = mkdtempSync(join(tmpdir(), 'vedraopus-publish-test-'));
   workspace = join(root, 'ws');
   out = join(root, 'out');
   player = join(root, 'player');

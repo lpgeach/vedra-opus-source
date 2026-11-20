@@ -1,5 +1,5 @@
-import { forEachObject } from '@eloquent/model';
-import type { AudioObject, Layer, VideoObject } from '@eloquent/model';
+import { forEachObject } from '@vedraopus/model';
+import type { AudioObject, Layer, VideoObject } from '@vedraopus/model';
 import { useEffect, useRef } from 'react';
 import { assetUrl } from './project-store';
 import type { OpenProject } from './project-store';

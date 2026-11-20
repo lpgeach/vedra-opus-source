@@ -1,5 +1,5 @@
-import { createId, RESOURCE_URL } from '@eloquent/model';
-import type { PlayerSettings } from '@eloquent/model';
+import { createId, RESOURCE_URL } from '@vedraopus/model';
+import type { PlayerSettings } from '@vedraopus/model';
 import { useState } from 'react';
 import { editor } from '../project-store';
 import type { OpenProject } from '../project-store';

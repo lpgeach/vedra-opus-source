@@ -2,7 +2,7 @@
  * The menu a right-click on the stage opens. Built in the page rather than as a
  * native menu so it can be tested, drawn and dismissed like the ribbon's menus.
  */
-import type { SceneObject } from '@eloquent/model';
+import type { SceneObject } from '@vedraopus/model';
 import { useEffect, useRef } from 'react';
 import type { Point } from './geometry';
 

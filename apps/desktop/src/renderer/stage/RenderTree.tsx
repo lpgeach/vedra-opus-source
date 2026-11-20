@@ -1,11 +1,11 @@
 /**
- * Draws what @eloquent/render describes, with React. The render package
+ * Draws what @vedraopus/render describes, with React. The render package
  * returns plain data so that it need not depend on React; this is the editor's
  * back end for it, alongside the package's own `toMarkup` and `toDom`.
  */
-import type { SceneObject } from '@eloquent/model';
-import { renderObject } from '@eloquent/render';
-import type { RenderChild, RenderContext } from '@eloquent/render';
+import type { SceneObject } from '@vedraopus/model';
+import { renderObject } from '@vedraopus/render';
+import type { RenderChild, RenderContext } from '@vedraopus/render';
 import { createElement, memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -26,7 +26,7 @@ export function toReact(
   options?: { hideText?: boolean },
 ): ReactNode {
   if (typeof node === 'string') return node;
-  if (options?.hideText && node.attrs['class']?.includes('elo-text')) return null;
+  if (options?.hideText && node.attrs['class']?.includes('vo-text')) return null;
   const props: Record<string, unknown> = { key };
   for (const [name, value] of Object.entries(node.attrs)) props[attributeName(name)] = value;
   const style: Record<string, string> = {};

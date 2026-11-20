@@ -1,4 +1,4 @@
-import { createAudioObject, createVideoObject } from '@eloquent/model';
+import { createAudioObject, createVideoObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { soundTimeAt } from './timeline-sound';
 

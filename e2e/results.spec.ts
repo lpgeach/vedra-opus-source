@@ -25,7 +25,7 @@ const insertQuestion = async (page: Page, kind: string) => {
 
 test('two questions and a result slide: tracked by it, published as SCORM 2004, reported to the LMS', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-results-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-results-'));
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -75,13 +75,13 @@ test('two questions and a result slide: tracked by it, published as SCORM 2004, 
       'cmi.success_status': 'unknown',
       'cmi.entry': 'ab-initio',
     });
-    const position = course.locator('.elo-player-position');
+    const position = course.locator('.vo-player-position');
     const shown = (text: string) =>
       course.getByText(text, { exact: true }).filter({ visible: true });
     await course.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
     // The timer runs from the first question.
-    await expect(course.locator('.elo-result-timer')).toContainText('Time left');
+    await expect(course.locator('.vo-result-timer')).toContainText('Time left');
     // Right, then wrong: 10 of 20 points, 50%, which passes at 50.
     await shown('First answer').click();
     await shown('Submit').click();

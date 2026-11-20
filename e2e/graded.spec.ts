@@ -29,8 +29,8 @@ const slideItem = (page: Page, n: number) =>
 
 test('fill in the blank and matching: set up in Form View, kept, and answered in the course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-graded-'));
-  const file = join(work, 'graded.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-graded-'));
+  const file = join(work, 'graded.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -99,10 +99,10 @@ test('fill in the blank and matching: set up in Form View, kept, and answered in
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
-    await page.locator('input.elo-entry').fill('  paris ');
+    await page.locator('input.vo-entry').fill('  paris ');
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
     for (const [index, capital] of ['Paris', 'Rome', 'Madrid'].entries()) {
@@ -137,8 +137,8 @@ async function drag(page: Page, from: Locator, to: Locator) {
 
 test('drag question types: set up in Form View, kept, and answered in the course', async () => {
   test.setTimeout(180_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-drag-'));
-  const file = join(work, 'drag.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-drag-'));
+  const file = join(work, 'drag.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -224,7 +224,7 @@ test('drag question types: set up in Form View, kept, and answered in the course
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 5');
 
@@ -253,7 +253,7 @@ test('drag question types: set up in Form View, kept, and answered in the course
 
     // Sequence: each tile onto the place its step occupies in the factory layout.
     // Dropping on a place swaps the tile there, so all three in order are right.
-    const stage = (await page.locator('.elo-player-stage').boundingBox())!;
+    const stage = (await page.locator('.vo-player-stage').boundingBox())!;
     const at = (x: number, y: number) => ({
       x: stage.x + x * (stage.width / 1280),
       y: stage.y + y * (stage.height / 720),
@@ -272,8 +272,8 @@ test('drag question types: set up in Form View, kept, and answered in the course
 
 test('hotspot: set up in Form View, kept, and answered in the course', async () => {
   test.setTimeout(180_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-hotspot-'));
-  const file = join(work, 'hotspot.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-hotspot-'));
+  const file = join(work, 'hotspot.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -325,15 +325,15 @@ test('hotspot: set up in Form View, kept, and answered in the course', async () 
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
     await page.getByRole('button', { name: 'Next' }).click();
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await expect(position).toHaveText('Slide 2 of 3');
     // The middle of the first region in the factory's default layout, in stage units.
-    const stage = (await page.locator('.elo-player-stage').boundingBox())!;
+    const stage = (await page.locator('.vo-player-stage').boundingBox())!;
     await page.mouse.click(
       stage.x + 302 * (stage.width / 1280),
       stage.y + 376 * (stage.height / 720),
     );
-    await expect(page.locator('.elo-hotspot-mark')).toBeVisible();
+    await expect(page.locator('.vo-hotspot-mark')).toBeVisible();
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 3');
   } finally {

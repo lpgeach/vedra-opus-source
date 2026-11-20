@@ -21,7 +21,7 @@ import {
   createDrawSlide,
   createResultSlide,
   feedbackMasterOf,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type {
   History,
   Layer,
@@ -32,7 +32,7 @@ import type {
   Slide,
   Question,
   FreeformKind,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
 import { heightToGrowTo } from './stage/grow-box';
@@ -203,7 +203,7 @@ function adopt(project: Project, session: SessionInfo): void {
     sendQueued = true;
     queueMicrotask(() => {
       sendQueued = false;
-      void window.eloquent.project.autosave(serializeProject(history.project)).then(setSession);
+      void window.vedraopus.project.autosave(serializeProject(history.project)).then(setSession);
     });
   };
   sendAfterGesture = send;
@@ -233,15 +233,15 @@ function settle(result: OpenResult): void {
 const current = () => serializeProject(state.open!.history.project);
 
 export const editor = {
-  newProject: async () => settle(await window.eloquent.project.create()),
-  openProject: async () => settle(await window.eloquent.project.open()),
-  openPath: async (path: string) => settle(await window.eloquent.project.openPath(path)),
+  newProject: async () => settle(await window.vedraopus.project.create()),
+  openProject: async () => settle(await window.vedraopus.project.open()),
+  openPath: async (path: string) => settle(await window.vedraopus.project.openPath(path)),
   recover: async (workspaceId: string) =>
-    settle(await window.eloquent.project.recover(workspaceId)),
+    settle(await window.vedraopus.project.recover(workspaceId)),
 
   async save(as = false): Promise<void> {
     if (!state.open) return;
-    const { project } = window.eloquent;
+    const { project } = window.vedraopus;
     const result = await (as ? project.saveAs(current()) : project.save(current()));
     if (result.status === 'saved') setSession(result.session);
   },
@@ -253,7 +253,7 @@ export const editor = {
   async addResourceFiles(): Promise<void> {
     const open = state.open;
     if (!open) return;
-    const { imported, rejected } = await window.eloquent.project.importFiles();
+    const { imported, rejected } = await window.vedraopus.project.importFiles();
     if (imported.length > 0) {
       editor.beginGesture('Add resource files');
       for (const asset of imported) {
@@ -282,7 +282,7 @@ export const editor = {
   async importAssets(): Promise<ImportedAsset[]> {
     const open = state.open;
     if (!open) return [];
-    const { imported, rejected } = await window.eloquent.project.importAssets();
+    const { imported, rejected } = await window.vedraopus.project.importAssets();
     if (imported.length > 0) {
       // Through `editor`, not the history, so main hears of the change (and the
       // project shows unsaved changes) when the gesture ends.
@@ -336,7 +336,7 @@ export const editor = {
           ? ({ kind: 'scene', sceneId: current.scene.id } as const)
           : ({ kind: 'slide', slideId: current.slide.id } as const);
     try {
-      await window.eloquent.preview.open({
+      await window.vedraopus.preview.open({
         workspaceId: open.session.workspaceId,
         projectJson: serializeProject(open.history.project),
         scope,
@@ -785,7 +785,7 @@ export function useEditor(): EditorState {
 
 /** URL the renderer can load an asset of the open project from. */
 export function assetUrl(session: SessionInfo, hash: string): string {
-  return `eloquent-asset://${session.workspaceId}/${hash}`;
+  return `vedraopus-asset://${session.workspaceId}/${hash}`;
 }
 
 /** Each slide's number in the project, counting from 1 across scenes. */

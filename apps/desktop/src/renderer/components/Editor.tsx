@@ -18,7 +18,7 @@ import { VariablesDialog } from './VariablesDialog';
 import { DrawForm, describeDraw } from './DrawForm';
 import { QuestionForm } from './QuestionForm';
 import { ResultForm } from './ResultForm';
-import { everySlide } from '@eloquent/model';
+import { everySlide } from '@vedraopus/model';
 
 const SPLITTER_LABELS: Record<PanelName, string> = {
   left: 'Resize slides and media panel',
@@ -80,7 +80,7 @@ function MediaProgress() {
   const [progress, setProgress] = useState<{ fileName: string; fraction: number } | null>(null);
   useEffect(() => {
     let clear: number | undefined;
-    const stop = window.eloquent.events.onMediaProgress((next) => {
+    const stop = window.vedraopus.events.onMediaProgress((next) => {
       setProgress(next);
       window.clearTimeout(clear);
       // Gone a moment after it stops reporting (finished, or failed).

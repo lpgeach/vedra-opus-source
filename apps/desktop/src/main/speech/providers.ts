@@ -205,7 +205,7 @@ export function onPath(command: string, path = process.env['PATH'] ?? ''): strin
 }
 
 /**
- * The system's speech, or null when it has none. `ELOQUENT_SPEECH=none` hides
+ * The system's speech, or null when it has none. `VEDRAOPUS_SPEECH=none` hides
  * it, so tests can show the case of a system without voices.
  */
 export function findSpeechProvider(
@@ -213,7 +213,7 @@ export function findSpeechProvider(
   env: NodeJS.ProcessEnv = process.env,
   find: (command: string) => string | null = (command) => onPath(command, env['PATH']),
 ): SpeechProvider | null {
-  if (env['ELOQUENT_SPEECH'] === 'none') return null;
+  if (env['VEDRAOPUS_SPEECH'] === 'none') return null;
   if (platform === 'darwin') return sayProvider();
   if (platform === 'win32') return sapiProvider();
   const espeak = find('espeak-ng');

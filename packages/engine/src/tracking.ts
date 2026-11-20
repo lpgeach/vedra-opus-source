@@ -1,4 +1,4 @@
-import type { Tracking } from '@eloquent/model';
+import type { Tracking } from '@vedraopus/model';
 
 /** Where the learner stands, as the engine knows it. */
 export interface TrackingState {

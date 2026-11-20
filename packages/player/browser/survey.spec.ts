@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Project, Question } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Project, Question } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -22,7 +27,7 @@ const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-survey-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-survey-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -50,15 +55,15 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
-const position = (browserPage: Page) => browserPage.locator('.elo-player-position');
+const position = (browserPage: Page) => browserPage.locator('.vo-player-position');
 const submit = (browserPage: Page, question: Question) =>
   browserPage.locator(`[data-object-id="${question.submit!}"]`).click();
 const mark = (browserPage: Page, objectId: string) =>
-  browserPage.locator(`[data-object-id="${objectId}"] .elo-choice-mark`);
+  browserPage.locator(`[data-object-id="${objectId}"] .vo-choice-mark`);
 
 test('a survey: pick many and an essay over two lines, answered, then closed', async ({
   page: browserPage,
@@ -130,7 +135,7 @@ test('a ranking: unshuffled, reordered by dragging, answered, then fixed', async
     document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
   });
   await expect
-    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .poll(async () => (await browserPage.locator('.vo-player-stage').boundingBox())!.width)
     .toBeLessThanOrEqual(960);
   const tile = (id: string) => browserPage.locator(`[data-object-id="${id}"]`);
   await expect(tile(first!)).toHaveAttribute('data-draggable', 'true');

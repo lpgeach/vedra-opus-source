@@ -5,8 +5,8 @@ import {
   createScene,
   createShapeObject,
   createSlide,
-} from '@eloquent/model';
-import type { Project, SceneObject, Slide, TriggerAction } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, SceneObject, Slide, TriggerAction } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -22,7 +22,7 @@ const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
 const PDF_HASH = createHash('sha256').update(PDF).digest('hex');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-actions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-actions-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${PDF_HASH}.pdf`), PDF);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -53,7 +53,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown> & { calls: unknown[][] };
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {
       onExit: () => w.calls.push(['exit']),
     });
@@ -116,7 +116,7 @@ function course() {
 }
 
 const press = (p: Page, label: string) =>
-  p.locator('.elo-player-stage').getByText(label, { exact: true }).click();
+  p.locator('.vo-player-stage').getByText(label, { exact: true }).click();
 const count = (p: Page) =>
   p.evaluate(() =>
     (
@@ -133,7 +133,7 @@ test('restart goes back to slide 1 with the variables reset', async ({ page: bro
   await browserPage.getByRole('button', { name: 'Previous', exact: true }).click();
   await press(browserPage, 'Restart');
   await expect.poll(() => count(browserPage)).toBe(0);
-  await expect(browserPage.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 });
 
 test('email, print and file ask the browser, with the right addresses', async ({
@@ -169,9 +169,9 @@ test('exit tells the course’s host, tries to close the window, then says the c
   await expect(browserPage.getByRole('status')).toHaveText(
     'The course has ended. You can close this page now.',
   );
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-ended', 'true');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-ended', 'true');
   // Nothing in the course can be used any more: the frame is inert under the message.
-  for (const part of ['.elo-player-bar', '.elo-player-viewport', '.elo-player-footer']) {
+  for (const part of ['.vo-player-bar', '.vo-player-viewport', '.vo-player-footer']) {
     await expect(browserPage.locator(part)).toHaveJSProperty('inert', true);
   }
 });

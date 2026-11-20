@@ -27,8 +27,8 @@ const notesTab = (page: Page) =>
 
 test('tabs made in the Player dialog survive saving and work in the published course', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-tabs-'));
-  const file = join(work, 'tabs.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-tabs-'));
+  const file = join(work, 'tabs.vedraopus');
   const guide = join(work, 'Course guide.pdf');
   writeFileSync(guide, '%PDF-1.4\n%%EOF\n');
   const out = join(work, 'out');
@@ -120,7 +120,7 @@ test('tabs made in the Player dialog survive saving and work in the published co
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
     const tab = (name: string) =>
       page.getByRole('group', { name: 'Course tabs' }).getByRole('button', { name, exact: true });
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 
     await tab('Resources').click();
     const resources = page.getByRole('region', { name: 'Resources' });
@@ -146,7 +146,7 @@ test('tabs made in the Player dialog survive saving and work in the published co
     await page.keyboard.press('Escape');
 
     await tab('Skip').click();
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   } finally {
     await browser.close();
   }

@@ -1,4 +1,4 @@
-import type { PlayerSettings, Slide } from '@eloquent/model';
+import type { PlayerSettings, Slide } from '@vedraopus/model';
 import { useState } from 'react';
 import { useEditor } from '../project-store';
 import { takeFocus } from './dialog-focus';

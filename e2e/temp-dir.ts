@@ -9,10 +9,10 @@ import { join } from 'node:path';
  * TEMP) here before any worker starts keeps every leftover inside it.
  * Without this, a full e2e run left about 1.3 GB in a 3.9 GB /tmp.
  */
-const KEY = 'ELOQUENT_TEST_RUN_DIR';
+const KEY = 'VEDRAOPUS_TEST_RUN_DIR';
 
 export function globalSetup(): void {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-test-run-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-test-run-'));
   process.env[KEY] = dir;
   for (const name of ['TMPDIR', 'TMP', 'TEMP']) process.env[name] = dir;
 }

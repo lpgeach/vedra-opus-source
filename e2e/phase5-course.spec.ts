@@ -23,7 +23,7 @@ import { answerDialogs, launchApp } from './launch';
  */
 test('Phase 5: tracking and publish settings made in the app reach the LMS and the LRS', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-phase5-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-phase5-'));
   const scormOut = join(work, 'scorm');
   const xapiOut = join(work, 'xapi');
   mkdirSync(scormOut);
@@ -111,19 +111,19 @@ test('Phase 5: tracking and publish settings made in the app reach the LMS and t
       'cmi.success_status': 'unknown',
       'cmi.entry': 'ab-initio',
     });
-    await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
     // One slide seen completes it; with "passed, or incomplete" that is a pass.
     await expect.poll(async () => (await store(page))['cmi.completion_status']).toBe('completed');
     expect((await store(page))['cmi.success_status']).toBe('passed');
     await course.getByRole('button', { name: 'Next' }).click();
-    await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+    await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
     await closeCourse(page);
     await expect.poll(async () => (await store(page))['cmi.exit']).toBe('normal');
     const saved = await store(page);
 
     // "Always continue": back on slide 2 with no question asked.
     course = await openCourse(page, lms.base, { ...saved, 'cmi.entry': 'resume' });
-    await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+    await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
     await expect(course.getByRole('dialog')).toHaveCount(0);
   } finally {
     await lms.close();
@@ -145,7 +145,7 @@ test('Phase 5: tracking and publish settings made in the app reach the LMS and t
         registration: '9a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
       })}`,
     );
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
     const verbs = () =>
       lrs.statements.map((s) =>
         String((s['verb'] as { id: string }).id)

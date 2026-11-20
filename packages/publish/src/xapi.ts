@@ -1,12 +1,12 @@
-import type { Project } from '@eloquent/model';
-import { xapiActivityTypes } from '@eloquent/player/xapi-vocabulary';
+import type { Project } from '@vedraopus/model';
+import { xapiActivityTypes } from '@vedraopus/player/xapi-vocabulary';
 import { PublishCancelled, publishWeb } from './web';
 import type { WebPublishOptions } from './web';
 import { escapeXml } from './xml';
 
 /** The course's activity id when the author gives none: stable across republishing. */
 export const defaultActivityId = (project: Project) =>
-  `urn:eloquent:course:${encodeURIComponent(project.id)}`;
+  `urn:vedraopus:course:${encodeURIComponent(project.id)}`;
 
 /** An IRI as xAPI wants an activity id: a scheme, then no spaces. */
 const IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]+$/;
@@ -31,7 +31,7 @@ export function tincanXml(title: string, activityId: string, description = ''): 
 }
 
 export interface XapiPublishOptions extends Omit<WebPublishOptions, 'lms'> {
-  /** The course's activity IRI. Default `urn:eloquent:course:<project id>`. */
+  /** The course's activity IRI. Default `urn:vedraopus:course:<project id>`. */
   activityId?: string;
 }
 

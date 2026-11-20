@@ -1,5 +1,5 @@
-import { createEmptyProject, createScene, createSlide } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { createEmptyProject, createScene, createSlide } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import {
   indexHtml,

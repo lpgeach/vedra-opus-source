@@ -1,4 +1,4 @@
-import { createEmptyProject, presetOf } from '@eloquent/model';
+import { createEmptyProject, presetOf } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, parseSettings, settingsSchema } from './settings';
 

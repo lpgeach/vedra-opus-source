@@ -7,7 +7,7 @@ import {
   createLayer,
   createScene,
   createSlide,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type {
   AudioObject,
   Project,
@@ -15,7 +15,7 @@ import type {
   Trigger,
   TriggerAction,
   TriggerEvent,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { Engine, EngineEvent, MediaView } from './index';

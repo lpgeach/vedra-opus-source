@@ -1,5 +1,5 @@
-import { createEmptyProject, parseProject, ProjectValidationError } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { createEmptyProject, parseProject, ProjectValidationError } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { createWriteStream, existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,7 +28,7 @@ const meta: ContainerMeta = {
 
 let temp: string;
 beforeEach(async () => {
-  temp = await mkdtemp(join(tmpdir(), 'eloquent-test-'));
+  temp = await mkdtemp(join(tmpdir(), 'vedraopus-test-'));
 });
 afterEach(async () => {
   await rm(temp, { recursive: true, force: true });
@@ -57,9 +57,9 @@ async function writeZip(
 }
 
 describe('container', () => {
-  it('round-trips a project and its assets through a .eloquent file', async () => {
+  it('round-trips a project and its assets through a .vedraopus file', async () => {
     const { dir, project } = await fixtureWorkspace();
-    const file = join(temp, 'course.eloquent');
+    const file = join(temp, 'course.vedraopus');
     await packContainer(project, dir, file, meta);
 
     const opened = join(temp, 'opened');
@@ -75,15 +75,15 @@ describe('container', () => {
     const { dir, project } = await fixtureWorkspace();
     const out = join(temp, 'out');
     await mkdir(out);
-    await packContainer(project, dir, join(out, 'course.eloquent'), meta);
-    expect(await readdir(out)).toEqual(['course.eloquent']);
+    await packContainer(project, dir, join(out, 'course.vedraopus'), meta);
+    expect(await readdir(out)).toEqual(['course.vedraopus']);
   });
 
   it('does not write assets the project no longer lists', async () => {
     const { dir, project } = await fixtureWorkspace();
     const orphan = `${'b'.repeat(64)}.png`;
     await writeFile(join(dir, 'assets', orphan), 'orphan');
-    const file = join(temp, 'course.eloquent');
+    const file = join(temp, 'course.vedraopus');
     await packContainer(project, dir, file, meta);
 
     const opened = join(temp, 'opened');
@@ -96,7 +96,7 @@ describe('container', () => {
     const { dir, project } = await fixtureWorkspace();
     const out = join(temp, 'out');
     await mkdir(out);
-    const file = join(out, 'course.eloquent');
+    const file = join(out, 'course.vedraopus');
     await packContainer(project, dir, file, meta);
     const good = await readFile(file);
 
@@ -116,11 +116,11 @@ describe('container', () => {
     };
     await expect(packContainer(broken, dir, file, meta)).rejects.toThrow();
     expect(await readFile(file)).toEqual(good);
-    expect(await readdir(out)).toEqual(['course.eloquent']);
+    expect(await readdir(out)).toEqual(['course.vedraopus']);
   });
 
   it('refuses entries that try to escape the workspace', async () => {
-    const file = join(temp, 'evil.eloquent');
+    const file = join(temp, 'evil.vedraopus');
     // yazl will not write a ".." path, so write a placeholder of the same length and patch the bytes.
     await writeZip(
       file,
@@ -136,7 +136,7 @@ describe('container', () => {
   });
 
   it('ignores entries it does not recognise instead of extracting them', async () => {
-    const file = join(temp, 'extras.eloquent');
+    const file = join(temp, 'extras.vedraopus');
     const project = createEmptyProject();
     await writeZip(file, {
       'project.json': JSON.stringify(project),
@@ -152,23 +152,23 @@ describe('container', () => {
   });
 
   it('explains files that are not projects', async () => {
-    const notZip = join(temp, 'not-a-zip.eloquent');
+    const notZip = join(temp, 'not-a-zip.vedraopus');
     await writeFile(notZip, 'just some text');
     await expect(unpackContainer(notZip, join(temp, 'w1'))).rejects.toThrow(
-      /not an Eloquent project/,
+      /not an Vedra Opus project/,
     );
 
-    const noProject = join(temp, 'empty.eloquent');
+    const noProject = join(temp, 'empty.vedraopus');
     await writeZip(noProject, { 'meta.json': '{}' });
     await expect(unpackContainer(noProject, join(temp, 'w2'))).rejects.toThrow(
-      /does not contain an Eloquent project/,
+      /does not contain an Vedra Opus project/,
     );
 
-    const badJson = join(temp, 'bad-json.eloquent');
+    const badJson = join(temp, 'bad-json.vedraopus');
     await writeZip(badJson, { 'project.json': '{ nope' });
     await expect(unpackContainer(badJson, join(temp, 'w3'))).rejects.toThrow(/damaged/);
 
-    const invalid = join(temp, 'invalid.eloquent');
+    const invalid = join(temp, 'invalid.vedraopus');
     await writeZip(invalid, { 'project.json': JSON.stringify({ formatVersion: 1 }) });
     await expect(unpackContainer(invalid, join(temp, 'w4'))).rejects.toThrow(
       ProjectValidationError,
@@ -307,7 +307,7 @@ describe('workspaces', () => {
     const dirty = await createWorkspace(root);
     await writeWorkspaceProject(dirty, project);
     await writeWorkspaceInfo(dirty, {
-      sourcePath: '/somewhere/course.eloquent',
+      sourcePath: '/somewhere/course.vedraopus',
       dirty: true,
       modifiedAt: '2026-02-02T10:00:00.000Z',
     });
@@ -338,7 +338,7 @@ describe('workspaces', () => {
         id: dirty.id,
         dir: dirty.dir,
         title: 'Unsaved Work',
-        sourcePath: '/somewhere/course.eloquent',
+        sourcePath: '/somewhere/course.vedraopus',
         dirty: true,
         modifiedAt: '2026-02-02T10:00:00.000Z',
       },
@@ -356,7 +356,7 @@ describe('recent files', () => {
     const list = join(temp, 'recent.json');
     const files: string[] = [];
     for (let i = 0; i < 12; i++) {
-      const file = join(temp, `course-${i}.eloquent`);
+      const file = join(temp, `course-${i}.vedraopus`);
       await writeFile(file, '');
       files.push(file);
       await addRecent(list, file);

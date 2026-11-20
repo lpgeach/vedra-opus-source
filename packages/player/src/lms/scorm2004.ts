@@ -1,4 +1,4 @@
-import type { ReportedStatus } from '@eloquent/engine';
+import type { ReportedStatus } from '@vedraopus/engine';
 import type { LmsDriver, LmsInteraction } from './driver';
 import { formatAnswer } from './driver';
 import { findApi, hasMethod } from './find-api';
@@ -41,7 +41,7 @@ export function scaledScore(raw: number, min: number, max: number): number | nul
 /** 2004 wants an interaction id to be a URI; anything else becomes a URN. */
 export function interactionId(id: string): string {
   if (/^[A-Za-z][A-Za-z0-9+.-]*:\S+$/.test(id)) return id;
-  return `urn:eloquent:interaction:${id.replace(/[^A-Za-z0-9()+,\-.:=@;$_!*'%/?#]/g, '_') || '_'}`;
+  return `urn:vedraopus:interaction:${id.replace(/[^A-Za-z0-9()+,\-.:=@;$_!*'%/?#]/g, '_') || '_'}`;
 }
 
 const RESULT: Record<LmsInteraction['result'], string> = {

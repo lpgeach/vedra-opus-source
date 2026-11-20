@@ -1,5 +1,5 @@
-import { createEmptyProject } from '@eloquent/model';
-import type { Tracking } from '@eloquent/model';
+import { createEmptyProject } from '@vedraopus/model';
+import type { Tracking } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { cmi5Xml, moveOnFor, publishCmi5 } from './index';
 
@@ -55,7 +55,7 @@ describe('cmi5 publishing', () => {
     expect(moveOnFor('passed-incomplete')).toBe('Passed');
     expect(moveOnFor('passed-failed')).toBe('Passed');
     const { report, written } = await publish(undefined, 'passed-failed');
-    expect(report.courseId).toBe('urn:eloquent:course:project_c');
+    expect(report.courseId).toBe('urn:vedraopus:course:project_c');
     expect(written.get('cmi5.xml')).toContain('moveOn="Passed"');
     await expect(publish('safety course')).rejects.toThrow('must be an IRI');
   });

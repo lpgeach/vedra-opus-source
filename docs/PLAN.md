@@ -1,8 +1,8 @@
-# Project Eloquent — Build Plan
+# Project Vedra Opus — Build Plan
 
 **Status:** active · **Written:** 2026-11-14 · **Owner:** Luke
 
-This is the working plan for building Eloquent: a cross-platform desktop eLearning authoring tool with feature parity, over time, with Articulate Storyline. Any agent picking up work should read sections 1–6 once, then go to section 8, pick the first unblocked work package, and build it.
+This is the working plan for building Vedra Opus: a cross-platform desktop eLearning authoring tool with feature parity, over time, with Articulate Storyline. Any agent picking up work should read sections 1–6 once, then go to section 8, pick the first unblocked work package, and build it.
 
 ---
 
@@ -96,14 +96,14 @@ Install current stable versions when a package is first added and let the lockfi
 ### 3.3 Process model and security
 
 - `BrowserWindow` with `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
-- Preload exposes one object, `window.eloquent`, whose methods map 1:1 to `ipcMain.handle` channels. The channel list and payload types live in one file shared by main and preload. Main validates every payload with Zod.
-- Project assets are served to the renderer through a custom protocol (`eloquent-asset://<projectId>/<hash>`), never via `file://` paths.
-- Preview runs the real player in a separate sandboxed window (or iframe) served from a second custom protocol (`eloquent-preview://`), so authored JavaScript triggers and web objects cannot reach the editor or IPC.
+- Preload exposes one object, `window.vedraopus`, whose methods map 1:1 to `ipcMain.handle` channels. The channel list and payload types live in one file shared by main and preload. Main validates every payload with Zod.
+- Project assets are served to the renderer through a custom protocol (`vedraopus-asset://<projectId>/<hash>`), never via `file://` paths.
+- Preview runs the real player in a separate sandboxed window (or iframe) served from a second custom protocol (`vedraopus-preview://`), so authored JavaScript triggers and web objects cannot reach the editor or IPC.
 - Strict CSP on the editor window. No remote content loads in the editor.
 
 ### 3.4 Project file
 
-A project is a single file, `*.eloquent`, which is a zip:
+A project is a single file, `*.vedraopus`, which is a zip:
 
 ```
 project.json        the document (section 4)
@@ -307,7 +307,7 @@ If a package needs a decision this plan does not make, choose the simplest optio
       _Done when:_ round-trip test (create → serialise → parse → deep-equal); invalid documents fail with a path-specific error; a dummy v0→v1 migration is exercised by a fixture.
 - [x] **P1.2 Commands and undo.** _(needs P1.1)_ Command registry, patch-based undo/redo, gesture coalescing, change events. First commands: add/remove/reorder scene and slide; add/remove/update/reorder object; rename; set stage size.
       _Done when:_ property-based test — any random command sequence followed by the same number of undos yields the original document.
-- [x] **P1.3 Project container and asset store.** _(needs P1.1, P0.2)_ Main-process implementation of 3.4: new, open, save, save-as, recent files, dirty tracking with close confirmation, autosave, crash recovery, asset import by hash, the `eloquent-asset://` protocol, OS file association for `.eloquent`.
+- [x] **P1.3 Project container and asset store.** _(needs P1.1, P0.2)_ Main-process implementation of 3.4: new, open, save, save-as, recent files, dirty tracking with close confirmation, autosave, crash recovery, asset import by hash, the `vedraopus-asset://` protocol, OS file association for `.vedraopus`.
       _Done when:_ e2e — create project, import an image, save, quit, reopen, image present; kill the process mid-edit, relaunch, recovery restores the edit; importing the same file twice stores it once.
 - [x] **P1.4 Fixtures.** _(needs P1.1)_ `fixtures/` with hand-written sample projects that grow with each phase (`minimal`, `two-slides`, later `states-and-triggers`, `quiz-basic`, …) plus a script that validates every fixture against the current schema in CI.
 
@@ -477,7 +477,7 @@ Agents proceed on the default in each row until Luke says otherwise.
 | 5   | AICC support                                                                                                                                                                                               | **No**                                  |
 | 6   | Any cloud features (review links, team libraries, AI-assisted content)?                                                                                                                                    | **None planned.** Local-first only.     |
 | 7   | Product licence — README says MIT. Open source for real?                                                                                                                                                   | **Unchanged** until told                |
-| 8   | Product name in the UI                                                                                                                                                                                     | **Eloquent**                            |
+| 8   | Product name in the UI                                                                                                                                                                                     | **Vedra Opus**                          |
 
 ---
 

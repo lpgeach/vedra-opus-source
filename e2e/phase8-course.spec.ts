@@ -33,8 +33,8 @@ const commit = async (page: Page, label: string, text: string, scope = dialog(pa
 
 /** Play the course in a page, preview or published, as a learner meets it. */
 async function play(page: Page) {
-  const player = page.locator('.elo-player');
-  const position = page.locator('.elo-player-position');
+  const player = page.locator('.vo-player');
+  const position = page.locator('.vo-player-position');
   const tab = (name: string) =>
     page.getByRole('group', { name: 'Course tabs' }).getByRole('button', { name, exact: true });
   const lightbox = page.getByRole('group', { name: 'Lightbox' });
@@ -67,7 +67,7 @@ async function play(page: Page) {
   ]);
   await tab('Notes').click();
   // The button opens slide 3 as a lightbox with Previous and Next (P8.4).
-  await page.locator('.elo-player-stage').getByText('Button', { exact: true }).click();
+  await page.locator('.vo-player-stage').getByText('Button', { exact: true }).click();
   // Its Next is the course's word for Next.
   await expect(lightbox.getByRole('button')).toHaveText(['Previous', 'Onward', 'Close']);
   await expect(position).toHaveText('Slide 1 of 3');
@@ -82,14 +82,14 @@ async function play(page: Page) {
   await page.getByRole('button', { name: 'Onward', exact: true }).click();
   await page.getByRole('button', { name: 'Onward', exact: true }).click();
   await expect(position).toHaveText('Slide 3 of 3');
-  await page.locator('.elo-player-stage').getByText('Button', { exact: true }).click();
+  await page.locator('.vo-player-stage').getByText('Button', { exact: true }).click();
   await expect(position).toHaveText('Slide 1 of 3');
 }
 
 test('a course using all of Phase 8 survives saving, plays in preview and published, and on a phone', async () => {
   test.setTimeout(240_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-phase8-'));
-  const file = join(work, 'phase8.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-phase8-'));
+  const file = join(work, 'phase8.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -207,9 +207,9 @@ test('a course using all of Phase 8 survives saving, plays in preview and publis
     });
     const small = await phone.newPage();
     await small.goto(url);
-    await expect(small.locator('.elo-player')).toHaveAttribute('data-compact', 'true');
+    await expect(small.locator('.vo-player')).toHaveAttribute('data-compact', 'true');
     await expect(small.getByRole('button', { name: 'More', exact: true })).toBeVisible();
-    const box = (await small.locator('.elo-player-stage').boundingBox())!;
+    const box = (await small.locator('.vo-player-stage').boundingBox())!;
     await small.evaluate(
       ([x, y]) => {
         const at = document.elementFromPoint(x!, y!)!;
@@ -221,7 +221,7 @@ test('a course using all of Phase 8 survives saving, plays in preview and publis
       },
       [box.x + box.width * 0.9, box.y + box.height * 0.9],
     );
-    await expect(small.locator('.elo-player-position')).toHaveText('Slide 2 of 3');
+    await expect(small.locator('.vo-player-position')).toHaveText('Slide 2 of 3');
   } finally {
     await browser.close();
   }

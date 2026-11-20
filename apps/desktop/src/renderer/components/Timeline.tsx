@@ -1,6 +1,6 @@
-import { effectLength } from '@eloquent/engine';
-import { createId } from '@eloquent/model';
-import type { SceneObject, Timing } from '@eloquent/model';
+import { effectLength } from '@vedraopus/engine';
+import { createId } from '@vedraopus/model';
+import type { SceneObject, Timing } from '@vedraopus/model';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useAudioAnalysis, waveformPath } from '../audio-analysis';

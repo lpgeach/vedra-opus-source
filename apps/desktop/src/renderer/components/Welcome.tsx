@@ -9,20 +9,20 @@ export function Welcome() {
   const [recoverable, setRecoverable] = useState<RecoverableProject[]>([]);
 
   useEffect(() => {
-    const { app, project } = window.eloquent;
+    const { app, project } = window.vedraopus;
     void app.getInfo().then(setInfo);
     void project.listRecent().then(setRecent);
     void project.listRecoverable().then(setRecoverable);
   }, []);
 
   const discard = async (workspaceId: string) => {
-    await window.eloquent.project.discardRecovery(workspaceId);
+    await window.vedraopus.project.discardRecovery(workspaceId);
     setRecoverable((list) => list.filter((each) => each.workspaceId !== workspaceId));
   };
 
   return (
     <main className="welcome">
-      <h1>Eloquent</h1>
+      <h1>Vedra Opus</h1>
       <p>eLearning authoring for Linux, macOS and Windows.</p>
       <div className="actions">
         <button className="primary" onClick={() => void editor.newProject()}>
@@ -35,7 +35,7 @@ export function Welcome() {
         <section className="card" data-testid="recovery">
           <h2>Recovered projects</h2>
           <p className="muted">
-            Eloquent did not close properly. These projects had unsaved changes.
+            Vedra Opus did not close properly. These projects had unsaved changes.
           </p>
           <ul>
             {recoverable.map((each) => (

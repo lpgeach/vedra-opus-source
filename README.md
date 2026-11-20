@@ -1,8 +1,8 @@
-# Project Eloquent
+# Project Vedra Opus
 
 A desktop eLearning authoring tool for Linux, macOS and Windows. Authors build slide-based interactive courses — objects, states, triggers, variables, timelines, quizzes — and publish self-contained HTML5 packages that report to an LMS over SCORM, xAPI or cmi5.
 
-Eloquent is local-first: no server, no account. A project is a single `.eloquent` file on your disk.
+Vedra Opus is local-first: no server, no account. A project is a single `.vedraopus` file on your disk.
 
 **Status:** early development. The application shell runs; the editor does not exist yet. See [docs/PLAN.md](docs/PLAN.md) for the full build plan and current progress.
 
@@ -37,7 +37,7 @@ npm run dev
 ```
 apps/desktop/        Electron app
   src/main/          Main process: windows, menus, file I/O
-  src/preload/       The typed bridge exposed to the renderer as window.eloquent
+  src/preload/       The typed bridge exposed to the renderer as window.vedraopus
   src/renderer/      React editor UI (sandboxed; no Node access)
   src/shared/        IPC contract shared by all three
 packages/

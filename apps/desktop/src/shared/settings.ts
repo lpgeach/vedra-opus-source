@@ -1,10 +1,10 @@
 /**
  * Application settings: how the author has arranged the editor, and the
  * theme. They belong to the installation, not to a project, so they live in
- * `settings.json` in the user-data folder and never in a `.eloquent` file.
+ * `settings.json` in the user-data folder and never in a `.vedraopus` file.
  */
-import { playerPresetSchema } from '@eloquent/model';
-import type { PlayerPreset } from '@eloquent/model';
+import { playerPresetSchema } from '@vedraopus/model';
+import type { PlayerPreset } from '@vedraopus/model';
 import { z } from 'zod';
 
 export const PANELS = ['left', 'right', 'bottom'] as const;

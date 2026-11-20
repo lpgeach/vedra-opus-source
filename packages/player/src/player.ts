@@ -1,4 +1,4 @@
-import { createEngine } from '@eloquent/engine';
+import { createEngine } from '@vedraopus/engine';
 import type {
   Engine,
   EngineView,
@@ -7,7 +7,7 @@ import type {
   SessionState,
   ResultSummary,
   TrackingState,
-} from '@eloquent/engine';
+} from '@vedraopus/engine';
 
 type Parts = NonNullable<ObjectView['parts']>;
 import {
@@ -17,8 +17,8 @@ import {
   plainRichText,
   resolveObjectState,
   variableValueText,
-} from '@eloquent/model';
-import type { LabelKey, LabelSettings, Project, SceneObject, Slide } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { LabelKey, LabelSettings, Project, SceneObject, Slide } from '@vedraopus/model';
 import {
   applyTextAutofit,
   createAnimator,
@@ -28,8 +28,8 @@ import {
   renderObject,
   toDom,
   transitionKeyframes,
-} from '@eloquent/render';
-import type { RenderContext } from '@eloquent/render';
+} from '@vedraopus/render';
+import type { RenderContext } from '@vedraopus/render';
 import { createSoundboard } from './audio';
 import { createMarkers } from './markers';
 import { createTabs } from './tabs';
@@ -147,7 +147,7 @@ export function mountPlayer(
 
   const document = container.ownerDocument;
   const ask = document.createElement('div');
-  ask.className = 'elo-player elo-resume';
+  ask.className = 'vo-player vo-resume';
   applyLook(ask, project);
   const say = (key: LabelKey) => labelText(project.player.labels, key);
   ask.setAttribute('role', 'dialog');
@@ -161,7 +161,7 @@ export function mountPlayer(
   no.type = 'button';
   no.textContent = say('resumeStartOver');
   const choices = document.createElement('div');
-  choices.className = 'elo-resume-choices';
+  choices.className = 'vo-resume-choices';
   choices.append(yes, no);
   ask.append(question, choices);
   container.append(ask);
@@ -232,7 +232,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const { stage: size } = project;
 
   // ------------------------------------------------------------------ frame
-  const root = el(document, 'div', 'elo-player');
+  const root = el(document, 'div', 'vo-player');
   // The look and words the author chose (P8.3).
   applyLook(root, project);
   const say = (key: LabelKey, values?: Record<string, string | number>) =>
@@ -242,7 +242,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   root.tabIndex = 0;
   root.setAttribute('role', 'application');
   root.setAttribute('aria-label', project.title || say('course'));
-  const bar = el(document, 'div', 'elo-player-bar');
+  const bar = el(document, 'div', 'vo-player-bar');
   // The frame the author set up (docs/briefs/P8.1-player-frame.md).
   const logo = project.player.logo;
   const chrome = createFrame(
@@ -278,7 +278,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     },
   );
   bar.append(...chrome.barStart);
-  if (project.player.title) bar.append(el(document, 'span', 'elo-player-title', project.title));
+  if (project.player.title) bar.append(el(document, 'span', 'vo-player-title', project.title));
   // The player's tabs (P8.2), after the title.
   const tabs = createTabs(document, project, assetUrl, (slideId) => slideById.get(slideId)?.notes, {
     custom: (tabId) => {
@@ -290,23 +290,23 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     },
   });
   if (tabs.buttons.length > 0) {
-    const tabBar = el(document, 'div', 'elo-player-tabs');
+    const tabBar = el(document, 'div', 'vo-player-tabs');
     tabBar.setAttribute('role', 'group');
     tabBar.setAttribute('aria-label', say('courseTabs'));
     tabBar.append(...tabs.buttons);
     bar.append(tabBar);
   }
   // Under review (P7.5): the question slide's result, said in words.
-  const timerLabel = el(document, 'span', 'elo-result-timer');
+  const timerLabel = el(document, 'span', 'vo-result-timer');
   timerLabel.setAttribute('role', 'timer');
   timerLabel.hidden = true;
   bar.append(timerLabel);
-  const reviewBanner = el(document, 'span', 'elo-review-banner');
+  const reviewBanner = el(document, 'span', 'vo-review-banner');
   reviewBanner.setAttribute('role', 'status');
   reviewBanner.hidden = true;
   bar.append(reviewBanner);
-  const viewport = el(document, 'div', 'elo-player-viewport');
-  const stage = el(document, 'div', 'elo-player-stage');
+  const viewport = el(document, 'div', 'vo-player-viewport');
+  const stage = el(document, 'div', 'vo-player-stage');
   stage.style.width = `${size.width}px`;
   stage.style.height = `${size.height}px`;
   stage.style.background = project.theme.colors.background;
@@ -318,10 +318,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     level: () => learnerLevel,
     rate: () => learnerRate,
   });
-  const footer = el(document, 'div', 'elo-player-footer');
-  const previous = el(document, 'button', 'elo-player-previous', say('previous'));
-  const next = el(document, 'button', 'elo-player-next', say('next'));
-  const position = el(document, 'span', 'elo-player-position');
+  const footer = el(document, 'div', 'vo-player-footer');
+  const previous = el(document, 'button', 'vo-player-previous', say('previous'));
+  const next = el(document, 'button', 'vo-player-next', say('next'));
+  const position = el(document, 'span', 'vo-player-position');
   previous.type = 'button';
   next.type = 'button';
   // Closed captions (P6.4): a CC button when the course has any, off until pressed.
@@ -341,39 +341,39 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }),
     ),
   );
-  const captionsButton = el(document, 'button', 'elo-player-cc', say('captionsShort'));
+  const captionsButton = el(document, 'button', 'vo-player-cc', say('captionsShort'));
   captionsButton.type = 'button';
   captionsButton.setAttribute('aria-label', say('captions'));
   captionsButton.setAttribute('aria-pressed', 'false');
   captionsButton.hidden = !hasCaptions || !project.player.controls.captions;
   // On a small screen (P8.5): More shows the controls that do not fit, on a row of their own.
-  const more = el(document, 'button', 'elo-player-more', say('more'));
+  const more = el(document, 'button', 'vo-player-more', say('more'));
   more.type = 'button';
-  const extras = chrome.footer.filter((each) => !each.classList.contains('elo-player-submit'));
-  const extrasBreak = el(document, 'span', 'elo-player-break');
+  const extras = chrome.footer.filter((each) => !each.classList.contains('vo-player-submit'));
+  const extrasBreak = el(document, 'span', 'vo-player-break');
   footer.append(previous, position, captionsButton, ...chrome.footer, more, extrasBreak, next);
   // A landscape course on a portrait phone: a hint to turn it (P8.5).
-  const rotateHint = el(document, 'div', 'elo-player-rotate');
+  const rotateHint = el(document, 'div', 'vo-player-rotate');
   rotateHint.setAttribute('role', 'status');
   rotateHint.append(el(document, 'span', '', say('rotateHint')));
-  const rotateDismiss = el(document, 'button', 'elo-player-rotate-dismiss', say('dismiss'));
+  const rotateDismiss = el(document, 'button', 'vo-player-rotate-dismiss', say('dismiss'));
   rotateDismiss.type = 'button';
   rotateHint.append(rotateDismiss);
   /** Where captions show: on the stage, so they scale with it. For the eye only; screen readers have the media. */
-  const captionBand = el(document, 'div', 'elo-player-captions');
+  const captionBand = el(document, 'div', 'vo-player-captions');
   captionBand.setAttribute('aria-hidden', 'true');
   captionBand.dataset['testid'] = 'player-captions';
   captionBand.hidden = true;
   let captionsOn = false;
   viewport.append(...chrome.overlays, tabs.panel);
   // The lightbox's own bar (P8.4): Previous and Next when it has them, and Close.
-  const lightboxBar = el(document, 'div', 'elo-player-lightbox-bar');
+  const lightboxBar = el(document, 'div', 'vo-player-lightbox-bar');
   lightboxBar.setAttribute('role', 'group');
   lightboxBar.setAttribute('aria-label', say('lightbox'));
   lightboxBar.hidden = true;
-  const lightboxPrevious = el(document, 'button', 'elo-player-lightbox-previous', say('previous'));
-  const lightboxNext = el(document, 'button', 'elo-player-lightbox-next', say('next'));
-  const lightboxClose = el(document, 'button', 'elo-player-lightbox-close', say('close'));
+  const lightboxPrevious = el(document, 'button', 'vo-player-lightbox-previous', say('previous'));
+  const lightboxNext = el(document, 'button', 'vo-player-lightbox-next', say('next'));
+  const lightboxClose = el(document, 'button', 'vo-player-lightbox-close', say('close'));
   for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
   lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
   viewport.append(lightboxBar, rotateHint);
@@ -385,7 +385,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
    * When the browser will not play sound before the learner does something,
    * the course waits behind a Play button rather than going on silently.
    */
-  const unblock = el(document, 'button', 'elo-player-unblock', say('play'));
+  const unblock = el(document, 'button', 'vo-player-unblock', say('play'));
   unblock.type = 'button';
   unblock.setAttribute('aria-label', say('playSound'));
   unblock.hidden = true;
@@ -458,7 +458,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   /** Keep the slide left drawn beneath the stage's new contents, silent and out of reach. */
   const keepLeaving = (old: HTMLElement) => {
-    old.classList.add('elo-player-leaving');
+    old.classList.add('vo-player-leaving');
     old.setAttribute('aria-hidden', 'true');
     old.style.pointerEvents = 'none';
     for (const media of old.querySelectorAll<HTMLMediaElement>('audio, video')) {
@@ -519,7 +519,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       const container = slideDom.layers.get(layer.id);
       if (!container) continue;
       // A layer on its way out is still drawn, but nothing on it can be pressed.
-      container.classList.toggle('elo-player-closing', !layer.shown);
+      container.classList.toggle('vo-player-closing', !layer.shown);
       const was = layerAnimations.get(container);
       const now = layer.transition;
       if (!now) {
@@ -695,7 +695,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
 
   const build = (slide: Slide): SlideDom => {
     markers.close();
-    const root = el(document, 'div', 'elo-player-slide');
+    const root = el(document, 'div', 'vo-player-slide');
     // Opaque, so a slide covering another hides it.
     root.style.background = project.theme.colors.background;
     stage.replaceChildren(root);
@@ -706,7 +706,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       layers: new Map(),
       objects: new Map(),
       drawn: new Map(),
-      mark: el(document, 'div', 'elo-hotspot-mark'),
+      mark: el(document, 'div', 'vo-hotspot-mark'),
     };
     // What the slide inherits from its master and layout, beneath everything.
     for (const node of renderInheritedLayers(slide, context)) {
@@ -715,7 +715,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       root.append(layer);
     }
     for (const layer of [slide.baseLayer, ...slide.layers]) {
-      const container = el(document, 'div', 'elo-player-layer');
+      const container = el(document, 'div', 'vo-player-layer');
       container.dataset['layerId'] = layer.id;
       for (const object of layer.objects) {
         const element = toDom(renderObject(object, context), document) as HTMLElement;
@@ -827,7 +827,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     // A lightbox (P8.4): keep the slide under it drawn, still, behind it.
     const lightbox = view.lightbox ?? null;
     if (lightbox && !underlay && dom && dom.slideId === lightbox.underSlideId) {
-      underlay = el(document, 'div', 'elo-player-lightbox-under');
+      underlay = el(document, 'div', 'vo-player-lightbox-under');
       underlay.style.width = `${size.width}px`;
       underlay.style.height = `${size.height}px`;
       const copy = dom.root.cloneNode(true) as HTMLElement;
@@ -993,7 +993,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     window.open(address.href, '_blank', 'noopener,noreferrer');
   };
-  options.onWarning ??= (message) => window.console.warn(`[Eloquent] ${message}`);
+  options.onWarning ??= (message) => window.console.warn(`[Vedra Opus] ${message}`);
 
   /** A result as a page of its own, printed from a new window (P7.7). */
   const printResults = (summary: ResultSummary) => {
@@ -1024,7 +1024,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     // A browser lets a page close only a window it opened: otherwise, say so.
     for (const part of [bar, viewport, footer]) part.inert = true;
     sound.sync({ ...engine.getView(), layers: [] });
-    const notice = el(document, 'div', 'elo-player-ended');
+    const notice = el(document, 'div', 'vo-player-ended');
     notice.setAttribute('role', 'status');
     notice.textContent = say('courseEnded');
     root.append(notice);
@@ -1082,7 +1082,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         chainOf(target).some((id) => objectView(id)?.draggable) ||
         (target instanceof window.Element &&
           target.closest(
-            'input, select, textarea, .elo-player-menu, .elo-player-tab-panel, .elo-player-a11y, .elo-player-lightbox-bar',
+            'input, select, textarea, .vo-player-menu, .vo-player-tab-panel, .vo-player-a11y, .vo-player-lightbox-bar',
           ) !== null),
       onSwipe: (direction) => {
         const { controls } = engine.getView();

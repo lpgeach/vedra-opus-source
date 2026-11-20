@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Project, Question } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Project, Question } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -22,7 +27,7 @@ const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-freeform-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-freeform-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -41,13 +46,13 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
-const position = (browserPage: Page) => browserPage.locator('.elo-player-position');
+const position = (browserPage: Page) => browserPage.locator('.vo-player-position');
 const object = (browserPage: Page, id: string) =>
-  browserPage.locator(`.elo-player-stage [data-object-id="${id}"]`).first();
+  browserPage.locator(`.vo-player-stage [data-object-id="${id}"]`).first();
 
 test('freeform pick many: pictures picked, shown selected, and marked', async ({
   page: browserPage,
@@ -78,7 +83,7 @@ test('freeform shortcut key: a wrong press (an arrow) does not change slide; Ctr
   question.attempts = 3;
   project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
   await mount(browserPage, project);
-  await browserPage.locator('.elo-player-stage').click({ position: { x: 5, y: 5 } });
+  await browserPage.locator('.vo-player-stage').click({ position: { x: 5, y: 5 } });
 
   // A wrong answer, not the player's Next.
   await browserPage.keyboard.press('ArrowRight');
@@ -118,7 +123,7 @@ test('freeform drag and drop: Drag Over while carried, then snapped with its dro
     document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
   });
   await expect
-    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .poll(async () => (await browserPage.locator('.vo-player-stage').boundingBox())!.width)
     .toBeLessThanOrEqual(960);
 
   const bin = await middleOf(browserPage, fruit!);
@@ -160,14 +165,14 @@ test('freeform hotspot: a mark on empty slide is wrong, on the right region is r
     document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
   });
   await expect
-    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .poll(async () => (await browserPage.locator('.vo-player-stage').boundingBox())!.width)
     .toBeLessThanOrEqual(960);
-  const stageBox = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const stageBox = (await browserPage.locator('.vo-player-stage').boundingBox())!;
   const at = (x: number, y: number) => ({
     x: stageBox.x + (x * stageBox.width) / 1280,
     y: stageBox.y + (y * stageBox.height) / 720,
   });
-  const mark = browserPage.locator('.elo-hotspot-mark');
+  const mark = browserPage.locator('.vo-hotspot-mark');
   await expect(mark).toBeHidden();
 
   // Empty slide, below the regions (y 600): a mark, and wrong.

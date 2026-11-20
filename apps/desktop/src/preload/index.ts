@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
-  EloquentApi,
+  VedraOpusApi,
   IpcArgs,
   IpcChannel,
   IpcEvent,
@@ -18,7 +18,7 @@ function on<E extends IpcEvent>(event: E, listener: (payload: IpcEvents[E]) => v
   return () => ipcRenderer.removeListener(event, handler);
 }
 
-const api: EloquentApi = {
+const api: VedraOpusApi = {
   app: {
     getInfo: () => invoke('app:getInfo'),
     getLaunchPath: () => invoke('app:getLaunchPath'),
@@ -71,4 +71,4 @@ const api: EloquentApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('eloquent', api);
+contextBridge.exposeInMainWorld('vedraopus', api);

@@ -7,7 +7,7 @@ Libraries installed from npm are not listed here; their licences travel in `node
 ## ffmpeg (the media pipeline, P6.3)
 
 - **What:** `ffmpeg` and `ffprobe` with their shared libraries (`libavcodec`, `libavformat`, `libavfilter`, `libavutil`, `libswresample`, `libswscale`, `libavdevice`).
-  - They run as separate programs; nothing is linked into Eloquent.
+  - They run as separate programs; nothing is linked into Vedra Opus.
   - Used to convert imported and recorded media to WebM (VP9, Opus) and MP3, and to make poster frames.
 - **Build:** BtbN's FFmpeg-Builds, release `autobuild-2026-11-13-12-43`, ffmpeg `n8.1.3-35-gf1acb0a266`, the "lgpl-shared" variant, for Linux x64 and Windows x64.
   - The archives and their SHA-256 are pinned in `scripts/fetch-ffmpeg.mjs`.
@@ -24,7 +24,7 @@ Libraries installed from npm are not listed here; their licences travel in `node
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                                                                                                                                                |
 | Make the corresponding source available  | `SOURCE.txt` names the exact ffmpeg revision and BtbN's build scripts. Before a public release, keep a copy of that source (ffmpeg at `n8.1.3-35-gf1acb0a266`, and the libraries the build pulls in) where users can get it for at least three years, and say where in the app's notices. **Not done yet.** |
-| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Eloquent checks their hashes at run time.                                                                                                                                                            |
+| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Vedra Opus checks their hashes at run time.                                                                                                                                                          |
 | Do not say ffmpeg is ours, and credit it | To do before release: an "About / third-party notices" page in the app (not built yet).                                                                                                                                                                                                                     |
 
 ### Patents, and why the build should change before a public release
@@ -35,7 +35,7 @@ Libraries installed from npm are not listed here; their licences travel in `node
   - an AAC encoder;
   - decoders for H.264, AAC and many other formats.
 
-  Distributing those may raise patent-licence questions even though Eloquent never asks for them. The build is also large: about 170 MB of libraries.
+  Distributing those may raise patent-licence questions even though Vedra Opus never asks for them. The build is also large: about 170 MB of libraries.
 
 - **Recommendation:** before public release, ship a minimal LGPL build of our own, made in CI for Linux, Windows and macOS. It should hold encoders for VP9, Opus, MP3 (LAME) and PNG, and decoders for the royalty-free formats authors import. It should hold **no H.264 or AAC code**. This needs CI (December).
 
@@ -43,7 +43,7 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
 Patent licences cover decoding as well as encoding. Converting a camera's H.264/AAC file into WebM means reading it first, so whatever reads it is what needs the licence. Courses never contain H.264 or AAC either way: the pipeline's output is WebM and MP3.
 
-- **Linux: only royalty-free formats.** No licensed system decoder exists there, so, as the free DaVinci Resolve does, Eloquent refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused").
+- **Linux: only royalty-free formats.** No licensed system decoder exists there, so, as the free DaVinci Resolve does, Vedra Opus refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused").
   - **How:** an allow-list (`ROYALTY_FREE` in `main/media/normalise.ts`), so a format nobody listed is refused rather than let through.
   - **Video allowed:** VP8, VP9, AV1, Theora.
   - **Sound allowed:** Opus, Vorbis, FLAC, MP3 (its patents expired in 2017), PCM (WAV).
@@ -66,6 +66,6 @@ Patent licences cover decoding as well as encoding. Converting a camera's H.264/
 
 ## Text-to-speech engines (P6.8): used, not shipped
 
-- **espeak-ng** (Linux): GPL-3.0-or-later. Eloquent does not ship it. If the system has it installed, Eloquent runs it as a separate program, giving it text on standard input and reading back a WAV file. Nothing of espeak-ng is linked into or distributed with Eloquent, so its licence asks nothing of us. The sounds it makes belong to the author.
+- **espeak-ng** (Linux): GPL-3.0-or-later. Vedra Opus does not ship it. If the system has it installed, Vedra Opus runs it as a separate program, giving it text on standard input and reading back a WAV file. Nothing of espeak-ng is linked into or distributed with Vedra Opus, so its licence asks nothing of us. The sounds it makes belong to the author.
 - **macOS `say`** and **Windows SAPI** are parts of the operating systems, used through their own command-line tools (not tested until December).
 - Cloud voices and bundled engines (such as Piper) are not used; adding one is Luke's decision (docs/briefs/P6.8-text-to-speech.md).

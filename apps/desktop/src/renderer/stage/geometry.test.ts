@@ -1,4 +1,4 @@
-import type { Frame } from '@eloquent/model';
+import type { Frame } from '@vedraopus/model';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {

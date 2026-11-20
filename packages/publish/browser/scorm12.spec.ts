@@ -58,7 +58,7 @@ test('a first attempt: the call sequence, progress saved on each slide, completi
     'cmi.core.lesson_status': 'not attempted',
     'cmi.core.entry': 'ab-initio',
   });
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 
   const first = await calls(page);
   expect(first[0]).toEqual(['LMSInitialize', '', 'true']);
@@ -74,7 +74,7 @@ test('a first attempt: the call sequence, progress saved on each slide, completi
 
   // The second slide completes this course (every slide seen).
   await course.getByRole('button', { name: 'Next' }).click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await expect.poll(async () => (await store(page))['cmi.core.lesson_status']).toBe('completed');
   expect((await store(page))['cmi.core.lesson_location']).toBe('2');
 
@@ -104,7 +104,7 @@ test('coming back: the saved session resumes after the learner chooses to contin
     'cmi.core.entry': 'ab-initio',
   });
   await course.getByRole('button', { name: 'Next' }).click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await closeCourse(page);
   await expect.poll(async () => (await calls(page)).at(-1)?.[0]).toBe('LMSFinish');
   const saved = await store(page);
@@ -114,7 +114,7 @@ test('coming back: the saved session resumes after the learner chooses to contin
   const ask = course.getByRole('dialog', { name: 'Continue where you left off?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Continue' }).click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   // Still complete, and told so.
   await expect.poll(async () => (await store(page))['cmi.core.lesson_status']).toBe('completed');
   const back = await calls(page);
@@ -137,7 +137,7 @@ test('a learner who completed and starts over is still completed', async ({ page
     .getByRole('dialog', { name: 'Continue where you left off?' })
     .getByRole('button', { name: 'Start over' })
     .click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   // The fresh start was saved (place and progress), but not as incomplete.
   await expect.poll(async () => sets(await calls(page), 'cmi.core.lesson_location')).toEqual(['1']);
   expect(sets(await calls(page), 'cmi.core.lesson_status')).toEqual([]);
@@ -152,7 +152,7 @@ test('a fresh start ignores what was saved when the LMS says this is a new attem
     'cmi.core.entry': 'ab-initio',
     'cmi.suspend_data': 'E1.whatever',
   });
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await expect(course.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -162,6 +162,6 @@ test('without an LMS the course still plays, untracked', async ({ page }) => {
     if (message.type() === 'warning') warnings.push(message.text());
   });
   await page.goto(`${base}course/index.html`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   expect(warnings).toEqual([expect.stringContaining('No SCORM 1.2 LMS was found')]);
 });

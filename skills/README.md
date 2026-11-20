@@ -1,4 +1,4 @@
-# Project Eloquent Skills
+# Project Vedra Opus Skills
 
 Notes for agents and contributors. Start with [AGENTS.md](../AGENTS.md), then [docs/PLAN.md](../docs/PLAN.md) and [docs/development.md](../docs/development.md); these files add background and hard-won specifics.
 

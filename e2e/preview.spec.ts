@@ -7,7 +7,7 @@ import { packTwoSlides } from './fixture';
 import { answerDialogs, launchApp } from './launch';
 
 async function start(): Promise<{ app: ElectronApplication; page: Page }> {
-  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'eloquent-e2e-preview-')));
+  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'vedraopus-e2e-preview-')));
   const { app, page } = await launchApp({ args: [file] });
   await expect(page.getByTestId('stage-canvas')).toBeVisible();
   await answerDialogs(app, { message: [1] });
@@ -20,24 +20,24 @@ async function openPreview(app: ElectronApplication, page: Page, name: string): 
     app.waitForEvent('window'),
     page.getByRole('button', { name, exact: true }).click(),
   ]);
-  await expect(preview.locator('.elo-player-position')).toBeVisible();
+  await expect(preview.locator('.vo-player-position')).toBeVisible();
   return preview;
 }
 
-const position = (preview: Page) => preview.locator('.elo-player-position');
+const position = (preview: Page) => preview.locator('.vo-player-position');
 
 test('previews the whole project in a sandboxed window; Replay, Edit and Close work', async () => {
   const { app, page } = await start();
   try {
     const preview = await openPreview(app, page, 'Entire Project');
-    expect(preview.url()).toMatch(/^eloquent-preview:\/\/[0-9a-f]{32}\/index\.html$/);
+    expect(preview.url()).toMatch(/^vedraopus-preview:\/\/[0-9a-f]{32}\/index\.html$/);
     await expect(position(preview)).toHaveText('Slide 1 of 2');
     // The same player as a published course, with its picture loading.
     await expect(preview.locator('[data-object-type="image"]')).toBeVisible({ timeout: 5000 });
 
     // No bridge to the editor or the OS.
     const reach = await preview.evaluate(() => ({
-      bridge: typeof (window as unknown as Record<string, unknown>)['eloquent'],
+      bridge: typeof (window as unknown as Record<string, unknown>)['vedraopus'],
       require: typeof (window as unknown as Record<string, unknown>)['require'],
     }));
     expect(reach).toEqual({ bridge: 'undefined', require: 'undefined' });
@@ -99,18 +99,18 @@ test('the previewed page cannot navigate away from its own address', async () =>
     // Playwright's own view of a page stalls after a refused navigation, so ask the app.
     const state = await app.evaluate(async ({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((each) =>
-        each.webContents.getURL().startsWith('eloquent-preview://'),
+        each.webContents.getURL().startsWith('vedraopus-preview://'),
       );
       return window
         ? {
             url: window.webContents.getURL(),
             position: (await window.webContents.executeJavaScript(
-              'document.querySelector(".elo-player-position").textContent',
+              'document.querySelector(".vo-player-position").textContent',
             )) as string,
           }
         : null;
     });
-    expect(state?.url).toMatch(/^eloquent-preview:\/\/[0-9a-f]{32}\/index\.html$/);
+    expect(state?.url).toMatch(/^vedraopus-preview:\/\/[0-9a-f]{32}\/index\.html$/);
     expect(state?.position).toBe('Slide 1 of 2');
   } finally {
     await app.close();

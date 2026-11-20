@@ -1,4 +1,4 @@
-import { BUILT_IN_STATE_NAMES, createId } from '@eloquent/model';
+import { BUILT_IN_STATE_NAMES, createId } from '@vedraopus/model';
 import type {
   Condition,
   Operand,
@@ -7,7 +7,7 @@ import type {
   TriggerAction,
   TriggerEvent,
   Variable,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';

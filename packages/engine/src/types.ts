@@ -1,4 +1,4 @@
-import type { Transition, VariableValue } from '@eloquent/model';
+import type { Transition, VariableValue } from '@vedraopus/model';
 import type { TrackingState } from './tracking';
 
 /** Everything the engine announces. Triggers (P4.3) will listen to these. */

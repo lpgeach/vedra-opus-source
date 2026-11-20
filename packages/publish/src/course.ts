@@ -1,4 +1,4 @@
-import type { Project, PublishSettings } from '@eloquent/model';
+import type { Project, PublishSettings } from '@vedraopus/model';
 import { publishCmi5 } from './cmi5';
 import { publishScorm12 } from './scorm12';
 import { publishScorm2004 } from './scorm2004';

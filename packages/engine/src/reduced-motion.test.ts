@@ -6,8 +6,8 @@ import {
   createShapeObject,
   createSlide,
   createZoomRegion,
-} from '@eloquent/model';
-import type { MotionPath, SceneObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { MotionPath, SceneObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { EngineEvent } from './types';

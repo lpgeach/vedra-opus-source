@@ -83,11 +83,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            executable: apps/desktop/release/linux-unpacked/eloquent
+            executable: apps/desktop/release/linux-unpacked/vedraopus
           - os: macos-latest
-            executable: apps/desktop/release/mac-arm64/Eloquent.app/Contents/MacOS/Eloquent
+            executable: apps/desktop/release/mac-arm64/Vedra Opus.app/Contents/MacOS/Vedra Opus
           - os: windows-latest
-            executable: apps/desktop/release/win-unpacked/Eloquent.exe
+            executable: apps/desktop/release/win-unpacked/Vedra Opus.exe
     env:
       # Unsigned until P11.4.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -103,15 +103,15 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum npx playwright test
         env:
-          ELOQUENT_E2E_EXECUTABLE: ${{ matrix.executable }}
+          VEDRAOPUS_E2E_EXECUTABLE: ${{ matrix.executable }}
       - name: Smoke-test the packaged app
         if: runner.os != 'Linux'
         run: npx playwright test
         env:
-          ELOQUENT_E2E_EXECUTABLE: ${{ matrix.executable }}
+          VEDRAOPUS_E2E_EXECUTABLE: ${{ matrix.executable }}
       - uses: actions/upload-artifact@v4
         with:
-          name: eloquent-${{ matrix.os }}
+          name: vedraopus-${{ matrix.os }}
           if-no-files-found: error
           path: |
             apps/desktop/release/*.AppImage

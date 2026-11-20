@@ -4,8 +4,8 @@ import {
   createShapeObject,
   effectDirections,
   effectKinds,
-} from '@eloquent/model';
-import type { Effect } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Effect } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { effectKeyframes, objectBounds, rotatedBounds } from './animation';
 import type { EffectOptions } from './animation';

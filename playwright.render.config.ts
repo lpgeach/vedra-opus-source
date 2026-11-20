@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Visual tests for @eloquent/render: every case is drawn in Chromium, Firefox
+ * Visual tests for @vedraopus/render: every case is drawn in Chromium, Firefox
  * and WebKit and each is compared with the SAME reference image, which is what
  * shows objects look the same in every engine. Run with `npm run test:visual`.
  *

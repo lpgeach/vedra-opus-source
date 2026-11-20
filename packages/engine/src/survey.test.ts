@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Question, SurveyQuestion } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Question, SurveyQuestion } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import { bestScore, markAnswer } from './quiz';

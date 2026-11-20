@@ -938,7 +938,7 @@ test('the Edit menu leaves a text field to the browser', async () => {
   try {
     const title = page.getByTestId('project-title');
     await title.selectText();
-    await page.evaluate(() => window.eloquent.clipboard.write('A different project'));
+    await page.evaluate(() => window.vedraopus.clipboard.write('A different project'));
     await chooseMenuItem(app, 'edit.paste');
     await expect(title).toHaveValue('A different project');
   } finally {
@@ -951,7 +951,7 @@ test('paste reaches another running copy of the app through the system clipboard
   // so two hidden app instances cannot see each other's copy. CI has a display.
   test.skip(windowsHidden, 'hidden windows have no shared system clipboard');
   // Elsewhere each app gets a clipboard of its own, to leave the developer's alone.
-  test.skip(windowsTransparent, 'each app has its own clipboard; run with ELOQUENT_E2E_SHOW=1');
+  test.skip(windowsTransparent, 'each app has its own clipboard; run with VEDRAOPUS_E2E_SHOW=1');
   const first = await start();
   const second = await start();
   try {
@@ -959,8 +959,8 @@ test('paste reaches another running copy of the app through the system clipboard
     await chooseMenuItem(first.app, 'edit.copy');
     // The menu item only starts the write; wait for it to reach the clipboard.
     await expect
-      .poll(() => first.page.evaluate(() => window.eloquent.clipboard.read()))
-      .toContain('"eloquent":1');
+      .poll(() => first.page.evaluate(() => window.vedraopus.clipboard.read()))
+      .toContain('"vedraopus":1');
 
     await chooseMenuItem(second.app, 'edit.paste');
     await expect(objects(second.page)).toHaveCount(1);
@@ -1027,8 +1027,8 @@ test('the stage context menu selects, reorders, groups, duplicates and locks', a
     await chooseMenuItem(app, 'edit.copy');
     // The menu command only starts the async copy; wait for it to reach the clipboard.
     await expect
-      .poll(() => page.evaluate(() => window.eloquent.clipboard.read()))
-      .toContain('"eloquent":1');
+      .poll(() => page.evaluate(() => window.vedraopus.clipboard.read()))
+      .toContain('"vedraopus":1');
     await clickStage(page, { x: 100, y: 600 });
     await rightClickStage(page, { x: 100, y: 600 });
     await chooseStageMenu(page, 'Paste');

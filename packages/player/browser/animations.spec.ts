@@ -5,8 +5,8 @@ import {
   createMotionPath,
   createShapeObject,
   createTextObject,
-} from '@eloquent/model';
-import type { Project, SceneObject, Trigger } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, SceneObject, Trigger } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-animations-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-animations-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -45,7 +45,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, { autoStart: false, clock: () => 0 });
   }, project);
 }
@@ -122,7 +122,7 @@ test('text by paragraph, one after another, and an exit finishing at the end', a
   leaving.animations.exit = createEffect('fade', 1);
   await mount(browserPage, course([text, leaving]));
   const paragraph = (n: number) =>
-    `[data-object-id="${text.id}"] .elo-rich-text > p:nth-child(${n})`;
+    `[data-object-id="${text.id}"] .vo-rich-text > p:nth-child(${n})`;
 
   await tick(browserPage, 0);
   await tick(browserPage, 750); // the second of three 0.5 s paragraphs is half done

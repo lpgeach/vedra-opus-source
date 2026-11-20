@@ -8,7 +8,7 @@ export const escapeXml = (text: string) =>
     .replace(/'/g, '&apos;');
 
 /** An XML id: letters, digits, `-`, `_` and `.`, starting with a letter. */
-export const xmlId = (text: string) => `eloquent-${text.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
+export const xmlId = (text: string) => `vedraopus-${text.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
 
 /** A name usable as an XML id (ASCII only, which every LMS reads). */
 export const isXmlName = (text: string) => /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(text);

@@ -26,8 +26,8 @@ const slideItem = (page: Page, n: number) =>
 
 test('the feedback master’s layouts make a question’s layers; Form View edits and remakes them; the course shows them', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-feedback-'));
-  const file = join(work, 'feedback.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-feedback-'));
+  const file = join(work, 'feedback.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -126,7 +126,7 @@ test('the feedback master’s layouts make a question’s layers; Form View edit
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     const shown = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 3');
@@ -150,7 +150,7 @@ test('the feedback master’s layouts make a question’s layers; Form View edit
 
 test('review: a button made a Review the quiz trigger in the wizard, published, shows the answers', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-review-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-review-'));
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -197,7 +197,7 @@ test('review: a button made a Review the quiz trigger in the wizard, published, 
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     const shown = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
     await page.getByRole('button', { name: 'Next' }).click();
     // Wrong: the Incorrect layer, then on to the results.
@@ -208,7 +208,7 @@ test('review: a button made a Review the quiz trigger in the wizard, published, 
     await shown('Button').click();
     // Review: back on the question, its result said, the right and wrong answers marked.
     await expect(position).toHaveText('Slide 2 of 3');
-    await expect(page.locator('.elo-review-banner')).toHaveText(
+    await expect(page.locator('.vo-review-banner')).toHaveText(
       'Review: you answered this incorrectly',
     );
     const choice = (words: string) =>

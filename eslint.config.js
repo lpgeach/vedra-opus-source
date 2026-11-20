@@ -18,15 +18,15 @@ const layers = [
 ];
 
 const boundaryConfigs = layers.map(({ name, platformFree }, index) => {
-  const forbiddenPackages = layers.slice(index).map((layer) => `@eloquent/${layer.name}`);
+  const forbiddenPackages = layers.slice(index).map((layer) => `@vedraopus/${layer.name}`);
   const patterns = [
     {
       group: [
         ...forbiddenPackages,
         ...forbiddenPackages.map((pkg) => `${pkg}/*`),
-        'eloquent-desktop',
+        'vedraopus-desktop',
       ],
-      message: `@eloquent/${name} may only import packages below it in the dependency order: model ← engine ← render ← player ← publish.`,
+      message: `@vedraopus/${name} may only import packages below it in the dependency order: model ← engine ← render ← player ← publish.`,
     },
     {
       group: ['electron', 'electron/*'],
@@ -36,7 +36,7 @@ const boundaryConfigs = layers.map(({ name, platformFree }, index) => {
   if (platformFree) {
     patterns.push({
       group: ['react', 'react/*', 'react-dom', 'react-dom/*', 'node:*'],
-      message: `@eloquent/${name} must stay free of React and Node APIs (docs/PLAN.md §3.1).`,
+      message: `@vedraopus/${name} must stay free of React and Node APIs (docs/PLAN.md §3.1).`,
     });
   }
   return {
@@ -75,7 +75,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    // The renderer is sandboxed: it reaches the OS only through window.eloquent.
+    // The renderer is sandboxed: it reaches the OS only through window.vedraopus.
     files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
@@ -85,7 +85,7 @@ export default tseslint.config(
             {
               group: ['electron', 'electron/*', 'node:*', '../main/*', '../preload/*'],
               message:
-                'The renderer has no Node or Electron access. Go through window.eloquent (src/shared/ipc.ts).',
+                'The renderer has no Node or Electron access. Go through window.vedraopus (src/shared/ipc.ts).',
             },
           ],
         },

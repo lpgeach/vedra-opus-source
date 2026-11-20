@@ -39,10 +39,10 @@ const wizard = (page: Page) => page.getByTestId('trigger-wizard');
 
 test('a sound: inserted with its length and waveform, set to wait for a click, kept, published and heard', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-audio-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-audio-'));
   const sound = join(work, 'tone.wav');
   writeFileSync(sound, wav(2.5));
-  const file = join(work, 'sound.eloquent');
+  const file = join(work, 'sound.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -119,7 +119,7 @@ test('a sound: inserted with its length and waveform, set to wait for a click, k
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 1');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 1');
     const audio = page.locator('audio[data-media-id]');
     await expect(audio).toHaveCount(1);
     const paused = () => audio.evaluate((element: HTMLAudioElement) => element.paused);

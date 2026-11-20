@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerDialogs, launchApp } from './launch';
@@ -12,10 +19,16 @@ const SAVE = 0;
 const DONT_SAVE = 1;
 const CANCEL = 2;
 
-const scratch = () => mkdtempSync(join(tmpdir(), 'eloquent-e2e-files-'));
+const scratch = () => mkdtempSync(join(tmpdir(), 'vedraopus-e2e-files-'));
 const title = (page: Page) => page.getByTestId('project-title');
 const status = (page: Page) => page.getByTestId('project-status');
 const thumbnails = (page: Page) => page.getByTestId('assets').locator('img');
+
+async function chooseMenuItem(app: ElectronApplication, id: string): Promise<void> {
+  await app.evaluate(({ Menu }, menuId) => {
+    Menu.getApplicationMenu()!.getMenuItemById(menuId)!.click();
+  }, id);
+}
 
 /** Import Media lives on the ribbon's Insert tab; the files it brings in are listed in the left panel. */
 async function importMedia(page: Page): Promise<void> {
@@ -55,7 +68,7 @@ function workspaces(userDataDir: string): string[] {
 
 test('create, import an image, save, quit, reopen: the image is still there', async () => {
   const dir = scratch();
-  const savedPath = join(dir, 'fire-safety.eloquent');
+  const savedPath = join(dir, 'fire-safety.vedraopus');
 
   const first = await launchApp();
   await answerDialogs(first.app, { open: [[imagePath]], save: [savedPath] });
@@ -74,7 +87,7 @@ test('create, import an image, save, quit, reopen: the image is still there', as
     .poll(() =>
       first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle()),
     )
-    .toBe('Fire Safety — Eloquent');
+    .toBe('Fire Safety — Vedra Opus');
   await first.app.close();
 
   // A clean close leaves no working copy behind, so nothing is offered for recovery.
@@ -170,14 +183,14 @@ test('importing the same file twice stores it once', async () => {
 
 test('a file that is not a project is refused with an explanation', async () => {
   const dir = scratch();
-  const bogus = join(dir, 'notes.eloquent');
+  const bogus = join(dir, 'notes.vedraopus');
   copyFileSync(imagePath, bogus);
 
   const { app, page, userDataDir } = await launchApp();
   try {
     await answerDialogs(app, { open: [[bogus]] });
     await page.getByRole('button', { name: 'Open…' }).click();
-    await expect(page.getByTestId('error')).toContainText('not an Eloquent project');
+    await expect(page.getByTestId('error')).toContainText('not an Vedra Opus project');
     await expect(page.getByRole('button', { name: 'New Project' })).toBeVisible();
     expect(workspaces(userDataDir)).toEqual([]);
   } finally {
@@ -187,7 +200,7 @@ test('a file that is not a project is refused with an explanation', async () => 
 
 test('opens a project file passed on the command line', async () => {
   const dir = scratch();
-  const savedPath = join(dir, 'handed-over.eloquent');
+  const savedPath = join(dir, 'handed-over.vedraopus');
 
   const author = await launchApp();
   await answerDialogs(author.app, { save: [savedPath] });
@@ -207,7 +220,7 @@ test('opens a project file passed on the command line', async () => {
 
 test('closing with unsaved changes asks first: cancel keeps the project, save writes it', async () => {
   const dir = scratch();
-  const savedPath = join(dir, 'kept.eloquent');
+  const savedPath = join(dir, 'kept.vedraopus');
   const { app, page } = await launchApp();
   const requestClose = () =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
@@ -233,6 +246,42 @@ test('closing with unsaved changes asks first: cancel keeps the project, save wr
   const reopened = await launchApp({ args: [savedPath] });
   try {
     await expect(title(reopened.page)).toHaveValue('Nearly Lost, Then Kept');
+  } finally {
+    await reopened.app.close();
+  }
+});
+
+test('opens a legacy .eloquent project and saves new work with the current extension', async () => {
+  const dir = scratch();
+  const modernPath = join(dir, 'legacy.vedraopus');
+  const legacyPath = join(dir, 'legacy.eloquent');
+
+  const author = await launchApp();
+  await answerDialogs(author.app, { save: [modernPath] });
+  await author.page.getByRole('button', { name: 'New Project' }).click();
+  await title(author.page).fill('Legacy Project');
+  await author.page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(status(author.page)).toContainText('Saved');
+  await author.app.close();
+  // Produce an old-style file, as an existing project on disk would be.
+  renameSync(modernPath, legacyPath);
+
+  const opened = await launchApp({ args: [legacyPath] });
+  try {
+    await expect(title(opened.page)).toHaveValue('Legacy Project');
+    // Choosing the old path on Save As still writes the new extension.
+    await answerDialogs(opened.app, { save: [legacyPath] });
+    await title(opened.page).fill('Modern Project');
+    await chooseMenuItem(opened.app, 'file.saveAs');
+    await expect.poll(() => existsSync(modernPath)).toBe(true);
+    await expect(status(opened.page)).toContainText(modernPath);
+  } finally {
+    await opened.app.close();
+  }
+
+  const reopened = await launchApp({ args: [modernPath] });
+  try {
+    await expect(title(reopened.page)).toHaveValue('Modern Project');
   } finally {
     await reopened.app.close();
   }

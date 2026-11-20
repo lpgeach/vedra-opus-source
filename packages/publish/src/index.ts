@@ -1,5 +1,5 @@
 /**
- * @eloquent/publish — bundling, manifests, LMS drivers (SCORM 1.2/2004, xAPI,
+ * @vedraopus/publish — bundling, manifests, LMS drivers (SCORM 1.2/2004, xAPI,
  * cmi5) and zip output.
  *
  * May import model, engine, render and player. See docs/PLAN.md P3.5 and P5.
@@ -37,5 +37,5 @@ export { defaultActivityId, isIri, publishXapi, tincanXml } from './xapi';
 export { cmi5Xml, moveOnFor, publishCmi5 } from './cmi5';
 export type { Cmi5MoveOn, Cmi5PublishOptions, Cmi5PublishReport } from './cmi5';
 export type { XapiPublishOptions, XapiPublishReport } from './xapi';
-export { xapiActivityTypes, xapiVerbs } from '@eloquent/player/xapi-vocabulary';
-export type { XapiVerb } from '@eloquent/player/xapi-vocabulary';
+export { xapiActivityTypes, xapiVerbs } from '@vedraopus/player/xapi-vocabulary';
+export type { XapiVerb } from '@vedraopus/player/xapi-vocabulary';

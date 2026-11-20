@@ -34,11 +34,11 @@ test('slide properties: moving on, revisiting and the player buttons, shown in p
       app.waitForEvent('window'),
       page.getByRole('button', { name: 'Entire Project', exact: true }).click(),
     ]);
-    await expect(preview.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(preview.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
     await expect(preview.getByRole('button', { name: 'Next' })).toBeHidden();
-    await preview.locator('.elo-player').focus();
+    await preview.locator('.vo-player').focus();
     await preview.keyboard.press('ArrowRight');
-    await expect(preview.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(preview.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
     await preview.close();
   } finally {
     await app.close();
@@ -81,8 +81,8 @@ test('Overview draws an arrow for a jump and flags a slide nothing reaches', asy
       'Untitled Slide',
     );
     await expect(page.getByTestId('overview-links').locator('path[data-link]')).toHaveCount(1);
-    if (process.env['ELOQUENT_SHOT']) {
-      await page.getByTestId('overview').screenshot({ path: process.env['ELOQUENT_SHOT'] });
+    if (process.env['VEDRAOPUS_SHOT']) {
+      await page.getByTestId('overview').screenshot({ path: process.env['VEDRAOPUS_SHOT'] });
     }
     // The arrow can be hidden.
     await page.getByLabel('Show links between slides').uncheck();

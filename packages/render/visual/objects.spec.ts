@@ -12,8 +12,8 @@ import {
   createVideoObject,
   shapePreset,
   shapePresetNames,
-} from '@eloquent/model';
-import type { Appearance, Fill, SceneObject, ShapeGeometry, ShapeObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Appearance, Fill, SceneObject, ShapeGeometry, ShapeObject } from '@vedraopus/model';
 import { createRenderContext, renderObject, toMarkup } from '../src/index';
 import { expect, test } from '@playwright/test';
 
@@ -280,7 +280,7 @@ test('zoom-region-marker', async ({ page }) => {
   const marked = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
   await page.setContent(
     // Its label is text, which this file leaves out (fonts differ between systems).
-    `<!doctype html><html><head><style>.elo-zoom-label{visibility:hidden}</style></head><body style="margin:0;background:#ffffff">${toMarkup(renderObject(region, marked))}</body></html>`,
+    `<!doctype html><html><head><style>.vo-zoom-label{visibility:hidden}</style></head><body style="margin:0;background:#ffffff">${toMarkup(renderObject(region, marked))}</body></html>`,
   );
   await expect(page).toHaveScreenshot('zoom-region-marker.png');
 });
@@ -331,7 +331,7 @@ test('hotspot-marked', async ({ page }) => {
   const rect = createHotspotObject({ x: 20, y: 40, width: 130, height: 160 });
   const ellipse = createHotspotObject({ x: 170, y: 40, width: 130, height: 160 }, 'ellipse');
   await page.setContent(
-    `<!doctype html><html><head><style>.elo-hotspot-label{visibility:hidden}</style></head>` +
+    `<!doctype html><html><head><style>.vo-hotspot-label{visibility:hidden}</style></head>` +
       `<body style="margin:0;background:#ffffff">${toMarkup(renderObject(rect, marked))}${toMarkup(renderObject(ellipse, marked))}</body></html>`,
   );
   await expect(page).toHaveScreenshot('hotspot-marked.png');

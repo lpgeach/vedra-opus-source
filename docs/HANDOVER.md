@@ -1,16 +1,18 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, at the end of sessions 51 to 55 (P7.3 to P7.7), and at the end of session 65 (P9.1), so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, at the end of sessions 51 to 55 (P7.3 to P7.7), and at the end of sessions 65 (P9.1) and 66 (the Vedra Opus rename), so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
 ## 1. Where the work is
 
 - **`master`:** all of Phase 8 and its review (PRs #62 to #68), plus P9.1 (hotspots and markers, format 26, PR #69).
-- **In progress:** nothing. P9.2 (data-entry fields) is next, but only when Luke says go on.
+- **In progress:** the full technical rename to Vedra Opus on `fix/vedraopus-rename`, from `master` at `c26e496`. It is committed and pushed, with no PR opened. It changes the display name, package names, executable, project-file extension, protocols, renderer bridge, environment variables and CSS prefix. `.eloquent` project files still open; new Save/Save As writes `.vedraopus`. The GitHub repository URL and clone directory stay unchanged.
+  - **Rename design and acceptance:** `docs/briefs/vedraopus-rename.md`.
   - **P9.1 close-out and verification:** `logs/2026-11-20-session-65.md`.
-  - **Design and acceptance:** `docs/briefs/P9.1-hotspots-markers.md`.
+  - **Design and acceptance for P9.1:** `docs/briefs/P9.1-hotspots-markers.md`.
   - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure; every P9.1 browser case passed in Chromium, Firefox and WebKit.
+- **Not started:** P9.2 (data-entry fields), only when Luke says go on.
 - **Luke's instruction for Phase 9:** stop after each work package and report, then wait for him to say go on.
 
 To pick up:
@@ -46,10 +48,10 @@ This computer now has an Ubuntu 26.04.1 WSL 2 distribution with Node 22.22.1, np
 Run all Linux checks with:
 
 ```bash
-~/eloquent-checks.sh
+~/vedraopus-checks.sh
 ```
 
-It writes a timestamped set of logs under `~/eloquent-logs/`. The first full Linux run is recorded in `logs/2026-11-18-session-50.md`; `~/ELOQUENT-WSL.md` in the WSL home has the environment details and the one known WebKit media-timing limitation.
+It writes a timestamped set of logs under `~/vedraopus-logs/`. The helper, notes and log folder were renamed with the product in session 66; the clone path itself is still `/home/lukeg/project-eloquent`. The first full Linux run is recorded in `logs/2026-11-18-session-50.md`; `~/VEDRAOPUS-WSL.md` in the WSL home has the environment details and the one known WebKit media-timing limitation.
 
 ## 3. Standing instructions from Luke
 

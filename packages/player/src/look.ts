@@ -1,5 +1,5 @@
-import { textOnAccent } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { textOnAccent } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 
 /**
  * Give a player element the course's look (docs/briefs/P8.3-player-appearance.md):
@@ -11,9 +11,9 @@ export function applyLook(element: HTMLElement, project: Project): void {
   element.dataset['scheme'] = look.scheme;
   element.dataset['controls'] = look.controlsAt;
   element.dataset['menuSide'] = look.menuSide;
-  element.style.setProperty('--elo-accent', look.accent);
-  element.style.setProperty('--elo-accent-text', textOnAccent(look.accent));
-  element.style.setProperty('--elo-font', fontStack(project));
+  element.style.setProperty('--vo-accent', look.accent);
+  element.style.setProperty('--vo-accent-text', textOnAccent(look.accent));
+  element.style.setProperty('--vo-font', fontStack(project));
   element.lang = labels.language;
 }
 

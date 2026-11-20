@@ -3,7 +3,7 @@
  * event wakes, in what order, how conditions compare values, and what a
  * "set variable" action produces. The engine supplies the live state.
  */
-import { variableValueText } from '@eloquent/model';
+import { variableValueText } from '@vedraopus/model';
 import type {
   Condition,
   Operand,
@@ -11,7 +11,7 @@ import type {
   TriggerEvent,
   Variable,
   VariableValue,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type { EngineEvent } from './types';
 
 /** Cascades deeper than this stop, so two triggers that wake each other cannot run forever. */

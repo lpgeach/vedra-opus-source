@@ -6,7 +6,7 @@ import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { buildApplicationMenu } from './menu';
 import { restrictPermissions } from './permissions';
-import { FILE_EXTENSION } from './project/paths';
+import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
 import { PREVIEW_PARTITION, Previews } from './preview';
@@ -15,7 +15,7 @@ import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
 
 // Tests point this at a throwaway directory so they never touch real settings.
-const userDataOverride = process.env['ELOQUENT_USER_DATA'];
+const userDataOverride = process.env['VEDRAOPUS_USER_DATA'];
 if (userDataOverride) app.setPath('userData', userDataOverride);
 
 registerAssetScheme();
@@ -28,11 +28,16 @@ const sessions = new ProjectSessions(
   join(app.getPath('userData'), 'recent.json'),
 );
 
-/** The first existing `.eloquent` file named on a command line, if any. */
+/** The first existing project file named on a command line, including legacy files. */
 function projectFileIn(argv: readonly string[]): string | null {
+  const extensions = [FILE_EXTENSION, LEGACY_FILE_EXTENSION];
   const candidate = argv
     .slice(1)
-    .find((arg) => arg.toLowerCase().endsWith(`.${FILE_EXTENSION}`) && existsSync(arg));
+    .find(
+      (arg) =>
+        extensions.some((extension) => arg.toLowerCase().endsWith(`.${extension}`)) &&
+        existsSync(arg),
+    );
   return candidate ? resolve(candidate) : null;
 }
 
@@ -47,11 +52,11 @@ function createMainWindow(): BrowserWindow {
   const { maximized, ...bounds } = loadWindowState();
   const startMaximized =
     maximized ||
-    process.env['ELOQUENT_START_MAXIMIZED'] === '1' ||
+    process.env['VEDRAOPUS_START_MAXIMIZED'] === '1' ||
     process.argv.includes('--maximize') ||
     process.argv.includes('--maximized');
   const startFullscreen =
-    process.env['ELOQUENT_START_FULLSCREEN'] === '1' ||
+    process.env['VEDRAOPUS_START_FULLSCREEN'] === '1' ||
     process.argv.includes('--fullscreen') ||
     process.argv.includes('--full-screen');
 
@@ -60,7 +65,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Eloquent',
+    title: 'Vedra Opus',
     fullscreen: startFullscreen,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -135,7 +140,7 @@ function requestOpen(filePath: string): void {
 
 if (!app.requestSingleInstanceLock()) {
   // The running instance receives our arguments through its `second-instance` event.
-  console.error('Eloquent is already running; handing over to that window.');
+  console.error('Vedra Opus is already running; handing over to that window.');
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
@@ -166,7 +171,7 @@ if (!app.requestSingleInstanceLock()) {
     // The media pipeline (P6.3): ffmpeg beside the app when packaged, or the repository's
     // vendor folder (npm run fetch:ffmpeg) in development. None on macOS yet.
     const tools = findMediaTools([
-      process.env['ELOQUENT_FFMPEG_DIR'],
+      process.env['VEDRAOPUS_FFMPEG_DIR'],
       app.isPackaged ? join(process.resourcesPath, 'ffmpeg') : undefined,
       vendorFolder(resolve(import.meta.dirname, '../../../..')),
     ]);

@@ -1,9 +1,9 @@
 /**
- * Reading and writing `.eloquent` files: a zip holding project.json, meta.json
+ * Reading and writing `.vedraopus` files: a zip holding project.json, meta.json
  * and assets/<sha256>.<ext> (docs/PLAN.md §3.4).
  */
-import { parseProject, serializeProject } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { parseProject, serializeProject } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
@@ -24,7 +24,7 @@ export interface ContainerMeta {
   modifiedAt: string;
 }
 
-/** The file could not be read as an Eloquent project. `message` is safe to show the author. */
+/** The file could not be read as an Vedra Opus project. `message` is safe to show the author. */
 export class ContainerError extends Error {
   constructor(message: string) {
     super(message);
@@ -35,7 +35,8 @@ export class ContainerError extends Error {
 function openZip(filePath: string): Promise<ZipReader> {
   return new Promise((resolve, reject) => {
     yauzl.open(filePath, { lazyEntries: true, autoClose: false }, (error, zip) => {
-      if (error) reject(new ContainerError('This file is not an Eloquent project or is damaged.'));
+      if (error)
+        reject(new ContainerError('This file is not an Vedra Opus project or is damaged.'));
       else resolve(zip);
     });
   });
@@ -74,7 +75,7 @@ function destinationFor(entry: Entry, workspaceDir: string): string | null {
   return null;
 }
 
-/** Unpack a `.eloquent` file into an empty workspace directory and return its project. */
+/** Unpack a `.vedraopus` file into an empty workspace directory and return its project. */
 export async function unpackContainer(filePath: string, workspaceDir: string): Promise<Project> {
   await mkdir(join(workspaceDir, ASSETS_DIR), { recursive: true });
   const zip = await openZip(filePath);
@@ -101,7 +102,7 @@ export async function unpackContainer(filePath: string, workspaceDir: string): P
   } finally {
     zip.close();
   }
-  if (!sawProject) throw new ContainerError('This file does not contain an Eloquent project.');
+  if (!sawProject) throw new ContainerError('This file does not contain an Vedra Opus project.');
 
   let raw: unknown;
   try {
@@ -124,7 +125,7 @@ export async function readMeta(workspaceDir: string): Promise<Partial<ContainerM
 }
 
 /**
- * Write a `.eloquent` file from a project and the workspace holding its
+ * Write a `.vedraopus` file from a project and the workspace holding its
  * assets. The file appears at `targetPath` complete or not at all: it is
  * built beside the target and renamed over it, so a failure part-way leaves
  * any existing file untouched. Only assets the project lists are included.

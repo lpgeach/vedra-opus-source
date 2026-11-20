@@ -5,8 +5,8 @@ import {
   createScene,
   createSlide,
   createVideoObject,
-} from '@eloquent/model';
-import type { Project, Trigger, VideoObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, VideoObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine, playedLength } from './index';
 import type { EngineEvent, MediaView } from './index';

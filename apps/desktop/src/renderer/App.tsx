@@ -22,7 +22,7 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
     document.execCommand(command);
     return;
   }
-  const text = await window.eloquent.clipboard.read();
+  const text = await window.vedraopus.clipboard.read();
   if (text) document.execCommand('insertText', false, text);
 }
 
@@ -31,7 +31,7 @@ export function App() {
   const { open, error } = useEditor();
 
   useEffect(() => {
-    const { events, app } = window.eloquent;
+    const { events, app } = window.vedraopus;
     const stopMenu = events.onMenuCommand((command) => {
       // Edit commands mean one thing while typing in a field and another on
       // the stage. In a field, hand them to the browser's own text editing.

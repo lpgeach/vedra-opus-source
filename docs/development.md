@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-`npm install` at the root installs every workspace. Add a dependency to a specific workspace with `npm install -D <pkg> -w @eloquent/<name>`.
+`npm install` at the root installs every workspace. Add a dependency to a specific workspace with `npm install -D <pkg> -w @vedraopus/<name>`.
 
 Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` (Linux and Windows; there is no macOS build yet). Without it, imported media are kept as they are, and the pipeline's tests fail on Linux and Windows. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
 
@@ -47,11 +47,11 @@ Three processes, three build targets (configured in `apps/desktop/electron.vite.
 | `src/preload`  | Sandboxed preload    | `contextBridge`, `ipcRenderer` only | Built as one CommonJS file — a sandbox requirement |
 | `src/renderer` | Chromium, sandboxed  | Browser APIs, React                 | No `require`, no `process`, no Node                |
 
-The renderer talks to main only through `window.eloquent`.
+The renderer talks to main only through `window.vedraopus`.
 
 ### Adding an IPC call
 
-1. In `apps/desktop/src/shared/ipc.ts`: add the channel to `ipcChannels` with a Zod schema for its arguments, add its result type to `IpcResults`, and add the method to `EloquentApi`.
+1. In `apps/desktop/src/shared/ipc.ts`: add the channel to `ipcChannels` with a Zod schema for its arguments, add its result type to `IpcResults`, and add the method to `VedraOpusApi`.
 2. In `src/main/ipc.ts`: add the handler. The compiler errors until you do. Arguments are validated against the schema before your handler runs.
 3. In `src/preload/index.ts`: expose the method.
 4. Cover it with an e2e test.
@@ -62,18 +62,18 @@ Everything except Electron and Node built-ins is bundled into the build output, 
 
 ## Project files
 
-A project is one `.eloquent` file: a zip of `project.json`, `meta.json` and `assets/<sha256>.<ext>`. The code is in `apps/desktop/src/main/project/`.
+A project is one `.vedraopus` file: a zip of `project.json`, `meta.json` and `assets/<sha256>.<ext>`. The code is in `apps/desktop/src/main/project/`.
 
 | File           | Does                                                                                                                         |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `container.ts` | Reads and writes the zip. Saves are built beside the target and renamed over it. Only known entry names are ever extracted.  |
 | `workspace.ts` | The unpacked working copy under `<userData>/workspaces/<id>/` while a project is open; finds crash leftovers at launch.      |
 | `assets.ts`    | Imports media by content hash; the allow-list of file types.                                                                 |
-| `protocol.ts`  | Serves `eloquent-asset://<workspaceId>/<hash>` to the renderer.                                                              |
+| `protocol.ts`  | Serves `vedraopus-asset://<workspaceId>/<hash>` to the renderer.                                                             |
 | `recent.ts`    | Recent-files list.                                                                                                           |
 | `session.ts`   | The one open project: open, autosave, save, unsaved-changes prompt, recovery. The only file here that uses Electron dialogs. |
 
-How it flows: the renderer owns the document (`createHistory` in `src/renderer/project-store.ts`) and sends the serialised project to main after every change. Main keeps the latest copy, marks the project dirty, and writes the working copy shortly after. Save packs the working copy into the `.eloquent` file. A working copy still on disk at the next launch with unsaved changes is offered for recovery.
+How it flows: the renderer owns the document (`createHistory` in `src/renderer/project-store.ts`) and sends the serialised project to main after every change. Main keeps the latest copy, marks the project dirty, and writes the working copy shortly after. Save packs the working copy into the `.vedraopus` file. A working copy still on disk at the next launch with unsaved changes is offered for recovery.
 
 In e2e tests, native dialogs are replaced with canned answers by `answerDialogs` in `e2e/launch.ts`.
 
@@ -117,7 +117,7 @@ Dependency direction is `model ← engine ← render ← player ← publish ← 
 | `geometry.ts`    | Pure maths in stage units: rotation, hit testing, bounds, resize, scale, rotate. Unit and property tested. |
 | `transform.ts`   | Pure: applies a frame change to objects, descending into groups and re-boxing them.                        |
 | `actions.ts`     | What the ribbon, menu and keyboard call: insert, nudge, delete, select all, undo, redo.                    |
-| `RenderTree.tsx` | Draws a `RenderNode` from `@eloquent/render` with React; one memoised component per object.                |
+| `RenderTree.tsx` | Draws a `RenderNode` from `@vedraopus/render` with React; one memoised component per object.               |
 | `Selection.tsx`  | Selection outline, handles and marquee, in screen pixels so they do not scale with zoom.                   |
 | `Stage.tsx`      | Viewport, zoom, pan, and turning pointer and key events into calls to the modules above.                   |
 
@@ -125,7 +125,7 @@ Every change goes through a history command. A drag opens a gesture (`editor.beg
 
 ### The render package
 
-`@eloquent/render` draws objects. `renderObject(object, context)` is a pure function returning a `RenderNode` — plain data describing markup — and three thin back ends make it real: `toMarkup` (an escaped HTML string), `toDom` (DOM nodes, for the player), and a React adapter the editor will add in P2.2. Keep renderers pure and free of React: the player ships this package.
+`@vedraopus/render` draws objects. `renderObject(object, context)` is a pure function returning a `RenderNode` — plain data describing markup — and three thin back ends make it real: `toMarkup` (an escaped HTML string), `toDom` (DOM nodes, for the player), and a React adapter the editor will add in P2.2. Keep renderers pure and free of React: the player ships this package.
 
 | File          | Does                                                                                     |
 | ------------- | ---------------------------------------------------------------------------------------- |
@@ -145,11 +145,11 @@ Design decisions (how lines use their frame, gradient angles, why groups have no
 | End-to-end | `e2e/*.spec.ts`                                          | Playwright driving Electron  |
 | Visual     | `packages/render/visual/*.spec.ts`                       | Playwright in three browsers |
 
-E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. On a Linux desktop the tests run without showing any window; set `ELOQUENT_E2E_SHOW=1` to watch them. To run the same tests against a packaged build:
+E2E tests launch the app through `e2e/launch.ts`, which gives each run a throwaway user-data directory. On a Linux desktop the tests run without showing any window; set `VEDRAOPUS_E2E_SHOW=1` to watch them. To run the same tests against a packaged build:
 
 ```bash
 npm run package
-ELOQUENT_E2E_EXECUTABLE=apps/desktop/release/linux-unpacked/eloquent npx playwright test
+VEDRAOPUS_E2E_EXECUTABLE=apps/desktop/release/linux-unpacked/vedraopus npx playwright test
 ```
 
 ### Visual tests

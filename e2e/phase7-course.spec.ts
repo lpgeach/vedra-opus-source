@@ -25,7 +25,7 @@ const items = (page: Page) => page.getByTestId('slide-list').locator('.slide-ite
 
 /** Play the course in a page, preview or published: what Phase 7 added, as the learner meets it. */
 async function play(page: Page) {
-  const position = page.locator('.elo-player-position');
+  const position = page.locator('.vo-player-position');
   const shown = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
   await expect(position).toHaveText('Slide 1 of 6');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -58,15 +58,13 @@ async function play(page: Page) {
   // Review from the result: the first question, marked right.
   await shown('Review').click();
   await expect(position).toHaveText('Slide 2 of 6');
-  await expect(page.locator('.elo-review-banner')).toHaveText(
-    'Review: you answered this correctly',
-  );
+  await expect(page.locator('.vo-review-banner')).toHaveText('Review: you answered this correctly');
 }
 
 test('a course using all of Phase 7 survives saving and plays in preview and published', async () => {
   test.setTimeout(180_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-phase7-'));
-  const file = join(work, 'phase7.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-phase7-'));
+  const file = join(work, 'phase7.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 

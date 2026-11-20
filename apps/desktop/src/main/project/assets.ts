@@ -1,4 +1,4 @@
-import type { AssetMeta } from '@eloquent/model';
+import type { AssetMeta } from '@vedraopus/model';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
@@ -76,7 +76,7 @@ export function mimeTypeForExtension(ext: string): string | undefined {
   return ASSET_TYPES[ext]?.mimeType ?? DOCUMENT_TYPES[ext]?.mimeType;
 }
 
-/** The file is not a type Eloquent can import. `message` is safe to show the author. */
+/** The file is not a type Vedra Opus can import. `message` is safe to show the author. */
 export class UnsupportedAssetError extends Error {
   constructor(fileName: string) {
     super(`"${fileName}" is not a supported file type.`);
@@ -155,7 +155,7 @@ async function importMedia(
         throw new MediaConversionError(
           fileName,
           error.message,
-          `"${fileName}" ${error.message}, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
+          `"${fileName}" ${error.message}, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
         );
       }
       throw new MediaConversionError(

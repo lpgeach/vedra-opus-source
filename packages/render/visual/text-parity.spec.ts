@@ -1,5 +1,5 @@
-import { createEmptyProject, createTextObject } from '@eloquent/model';
-import type { RichText } from '@eloquent/model';
+import { createEmptyProject, createTextObject } from '@vedraopus/model';
+import type { RichText } from '@vedraopus/model';
 import { createRenderContext, renderObject, toMarkup } from '../src/index';
 import { expect, test } from '@playwright/test';
 import { INTER_FONT_CSS } from './font-css';
@@ -63,13 +63,13 @@ const richDoc: RichText = {
 };
 
 const TEXT_CSS = `
-.elo-rich-text{white-space:pre-wrap;overflow-wrap:break-word}
-.elo-rich-text p{margin:0}
-.elo-rich-text ul,.elo-rich-text ol{margin:0;padding-left:1.4em}
-.elo-rich-text ul{list-style-type:disc}
-.elo-rich-text ol{list-style-type:decimal}
-.elo-rich-text li{margin:0}
-.elo-rich-text a{color:#0b57d0;text-decoration:underline}
+.vo-rich-text{white-space:pre-wrap;overflow-wrap:break-word}
+.vo-rich-text p{margin:0}
+.vo-rich-text ul,.vo-rich-text ol{margin:0;padding-left:1.4em}
+.vo-rich-text ul{list-style-type:disc}
+.vo-rich-text ol{list-style-type:decimal}
+.vo-rich-text li{margin:0}
+.vo-rich-text a{color:#0b57d0;text-decoration:underline}
 .ProseMirror{outline:none;caret-color:transparent}
 `;
 
@@ -103,7 +103,7 @@ test('text parity: editor rendering and static rendering of the same document ar
         const ParagraphExtended = Paragraph.extend({ addAttributes(){ return { ...this.parent?.(), textAlign:{default:null,parseHTML:e=>e.style.textAlign||null,renderHTML:a=>a.textAlign?{style:'text-align: '+a.textAlign}:{}}, lineHeight:{default:null,parseHTML:e=>e.style.lineHeight||null,renderHTML:a=>a.lineHeight?{style:'line-height: '+a.lineHeight}:{}}, spaceBefore:{default:null,parseHTML:()=>null,renderHTML:a=>typeof a.spaceBefore==='number'?{style:'margin-top: '+a.spaceBefore+'px'}:{}}, spaceAfter:{default:null,parseHTML:()=>null,renderHTML:a=>typeof a.spaceAfter==='number'?{style:'margin-bottom: '+a.spaceAfter+'px'}:{}} }; }});
         const doc = ${docJson};
         const mount = document.getElementById('editor');
-        mount.innerHTML = '<div class="elo-object" data-object-id="obj-parity" data-object-type="text" style="position:absolute;left:0px;top:0px;width:360px;height:260px"><div class="elo-text" data-align="start" style="position:absolute;inset:0;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden"><div id="ed"></div></div></div>';
+        mount.innerHTML = '<div class="vo-object" data-object-id="obj-parity" data-object-type="text" style="position:absolute;left:0px;top:0px;width:360px;height:260px"><div class="vo-text" data-align="start" style="position:absolute;inset:0;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden"><div id="ed"></div></div></div>';
         const edEl = document.getElementById('ed');
         edEl.style.width='100%';
         edEl.style.fontFamily="'Inter', sans-serif";
@@ -117,7 +117,7 @@ test('text parity: editor rendering and static rendering of the same document ar
           extensions: [StarterKit.configure({paragraph:false,heading:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false}), ParagraphExtended, Underline, TextStyleExtended, Color, TextAlign.configure({types:['paragraph']})],
           content: doc,
           editable: false,
-          editorProps: { attributes: { class: 'elo-rich-text', style: "font-family:'Inter', sans-serif;font-size:18px;line-height:1.3;color:#1c2024;white-space:pre-wrap;overflow-wrap:break-word;width:100%" } }
+          editorProps: { attributes: { class: 'vo-rich-text', style: "font-family:'Inter', sans-serif;font-size:18px;line-height:1.3;color:#1c2024;white-space:pre-wrap;overflow-wrap:break-word;width:100%" } }
         });
         window.__editorReady = true;
       </script>

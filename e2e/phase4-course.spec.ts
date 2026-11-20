@@ -108,7 +108,7 @@ async function play(page: Page): Promise<void> {
   page.on('pageerror', (error) => errors.push(error.message));
   const score = page.locator('[data-object-type="text"]').first();
   const button = page.locator('[data-object-type="button"]');
-  const message = page.locator('.elo-player-layer').nth(1);
+  const message = page.locator('.vo-player-layer').nth(1);
   await expect(score).toContainText('Score: 0');
   await expect(page.getByRole('button', { name: 'Next' })).toBeHidden();
   const messageShown = () => message.evaluate((e: HTMLElement) => e.style.display !== 'none');
@@ -123,7 +123,7 @@ async function play(page: Page): Promise<void> {
   await expect.poll(messageShown).toBe(true);
   await expect(message).toContainText('Well done');
 
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await page.keyboard.press('s');
   await expect(score).toContainText('Score: 10');
   expect(errors).toEqual([]);
@@ -136,8 +136,8 @@ async function startWith(args: string[] = []): Promise<{ app: ElectronApplicatio
 
 test('a course using all of Phase 4 survives saving and plays in preview and published', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-phase4-'));
-  const file = join(work, 'interactive.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-phase4-'));
+  const file = join(work, 'interactive.vedraopus');
   const out = join(work, 'out');
 
   // Build and save.

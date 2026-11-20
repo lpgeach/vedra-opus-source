@@ -4,7 +4,7 @@ import { basename, extname, join, resolve } from 'node:path';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
-import { parseProject } from '@eloquent/model';
+import { parseProject } from '@vedraopus/model';
 import { pathToFileURL } from 'node:url';
 import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../shared/ipc';

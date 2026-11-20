@@ -1,4 +1,4 @@
-import type { Frame } from '@eloquent/model';
+import type { Frame } from '@vedraopus/model';
 import { ease } from './animation';
 
 /**

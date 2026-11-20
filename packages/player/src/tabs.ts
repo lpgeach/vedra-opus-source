@@ -1,5 +1,5 @@
-import { labelText, notesText } from '@eloquent/model';
-import type { GlossaryTerm, LabelKey, Project, RichText } from '@eloquent/model';
+import { labelText, notesText } from '@vedraopus/model';
+import type { GlossaryTerm, LabelKey, Project, RichText } from '@vedraopus/model';
 
 /**
  * The player's tabs (docs/briefs/P8.2-player-tabs.md): Resources, Glossary
@@ -89,7 +89,7 @@ export function createTabs(
     if (text !== undefined) element.textContent = text;
     return element;
   };
-  const panel = make('section', 'elo-player-tab-panel');
+  const panel = make('section', 'vo-player-tab-panel');
   panel.hidden = true;
   let open: BuiltInTab | null = null;
   let slideId: string | null = null;
@@ -98,9 +98,9 @@ export function createTabs(
   const fill = (kind: BuiltInTab) => {
     const { tabs } = project.player;
     const name = labelText(project.player.labels, LABELS[kind]);
-    const heading = make('h2', 'elo-player-tab-title', name);
+    const heading = make('h2', 'vo-player-tab-title', name);
     if (kind === 'resources') {
-      const list = make('ul', 'elo-player-resources');
+      const list = make('ul', 'vo-player-resources');
       for (const item of tabs.resources.items) {
         const link = make('a', '', item.title);
         if (item.target.kind === 'link') {
@@ -119,7 +119,7 @@ export function createTabs(
       }
       panel.replaceChildren(heading, list);
     } else if (kind === 'glossary') {
-      const list = make('dl', 'elo-player-glossary');
+      const list = make('dl', 'vo-player-glossary');
       for (const term of sortedGlossary(tabs.glossary.terms)) {
         list.append(make('dt', '', term.term), make('dd', '', term.definition));
       }
@@ -131,7 +131,7 @@ export function createTabs(
         heading,
         ...(paragraphs.length > 0
           ? paragraphs.map((line) => make('p', '', line))
-          : [make('p', 'elo-player-tab-empty', labelText(project.player.labels, 'noNotes'))]),
+          : [make('p', 'vo-player-tab-empty', labelText(project.player.labels, 'noNotes'))]),
       );
     }
     panel.setAttribute('aria-label', name);
@@ -155,7 +155,7 @@ export function createTabs(
   };
 
   for (const tab of visibleTabs(project)) {
-    const button = make('button', 'elo-player-tab', tab.label);
+    const button = make('button', 'vo-player-tab', tab.label);
     button.type = 'button';
     button.dataset['kind'] = tab.kind;
     button.dataset['tab'] = tab.id;

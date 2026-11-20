@@ -3,7 +3,7 @@ import {
   createImageObject,
   createShapeObject,
   createTextObject,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   cancelFormatPainter,

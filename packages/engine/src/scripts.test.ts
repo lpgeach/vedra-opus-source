@@ -4,8 +4,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Trigger, TriggerAction } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, TriggerAction } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { EngineEvent, ScriptApi } from './index';

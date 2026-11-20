@@ -7,8 +7,8 @@ import {
   createShapeObject,
   createSlide,
   normalState,
-} from '@eloquent/model';
-import type { Layer, Project, SceneObject, Slide } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Layer, Project, SceneObject, Slide } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { EngineEvent } from './index';

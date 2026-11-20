@@ -8,15 +8,15 @@
  * It exists from open until clean close. One that is still there at the next
  * launch with unsaved changes is what crash recovery offers back.
  */
-import { parseProject, serializeProject } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { parseProject, serializeProject } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ASSETS_DIR, PROJECT_FILE, WORKSPACE_FILE, WORKSPACE_ID } from './paths';
 
 export interface WorkspaceInfo {
-  /** The `.eloquent` file this was opened from or last saved to; null if never saved. */
+  /** The `.vedraopus` file this was opened from or last saved to; null if never saved. */
   sourcePath: string | null;
   /** True once the working copy differs from `sourcePath`. */
   dirty: boolean;

@@ -26,8 +26,8 @@ const openPlayerDialog = async (page: Page) => {
 
 test('a lightbox button and a lightbox tab survive saving and work in the published course', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-lightbox-'));
-  const file = join(work, 'lightbox.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-lightbox-'));
+  const file = join(work, 'lightbox.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -107,14 +107,14 @@ test('a lightbox button and a lightbox tab survive saving and work in the publis
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
     const bar = page.getByRole('group', { name: 'Lightbox' });
-    const player = page.locator('.elo-player');
+    const player = page.locator('.vo-player');
     await expect(bar).toBeHidden();
 
     // The button: slide 3 as a lightbox, over slide 1, which stays drawn behind it.
-    await page.locator('.elo-player-stage').getByText('Button', { exact: true }).click();
+    await page.locator('.vo-player-stage').getByText('Button', { exact: true }).click();
     await expect(player).toHaveAttribute('data-lightbox', 'true');
-    await expect(page.locator('.elo-player-lightbox-under')).toBeAttached();
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 3');
+    await expect(page.locator('.vo-player-lightbox-under')).toBeAttached();
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 3');
     await expect(bar.getByRole('button')).toHaveText(['Previous', 'Next', 'Close']);
     // Slide 3: before it is slide 2; after it, nothing.
     await expect(bar.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
@@ -134,7 +134,7 @@ test('a lightbox button and a lightbox tab survive saving and work in the publis
     await player.focus();
     await page.keyboard.press('Escape');
     await expect(bar).toBeHidden();
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 3');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 3');
   } finally {
     await browser.close();
   }

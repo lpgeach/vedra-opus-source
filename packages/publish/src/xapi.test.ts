@@ -1,4 +1,4 @@
-import { createEmptyProject } from '@eloquent/model';
+import { createEmptyProject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { defaultActivityId, indexHtml, publishXapi, tincanXml } from './index';
 
@@ -18,12 +18,12 @@ async function publish(activityId?: string) {
 describe('xAPI publishing', () => {
   it('writes tincan.xml naming the course activity and the file to launch', async () => {
     const { report, written } = await publish();
-    expect(report.activityId).toBe('urn:eloquent:course:project_x%201');
+    expect(report.activityId).toBe('urn:vedraopus:course:project_x%201');
     expect(report.files.at(-1)).toBe('tincan.xml');
     expect(written.get('tincan.xml')).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <tincan xmlns="http://projecttincan.com/tincan.xsd">
   <activities>
-    <activity id="urn:eloquent:course:project_x%201" type="http://adlnet.gov/expapi/activities/course">
+    <activity id="urn:vedraopus:course:project_x%201" type="http://adlnet.gov/expapi/activities/course">
       <name lang="en-US">Safety &amp; &lt;Health&gt;</name>
       <description lang="en-US"></description>
       <launch lang="en-US">index.html</launch>
@@ -42,7 +42,7 @@ describe('xAPI publishing', () => {
     expect(written.get('tincan.xml')).toContain(
       'id="https://example.com/courses/safety?v=1&amp;x=2"',
     );
-    expect(defaultActivityId(project)).toBe('urn:eloquent:course:project_x%201');
+    expect(defaultActivityId(project)).toBe('urn:vedraopus:course:project_x%201');
   });
 
   it('keeps an activity id from ending the page’s script, and refuses one that is not an IRI', async () => {

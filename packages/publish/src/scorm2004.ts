@@ -1,4 +1,4 @@
-import type { Project } from '@eloquent/model';
+import type { Project } from '@vedraopus/model';
 import { worstCaseSuspendLength } from './scorm12';
 import { SCORM2004_SCHEMAS } from './scorm2004-schemas';
 import { PublishCancelled, publishWeb } from './web';

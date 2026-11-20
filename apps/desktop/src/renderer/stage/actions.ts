@@ -15,7 +15,7 @@ import {
   createVideoObject,
   createZoomRegion,
   forEachObject,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type {
   AssetHash,
   Frame,
@@ -23,7 +23,7 @@ import type {
   SceneObject,
   ShapeGeometry,
   Speech,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { analyseAudio } from '../audio-analysis';
 import { measureVideo } from '../video-analysis';
 import { assetUrl, editedSlide, editor, getEditorState, selectedObjects } from '../project-store';
@@ -522,7 +522,7 @@ export const stage = {
   async copy(): Promise<void> {
     const context = editing();
     if (!context || context.selected.length === 0) return;
-    pendingWrite = window.eloquent.clipboard.write(serializeObjects(context.selected));
+    pendingWrite = window.vedraopus.clipboard.write(serializeObjects(context.selected));
     await pendingWrite;
     copiedFrom = {
       workspaceId: getEditorState().open?.session.workspaceId ?? null,
@@ -544,7 +544,7 @@ export const stage = {
     if (!context) return;
     // A copy's write is still in flight when Paste follows it immediately.
     if (pendingWrite) await pendingWrite.catch(() => undefined);
-    const copied = parseObjects(await window.eloquent.clipboard.read());
+    const copied = parseObjects(await window.vedraopus.clipboard.read());
     if (!copied || copied.length === 0) return;
     pasteObjects(copied, 'Paste', pasteOffset(context.slide.id));
   },

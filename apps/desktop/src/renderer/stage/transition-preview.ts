@@ -1,6 +1,6 @@
-import type { Layer, Slide, Transition } from '@eloquent/model';
-import { layerTransitionKeyframes, renderLayer, renderSlide, toDom } from '@eloquent/render';
-import type { RenderContext } from '@eloquent/render';
+import type { Layer, Slide, Transition } from '@vedraopus/model';
+import { layerTransitionKeyframes, renderLayer, renderSlide, toDom } from '@vedraopus/render';
+import type { RenderContext } from '@vedraopus/render';
 
 /**
  * Playing a slide's or a layer's transition once on the stage, for the

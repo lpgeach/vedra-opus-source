@@ -21,8 +21,8 @@ const drawForm = (page: Page) => page.getByTestId('draw-form');
 
 test('a bank of three, a draw of two with one locked: kept, published and played', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-banks-'));
-  const file = join(work, 'banks.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-banks-'));
+  const file = join(work, 'banks.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -92,7 +92,7 @@ test('a bank of three, a draw of two with one locked: kept, published and played
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     // Intro, two drawn questions, End.
     await expect(position).toHaveText('Slide 1 of 4');
     await page.getByRole('button', { name: 'Next' }).click();
@@ -102,7 +102,7 @@ test('a bank of three, a draw of two with one locked: kept, published and played
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
     // Then the locked fill in the blank.
-    await page.locator('input.elo-entry').filter({ visible: true }).fill('answer');
+    await page.locator('input.vo-entry').filter({ visible: true }).fill('answer');
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {

@@ -21,7 +21,7 @@ const openPlayerDialog = async (page: Page) => {
 
 test('a look made in the Player dialog, saved as a preset, applies to another project and publishes', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-look-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-look-'));
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -94,16 +94,16 @@ test('a look made in the Player dialog, saved as a preset, applies to another pr
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const player = page.locator('.elo-player');
+    const player = page.locator('.vo-player');
     await expect(player).toHaveAttribute('data-scheme', 'light');
     await expect(player).toHaveAttribute('data-controls', 'top');
-    const footer = await page.locator('.elo-player-footer').boundingBox();
-    const viewport = await page.locator('.elo-player-viewport').boundingBox();
+    const footer = await page.locator('.vo-player-footer').boundingBox();
+    const viewport = await page.locator('.vo-player-viewport').boundingBox();
     expect(footer!.y).toBeLessThan(viewport!.y);
     await page.getByRole('button', { name: 'Onward', exact: true }).click();
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
-    const current = page.locator('.elo-player-menu-item[aria-current="page"]');
+    const current = page.locator('.vo-player-menu-item[aria-current="page"]');
     await expect(current).toHaveCSS('background-color', 'rgb(255, 210, 63)');
   } finally {
     await browser.close();

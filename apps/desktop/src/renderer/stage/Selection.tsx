@@ -1,4 +1,4 @@
-import type { Frame } from '@eloquent/model';
+import type { Frame } from '@vedraopus/model';
 import { cornersOf, handlePoint, HANDLES, rotatePoint } from './geometry';
 import type { Handle, Point, Rect, SnapLine } from './geometry';
 

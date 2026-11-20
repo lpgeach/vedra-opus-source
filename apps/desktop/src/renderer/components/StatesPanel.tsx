@@ -1,4 +1,4 @@
-import { BUILT_IN_STATE_NAMES, builtInStateIds, createId, isEmptyState } from '@eloquent/model';
+import { BUILT_IN_STATE_NAMES, builtInStateIds, createId, isEmptyState } from '@vedraopus/model';
 import { useState } from 'react';
 import { activeStateEdit, editor, selectedObjects, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';

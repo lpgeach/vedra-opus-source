@@ -1,5 +1,5 @@
-import { allSlides } from '@eloquent/model';
-import type { Draw, Project } from '@eloquent/model';
+import { allSlides } from '@vedraopus/model';
+import type { Draw, Project } from '@vedraopus/model';
 import { shuffled } from './quiz';
 
 /**

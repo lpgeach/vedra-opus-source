@@ -1,4 +1,4 @@
-import type { ReportedStatus } from '@eloquent/engine';
+import type { ReportedStatus } from '@vedraopus/engine';
 import type { LmsDriver, LmsInteraction } from './driver';
 import { formatAnswer } from './driver';
 import { scorm2004Time as isoDuration, scaledScore } from './scorm2004';
@@ -140,7 +140,7 @@ export function statusChange(
 }
 
 /** The saved state document's id. */
-export const STATE_ID = 'eloquent.session';
+export const STATE_ID = 'vedraopus.session';
 
 export interface StateDocument {
   v: 1;

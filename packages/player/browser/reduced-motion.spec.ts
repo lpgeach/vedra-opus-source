@@ -8,8 +8,8 @@ import {
   createSlide,
   createTransition,
   createZoomRegion,
-} from '@eloquent/model';
-import type { MotionPath, Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { MotionPath, Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-calm-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-calm-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -78,7 +78,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, { autoStart: false, clock: () => 0 });
   }, project);
 }
@@ -104,7 +104,7 @@ test('with the learner’s reduced-motion setting, things fade and cut instead o
   await browserPage.emulateMedia({ reducedMotion: 'reduce' });
   const { project, flying, moving } = course();
   await mount(browserPage, project);
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-reduced-motion', 'true');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-reduced-motion', 'true');
 
   await tick(browserPage, 0);
   // The fly-in starts in its place, unseen; the path's object is at the path's end already.
@@ -121,20 +121,18 @@ test('with the learner’s reduced-motion setting, things fade and cut instead o
 
   // 1.1 s: the zoom region has just started, and the view is already all the way in (×2).
   await tick(browserPage, 1100);
-  const slide = browserPage.locator('.elo-player-slide');
+  const slide = browserPage.locator('.vo-player-slide');
   expect(Number(await slide.evaluate((each: HTMLElement) => each.style.scale))).toBeCloseTo(2, 5);
 
   // The push to slide 2 is a fade: nothing slides.
   await browserPage.getByRole('button', { name: 'Next' }).click();
   await tick(browserPage, 1600);
   const stageLeft = (await browserPage.getByTestId('player-stage').boundingBox())!.x;
-  const incoming = browserPage.locator('.elo-player-slide:not(.elo-player-leaving)');
+  const incoming = browserPage.locator('.vo-player-slide:not(.vo-player-leaving)');
   expect((await incoming.boundingBox())!.x).toBeCloseTo(stageLeft, 0);
   // The slide left stays as it was (still zoomed, as it was left), with nothing moving it.
   expect(
-    await browserPage
-      .locator('.elo-player-leaving')
-      .evaluate((each) => each.getAnimations().length),
+    await browserPage.locator('.vo-player-leaving').evaluate((each) => each.getAnimations().length),
   ).toBe(0);
   const fading = await incoming.evaluate((each) => Number(getComputedStyle(each).opacity));
   expect(fading).toBeGreaterThan(0);
@@ -145,7 +143,7 @@ test('without it, the same course moves', async ({ page: browserPage }) => {
   await browserPage.emulateMedia({ reducedMotion: 'no-preference' });
   const { project, flying, moving } = course();
   await mount(browserPage, project);
-  await expect(browserPage.locator('.elo-player')).not.toHaveAttribute('data-reduced-motion');
+  await expect(browserPage.locator('.vo-player')).not.toHaveAttribute('data-reduced-motion');
   await tick(browserPage, 0);
   await tick(browserPage, 500);
   expect((await at(browserPage, flying.id)).x).toBeLessThan(450);

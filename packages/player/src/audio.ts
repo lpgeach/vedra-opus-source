@@ -1,6 +1,6 @@
-import type { Engine, EngineView } from '@eloquent/engine';
-import { forEachObject } from '@eloquent/model';
-import type { AudioObject, Project, VideoObject } from '@eloquent/model';
+import type { Engine, EngineView } from '@vedraopus/engine';
+import { forEachObject } from '@vedraopus/model';
+import type { AudioObject, Project, VideoObject } from '@vedraopus/model';
 
 /** An element more than this far from where the engine says it should be is moved. */
 const DRIFT = 0.3;
@@ -57,7 +57,7 @@ export function createSoundboard(
 ): Soundboard {
   const document = container.ownerDocument;
   const holder = document.createElement('div');
-  holder.className = 'elo-player-media';
+  holder.className = 'vo-player-media';
   holder.hidden = true;
   container.append(holder);
 

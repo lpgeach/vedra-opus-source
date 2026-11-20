@@ -1,5 +1,5 @@
 {
-  "name": "@eloquent/player",
+  "name": "@vedraopus/player",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "build": "vite build"
   },
   "devDependencies": {
-    "@eloquent/engine": "^0.1.0",
-    "@eloquent/model": "^0.1.0",
-    "@eloquent/render": "^0.1.0"
+    "@vedraopus/engine": "^0.1.0",
+    "@vedraopus/model": "^0.1.0",
+    "@vedraopus/render": "^0.1.0"
   }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createEmptyProject, createHotspotObject, createMarkerObject } from '@eloquent/model';
+import { createEmptyProject, createHotspotObject, createMarkerObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { bodyParagraphs, createMarkers, labelPlace } from './markers';
 
@@ -99,7 +99,7 @@ describe('player hotspots and markers', () => {
     expect(markers.isPressable(first.id)).toBe(true);
 
     markers.activate(first.id);
-    const label = stage.querySelector<HTMLElement>('.elo-marker-label')!;
+    const label = stage.querySelector<HTMLElement>('.vo-marker-label')!;
     expect(label.getAttribute('role')).toBe('region');
     expect(label.getAttribute('aria-label')).toBe('First');
     expect(label.querySelector('h2')?.textContent).toBe('First');
@@ -111,7 +111,7 @@ describe('player hotspots and markers', () => {
     expect(markerElement.getAttribute('aria-expanded')).toBe('true');
 
     expect(markers.close()).toBe(true);
-    expect(stage.querySelector('.elo-marker-label')).toBeNull();
+    expect(stage.querySelector('.vo-marker-label')).toBeNull();
     expect(markerElement.getAttribute('aria-expanded')).toBe('false');
     expect(markers.close()).toBe(false);
     markers.destroy();
@@ -121,7 +121,7 @@ describe('player hotspots and markers', () => {
     const { first, second, stage, markers } = setup();
     markers.activate(first.id);
     markers.activate(second.id);
-    const labels = stage.querySelectorAll('.elo-marker-label');
+    const labels = stage.querySelectorAll('.vo-marker-label');
     expect(labels).toHaveLength(1);
     expect(labels[0]?.getAttribute('data-marker-id')).toBe(second.id);
     markers.destroy();

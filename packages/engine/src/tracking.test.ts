@@ -4,8 +4,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Tracking } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Tracking } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine, reportStatus } from './index';
 import type { EngineEvent, TrackingState } from './index';

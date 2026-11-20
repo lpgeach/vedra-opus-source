@@ -5,7 +5,7 @@ import {
   createShapeObject,
   createSlide,
   createTransition,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { SessionState } from './types';

@@ -20,8 +20,8 @@ const layerRow = (page: Page, name: string) =>
 
 test('transitions: a slide’s, applied to all, and a layer’s; previewed, kept, and played', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-transitions-'));
-  const file = join(work, 'transitions.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-transitions-'));
+  const file = join(work, 'transitions.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -97,12 +97,12 @@ test('transitions: a slide’s, applied to all, and a layer’s; previewed, kept
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.locator('.elo-player-leaving')).toHaveCount(1);
-    await expect(page.locator('.elo-player-slide')).toHaveCount(2);
-    await expect(page.locator('.elo-player-leaving')).toHaveCount(0, { timeout: 3000 });
-    await expect(page.locator('.elo-player-slide')).toHaveCount(1);
+    await expect(page.locator('.vo-player-leaving')).toHaveCount(1);
+    await expect(page.locator('.vo-player-slide')).toHaveCount(2);
+    await expect(page.locator('.vo-player-leaving')).toHaveCount(0, { timeout: 3000 });
+    await expect(page.locator('.vo-player-slide')).toHaveCount(1);
   } finally {
     await browser.close();
   }

@@ -3,7 +3,7 @@ import {
   createEmptyProject,
   createGroupObject,
   createTextObject,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ const project = JSON.parse(readFileSync(join(fixture, 'project.json'), 'utf8')) 
  * the build produced, from disk: no server, no network.
  */
 function makePage(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-'));
   cpSync(join(fixture, 'assets'), join(dir, 'assets'), { recursive: true });
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
@@ -52,7 +52,7 @@ async function mount(
       w['inputs'] = [];
       w['started'] = [];
       w['player'] = (
-        w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+        w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
       ).mountPlayer(document.getElementById('app'), data, {
         autoStart: auto,
         // With a manual clock, time starts at zero and only `tick` moves it.
@@ -86,8 +86,8 @@ test('plays the two-slides fixture: objects appear on their timing and navigatio
   page,
 }) => {
   const failed = await mount(page, false);
-  await expect(page.locator('.elo-player-title')).toHaveText('Two Slides');
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-title')).toHaveText('Two Slides');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 
   await tick(page, 0);
   expect(await visibleTypes(page)).toEqual(['text', 'button']);
@@ -100,14 +100,14 @@ test('plays the two-slides fixture: objects appear on their timing and navigatio
 
   await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
   expect(await visibleTypes(page)).toEqual(['text', 'group']);
 
   // The keyboard goes back, and the first slide starts over.
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await tick(page, 4600);
   expect(await visibleTypes(page)).toEqual(['text', 'button']);
   expect(failed).toEqual([]);
@@ -118,7 +118,7 @@ test('draws the picture and scales the stage to fit its room', async ({ page }) 
   await tick(page, 0);
   await tick(page, 1500);
   const stage = page.getByTestId('player-stage');
-  const viewport = page.locator('.elo-player-viewport');
+  const viewport = page.locator('.vo-player-viewport');
   const [s, v] = await Promise.all([stage.boundingBox(), viewport.boundingBox()]);
   expect(s!.width / s!.height).toBeCloseTo(1280 / 720, 1);
   expect(s!.x).toBeGreaterThanOrEqual(v!.x - 1);
@@ -138,7 +138,7 @@ test('forwards pointer and keyboard input', async ({ page }) => {
   await mount(page, false);
   await tick(page, 0);
   await page.locator('[data-object-type="button"]').click();
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await page.keyboard.press('x');
   const inputs = await page.evaluate(
     () => (window as unknown as { inputs: { type: string }[] }).inputs,
@@ -264,7 +264,7 @@ test('triggers run in the player: click to reveal, and a key press', async ({ pa
   expect(await shown()).toBe(false);
   await page.locator(`[data-object-id="${button.id}"]`).click();
   await expect.poll(shown).toBe(true);
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await page.keyboard.press('h');
   await expect.poll(shown).toBe(false);
   expect(failed).toEqual([]);
@@ -281,9 +281,9 @@ test('a slide can hide the player’s buttons, and their keys follow', async ({ 
   const failed = await mount(page, false, course);
   await tick(page, 0);
   await expect(page.getByRole('button', { name: 'Next' })).toBeHidden();
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   // Moved on some other way (here, by the engine), the second slide shows both again.
   await page.evaluate(() =>
     (
@@ -393,7 +393,7 @@ test('a returning learner: continue always, never, or when they choose to', asyn
     ...project,
     tracking: { ...(project as { tracking: object }).tracking, resume },
   });
-  const position = page.locator('.elo-player-position');
+  const position = page.locator('.vo-player-position');
   /** Slide indexes `onStart` reported, once the course was playing. */
   const started = () => page.evaluate(() => (window as unknown as { started: number[] }).started);
 
@@ -432,7 +432,7 @@ test('completion is reported to the page through onTrackingChange', async ({ pag
     const seen: unknown[] = [];
     const w = window as unknown as Record<string, unknown>;
     const player = (
-      w['EloquentPlayer'] as {
+      w['VedraOpusPlayer'] as {
         mountPlayer: (...args: unknown[]) => { engine: { next(): boolean } };
       }
     ).mountPlayer(document.getElementById('app'), data, {

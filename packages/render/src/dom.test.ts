@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createEmptyProject, createShapeObject } from '@eloquent/model';
+import { createEmptyProject, createShapeObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createRenderContext, h, renderObject, toDom, toMarkup } from './index';
 

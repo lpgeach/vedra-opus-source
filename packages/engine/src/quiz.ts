@@ -1,5 +1,5 @@
-import { isChoiceQuestion, isSurveyQuestion, keyComboText } from '@eloquent/model';
-import type { NumericCondition, Question, SurveyQuestion } from '@eloquent/model';
+import { isChoiceQuestion, isSurveyQuestion, keyComboText } from '@vedraopus/model';
+import type { NumericCondition, Question, SurveyQuestion } from '@vedraopus/model';
 
 /**
  * Marking a question's answer (docs/briefs/P7.1-question-model.md). Pure: the

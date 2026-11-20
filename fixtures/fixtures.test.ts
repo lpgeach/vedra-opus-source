@@ -3,7 +3,7 @@ import {
   FORMAT_VERSION,
   parseProject,
   serializeProject,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

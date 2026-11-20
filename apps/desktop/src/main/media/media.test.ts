@@ -142,7 +142,7 @@ describe('what the pipeline does with each kind of file', () => {
 // ---------------------------------------------------------------- with ffmpeg
 
 const tools = findMediaTools([
-  process.env['ELOQUENT_FFMPEG_DIR'],
+  process.env['VEDRAOPUS_FFMPEG_DIR'],
   vendorFolder(resolve(import.meta.dirname, '../../../../..')),
 ]);
 /** CI fetches ffmpeg on Linux and Windows; only macOS has no build yet (docs/briefs/P6.3-media-pipeline.md). */
@@ -155,7 +155,7 @@ describe.skipIf(!expectTools)('the bundled ffmpeg (Linux and Windows)', () => {
 });
 
 describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
-  const temp = mkdtempSync(join(tmpdir(), 'eloquent-media-test-'));
+  const temp = mkdtempSync(join(tmpdir(), 'vedraopus-media-test-'));
   afterAll(() => rmSync(temp, { recursive: true, force: true }));
   const media = () => ({ tools: tools! });
 
@@ -268,7 +268,7 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     const workspace = join(temp, 'ws-linux');
     const linux = { tools: tools!, refusePatented: true };
     await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
-      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM',
+      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
     );
     const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
     const imported = await importAsset(workspace, vp9, linux);

@@ -38,8 +38,8 @@ async function convert(page: Page, kind: string) {
 
 test('pick one and shortcut key: slides converted, set up, kept, and answered', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-'));
-  const file = join(work, 'freeform.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-freeform-'));
+  const file = join(work, 'freeform.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -105,11 +105,11 @@ test('pick one and shortcut key: slides converted, set up, kept, and answered', 
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await expect(position).toHaveText('Slide 1 of 3');
     // The shapes in the order they were drawn: the ellipse is the second.
     const shapes = page
-      .locator('.elo-player-stage [data-object-type="shape"]')
+      .locator('.vo-player-stage [data-object-type="shape"]')
       // What the learner sees: not the hidden feedback layers' panels (P7.5).
       .filter({ visible: true });
     await expect(shapes).toHaveCount(3);
@@ -130,8 +130,8 @@ test('pick one and shortcut key: slides converted, set up, kept, and answered', 
 
 test('drag and drop: a slide converted, items and targets chosen, kept, and answered', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-drag-'));
-  const file = join(work, 'drag.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-freeform-drag-'));
+  const file = join(work, 'drag.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -181,9 +181,9 @@ test('drag and drop: a slide converted, items and targets chosen, kept, and answ
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     const shapes = page
-      .locator('.elo-player-stage [data-object-type="shape"]')
+      .locator('.vo-player-stage [data-object-type="shape"]')
       // What the learner sees: not the hidden feedback layers' panels (P7.5).
       .filter({ visible: true });
     await expect(shapes).toHaveCount(2);
@@ -207,8 +207,8 @@ test('drag and drop: a slide converted, items and targets chosen, kept, and answ
 
 test('hotspot: a slide converted, its right region ticked, kept, and marked right after a wrong try', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-freeform-hotspot-'));
-  const file = join(work, 'hotspot.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-freeform-hotspot-'));
+  const file = join(work, 'hotspot.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -258,9 +258,9 @@ test('hotspot: a slide converted, its right region ticked, kept, and marked righ
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     const shapes = page
-      .locator('.elo-player-stage [data-object-type="shape"]')
+      .locator('.vo-player-stage [data-object-type="shape"]')
       // What the learner sees: not the hidden feedback layers' panels (P7.5).
       .filter({ visible: true });
     // The rectangle (wrong), then the ellipse (right).

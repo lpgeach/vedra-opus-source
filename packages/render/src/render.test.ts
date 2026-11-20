@@ -17,8 +17,8 @@ import {
   createHotspotObject,
   createMarkerObject,
   shapePreset,
-} from '@eloquent/model';
-import type { Appearance, Project, SceneObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Appearance, Project, SceneObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import {
   closedPath,
@@ -394,7 +394,7 @@ describe('buttons, text and groups', () => {
 
   it('leaves out the text layer when there is no text', () => {
     const markup = toMarkup(renderObject(createButtonObject(''), context()));
-    expect(markup).not.toContain('elo-text');
+    expect(markup).not.toContain('vo-text');
   });
 
   it('draws a text box paragraph by paragraph, keeping blank lines', () => {
@@ -749,7 +749,7 @@ describe('text entries and dropdowns (P7.2)', () => {
     const editor = createRenderContext(project, { assetUrl: () => undefined });
     const entry = createTextEntryObject({}, true);
     const live = toMarkup(renderObject(entry, course));
-    expect(live).toContain('<input type="text" class="elo-entry" placeholder="Type a number"');
+    expect(live).toContain('<input type="text" class="vo-entry" placeholder="Type a number"');
     expect(live).toContain('inputmode="decimal"');
     expect(toMarkup(renderObject(entry, editor))).not.toContain('<input');
     const dropdown = createDropdownObject(['Red', 'Green']);
@@ -766,7 +766,7 @@ describe('text entries and dropdowns (P7.2)', () => {
     const essay = createTextEntryObject({ width: 600 }, false, 'Essay', true);
     expect(essay.frame.height).toBe(200);
     const live = toMarkup(renderObject(essay, course));
-    expect(live).toContain('<textarea class="elo-entry" placeholder="Type your answer"');
+    expect(live).toContain('<textarea class="vo-entry" placeholder="Type your answer"');
     expect(live).not.toContain('<input');
     expect(live).toContain('resize:none');
     const box = toMarkup(renderObject(essay, editor));

@@ -8,8 +8,8 @@ import {
   createShapeObject,
   createSlide,
   createTextObject,
-} from '@eloquent/model';
-import type { MotionPath, SceneObject, Trigger, TriggerEvent } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { MotionPath, SceneObject, Trigger, TriggerEvent } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { ease, paragraphCount, pathPolyline, pointAlong } from './animation';
 import { createEngine } from './index';

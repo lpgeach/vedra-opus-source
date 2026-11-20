@@ -1,5 +1,5 @@
-import { parseProject } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { parseProject } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -38,7 +38,7 @@ async function readPage(page: Page, expected: GoldenSnapshot): Promise<GoldenSna
     // Each slide is drawn in its own container (P6.6), the one being left marked as leaving.
     const containers = [
       ...stage.querySelectorAll<HTMLElement>(
-        ':scope > .elo-player-slide:not(.elo-player-leaving) > .elo-player-layer',
+        ':scope > .vo-player-slide:not(.vo-player-leaving) > .vo-player-layer',
       ),
     ];
     const shown = containers.filter((c) => c.style.display !== 'none');
@@ -46,7 +46,7 @@ async function readPage(page: Page, expected: GoldenSnapshot): Promise<GoldenSna
       ...container.querySelectorAll<HTMLElement>(':scope > [data-object-id]'),
     ];
     return {
-      position: document.querySelector('.elo-player-position')!.textContent ?? '',
+      position: document.querySelector('.vo-player-position')!.textContent ?? '',
       layers: shown.slice(1).map((c) => c.dataset['layerId']!),
       visible: shown.flatMap((c) =>
         objects(c)
@@ -76,7 +76,7 @@ async function readPage(page: Page, expected: GoldenSnapshot): Promise<GoldenSna
 async function playGolden(page: Page): Promise<void> {
   const failed: string[] = [];
   page.on('pageerror', (error) => failed.push(error.message));
-  await expect(page.locator('.elo-player-position')).toBeVisible();
+  await expect(page.locator('.vo-player-position')).toBeVisible();
   for (const [index, step] of golden.steps.entries()) {
     if (step.click) {
       await page.locator(`[data-object-id="${idOf(step.click)}"]`).click();
@@ -91,7 +91,7 @@ async function playGolden(page: Page): Promise<void> {
 }
 
 test('the states-and-triggers golden run plays identically in preview and in a published course', async () => {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-golden-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-golden-'));
   const file = await packFixture(work, FIXTURE);
   const { app, page } = await launchApp({ args: [file] });
   const out = join(work, 'out');

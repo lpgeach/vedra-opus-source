@@ -1,7 +1,7 @@
-import { createEngine } from '@eloquent/engine';
-import type { Engine } from '@eloquent/engine';
-import { parseProject, replaceVariableReferences, variableValueText } from '@eloquent/model';
-import type { Project, RichText, SceneObject } from '@eloquent/model';
+import { createEngine } from '@vedraopus/engine';
+import type { Engine } from '@vedraopus/engine';
+import { parseProject, replaceVariableReferences, variableValueText } from '@vedraopus/model';
+import type { Project, RichText, SceneObject } from '@vedraopus/model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

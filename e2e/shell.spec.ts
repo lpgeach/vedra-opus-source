@@ -10,10 +10,10 @@ const { version } = JSON.parse(
 test('launches and reads app info through typed IPC', async () => {
   const { app, page } = await launchApp();
   try {
-    await expect(page).toHaveTitle('Eloquent');
+    await expect(page).toHaveTitle('Vedra Opus');
     await expect(page.getByTestId('app-info')).toContainText(`Version ${version}`);
 
-    const info = await page.evaluate(() => window.eloquent.app.getInfo());
+    const info = await page.evaluate(() => window.vedraopus.app.getInfo());
     expect(info.version).toBe(version);
     expect(info.platform).toBe(process.platform);
   } finally {
@@ -29,7 +29,7 @@ test('renderer is sandboxed from Node', async () => {
     const exposure = await page.evaluate(() => ({
       require: typeof (globalThis as Record<string, unknown>)['require'],
       process: typeof (globalThis as Record<string, unknown>)['process'],
-      bridgeKeys: Object.keys(window.eloquent),
+      bridgeKeys: Object.keys(window.vedraopus),
     }));
     // The bridge is the renderer's entire reach into the OS; growing it should be deliberate.
     expect(exposure).toEqual({
@@ -54,8 +54,8 @@ test('renderer is sandboxed from Node', async () => {
 
 test('restores window size after restart', async () => {
   // The off-screen surface has no real screen to place windows on. This runs in
-  // CI on all three systems, and locally with ELOQUENT_E2E_SHOW=1.
-  test.skip(windowsHidden, 'windows are hidden; run with ELOQUENT_E2E_SHOW=1');
+  // CI on all three systems, and locally with VEDRAOPUS_E2E_SHOW=1.
+  test.skip(windowsHidden, 'windows are hidden; run with VEDRAOPUS_E2E_SHOW=1');
   // Small enough to fit a 1024×768 CI display; the OS clamps new windows to the screen.
   const wanted = [1000, 650];
 

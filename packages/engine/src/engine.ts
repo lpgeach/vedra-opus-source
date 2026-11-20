@@ -13,8 +13,8 @@ import {
   questionObjects,
   replaceVariableReferences,
   variableValueText,
-} from '@eloquent/model';
-import type { BuiltInVariableName, FeedbackRole } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { BuiltInVariableName, FeedbackRole } from '@vedraopus/model';
 import type {
   AudioObject,
   VideoObject,
@@ -28,7 +28,7 @@ import type {
   Transition,
   TriggerAction,
   VariableValue,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import {
   conditionsPass,
   inEvaluationOrder,

@@ -1,4 +1,4 @@
-import { createEmptyProject, createShapeObject, createZoomRegion } from '@eloquent/model';
+import { createEmptyProject, createShapeObject, createZoomRegion } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-zoom-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-zoom-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -43,7 +43,7 @@ test('a zoom region zooms the view in to it, and back out at its end', async ({
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, { autoStart: false, clock: () => 0 });
   }, project);
   const stage = browserPage.getByTestId('player-stage');

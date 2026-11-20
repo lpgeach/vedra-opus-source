@@ -89,9 +89,9 @@ describe('SCORM 2004 values', () => {
   it('keeps URI interaction ids and turns anything else into a URN', () => {
     expect(interactionId('urn:example:q1')).toBe('urn:example:q1');
     expect(interactionId('https://example.com/q/1')).toBe('https://example.com/q/1');
-    expect(interactionId('q1')).toBe('urn:eloquent:interaction:q1');
-    expect(interactionId('Question 1 (é)')).toBe('urn:eloquent:interaction:Question_1_(_)');
-    expect(interactionId('')).toBe('urn:eloquent:interaction:_');
+    expect(interactionId('q1')).toBe('urn:vedraopus:interaction:q1');
+    expect(interactionId('Question 1 (é)')).toBe('urn:vedraopus:interaction:Question_1_(_)');
+    expect(interactionId('')).toBe('urn:vedraopus:interaction:_');
   });
 });
 
@@ -210,7 +210,7 @@ describe('the SCORM 2004 driver', () => {
       'cmi.score.raw': '8',
       'cmi.score.min': '0',
       'cmi.score.max': '10',
-      'cmi.interactions.0.id': 'urn:eloquent:interaction:q1',
+      'cmi.interactions.0.id': 'urn:vedraopus:interaction:q1',
       'cmi.interactions.0.type': 'choice',
       'cmi.interactions.0.learner_response': 'b',
       'cmi.interactions.0.correct_responses.0.pattern': 'b',

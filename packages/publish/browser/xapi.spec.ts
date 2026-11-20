@@ -58,7 +58,7 @@ async function launch(page: Page, registration: string, actor: object = ACTOR) {
     activity_id: ACTIVITY,
   });
   await page.goto(`${served.base}course/index.html?${query}`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 }
 
 /** Leave the course page, as closing the LMS window does. */
@@ -141,7 +141,7 @@ test('coming back: the saved state resumes, and completion is not announced agai
   const ask = page.getByRole('dialog', { name: 'Continue where you left off?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await leave(page);
   await until('terminated');
   expect(verbs()).toEqual(['initialized', 'experienced', 'terminated']);
@@ -177,7 +177,7 @@ test('without launch details the course still plays, untracked', async ({ page }
     if (message.type() === 'warning') warnings.push(message.text());
   });
   await page.goto(`${served.base}course/index.html`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   expect(warnings).toEqual([expect.stringContaining('not being tracked')]);
   expect(lrs.log).toEqual([]);
 });

@@ -142,7 +142,7 @@ describe('the cmi5 driver', () => {
     expect(new URL(launchData!.url).searchParams.get('stateId')).toBe('LMS.LaunchData');
     expect(new URL(launchData!.url).searchParams.get('activityId')).toBe(AU);
     expect(launchData!.init.headers).toMatchObject({ Authorization: 'Basic dG9rZW4=' });
-    expect(new URL(ownState!.url).searchParams.get('stateId')).toBe('eloquent.session');
+    expect(new URL(ownState!.url).searchParams.get('stateId')).toBe('vedraopus.session');
     driver.slideEntered!({ id: 's1', title: 'One', index: 0 });
     driver.setStatus(done);
     driver.commit();

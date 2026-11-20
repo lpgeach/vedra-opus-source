@@ -1,4 +1,4 @@
-import type { Effect, MotionPath, RichText, SceneObject } from '@eloquent/model';
+import type { Effect, MotionPath, RichText, SceneObject } from '@vedraopus/model';
 
 /**
  * The timing of entrance and exit effects, and the geometry of motion paths

@@ -14,8 +14,8 @@ const row = (page: Page, name: string) =>
 
 test('a zoom region: inserted, its speed set, kept, and zooming the published course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-zoom-'));
-  const file = join(work, 'zoom.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-zoom-'));
+  const file = join(work, 'zoom.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -64,7 +64,7 @@ test('a zoom region: inserted, its speed set, kept, and zooming the published co
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const slide = page.locator('.elo-player-slide');
+    const slide = page.locator('.vo-player-slide');
     const scale = () => slide.evaluate((each: HTMLElement) => Number(each.style.scale || 1));
     await expect.poll(scale, { timeout: 3000 }).toBeCloseTo(2, 1);
     await expect.poll(scale, { timeout: 5000 }).toBe(1);
@@ -75,7 +75,7 @@ test('a zoom region: inserted, its speed set, kept, and zooming the published co
 
 test('cue points: the sound plays in the editor, C drops cues on it, and objects align to them', async () => {
   test.setTimeout(90_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-cues-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-cues-'));
   const sound = join(work, 'talk.wav');
   writeFileSync(sound, wav(4));
   const { app, page } = await launchApp();

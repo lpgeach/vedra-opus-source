@@ -1,5 +1,5 @@
-import type { ObjectChanges, Project, SceneObject } from '@eloquent/model';
-import { createRenderContext, measureGrowHeight, renderObject, toDom } from '@eloquent/render';
+import type { ObjectChanges, Project, SceneObject } from '@vedraopus/model';
+import { createRenderContext, measureGrowHeight, renderObject, toDom } from '@vedraopus/render';
 
 /** Room for one line of text at the default size, so an empty box does not collapse. */
 const ONE_LINE = 24;
@@ -40,7 +40,7 @@ export function heightToGrowTo(
       document,
     );
     host.append(drawn);
-    const block = drawn.querySelector<HTMLElement>('.elo-text');
+    const block = drawn.querySelector<HTMLElement>('.vo-text');
     const needed = block
       ? measureGrowHeight(block, props.padding, ONE_LINE + props.padding * 2)
       : null;

@@ -4,8 +4,8 @@ import {
   createSlideMaster,
   findSlide,
   markerIcons,
-} from '@eloquent/model';
-import { createRenderContext } from '@eloquent/render';
+} from '@vedraopus/model';
+import { createRenderContext } from '@vedraopus/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type {
   Appearance,
@@ -18,7 +18,7 @@ import type {
   Slide,
   Stroke,
   VideoObject,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import { CaptionsPanel } from './CaptionsPanel';
 import { NotesPanel } from './NotesPanel';

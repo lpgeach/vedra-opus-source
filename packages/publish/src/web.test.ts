@@ -1,5 +1,5 @@
-import { createEmptyProject, createTextObject, parseProject } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { createEmptyProject, createTextObject, parseProject } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './index';
 
@@ -55,12 +55,12 @@ describe('publishWeb', () => {
       createTextObject('</script><script>alert(1)</script>    '),
     );
     const script = courseDataScript(project);
-    expect(script.startsWith('window.ELOQUENT_COURSE = ')).toBe(true);
+    expect(script.startsWith('window.VEDRAOPUS_COURSE = ')).toBe(true);
     // Nothing inside can end the script early or break an older parser.
     expect(script).not.toContain('</');
     expect(script).not.toContain(' ');
     expect(script).not.toContain(' ');
-    const evaluated = new Function('window', `${script}; return window.ELOQUENT_COURSE;`)({});
+    const evaluated = new Function('window', `${script}; return window.VEDRAOPUS_COURSE;`)({});
     expect(parseProject(evaluated)).toEqual(project);
   });
 

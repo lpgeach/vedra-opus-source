@@ -4,8 +4,8 @@ import {
   createScene,
   createSlide,
   createZoomRegion,
-} from '@eloquent/model';
-import type { Frame, SceneObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Frame, SceneObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { fitView } from './camera';
 import { createEngine } from './index';

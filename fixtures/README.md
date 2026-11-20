@@ -1,6 +1,6 @@
 # Fixtures
 
-Sample projects used by tests. Each directory mirrors the contents of a `.eloquent` file: `project.json` plus an `assets/` folder holding files named by their SHA-256.
+Sample projects used by tests. Each directory mirrors the contents of a `.vedraopus` file: `project.json` plus an `assets/` folder holding files named by their SHA-256.
 
 | Directory   | Purpose                                                                                                                                                                                  |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

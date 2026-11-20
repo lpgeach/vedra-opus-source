@@ -4,7 +4,7 @@
  * pointing down and rotation in degrees clockwise about a frame's centre, as
  * in the project model.
  */
-import type { Frame } from '@eloquent/model';
+import type { Frame } from '@vedraopus/model';
 
 export interface Point {
   x: number;

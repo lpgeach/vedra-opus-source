@@ -1,5 +1,5 @@
 {
-  "name": "@eloquent/publish",
+  "name": "@vedraopus/publish",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@eloquent/engine": "^0.1.0",
-    "@eloquent/model": "^0.1.0",
-    "@eloquent/player": "^0.1.0"
+    "@vedraopus/engine": "^0.1.0",
+    "@vedraopus/model": "^0.1.0",
+    "@vedraopus/player": "^0.1.0"
   }
 }

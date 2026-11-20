@@ -4,8 +4,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import {
   PublishCancelled,
@@ -49,7 +49,7 @@ describe('SCORM 1.2 publishing', () => {
     expect(report.files).toContain('imsmanifest.xml');
     expect(report.files).toContain(`content/assets/${HASH}.png`);
     expect(written.get('index.html')).toContain("lms: 'scorm12'");
-    expect(written.get('index.html')).toContain('EloquentPlayer.startCourse(');
+    expect(written.get('index.html')).toContain('VedraOpusPlayer.startCourse(');
     expect(report.warnings).toEqual([]);
   });
 
@@ -123,7 +123,7 @@ describe('SCORM 1.2 publishing', () => {
   it('makes valid XML ids from any project id', () => {
     const project = course();
     project.id = 'project_9 bad/id';
-    expect(scorm12Manifest(project, 'T', [])).toContain('identifier="eloquent-project_9-bad-id"');
+    expect(scorm12Manifest(project, 'T', [])).toContain('identifier="vedraopus-project_9-bad-id"');
   });
 
   it('warns at publish time when a long session might not fit, and not for an ordinary course', async () => {

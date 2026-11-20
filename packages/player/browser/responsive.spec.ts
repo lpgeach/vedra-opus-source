@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -13,7 +18,7 @@ const dist = join(import.meta.dirname, '../dist');
 
 /** A page whose player fills the window, as a published course's does. */
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-responsive-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-responsive-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -31,7 +36,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -45,7 +50,7 @@ function course(change: (project: Project) => void = () => {}) {
   return project;
 }
 
-const position = (p: Page) => p.locator('.elo-player-position');
+const position = (p: Page) => p.locator('.vo-player-position');
 
 /** A finger (or the mouse) moving across the course from (x, y) by dx, quickly. */
 async function swipe(p: Page, x: number, y: number, dx: number, pointerType = 'touch') {
@@ -80,8 +85,8 @@ test('the stage fits the window and keeps its shape, at phone and desktop sizes'
   ]) {
     await browserPage.setViewportSize(size);
     await mount(browserPage, project);
-    const stage = (await browserPage.locator('.elo-player-stage').boundingBox())!;
-    const viewport = (await browserPage.locator('.elo-player-viewport').boundingBox())!;
+    const stage = (await browserPage.locator('.vo-player-stage').boundingBox())!;
+    const viewport = (await browserPage.locator('.vo-player-viewport').boundingBox())!;
     expect(stage.width / stage.height).toBeCloseTo(ratio, 1);
     expect(stage.width).toBeLessThanOrEqual(viewport.width + 1);
     expect(stage.height).toBeLessThanOrEqual(viewport.height + 1);
@@ -98,7 +103,7 @@ test('below 640 pixels the frame is compact: More shows the extra controls, and 
 }) => {
   await browserPage.setViewportSize({ width: 800, height: 600 });
   await mount(browserPage, course());
-  const player = browserPage.locator('.elo-player');
+  const player = browserPage.locator('.vo-player');
   await expect(player).not.toHaveAttribute('data-compact', 'true');
   await expect(browserPage.getByRole('button', { name: 'More', exact: true })).toBeHidden();
   await expect(browserPage.getByRole('slider', { name: 'Volume', exact: true })).toBeVisible();
@@ -126,8 +131,8 @@ test('below 640 pixels the frame is compact: More shows the extra controls, and 
   await expect(browserPage.getByRole('slider', { name: 'Volume', exact: true })).toBeHidden();
 
   await browserPage.getByRole('button', { name: 'Menu', exact: true }).click();
-  const menu = (await browserPage.locator('.elo-player-menu').boundingBox())!;
-  const viewport = (await browserPage.locator('.elo-player-viewport').boundingBox())!;
+  const menu = (await browserPage.locator('.vo-player-menu').boundingBox())!;
+  const viewport = (await browserPage.locator('.vo-player-viewport').boundingBox())!;
   expect(Math.round(menu.width)).toBe(Math.round(viewport.width));
   // Wide again: not compact, and More closes.
   await browserPage.setViewportSize({ width: 900, height: 600 });
@@ -144,7 +149,7 @@ test('a touch swipe changes slides; a mouse drag does not; hidden Next stops it'
       p.scenes[0]!.slides[2]!.properties.controls.previous = false;
     }),
   );
-  const box = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const box = (await browserPage.locator('.vo-player-stage').boundingBox())!;
   const x = box.x + box.width * 0.7;
   const y = box.y + box.height / 2;
   await swipe(browserPage, x, y, -120);
@@ -169,7 +174,7 @@ test('a swipe that starts on a drag tile is the tile’s, not a slide change', a
     p.scenes[0]!.slides.splice(0, 1, createQuestionSlide('sequenceDrag', p.stage));
   });
   await mount(browserPage, project);
-  const tile = browserPage.locator('.elo-player-stage [data-draggable="true"]').first();
+  const tile = browserPage.locator('.vo-player-stage [data-draggable="true"]').first();
   const box = (await tile.boundingBox())!;
   await swipe(browserPage, box.x + box.width / 2, box.y + box.height / 2, -120);
   await expect(position(browserPage)).toHaveText('Slide 1 of 3');
@@ -182,11 +187,11 @@ test('a landscape course on a portrait phone suggests turning it, until dismisse
   await mount(browserPage, course());
   const hint = browserPage.getByRole('status').filter({ hasText: 'Turn your device sideways' });
   await expect(hint).toBeVisible();
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-orientation', 'portrait');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-orientation', 'portrait');
   // Turned: no hint.
   await browserPage.setViewportSize({ width: 667, height: 375 });
   await expect(hint).toBeHidden();
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-orientation', 'landscape');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-orientation', 'landscape');
   await browserPage.setViewportSize({ width: 375, height: 667 });
   await expect(hint).toBeVisible();
   await hint.getByRole('button', { name: 'Dismiss', exact: true }).click();

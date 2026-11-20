@@ -215,8 +215,8 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     );
     expect(sizes[1]).toEqual(sizes[0]);
 
-    if (process.env['ELOQUENT_SHOT']) {
-      await page.getByTestId('ribbon').screenshot({ path: process.env['ELOQUENT_SHOT'] });
+    if (process.env['VEDRAOPUS_SHOT']) {
+      await page.getByTestId('ribbon').screenshot({ path: process.env['VEDRAOPUS_SHOT'] });
     }
   } finally {
     await app.close();
@@ -233,7 +233,7 @@ test('a grow-to-fit box follows its text, growing and shrinking, without being e
     const box = page.locator('.stage-slide > [data-object-type="text"]');
     const height = () => box.evaluate((e: HTMLElement) => parseFloat(e.style.height));
     const textHeight = () =>
-      box.evaluate((e: HTMLElement) => e.querySelector('.elo-rich-text')!.scrollHeight);
+      box.evaluate((e: HTMLElement) => e.querySelector('.vo-rich-text')!.scrollHeight);
     /** Exactly the text's height plus the padding of 8 above and below. */
     const fits = async () => {
       const [h, t] = [await height(), await textHeight()];
