@@ -25,6 +25,7 @@ import type {
   MarkerObject,
   SliderObject,
   WebObject,
+  GraphicObject,
   DialObject,
   Transition,
   TransitionKind,
@@ -422,6 +423,44 @@ export function createChoiceObject(
     type: 'choice',
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
     props: { text: plainRichText(text), mark, padding: 8 },
+  };
+}
+
+/** One item of the icons and illustrations library, as `createGraphicObject` takes it (P9.8). */
+export interface GraphicItem {
+  library: GraphicObject['props']['library'];
+  key: string;
+  /** Its name in the library: "Heart", "Reading side". */
+  title: string;
+  viewBox: GraphicObject['props']['viewBox'];
+  nodes: GraphicObject['props']['nodes'];
+  /** An icon's line width; null for a drawing with its own. */
+  strokeWidth: number | null;
+}
+
+/**
+ * An icon or illustration from the library (docs/briefs/P9.8-icons-library.md),
+ * holding a copy of its drawing. Icons are 96 across and drawn in the text
+ * colour; illustrations 480 across, in the text and first accent colours.
+ */
+export function createGraphicObject(item: GraphicItem, frame: FrameInput = {}): GraphicObject {
+  const icon = item.library === 'lucide';
+  const width = icon ? 96 : 480;
+  const height = Math.round((width * item.viewBox.height) / item.viewBox.width);
+  const name = `${item.title} ${icon ? 'icon' : 'illustration'}`;
+  return {
+    ...objectBase(name, { width, height, ...frame }),
+    a11y: { altText: name, visibleToAssistiveTech: true },
+    type: 'graphic',
+    props: {
+      library: item.library,
+      key: item.key,
+      viewBox: { ...item.viewBox },
+      nodes: JSON.parse(JSON.stringify(item.nodes)) as GraphicObject['props']['nodes'],
+      ink: { theme: 'text' },
+      accent: { theme: 'accent1' },
+      strokeWidth: item.strokeWidth,
+    },
   };
 }
 

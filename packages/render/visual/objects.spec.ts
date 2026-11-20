@@ -6,6 +6,7 @@ import {
   createMarkerObject,
   createSliderObject,
   createDialObject,
+  createGraphicObject,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -15,7 +16,16 @@ import {
   shapePreset,
   shapePresetNames,
 } from '@vedraopus/model';
-import type { Appearance, Fill, SceneObject, ShapeGeometry, ShapeObject } from '@vedraopus/model';
+import type {
+  Appearance,
+  Fill,
+  GraphicNode,
+  SceneObject,
+  ShapeGeometry,
+  ShapeObject,
+} from '@vedraopus/model';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRenderContext, renderObject, toMarkup } from '../src/index';
 import { expect, test } from '@playwright/test';
 
@@ -353,4 +363,71 @@ test('sliders-dials', async ({ page }) => {
       .join('')}</body></html>`,
   );
   await expect(page).toHaveScreenshot('sliders-dials.png');
+});
+
+test('graphics', async ({ page }) => {
+  // Library icons and an illustration (P9.8): theme ink, a fixed colour, a thin line, and two colours.
+  const library = (file: string) =>
+    JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../apps/desktop/src/renderer/library', file),
+        'utf8',
+      ),
+    ) as {
+      library: 'lucide' | 'openDoodles';
+      viewBox: { width: number; height: number };
+      strokeWidth: number | null;
+      items: {
+        key: string;
+        title: string;
+        viewBox?: { width: number; height: number };
+        nodes: GraphicNode[];
+      }[];
+    };
+  const item = (file: string, key: string) => {
+    const data = library(file);
+    const found = data.items.find((each) => each.key === key)!;
+    return {
+      library: data.library,
+      key,
+      title: found.title,
+      viewBox: found.viewBox ?? data.viewBox,
+      strokeWidth: data.strokeWidth,
+      nodes: found.nodes,
+    };
+  };
+  const heart = createGraphicObject(item('lucide.json', 'heart'), {
+    x: 10,
+    y: 10,
+    width: 64,
+    height: 64,
+  });
+  const camera = createGraphicObject(item('lucide.json', 'camera'), {
+    x: 90,
+    y: 10,
+    width: 64,
+    height: 64,
+  });
+  camera.props.ink = '#e5484d';
+  const star = createGraphicObject(item('lucide.json', 'star'), {
+    x: 170,
+    y: 10,
+    width: 64,
+    height: 64,
+  });
+  star.props.strokeWidth = 1;
+  // Wider than its drawing's proportions: drawn in the middle.
+  const reading = createGraphicObject(item('open-doodles.json', 'reading'), {
+    x: 10,
+    y: 90,
+    width: 300,
+    height: 140,
+  });
+  reading.props.accent = '#30a46c';
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${[heart, camera, star, reading]
+      .map((object) => toMarkup(renderObject(object, context)))
+      .join('')}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('graphics.png');
 });

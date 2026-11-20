@@ -91,6 +91,8 @@ export interface EditorState {
   variablesOpen: boolean;
   /** The Record Audio dialog. */
   recordingOpen: boolean;
+  /** Insert → Icons and Illustrations (P9.8). */
+  libraryOpen: boolean;
   /**
    * The Text to Speech dialog: open to insert a new sound (`objectId` null),
    * or to change the sound with that id; null when closed.
@@ -131,6 +133,7 @@ let state: EditorState = {
   publishOpen: false,
   variablesOpen: false,
   recordingOpen: false,
+  libraryOpen: false,
   speechDialog: null,
   selection: [],
   editingTextId: null,
@@ -315,6 +318,7 @@ export const editor = {
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
   setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
+  setLibraryOpen: (libraryOpen: boolean) => setState({ libraryOpen }),
   openSpeech: (objectId: string | null) => setState({ speechDialog: { objectId } }),
   closeSpeech: () => setState({ speechDialog: null }),
 

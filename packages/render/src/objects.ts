@@ -25,6 +25,8 @@ import type {
   SliderObject,
   DialObject,
   WebObject,
+  GraphicObject,
+  GraphicNode,
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
@@ -281,6 +283,49 @@ function renderImage(object: ImageObject, context: RenderContext): RenderNode {
         display: 'block',
       },
     }),
+  ]);
+}
+
+/**
+ * An icon or illustration (docs/briefs/P9.8-icons-library.md): its own drawing as
+ * an inline SVG, kept in proportion inside the frame, with the paints `ink` and
+ * `accent` in the object's colours. Its name for screen readers is its alt text;
+ * a decorative one is hidden from them.
+ */
+function renderGraphic(object: GraphicObject, context: RenderContext): RenderNode {
+  const { props, a11y } = object;
+  const ink = resolveColor(props.ink, context);
+  const accent = resolveColor(props.accent, context);
+  const paint = (value: string) => (value === 'ink' ? ink : value === 'accent' ? accent : value);
+  const draw = (node: GraphicNode): RenderNode => {
+    const attrs: Record<string, string> = {};
+    for (const [key, value] of Object.entries(node.attrs)) {
+      if (value === undefined) continue;
+      attrs[key] = key === 'fill' || key === 'stroke' ? paint(value) : value;
+    }
+    return h(node.tag, { attrs }, node.children.map(draw));
+  };
+  const named = a11y.visibleToAssistiveTech && a11y.altText.trim() !== '';
+  return wrapper(object, {}, [
+    h(
+      'svg',
+      {
+        attrs: {
+          class: 'vo-graphic',
+          width: num(Math.max(object.frame.width, 1)),
+          height: num(Math.max(object.frame.height, 1)),
+          viewBox: `0 0 ${num(props.viewBox.width)} ${num(props.viewBox.height)}`,
+          preserveAspectRatio: 'xMidYMid meet',
+          'stroke-width': props.strokeWidth === null ? null : num(props.strokeWidth),
+          role: named ? 'img' : null,
+          'aria-label': named ? a11y.altText : null,
+          'aria-hidden': named ? null : 'true',
+          focusable: 'false',
+        },
+        style: { position: 'absolute', left: '0', top: '0', display: 'block', overflow: 'visible' },
+      },
+      props.nodes.map(draw),
+    ),
   ]);
 }
 
@@ -1119,6 +1164,8 @@ export function renderObject(
       return renderDial(object, context);
     case 'web':
       return renderWeb(object, context);
+    case 'graphic':
+      return renderGraphic(object, context);
     case 'group':
       return renderGroup(object, context);
   }

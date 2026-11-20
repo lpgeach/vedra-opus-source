@@ -2605,3 +2605,73 @@ fieldset p.muted {
   flex: 1;
   min-width: 0;
 }
+
+/* Insert → Icons and Illustrations (P9.8) */
+.library-dialog {
+  width: min(760px, 90vw);
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.library-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.library-tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 4px 10px;
+}
+.library-tabs button.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.library-search {
+  width: 100%;
+}
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+.library-grid.illustrations {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.library-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--fg);
+}
+.library-item:hover,
+.library-item:focus-visible {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.library-item svg {
+  width: 28px;
+  height: 28px;
+}
+.library-grid.illustrations .library-item svg {
+  width: 136px;
+  height: 102px;
+}
+.library-item span {
+  font-size: 11px;
+}
+.library-credit {
+  font-size: 11px;
+}

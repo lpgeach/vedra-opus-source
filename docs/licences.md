@@ -56,6 +56,17 @@ Patent licences cover decoding as well as encoding. Converting a camera's H.264/
   - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
   - On Windows and macOS, which formats to read through the system decoders: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).
 
+## Icons and illustrations (P9.8)
+
+Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pinned npm tarballs, checks their SHA-512, and turns the drawings into data in `apps/desktop/src/renderer/library/`. None of the packages' code is run or shipped. The notices are in `apps/desktop/resources/licences/`, which installers carry as `resources/licences/`.
+
+- **Lucide** icons, `lucide-static` 1.77.0 (2,098 icons), https://lucide.dev.
+  - **Licence: ISC.** It asks that the copyright notice and the permission notice go with copies. `lucide.txt` holds them; the app ships it, and the Insert dialog and Format panel name Lucide.
+  - **Open question for Luke:** a published course holds copies of the icons it uses, but not the notice. Before a public release, decide whether courses should carry it, for example in a small `THIRD-PARTY.txt` beside `index.html`.
+- **Open Doodles** by Pablo Stanley (33 drawings), https://www.opendoodles.com.
+  - **Licence: CC0 1.0**, public domain; no notice is required, but we credit it in the dialog and in `open-doodles.txt`.
+  - They come from `react-open-doodles` 1.0.5, whose own code (MIT) is not shipped; its licence is kept in the same file.
+
 ## SCORM schema files (P5.2, P5.3)
 
 - **What:** the SCORM 1.2 and SCORM 2004 (2nd and 4th edition) XML schema files written into LMS packages.

@@ -5,6 +5,7 @@ import {
   CommandError,
   cloneLayer,
   createButtonObject,
+  createGraphicObject,
   createAudioObject,
   createEffect,
   createTransition,
@@ -1573,6 +1574,7 @@ const stepArbitrary = fc.record({
     'scrollSet',
     'webAdd',
     'dragSet',
+    'graphicAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1951,6 +1953,35 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'graphicAdd': {
+      // An icon or illustration from the library, then its colours and line width (P9.8).
+      if (!slide) return;
+      const graphic = createGraphicObject({
+        library: step.number % 2 === 0 ? 'lucide' : 'openDoodles',
+        key: `item-${step.number}`,
+        title: 'Item',
+        viewBox: { width: 24, height: 24 },
+        strokeWidth: step.number % 2 === 0 ? 2 : null,
+        nodes: [
+          {
+            tag: 'g',
+            attrs: { stroke: 'ink', fill: 'accent' },
+            children: [{ tag: 'circle', attrs: { cx: '12', cy: '12', r: '8' }, children: [] }],
+          },
+        ],
+      });
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: graphic });
+      history.execute('object.update', {
+        objectId: graphic.id,
+        changes: {
+          props: {
+            ink: step.number % 3 === 0 ? '#123456' : { theme: 'accent2' },
+            ...(graphic.props.strokeWidth === null ? {} : { strokeWidth: 1 + (step.number % 5) }),
+          },
+        },
+      });
       return;
     }
     case 'dragSet': {

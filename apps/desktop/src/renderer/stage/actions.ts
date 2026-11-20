@@ -14,6 +14,7 @@ import {
   createCheckboxObject,
   createSliderObject,
   createWebObject,
+  createGraphicObject,
   createDialObject,
   createRadioObject,
   createShapeObject,
@@ -23,6 +24,7 @@ import {
   forEachObject,
 } from '@vedraopus/model';
 import type {
+  GraphicItem,
   AssetHash,
   Frame,
   GroupObject,
@@ -241,6 +243,11 @@ export const stage = {
         numeric ? 'Numeric Entry' : 'Text Entry',
       ),
     );
+  },
+
+  /** A copy of an icon or illustration from the library (P9.8). */
+  insertGraphic(item: GraphicItem): void {
+    if (editing()) stage.insert(createGraphicObject(item));
   },
 
   /** A web page from an address (P9.6): the Format panel takes the real one. */
