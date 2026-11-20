@@ -54,7 +54,7 @@ export function h(
   };
 }
 
-const VOID_TAGS = new Set(['img', 'br', 'hr', 'input']);
+const VOID_TAGS = new Set(['img', 'br', 'hr', 'input', 'col']);
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 const escapeText = (text: string) =>

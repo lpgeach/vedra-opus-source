@@ -15,6 +15,7 @@ import {
   createSliderObject,
   createWebObject,
   createGraphicObject,
+  createTableObject,
   createDialObject,
   createRadioObject,
   createShapeObject,
@@ -243,6 +244,11 @@ export const stage = {
         numeric ? 'Numeric Entry' : 'Text Entry',
       ),
     );
+  },
+
+  /** A table of 3 columns and 4 rows, the first a header (P9.9). */
+  insertTable(): void {
+    if (editing()) stage.insert(createTableObject());
   },
 
   /** A copy of an icon or illustration from the library (P9.8). */

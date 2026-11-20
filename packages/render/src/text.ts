@@ -219,13 +219,15 @@ export interface TextBlockOptions {
   autofit?: 'none' | 'shrinkText' | 'growShape';
   /** Extra class names on the content container. */
   className?: string;
+  /** Text colour where the text sets none; the theme's text colour by default (a table's header, P9.9). */
+  color?: string;
 }
 
 /** A box-filling rich text layer, or nothing if the document has no text at all. */
 export function renderTextBlock(
   doc: RichText,
   context: RenderContext,
-  { padding, align, scale = 1, autofit = 'none', className }: TextBlockOptions,
+  { padding, align, scale = 1, autofit = 'none', className, color }: TextBlockOptions,
 ): RenderNode | null {
   if (docIsEmpty(doc)) return null;
   const blocks = doc.content
@@ -238,7 +240,7 @@ export function renderTextBlock(
     'font-family': `'${context.theme.fonts.body.replace(/['\\]/g, '')}', sans-serif`,
     'font-size': '18px',
     'line-height': '1.3',
-    color: context.theme.colors.text,
+    color: color ?? context.theme.colors.text,
     'white-space': 'pre-wrap',
     'overflow-wrap': 'break-word',
   };

@@ -48,6 +48,7 @@ import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
+import { TableFormat } from './TableFormat';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -948,6 +949,15 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {selected.length === 1 && first.type === 'table' && (
+        <TableFormat
+          key={first.id}
+          table={first}
+          themeSlots={themeSlots}
+          ColorField={ColorField}
+          update={(changes) => updateSelected(() => ({ props: changes }))}
+        />
+      )}
       {sameType && first.type === 'graphic' && (
         <section data-testid="graphic-format">
           <h3 className="panel-subtitle">

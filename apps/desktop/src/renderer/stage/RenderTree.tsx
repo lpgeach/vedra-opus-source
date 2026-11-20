@@ -23,10 +23,14 @@ function attributeName(name: string): string {
 export function toReact(
   node: RenderChild,
   key?: string | number,
-  options?: { hideText?: boolean },
+  options?: { hideText?: boolean; hideCell?: string },
 ): ReactNode {
   if (typeof node === 'string') return node;
   if (options?.hideText && node.attrs['class']?.includes('vo-text')) return null;
+  // Editing one table cell (P9.9): only that cell's text gives way to the editor.
+  if (options?.hideCell !== undefined && node.attrs['data-cell'] === options.hideCell) {
+    options = { hideText: true };
+  }
   const props: Record<string, unknown> = { key };
   for (const [name, value] of Object.entries(node.attrs)) props[attributeName(name)] = value;
   const style: Record<string, string> = {};
@@ -48,17 +52,24 @@ export const ObjectView = memo(function ObjectView({
   object,
   context,
   editingText,
+  editingCell,
   state = 'normal',
 }: {
   object: SceneObject;
   context: RenderContext;
   editingText?: boolean;
+  /** A table's cell being edited, as "row:column" (P9.9). */
+  editingCell?: string | undefined;
   /** The state it is drawn in, for objects whose drawing depends on it. */
   state?: string;
 }) {
   return toReact(
     renderObject(object, context, state),
     undefined,
-    editingText ? { hideText: true } : undefined,
+    editingCell !== undefined
+      ? { hideCell: editingCell }
+      : editingText
+        ? { hideText: true }
+        : undefined,
   );
 });

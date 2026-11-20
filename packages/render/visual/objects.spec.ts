@@ -7,6 +7,8 @@ import {
   createSliderObject,
   createDialObject,
   createGraphicObject,
+  createTableObject,
+  withCell,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -430,4 +432,19 @@ test('graphics', async ({ page }) => {
       .join('')}</body></html>`,
   );
   await expect(page).toHaveScreenshot('graphics.png');
+});
+
+test('table', async ({ page }) => {
+  // A table (P9.9) without text: header row and column, bands, a cell fill, shares and borders.
+  const table = createTableObject(3, 5, { x: 10, y: 10, width: 300, height: 200 });
+  table.props.columns = [1, 2, 1];
+  table.props.headerColumn = true;
+  table.props.bandFill = '#e6ebf2';
+  table.props.borderColor = '#5b6470';
+  table.props.borderWidth = 2;
+  table.props.rows = withCell(table.props, 2, 2, { fill: '#30a46c' }).rows;
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(table, context))}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('table.png');
 });

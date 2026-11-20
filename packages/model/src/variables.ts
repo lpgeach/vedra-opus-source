@@ -60,6 +60,10 @@ export function forEachRichText(project: Project, visit: (doc: RichText) => void
     if (object.type !== 'group' && 'text' in object.props && object.props.text) {
       visit(object.props.text);
     }
+    // A table's cells (P9.9).
+    if (object.type === 'table') {
+      for (const row of object.props.rows) for (const cell of row.cells) visit(cell.text);
+    }
     for (const state of object.states) if (state.overrides.text) visit(state.overrides.text);
   };
   for (const { layer } of allLayers(project)) forEachObject(layer.objects, fromObject);

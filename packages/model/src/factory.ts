@@ -26,6 +26,7 @@ import type {
   SliderObject,
   WebObject,
   GraphicObject,
+  TableObject,
   DialObject,
   Transition,
   TransitionKind,
@@ -423,6 +424,32 @@ export function createChoiceObject(
     type: 'choice',
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
     props: { text: plainRichText(text), mark, padding: 8 },
+  };
+}
+
+/**
+ * A table of empty cells (docs/briefs/P9.9-tables.md), equal columns and rows,
+ * with a header row in the first accent colour and thin borders.
+ */
+export function createTableObject(columns = 3, rows = 4, frame: FrameInput = {}): TableObject {
+  return {
+    ...objectBase('Table', { width: 600, height: 48 * rows, ...frame }),
+    type: 'table',
+    props: {
+      columns: Array.from({ length: columns }, () => 1),
+      rows: Array.from({ length: rows }, () => ({
+        height: 1,
+        cells: Array.from({ length: columns }, () => ({ text: emptyRichText(), fill: null })),
+      })),
+      headerRow: true,
+      headerColumn: false,
+      headerFill: { theme: 'accent1' },
+      headerText: { theme: 'background' },
+      bandFill: null,
+      borderColor: '#9aa0a6',
+      borderWidth: 1,
+      padding: 8,
+    },
   };
 }
 

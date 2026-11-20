@@ -2675,3 +2675,18 @@ fieldset p.muted {
 .library-credit {
   font-size: 11px;
 }
+
+/* The Format panel's Table section (P9.9) */
+.field-row {
+  display: flex;
+  gap: 8px;
+}
+.field-row .field {
+  flex: 1;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}

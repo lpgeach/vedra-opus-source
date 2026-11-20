@@ -7,7 +7,7 @@ import { richTextExtensions } from './textExtensions';
 import { focusTextNow, getActiveTextEditor, setActiveTextEditor } from './text-editor-state';
 
 interface TextEditorProps {
-  object: SceneObject & { type: 'text' | 'shape' | 'button' };
+  object: SceneObject & { type: 'text' | 'shape' | 'button' | 'table' };
   doc: RichText;
   /** Padding inside the object frame, in stage units. */
   padding: number;

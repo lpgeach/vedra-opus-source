@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 32;
+export const FORMAT_VERSION = 33;
 
 // ---------------------------------------------------------------- primitives
 
@@ -713,6 +713,50 @@ export const graphicObjectSchema = z.strictObject({
 });
 export type GraphicObject = z.infer<typeof graphicObjectSchema>;
 
+// ------------------------------------------------- tables (P9.9)
+
+export const MAX_TABLE_COLUMNS = 20;
+export const MAX_TABLE_ROWS = 100;
+
+export const tableCellSchema = z.strictObject({
+  text: richTextSchema,
+  /** Its own fill, over the row's; null for none. */
+  fill: colorSchema.nullable(),
+});
+export type TableCell = z.infer<typeof tableCellSchema>;
+
+export const tableRowSchema = z.strictObject({
+  /** Its share of the table's height. */
+  height: finite.positive(),
+  /** One per column (validate.ts checks the count). */
+  cells: z.array(tableCellSchema).min(1).max(MAX_TABLE_COLUMNS),
+});
+export type TableRow = z.infer<typeof tableRowSchema>;
+
+/** A grid of rich-text cells (docs/briefs/P9.9-tables.md). */
+export const tableObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('table'),
+  props: z.strictObject({
+    /** Each column's share of the table's width. */
+    columns: z.array(finite.positive()).min(1).max(MAX_TABLE_COLUMNS),
+    rows: z.array(tableRowSchema).min(1).max(MAX_TABLE_ROWS),
+    /** The first row, or the first column, is headings. */
+    headerRow: z.boolean(),
+    headerColumn: z.boolean(),
+    headerFill: colorSchema,
+    /** The colour of header text that does not set its own. */
+    headerText: colorSchema,
+    /** Every other body row's fill; null for none. */
+    bandFill: colorSchema.nullable(),
+    borderColor: colorSchema,
+    borderWidth: finite.min(0).max(8),
+    /** Inside each cell, in stage units. */
+    padding: finite.min(0).max(40),
+  }),
+});
+export type TableObject = z.infer<typeof tableObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -738,6 +782,7 @@ export type SceneObject =
   | DialObject
   | WebObject
   | GraphicObject
+  | TableObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -768,6 +813,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     dialObjectSchema,
     webObjectSchema,
     graphicObjectSchema,
+    tableObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,
