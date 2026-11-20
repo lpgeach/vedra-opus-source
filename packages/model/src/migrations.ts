@@ -54,6 +54,18 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  26: (doc) => {
+    // v27 (docs/briefs/P9.2-data-entry.md): text entries may be bound to a variable; none are yet.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      const props = object['props'];
+      if (object['type'] !== 'textEntry' || !isRecord(props)) return;
+      props['variable'] ??= null;
+      props['min'] ??= null;
+      props['max'] ??= null;
+    });
+    return copy;
+  },
   // v26 (docs/briefs/P9.1-hotspots-markers.md) added two object types: a v25 file is valid as it is.
   25: (doc) => structuredCloneJson(doc),
   // v25 (docs/briefs/P8.6-course-actions.md) added actions: a v24 file is valid as it is.
@@ -343,6 +355,35 @@ function eachSavedObject(doc: RawDocument, visit: (object: RawDocument) => void)
     layer(master['layer']);
     for (const layout of Array.isArray(master['layouts']) ? master['layouts'] : []) {
       if (isRecord(layout)) layer(layout['layer']);
+    }
+  }
+}
+
+/**
+ * Every object a v27 document holds, groups' children included: in scenes'
+ * and question banks' slides, and in masters. (`eachSavedObject` predates
+ * banks; it is kept as it was so older migrations do not change.)
+ */
+function eachSavedObjectV27(doc: RawDocument, visit: (object: RawDocument) => void): void {
+  eachSavedObject(doc, visit);
+  const walk = (objects: unknown): void => {
+    if (!Array.isArray(objects)) return;
+    for (const object of objects) {
+      if (!isRecord(object)) continue;
+      visit(object);
+      walk(object['children']);
+    }
+  };
+  for (const bank of Array.isArray(doc['banks']) ? doc['banks'] : []) {
+    if (!isRecord(bank) || !Array.isArray(bank['slides'])) continue;
+    for (const slide of bank['slides']) {
+      if (!isRecord(slide)) continue;
+      for (const layer of [
+        slide['baseLayer'],
+        ...(Array.isArray(slide['layers']) ? slide['layers'] : []),
+      ]) {
+        if (isRecord(layer)) walk(layer['objects']);
+      }
     }
   }
 }

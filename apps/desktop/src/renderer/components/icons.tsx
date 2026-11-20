@@ -90,6 +90,12 @@ const paths = {
       <path d="m8.25 7.75 2.5 1.5-2.5 1.5z" />
     </>
   ),
+  field: (
+    <>
+      <rect x="2.25" y="4.75" width="11.5" height="6.5" rx="1.25" />
+      <path d="M5 6.75v2.5" />
+    </>
+  ),
   tracking: (
     <>
       <circle cx="8" cy="8" r="5.25" />

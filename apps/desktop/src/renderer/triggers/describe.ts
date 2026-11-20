@@ -190,6 +190,8 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when ${names.variable(event.variable)} changes`;
     case 'mediaCompletes':
       return `when ${names.object(event.object)} completes`;
+    case 'controlLosesFocus':
+      return `when ${names.object(event.object)} loses focus`;
     case 'animationCompletes': {
       const { animation } = event;
       const which =

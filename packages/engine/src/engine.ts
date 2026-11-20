@@ -23,6 +23,7 @@ import type {
   Question,
   Project,
   SceneObject,
+  TextEntryObject,
   Slide,
   Trigger,
   Transition,
@@ -1568,7 +1569,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   ): Pick<ObjectView, 'value' | 'options' | 'locked' | 'draggable'> => {
     if (object.type !== 'textEntry' && object.type !== 'dropdown') return {};
     const view: Pick<ObjectView, 'value' | 'options' | 'locked'> = {
-      value: rt.inputs.get(object.id) ?? '',
+      // A bound field shows its variable, unless the learner is typing in it (P9.2).
+      value: rt.inputs.get(object.id) ?? boundText(object),
     };
     const question = rt.slide.question;
     if (question && answerObjects(question).has(object.id)) {
@@ -1587,10 +1589,56 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return view;
   };
 
+  /** A bound data-entry field's variable as text (P9.2); empty when it is not bound. */
+  const boundText = (object: SceneObject): string => {
+    if (object.type !== 'textEntry' || object.props.variable === null) return '';
+    const value = values.get(object.props.variable);
+    return value === undefined ? '' : variableValueText(value);
+  };
+
+  /**
+   * Focus left a text entry or dropdown (P9.2). A bound field writes its
+   * variable from what was typed, then forgets it, so it shows the variable
+   * again; then `controlLosesFocus` is raised, so its triggers see the value.
+   */
+  const blurField = (objectId: string): boolean => {
+    const rt = current;
+    const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+    if (!rt || !object || (object.type !== 'textEntry' && object.type !== 'dropdown')) return false;
+    if (object.type === 'textEntry' && object.props.variable !== null) {
+      // Nothing typed is the variable as it was: writing it again changes nothing.
+      const value = fieldValue(object, rt.inputs.get(objectId) ?? boundText(object));
+      if (value !== null) assignVariable(object.props.variable, value);
+      const question = rt.slide.question;
+      // A question still reads what was typed; any other bound field shows its variable again.
+      if (!question || !inputObjects(question).includes(objectId)) rt.inputs.delete(objectId);
+    }
+    emit({ type: 'controlLosesFocus', slideId: rt.slide.id, objectId });
+    return true;
+  };
+
+  /**
+   * What a bound field writes (P9.2): the text as it is; or a number, read
+   * locale-neutrally, blank as 0, kept within the field's limits. Null for
+   * what is not a number.
+   */
+  const fieldValue = (object: TextEntryObject, text: string): VariableValue | null => {
+    if (!object.props.numeric) return text;
+    const trimmed = text.trim();
+    if (trimmed === '') return 0;
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(trimmed)) return null;
+    let number = Number(trimmed);
+    if (!Number.isFinite(number)) return null;
+    if (object.props.min !== null) number = Math.max(object.props.min, number);
+    if (object.props.max !== null) number = Math.min(object.props.max, number);
+    return number;
+  };
+
   /** What the learner typed or chose in a text entry or dropdown. False when it takes no input. */
   const takeInput = (objectId: string, value: string): boolean => {
     const rt = current;
-    const object = rt?.slide.baseLayer.objects.find((each) => each.id === objectId);
+    // On any layer: a data-entry field may be on an overlay (P9.2).
+    const object = rt && objectsOf(rt).find((each) => each.id === objectId);
     if (!rt || !object || (object.type !== 'textEntry' && object.type !== 'dropdown')) return false;
     if (!acceptsInput(rt, object)) return false;
     // An essay keeps what SCORM 2004 keeps of a long answer; one line, less (P7.3).
@@ -2832,6 +2880,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
     input(objectId, value) {
       const taken = takeInput(objectId, value);
+      flush();
+      return taken;
+    },
+
+    blur(objectId) {
+      const taken = blurField(objectId);
       flush();
       return taken;
     },

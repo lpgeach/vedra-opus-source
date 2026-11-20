@@ -942,6 +942,14 @@ function InsertTab() {
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
         <Command icon="hotspot" label="Hotspot" onClick={stage.insertHotspot} />
         <Command icon="marker" label="Marker" onClick={stage.insertMarker} />
+        <CommandMenu
+          icon="field"
+          label="Data Entry"
+          items={[
+            { label: 'Text Entry', onClick: () => stage.insertField(false) },
+            { label: 'Numeric Entry', onClick: () => stage.insertField(true) },
+          ]}
+        />
       </Group>
       <Group label="Questions">
         <CommandMenu
