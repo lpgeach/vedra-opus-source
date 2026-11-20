@@ -6,11 +6,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (hotspots and markers, PR #69) and the Vedra Opus rename (PR #70).
-- **P9.2** (data-entry fields, format 27) on `wp/p9.2-data-entry`, once its PR is merged.
-  - **Final state and verification:** `logs/2026-11-20-session-67.md`.
-  - **Design and acceptance:** `docs/briefs/P9.2-data-entry.md`.
-- **Still to come:** P9.3 to P9.11, then the Phase 9 review. Luke asked (session 67) for all of Phase 9 and its review, stopping only where the rules say to ask (bundling third-party files such as an icon set in P9.8, native modules, plan section 5's rules).
+- **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (PR #69), the Vedra Opus rename (PR #70) and P9.2 (data-entry fields, format 27, PR #71).
+- **P9.3** (checkboxes and radio buttons, no format change) on `wp/p9.3-checkboxes-radios`, once its PR is merged.
+  - **Final state and verification:** `logs/2026-11-20-session-67.md` (P9.2 and P9.3 share session 67's log).
+  - **Design and acceptance:** `docs/briefs/P9.3-checkboxes-radios.md`.
+- **Still to come:** P9.4 to P9.11, then the Phase 9 review. Luke asked (session 67) for all of Phase 9 and its review, stopping only where the rules say to ask (bundling third-party files such as an icon set in P9.8, native modules, plan section 5's rules).
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:
