@@ -10,5 +10,6 @@ Notes for agents and contributors. Start with [AGENTS.md](../AGENTS.md), then [d
 | [react-typescript.md](react-typescript.md) | General React + TypeScript notes |
 | [uiux-design.md](uiux-design.md) | General UI design notes |
 | [git-workflow.md](git-workflow.md) | Branching and commit conventions |
+| [macos-vm.md](macos-vm.md) | Headless macOS VM on Windows: when to use it, starting it, getting this repo in, and running macOS checks |
 
 To add a skill, create a `.md` file here and add a row to this table.
