@@ -67,6 +67,23 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'marker') {
+      // A marker's label: a picture or video, and a sound (P9.1).
+      const { media, audio } = object.props;
+      if (media !== null) {
+        checkAsset(media, [...path, 'props', 'media']);
+        const kind = kindOf(media);
+        if (kind && kind !== 'image' && kind !== 'video') {
+          report([...path, 'props', 'media'], "a marker's media is a picture or a video");
+        }
+      }
+      if (audio !== null) {
+        checkAsset(audio, [...path, 'props', 'audio']);
+        const kind = kindOf(audio);
+        if (kind && kind !== 'audio')
+          report([...path, 'props', 'audio'], "a marker's sound is audio");
+      }
+    }
     if (object.type === 'video') {
       checkAsset(object.props.asset, [...path, 'props', 'asset']);
       const kind = kindOf(object.props.asset);

@@ -54,6 +54,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  // v26 (docs/briefs/P9.1-hotspots-markers.md) added two object types: a v25 file is valid as it is.
+  25: (doc) => structuredCloneJson(doc),
   // v25 (docs/briefs/P8.6-course-actions.md) added actions: a v24 file is valid as it is.
   24: (doc) => structuredCloneJson(doc),
   // v24 (docs/briefs/P8.5-responsive.md) added label words: a v23 file is valid as it is.

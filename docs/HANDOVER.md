@@ -6,17 +6,19 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** everything up to and including **P8.6** (PR #67): all of Phase 8.
-- **Phase 8 review:** done in session 63 on `check/phase-8` (`logs/2026-11-19-session-63.md`), once its PR is merged.
-- **Still to come:** Phase 9. Luke asked (session 58) for all of Phase 8 and its review; Phase 9 waits for him to say go.
+- **`master`:** all of Phase 8 and its review (PRs #62 to #68).
+- **In progress: P9.1** (hotspots and markers) on `wp/p9.1-hotspots-markers`, pushed, not merged and not ticked.
+  - **Where it stopped, and the steps left in order:** `logs/2026-11-20-session-64.md`, "Where this stopped".
+  - **Design and acceptance:** `docs/briefs/P9.1-hotspots-markers.md`.
+- **Luke's instruction for Phase 9:** stop after each work package and report, then wait for him to say go on.
 
 To pick up:
 
 ```bash
 git fetch origin
-git switch master
+git switch wp/p9.1-hotspots-markers
 git pull --ff-only
-gh pr list            # nothing open is expected
+gh pr list            # nothing open is expected; P9.1 has no PR yet
 ```
 
 ## 2. Setting up the new computer
