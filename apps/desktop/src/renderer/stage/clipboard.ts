@@ -6,7 +6,13 @@
  * shared file. Anything else on the clipboard is ignored. Pure apart from
  * new ids, so it can be unit tested without the DOM.
  */
-import { forEachObject, noAnimations, renewObjectIds, sceneObjectSchema } from '@vedraopus/model';
+import {
+  assetsOfObject,
+  forEachObject,
+  noAnimations,
+  renewObjectIds,
+  sceneObjectSchema,
+} from '@vedraopus/model';
 import type { AssetHash, AssetMeta, SceneObject } from '@vedraopus/model';
 import { z } from 'zod';
 import { selectionFrame } from './transform';
@@ -47,30 +53,31 @@ export interface PasteOptions {
 
 export interface PasteResult {
   objects: SceneObject[];
-  /** Pictures left out because the receiving project does not have their file. */
-  missingPictures: number;
+  /**
+   * Objects left out because the receiving project does not have their media:
+   * pictures, sounds, videos, 360° images, web folders (the Phase 9 review).
+   */
+  missingMedia: number;
 }
 
 /**
  * Turn copied objects into objects that can be added to a slide: fresh ids,
- * shifted if asked, and without pictures whose file the project does not have.
+ * shifted if asked, and without media (pictures, sounds, videos, 360° images,
+ * web folders) whose files the project does not have.
  *
- * A group whose picture is missing keeps its other children; a group with none
+ * A group whose media is missing keeps its other children; a group with none
  * left is dropped too. The input is not changed.
  */
 export function preparePaste(
   copied: readonly SceneObject[],
   { assets, offset = 0 }: PasteOptions,
 ): PasteResult {
-  let missingPictures = 0;
+  let missingMedia = 0;
 
   const keep = (object: SceneObject): SceneObject | null => {
-    if (object.type === 'image') {
-      if (!Object.hasOwn(assets, object.props.asset)) {
-        missingPictures += 1;
-        return null;
-      }
-      return object;
+    if (assetsOfObject(object).some((hash) => !Object.hasOwn(assets, hash))) {
+      missingMedia += 1;
+      return null;
     }
     if (object.type === 'group') {
       const children = object.children
@@ -96,7 +103,7 @@ export function preparePaste(
     });
   }
 
-  return { objects, missingPictures };
+  return { objects, missingMedia };
 }
 
 /**

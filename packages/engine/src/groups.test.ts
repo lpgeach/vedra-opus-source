@@ -3,6 +3,10 @@ import {
   createEmptyProject,
   createGroupObject,
   createId,
+  createPanoramaObject,
+  createPanoramaSpot,
+  createSliderObject,
+  createTextEntryObject,
   createScene,
   createSlide,
 } from '@vedraopus/model';
@@ -124,5 +128,51 @@ describe('objects inside groups', () => {
     engine.setObjectState(group.id, 'disabled');
     expect(engine.pointer('click', a.id)).toBe(false);
     expect(engine.getVariable('Log')).toBe('');
+  });
+});
+
+describe('fields, controls and 360° images inside a group (the Phase 9 review)', () => {
+  it('carry their value, control value and visited spots in the group’s view, and take input', () => {
+    const project = createEmptyProject();
+    const PICTURE = 'a'.repeat(64);
+    project.assets[PICTURE] = {
+      kind: 'image',
+      fileName: 'room.jpg',
+      ext: 'jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+    };
+    const level = { id: createId('var'), name: 'Level', type: 'number' as const, default: 3 };
+    const name = { id: createId('var'), name: 'Who', type: 'text' as const, default: 'Ada' };
+    project.variables.push(level, name);
+    const slider = createSliderObject({ x: 0, y: 0 });
+    slider.props.variable = level.id;
+    const field = createTextEntryObject({ x: 0, y: 100 });
+    field.props.variable = name.id;
+    const image = createPanoramaObject(PICTURE, { x: 0, y: 200 });
+    const spot = createPanoramaSpot('Door');
+    image.props.spots = [spot];
+    const group = createGroupObject([slider, field, image], 'Controls');
+    const slide = createSlide('One');
+    slide.baseLayer.objects.push(group);
+    project.scenes = [{ ...createScene(), slides: [slide] }];
+    const engine = createEngine(project);
+    engine.tick(0);
+    const parts = () =>
+      engine
+        .getView()
+        .layers.flatMap((layer) => layer.objects)
+        .find((each) => each.id === group.id)!.parts!;
+    expect(parts()[slider.id]).toMatchObject({ controlValue: 3 });
+    expect(parts()[field.id]).toMatchObject({ value: 'Ada' });
+    expect(parts()[image.id]).toMatchObject({ visitedSpots: [] });
+    // The learner's input reaches them as it would outside the group.
+    expect(engine.moveControl(slider.id, 7)).toBe(true);
+    expect(engine.getVariable('Level')).toBe(7);
+    expect(parts()[slider.id]!.controlValue).toBe(7);
+    expect(engine.openSpot(image.id, spot.id)).toBe(true);
+    expect(parts()[image.id]!.visitedSpots).toEqual([spot.id]);
+    engine.setVariable('Who', 'Grace');
+    expect(parts()[field.id]!.value).toBe('Grace');
   });
 });

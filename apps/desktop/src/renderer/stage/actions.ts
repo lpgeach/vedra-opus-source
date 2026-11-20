@@ -116,7 +116,7 @@ function pasteObjects(copied: readonly SceneObject[], label: string, offset: num
     assets: context.project.assets,
     offset,
   });
-  const { missingPictures } = prepared;
+  const { missingMedia } = prepared;
   let { objects } = prepared;
   if (context.isMaster) {
     const kept = forMasters(objects);
@@ -127,11 +127,11 @@ function pasteObjects(copied: readonly SceneObject[], label: string, offset: num
       );
     }
   }
-  if (missingPictures === 1) {
-    editor.showError('A picture was not pasted because this project does not have its file.');
-  } else if (missingPictures > 1) {
+  if (missingMedia === 1) {
+    editor.showError('An object was not pasted because this project does not have its media file.');
+  } else if (missingMedia > 1) {
     editor.showError(
-      `${missingPictures} pictures were not pasted because this project does not have their files.`,
+      `${missingMedia} objects were not pasted because this project does not have their media files.`,
     );
   }
   if (objects.length === 0) return;

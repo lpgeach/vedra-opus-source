@@ -111,6 +111,20 @@ export type PointerKind =
 
 export type EngineListener = (event: EngineEvent) => void;
 
+/**
+ * An object inside a group, as its group's view gives it: its state, whether it
+ * shows, and what a field, control or 360° image needs drawn (the Phase 9
+ * review: these work inside groups too).
+ */
+export interface ObjectPart {
+  state: string;
+  visible: boolean;
+  value?: string;
+  options?: string[];
+  controlValue?: number;
+  visitedSpots?: string[];
+}
+
 export interface ObjectView {
   id: string;
   /** The playhead is inside the object's time on the timeline. */
@@ -127,7 +141,7 @@ export interface ObjectView {
    * For a group: everything inside it, at any depth, by id: the state each is
    * drawn in, and whether it shows (a hidden part hides only itself).
    */
-  parts?: Record<string, { state: string; visible: boolean }>;
+  parts?: Record<string, ObjectPart>;
   /**
    * The entrance or exit under way, and how many seconds into it (by
    * paragraph, into the whole sequence). Absent when neither is: the object

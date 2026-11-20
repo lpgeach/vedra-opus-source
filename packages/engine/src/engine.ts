@@ -57,6 +57,7 @@ import type {
   LayerView,
   MediaView,
   KeyModifiers,
+  ObjectPart,
   ObjectView,
   SavedQuestion,
   SavedSlide,
@@ -2923,12 +2924,21 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         if (object.type !== 'group') {
           return { id: object.id, onStage, state, visible, ...motion, ...input };
         }
-        const parts: Record<string, { state: string; visible: boolean }> = {};
+        const parts: Record<string, ObjectPart> = {};
         const walk = (children: readonly SceneObject[], shown: boolean) => {
           for (const child of children) {
             const childState = shownState(rt, child);
             const childShown = shown && childState !== 'hidden' && !rt.scriptHidden.has(child.id);
-            parts[child.id] = { state: childState, visible: childShown };
+            const part: ObjectPart = { state: childState, visible: childShown };
+            // A field, control or 360° image inside a group works as one outside it.
+            const { value, options } = inputView(rt, child);
+            if (value !== undefined) part.value = value;
+            if (options) part.options = options;
+            if (child.type === 'slider' || child.type === 'dial') {
+              part.controlValue = controlValue(rt, child);
+            }
+            if (child.type === 'panorama') part.visitedSpots = [...(rt.spots.get(child.id) ?? [])];
+            parts[child.id] = part;
             if (child.type === 'group') walk(child.children, childShown);
           }
         };

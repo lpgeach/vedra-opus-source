@@ -103,6 +103,27 @@ export function findObject(project: Project, objectId: string): ObjectLocation |
  * Ids of an object and everything inside it: group children, captions and
  * motion paths (not state ids, which are local to their object).
  */
+/**
+ * The assets an object uses itself (not its group's children): a picture's,
+ * sound's or 360° image's file, a video and its poster, a web folder's files.
+ */
+export function assetsOfObject(object: SceneObject): string[] {
+  switch (object.type) {
+    case 'image':
+    case 'audio':
+    case 'panorama':
+      return [object.props.asset];
+    case 'video':
+      return object.props.poster === null
+        ? [object.props.asset]
+        : [object.props.asset, object.props.poster];
+    case 'web':
+      return object.props.source.kind === 'folder' ? Object.values(object.props.source.files) : [];
+    default:
+      return [];
+  }
+}
+
 export function idsInObject(object: SceneObject): string[] {
   const ids: string[] = [];
   forEachObject([object], (each) => {

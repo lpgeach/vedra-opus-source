@@ -2,6 +2,7 @@ import { createEngine } from '@vedraopus/engine';
 import type {
   Engine,
   EngineView,
+  ObjectPart,
   ObjectView,
   ScriptApi,
   SessionState,
@@ -588,37 +589,68 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
    * (not while the learner is typing in one), a dropdown's shuffled options,
    * and closed once their question is finished.
    */
-  const drawFields = (view: EngineView, slideDom: SlideDom) => {
+  /**
+   * The objects with something live to draw (a field's text, a control's
+   * value, a 360° image's visited spots), groups' parts too, and their
+   * elements: a part's is found inside its group's (the Phase 9 review).
+   */
+  const liveParts = (view: EngineView, slideDom: SlideDom) => {
+    const live: (ObjectPart & { id: string; locked?: boolean })[] = [];
     for (const layer of view.layers) {
       for (const object of layer.objects) {
-        if (object.value === undefined) continue;
-        const field = slideDom.objects
-          .get(object.id)
-          ?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-            'input, textarea, select',
-          );
-        if (!field) continue;
-        if (field instanceof window.HTMLSelectElement && object.options) {
-          const shown = [...field.options].slice(1).map((option) => option.value);
-          if (shown.join('\n') !== object.options.join('\n')) {
-            const first = field.options[0]!;
-            field.replaceChildren(
-              first,
-              ...object.options.map((option) => {
-                const element = document.createElement('option');
-                element.value = option;
-                element.textContent = option;
-                return element;
-              }),
-            );
-          }
+        live.push(object);
+        for (const [id, part] of Object.entries(object.parts ?? {})) {
+          const drawn =
+            part.value !== undefined ||
+            part.controlValue !== undefined ||
+            part.visitedSpots !== undefined;
+          if (drawn) live.push({ id, ...part });
         }
-        if (field !== document.activeElement && field.value !== object.value) {
-          field.value = object.value;
-        }
-        const locked = object.locked === true;
-        if (field.disabled !== locked) field.disabled = locked;
       }
+    }
+    const elements = new Map(slideDom.objects);
+    for (const each of live) {
+      if (elements.has(each.id)) continue;
+      const element = slideDom.root.querySelector<HTMLElement>(
+        `[data-object-id="${CSS.escape(each.id)}"]`,
+      );
+      if (element) elements.set(each.id, element);
+    }
+    return { live, elements };
+  };
+
+  const drawFields = (
+    live: readonly (ObjectPart & { id: string; locked?: boolean })[],
+    elements: ReadonlyMap<string, HTMLElement>,
+  ) => {
+    for (const object of live) {
+      if (object.value === undefined) continue;
+      const field = elements
+        .get(object.id)
+        ?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          'input, textarea, select',
+        );
+      if (!field) continue;
+      if (field instanceof window.HTMLSelectElement && object.options) {
+        const shown = [...field.options].slice(1).map((option) => option.value);
+        if (shown.join('\n') !== object.options.join('\n')) {
+          const first = field.options[0]!;
+          field.replaceChildren(
+            first,
+            ...object.options.map((option) => {
+              const element = document.createElement('option');
+              element.value = option;
+              element.textContent = option;
+              return element;
+            }),
+          );
+        }
+      }
+      if (field !== document.activeElement && field.value !== object.value) {
+        field.value = object.value;
+      }
+      const locked = object.locked === true;
+      if (field.disabled !== locked) field.disabled = locked;
     }
   };
 
@@ -938,15 +970,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     if (captionBand.parentElement !== stage) stage.append(captionBand);
     drawTransitions(view, dom);
     drawCamera(view, dom);
-    drawFields(view, dom);
-    sliders.sync(
-      view.layers.flatMap((layer) => layer.objects),
-      dom.objects,
-    );
-    panoramas.sync(
-      view.layers.flatMap((layer) => layer.objects),
-      dom.objects,
-    );
+    // Fields, sliders and dials, and 360° images: inside groups too.
+    const { live, elements } = liveParts(view, dom);
+    drawFields(live, elements);
+    sliders.sync(live, elements);
+    panoramas.sync(live, elements);
     drawMark(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
