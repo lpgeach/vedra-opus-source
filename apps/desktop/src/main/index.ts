@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, Menu, session, shell, webContents } from 'electron';
 import { findSpeechProvider } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -6,6 +6,7 @@ import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { buildApplicationMenu } from './menu';
 import { restrictPermissions } from './permissions';
+import { createScreenCapture } from './screen-capture';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './project/paths';
 import { handleAssetRequests, registerAssetScheme } from './project/protocol';
 import { ProjectSessions } from './project/session';
@@ -168,6 +169,16 @@ if (!app.requestSingleInstanceLock()) {
       session.fromPartition(PREVIEW_PARTITION),
       (contents) => contents === mainWindow?.webContents,
     );
+    // Screen recording (P9.11): the editor's capture gets the source the author
+    // picked in its dialog, once; Preview windows never capture.
+    const screenCapture = createScreenCapture((options) => desktopCapturer.getSources(options));
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      const from = request.frame ? webContents.fromFrame(request.frame) : undefined;
+      screenCapture.handle(request, callback, !!from && from === mainWindow?.webContents);
+    });
+    session
+      .fromPartition(PREVIEW_PARTITION)
+      .setDisplayMediaRequestHandler((_request, callback) => callback(null));
     // The media pipeline (P6.3): ffmpeg beside the app when packaged, or the repository's
     // vendor folder (npm run fetch:ffmpeg) in development. None on macOS yet.
     const tools = findMediaTools([
@@ -194,6 +205,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpcHandlers({
       sessions,
       previews,
+      screenCapture,
       settings: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
       publishFolders: new PublishFolders(join(app.getPath('userData'), 'publish-folders.json')),
       getWindow,

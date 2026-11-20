@@ -2690,3 +2690,46 @@ fieldset p.muted {
   gap: 4px;
   margin: 4px 0;
 }
+
+/* Insert → Screen Recording (P9.11) */
+.screen-record-dialog {
+  width: min(720px, 90vw);
+  max-width: none;
+}
+.screen-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.screen-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  font-size: 11px;
+}
+.screen-source[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.screen-source img,
+.screen-source-blank {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--hover);
+}
+.screen-source span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-take {
+  width: 100%;
+  max-height: 50vh;
+  background: #000000;
+}

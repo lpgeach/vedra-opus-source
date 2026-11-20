@@ -93,6 +93,8 @@ export interface EditorState {
   recordingOpen: boolean;
   /** Insert → Icons and Illustrations (P9.8). */
   libraryOpen: boolean;
+  /** Insert → Screen Recording (P9.11). */
+  screenRecordingOpen: boolean;
   /**
    * The Text to Speech dialog: open to insert a new sound (`objectId` null),
    * or to change the sound with that id; null when closed.
@@ -136,6 +138,7 @@ let state: EditorState = {
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
+  screenRecordingOpen: false,
   speechDialog: null,
   selection: [],
   editingTextId: null,
@@ -322,6 +325,7 @@ export const editor = {
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
   setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
   setLibraryOpen: (libraryOpen: boolean) => setState({ libraryOpen }),
+  setScreenRecordingOpen: (screenRecordingOpen: boolean) => setState({ screenRecordingOpen }),
   openSpeech: (objectId: string | null) => setState({ speechDialog: { objectId } }),
   closeSpeech: () => setState({ speechDialog: null }),
 

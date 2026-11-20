@@ -261,6 +261,8 @@ async function readHeader(filePath: string, bytes: number): Promise<Buffer> {
 
 /** The longest narration kept: about three hours of WebM/Opus. */
 export const MAX_RECORDING_BYTES = 256 * 1024 * 1024;
+/** The largest screen recording kept (P9.11): ten minutes of screen at a generous rate. */
+export const MAX_SCREEN_RECORDING_BYTES = 500 * 1024 * 1024;
 
 /**
  * Store a narration recorded in the editor (WebM with Opus sound, as
@@ -272,10 +274,15 @@ export async function storeRecording(
   bytes: Uint8Array,
   takenAt: Date,
   media?: MediaOptions,
+  /** A narration, or a screen recording (P9.11): WebM with VP8 or VP9, and maybe Opus. */
+  kind: 'audio' | 'video' = 'audio',
 ): Promise<ImportedAsset> {
   if (bytes.byteLength === 0) throw new Error('The recording is empty.');
-  if (bytes.byteLength > MAX_RECORDING_BYTES) throw new Error('The recording is too long to keep.');
-  const name = `Recording ${takenAt.toTimeString().slice(0, 8)}.webm`;
+  const limit = kind === 'video' ? MAX_SCREEN_RECORDING_BYTES : MAX_RECORDING_BYTES;
+  if (bytes.byteLength > limit) throw new Error('The recording is too long to keep.');
+  const time = takenAt.toTimeString().slice(0, 8);
+  const name = kind === 'video' ? `Screen recording ${time}.webm` : `Recording ${time}.webm`;
+  const mimeType = kind === 'video' ? 'video/webm' : 'audio/webm';
   if (media) {
     // Through the pipeline: an MP3 with a proper length, which every browser can seek in.
     await mkdir(workspaceDir, { recursive: true });
@@ -283,7 +290,8 @@ export async function storeRecording(
     try {
       const take = join(work, 'take.webm');
       await writeFile(take, bytes);
-      return await importMedia(workspaceDir, take, name, 'webm', 'audio/webm', media);
+      // A video comes back as WebM (VP9, Opus) with a poster frame.
+      return await importMedia(workspaceDir, take, name, 'webm', mimeType, media);
     } finally {
       await rm(work, { recursive: true, force: true });
     }
@@ -299,10 +307,10 @@ export async function storeRecording(
   return {
     hash,
     meta: {
-      kind: 'audio',
+      kind,
       fileName: name,
       ext: 'webm',
-      mimeType: 'audio/webm',
+      mimeType,
       byteLength: bytes.byteLength,
     },
   };

@@ -90,6 +90,13 @@ const paths = {
       <path d="m8.25 7.75 2.5 1.5-2.5 1.5z" />
     </>
   ),
+  screen: (
+    <>
+      <rect x="2.25" y="3" width="11.5" height="8" rx="1" />
+      <path d="M6 13.25h4M8 11v2.25" />
+      <circle cx="8" cy="7" r="1.75" />
+    </>
+  ),
   panorama: (
     <>
       <ellipse cx="8" cy="8" rx="5.75" ry="5.75" />

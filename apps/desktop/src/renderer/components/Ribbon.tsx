@@ -932,6 +932,11 @@ function InsertTab() {
           label="Record Audio…"
           onClick={() => editor.setRecordingOpen(true)}
         />
+        <Command
+          icon="screen"
+          label="Screen Recording…"
+          onClick={() => editor.setScreenRecordingOpen(true)}
+        />
         <Command icon="speech" label="Text to Speech…" onClick={() => editor.openSpeech(null)} />
         <Command icon="image" label="Import Media…" onClick={() => void editor.importAssets()} />
       </Group>
