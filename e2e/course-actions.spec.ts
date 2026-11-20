@@ -146,7 +146,8 @@ test('send email, restart and exit, made in the wizard, work in the published co
     await expect.poll(async () => (await calls(page)).at(-1)?.[0]).toBe('Terminate');
     const tail = (await calls(page)).slice(-2).map((call) => call[0]);
     expect(tail).toEqual(['Commit', 'Terminate']);
-    await expect(course.getByRole('status')).toHaveText(
+    // Not the player's announcer, which is a status region too (P10.1).
+    await expect(course.getByRole('status').filter({ hasText: 'The course has ended' })).toHaveText(
       'The course has ended. You can close this page now.',
     );
   } finally {

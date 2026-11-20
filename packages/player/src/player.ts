@@ -38,6 +38,7 @@ import { applyLook } from './look';
 import { attachResponsive } from './responsive';
 import { createControls } from './controls';
 import { createPanoramas } from './panorama';
+import { applySemantics, richTextWords } from './semantics';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -257,8 +258,26 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // Says so, for styles and for tests.
   if (reducedMotion) root.dataset['reducedMotion'] = 'true';
   root.tabIndex = 0;
-  root.setAttribute('role', 'application');
+  // A named region, not an application: screen readers keep their reading keys (P10.1).
+  root.setAttribute('role', 'region');
   root.setAttribute('aria-label', project.title || say('course'));
+  // The first Tab stop: straight to the slide, past the frame (WCAG 2.4.1, P10.1).
+  const skip = el(document, 'a', 'vo-skip-link', say('skipToSlide'));
+  skip.href = '#';
+  // Polite announcements of what changed (P10.1): a new slide, a layer, a result.
+  const announcer = el(document, 'div', 'vo-player-announcer');
+  announcer.setAttribute('role', 'status');
+  announcer.setAttribute('aria-live', 'polite');
+  let announced = 0;
+  const announce = (words: string) => {
+    if (!words.trim()) return;
+    // Emptied first, so the same words said twice are heard twice.
+    announcer.textContent = '';
+    const at = ++announced;
+    window.setTimeout(() => {
+      if (at === announced) announcer.textContent = words;
+    }, 50);
+  };
   const bar = el(document, 'div', 'vo-player-bar');
   // The frame the author set up (docs/briefs/P8.1-player-frame.md).
   const logo = project.player.logo;
@@ -408,7 +427,19 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
   lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
   viewport.append(lightboxBar, rotateHint);
-  root.append(bar, viewport, footer);
+  root.append(skip, announcer, bar, viewport, footer);
+  footer.setAttribute('role', 'group');
+  footer.setAttribute('aria-label', say('courseControls'));
+  stage.setAttribute('role', 'region');
+  stage.tabIndex = -1;
+  // On the player's own element: it goes when the player does.
+  skip.addEventListener('click', (event) => {
+    event.preventDefault();
+    const first = stage.querySelector<HTMLElement>(
+      '[tabindex="0"], button, input, select, textarea, a[href], iframe',
+    );
+    (first ?? stage).focus();
+  });
   container.append(root);
 
   // ------------------------------------------------------------------ sound
@@ -719,12 +750,29 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
   };
 
-  /** Button semantics for hotspots and markers, reapplied after every redraw (P9.1). */
-  const markObjects = (view: EngineView, slideDom: SlideDom) => {
-    const shown = new Map(
-      view.layers.flatMap((layer) => layer.objects).map((object) => [object.id, object.visible]),
+  /**
+   * Button semantics for hotspots and markers (P9.1), and every other object's
+   * role, name or decoration (P10.1), reapplied after every redraw.
+   */
+  const markObjects = (slide: Slide | undefined, view: EngineView, slideDom: SlideDom) => {
+    const shown = new Map<string, { visible: boolean; state: string }>();
+    for (const object of view.layers.flatMap((layer) => layer.objects)) {
+      shown.set(object.id, { visible: object.visible, state: object.state });
+      for (const [id, part] of Object.entries(object.parts ?? {})) {
+        shown.set(id, { visible: object.visible && part.visible, state: part.state });
+      }
+    }
+    markers.mark(slideDom.objects, (id) => shown.get(id)?.visible ?? false);
+    if (!slide) return;
+    applySemantics(
+      slide,
+      (id) =>
+        slideDom.objects.get(id) ??
+        slideDom.root.querySelector<HTMLElement>(`[data-object-id="${CSS.escape(id)}"]`) ??
+        undefined,
+      (id) => shown.get(id)?.visible ?? false,
+      (id) => shown.get(id)?.state === 'disabled',
     );
-    markers.mark(slideDom.objects, (id) => shown.get(id) ?? false);
   };
 
   /** Show the learner's hotspot mark where the engine says it is. */
@@ -953,7 +1001,13 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       // Arriving with a transition: the slide left stays drawn, still, until it ends.
       const old = dom && view.transition?.fromSlideId === dom.slideId ? dom.root : null;
       endTransition();
+      // Focus on the slide that is going moves to the new slide's region, so the
+      // course's keys still reach it and a screen reader starts there (P10.1).
+      const focusWasOnSlide = !!dom && dom.root.contains(document.activeElement);
       dom = build(slide);
+      if (focusWasOnSlide && !stage.contains(document.activeElement)) {
+        stage.focus({ preventScroll: true });
+      }
       if (old) keepLeaving(old);
       dirty = false;
       lastSignature = '';
@@ -1009,7 +1063,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }
     }
     if (slide) markChoices(slide, view, dom);
-    markObjects(view, dom);
+    markObjects(slide, view, dom);
     const sig = signature(view);
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -1041,7 +1095,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }
     }
     if (slide) markChoices(slide, view, dom);
-    markObjects(view, dom);
+    markObjects(slide, view, dom);
     // A running result timer (P7.7): the time left, as minutes and seconds.
     timerLabel.hidden = !view.timer;
     if (view.timer) {
@@ -1156,6 +1210,24 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       dirty = true;
       refreshSeen();
       options.onSlideChange?.(engine.getState());
+      // The slide's title, as its region's name and said aloud (P10.1).
+      const title = slideById.get(event.slideId)?.title.trim() || say('untitledSlide');
+      stage.setAttribute('aria-label', title);
+      announce(title);
+    }
+    // A layer shown, feedback included, and a question's result (P10.1).
+    if (event.type === 'layerShow') {
+      const layer = slideById.get(event.slideId)?.layers.find((each) => each.id === event.layerId);
+      if (layer) announce(layer.name);
+    }
+    if (event.type === 'questionSubmit') {
+      const words = {
+        correct: say('resultCorrect'),
+        incorrect: say('resultIncorrect'),
+        tryAgain: say('resultIncorrect'),
+        answered: say('resultAnswered'),
+      }[event.result];
+      announce(words);
     }
   });
 
@@ -1723,15 +1795,4 @@ export function resultsPage(
     (summary.kind === 'graded' ? `<th>${say('resultsPoints')}</th>` : '') +
     `</tr></thead><tbody>${rows}</tbody></table></body></html>`
   );
-}
-
-/** The words of rich text, paragraphs joined by spaces. */
-function richTextWords(doc: { content?: unknown[] }): string {
-  const words = (node: unknown): string => {
-    const record = node as { type?: string; text?: string; content?: unknown[] };
-    return record.type === 'text'
-      ? (record.text ?? '')
-      : (record.content ?? []).map(words).join('');
-  };
-  return (doc.content ?? []).map(words).join(' ').trim();
 }

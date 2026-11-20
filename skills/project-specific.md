@@ -510,6 +510,16 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **How**: the full Vedra Opus rename (session 66) changed the display name, packages, executable, protocols, bridge, environment variables and CSS prefix, but not the saved JSON schema or its version. `FILE_EXTENSION` is `vedraopus`; `LEGACY_FILE_EXTENSION` is `eloquent`. Command-line project detection, the open/save dialog filter and the open path accept both, `.gitattributes` marks both binary, and both are registered as openable. Save As replaces any chosen extension with `.vedraopus`; plain Save in place keeps an existing file's path. `e2e/project-files.spec.ts` proves an old `.eloquent` file opens and Save As writes `.vedraopus`. The GitHub repository URL and clone directory were deliberately left alone.
 **Watch**: do not add a model migration for the extension change. A file's extension is packaging, not format; compatibility belongs in the desktop project layer.
 
+### 132. A course's objects get their roles in `semantics.ts`; axe-core checks every fixture
+**How**: `packages/player/src/semantics.ts` decides each object's role, name and decoration (`semanticsOf`, `clickableObjects`), and `applySemantics` sets them after every draw, from `markObjects`:
+- buttons, and anything a click, double-click or right-click trigger names, are `role="button"`, named by alt text, words or name, reached with Tab (`data-press`, so Space and Enter press them), and `aria-disabled` when disabled;
+- a decorative object is `aria-hidden`;
+- a wordless shape with alt text is `role="img"`;
+- a group with alt text is a named group.
+
+Types with semantics of their own (choices, fields, controls, hotspots, markers, web objects, graphics, tables, 360° images, media) are left alone. The root is `role="region"`, not `application`, so screen readers keep their reading keys. The stage is a region named by the slide's title. The footer is a named group. A "Skip to slide" link is the first Tab stop. `.vo-player-announcer`, a polite status region, says each new slide's title, each layer shown and a question's result. Focus on slide objects is a white ring inside a dark one. `packages/player/browser/a11y.spec.ts` runs axe-core (a dev dependency; WCAG 2.0 to 2.2, A and AA) on every slide of every fixture and of an all-types course.
+**Watch**: there are now two `status` regions when the course has ended, so tests find the notice by its words. Shapes start decorative (`visibleToAssistiveTech: false`), so `applySemantics` must skip a question's answer objects (`questionObjects`, all but the prompt and Submit) and draggable objects, or it hides radio buttons. A focusable slide button takes focus when pressed: when the slide it was on goes, the player moves focus to the new slide's region (`stage.focus`), or the course's keys stop reaching it. axe-core does not see keyboard reach or announcements: those have their own tests in the same spec.
+
 ### 131. A group's view carries what its parts need drawn
 **How**: `ObjectView.parts` is `Record<id, ObjectPart>`: state and visibility, plus a field's `value` and `options`, a slider's or dial's `controlValue`, and a 360° image's `visitedSpots`. The player's `liveParts` lists top-level objects and those parts, and finds each part's element inside its group's. `drawFields`, `sliders.sync` and `panoramas.sync` take that list, so they work inside groups (Phase 9 review).
 **Watch**: a new object type that the player draws live (beyond its state) must add its data to `ObjectPart` too, or it will not work inside a group. Paste uses `assetsOfObject` (model, `find.ts`) to leave out objects whose media the receiving project lacks: a new type with an asset must be listed there.
@@ -596,6 +606,9 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **Watch**: set an element's `playbackRate` only when the learner's speed changes (`rateApplied`): setting it every frame undoes a video's own speed control and makes Firefox stutter. The Player dialog names its fields by slide number ("Menu title for slide 2"), because new slides are all "Untitled Slide". The menu button toggles: a test that clicks it again while the menu is open closes it.
 
 ## Evolution Log
+
+### 2026-11-20 - Accessibility, part A (P10.1)
+- Roles, names and decoration for every object, slide buttons reached and pressed by keyboard, a named course region, skip link, announcements, visible focus, axe-core on every fixture (#132).
 
 ### 2026-11-20 - Phase 9 follow-ups (Luke's decisions)
 - Courses that use Lucide icons carry its licence notice (`THIRD-PARTY-NOTICES.txt`); a drop counts only on the targets its triggers name (#125, #126).

@@ -18,6 +18,8 @@ npm run typecheck && npm run lint && npm test
 env -u ELECTRON_RUN_AS_NODE npm run e2e
 ```
 
+For macOS-only failures, or before a macOS CI run, use the headless VM described in `skills/macos-vm.md` and record the macOS version and exactly what ran in the session log.
+
 ## Rules
 
 - **One work package per branch**, named `wp/<id>-<slug>` (e.g. `wp/p1.2-commands`), branched from `master` once the previous package is merged, or from the previous `wp/` branch if it is not.
@@ -30,7 +32,7 @@ env -u ELECTRON_RUN_AS_NODE npm run e2e
 - **Check installed versions before writing config or using an API.** This repo uses recent major versions (Vite 8, ESLint 10, Zod 4, React 19, electron-vite 6) that differ from older documentation. Read the package's own types in `node_modules` when unsure.
 - **Stop and ask Luke** before: changing the trigger/runtime rules in plan section 5, changing package boundaries, adding a native Node module, bundling third-party binaries, or anything that sends data off the machine.
 - **No AI attribution, anywhere.** No `Co-Authored-By` trailers, no "generated with" lines, in commits, pull requests, files or the app. Luke had four commits rewritten to remove them.
-- **Do not put windows on Luke's desktop.** `npm run e2e` already runs without visible windows on Linux. Do not run `npm run dev` or open the app yourself unless Luke asks; if you must, use another workspace (`skills/project-specific.md` #6a).
+- **Do not put windows on Luke's desktop.** `npm run e2e` already runs without visible windows on Linux. Do not run `npm run dev` or open the app yourself unless Luke asks; if you must, use another workspace (`skills/project-specific.md` #6a). The headless macOS VM in `skills/macos-vm.md` is for macOS checks; never start its GUI session or launch the app there without an explicit request.
 - **Names must not echo the product we are matching.** Nothing called "Story…" (`skills/project-specific.md` #18).
 - **Do not copy from Articulate.** No names, icons, artwork, templates, or help text, and no reading or writing the `.story` format. We match capabilities, with our own design.
 
@@ -62,6 +64,7 @@ Say what you ran and what happened. "Tests pass" means you ran them and saw them
 | Pitfalls and current state                    | `skills/project-specific.md`                                                         |
 | How the project model package works           | `skills/model-package.md`                                                            |
 | Branching and commits                         | `skills/git-workflow.md`                                                             |
+| Headless macOS VM (cross-platform checks)     | `skills/macos-vm.md`                                                                 |
 | SCORM / xAPI background (Phase 5)             | `skills/scorm-xapi.md`                                                               |
 | Third-party files we ship, and their licences | `docs/licences.md`                                                                   |
 | How courses talk to an LMS (drivers, codec)   | `docs/briefs/P5.2-scorm-12.md`, `P5.3-scorm-2004.md`, `P5.4-xapi.md`, `P5.5-cmi5.md` |

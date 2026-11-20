@@ -66,6 +66,9 @@ export const DEFAULT_LABELS = {
   resultsPassed: 'Passed.',
   resultsNotPassed: 'Not passed.',
   resultsAnsweredCount: 'Answered: {score} of {max}.',
+  // Accessibility (P10.1).
+  skipToSlide: 'Skip to slide',
+  courseControls: 'Course controls',
   // 360° images (P9.10).
   panorama: '360° view',
   spotPrevious: 'Previous spot',

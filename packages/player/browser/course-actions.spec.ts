@@ -166,9 +166,10 @@ test('exit tells the course’s host, tries to close the window, then says the c
   await mount(browserPage, course().project);
   await press(browserPage, 'Exit');
   await expect.poll(() => calls(browserPage)).toEqual([['exit'], ['close']]);
-  await expect(browserPage.getByRole('status')).toHaveText(
-    'The course has ended. You can close this page now.',
-  );
+  // Not the player's announcer, which is a status region too (P10.1).
+  await expect(
+    browserPage.getByRole('status').filter({ hasText: 'The course has ended' }),
+  ).toHaveText('The course has ended. You can close this page now.');
   await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-ended', 'true');
   // Nothing in the course can be used any more: the frame is inert under the message.
   for (const part of ['.vo-player-bar', '.vo-player-viewport', '.vo-player-footer']) {

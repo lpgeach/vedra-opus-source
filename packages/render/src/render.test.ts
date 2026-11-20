@@ -1205,7 +1205,7 @@ describe('360° images (P9.10)', () => {
     });
     expect(find(node, 'canvas')).toHaveLength(1);
     const buttons = find(node, 'button');
-    expect(buttons.map((button) => button.attrs['aria-label'])).toEqual(['Door', 'Sky']);
+    expect(buttons.map((button) => button.attrs['aria-label'])).toEqual(['1: Door', '2: Sky']);
     expect(buttons[0]!.attrs['aria-haspopup']).toBe('dialog');
     expect(buttons[1]!.attrs['aria-haspopup']).toBeUndefined();
   });
