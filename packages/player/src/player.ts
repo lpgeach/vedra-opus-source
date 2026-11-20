@@ -599,6 +599,28 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
    * and reached with Tab. Redrawing replaces attributes, so this follows it.
    */
   const markChoices = (slide: Slide, view: EngineView, slideDom: SlideDom) => {
+    // Stock checkboxes and radio buttons (P9.3): every choice on the slide that
+    // is not a question's is a control too, a radio by its round mark.
+    const marked = new Set(slide.question ? choiceMarks(slide.question) : []);
+    const shownStates = new Map(
+      view.layers.flatMap((layer) => layer.objects).map((object) => [object.id, object.state]),
+    );
+    for (const layer of [slide.baseLayer, ...slide.layers]) {
+      forEachObject(layer.objects, (object) => {
+        if (object.type !== 'choice' || marked.has(object.id)) return;
+        const element = slideDom.objects.get(object.id);
+        if (!element) return;
+        element.dataset['choice'] = 'true';
+        element.setAttribute('role', object.props.mark === 'radio' ? 'radio' : 'checkbox');
+        element.setAttribute('aria-checked', String(shownStates.get(object.id) === 'selected'));
+        element.setAttribute(
+          'aria-label',
+          object.a11y.altText || richTextWords(object.props.text) || object.name,
+        );
+        if (object.buttonSet) element.dataset['group'] = object.buttonSet;
+        element.tabIndex = 0;
+      });
+    }
     const question = slide.question;
     if (!question) return;
     const objects = new Map(slide.baseLayer.objects.map((object) => [object.id, object]));
@@ -1414,6 +1436,30 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       if (id) {
         event.preventDefault();
         press('click', id);
+        return;
+      }
+    }
+    // The arrow keys move between a group's radio buttons and select the one
+    // moved to, as a native radio group does, not between slides (P9.3).
+    if (event.key.startsWith('Arrow') && event.target instanceof window.HTMLElement) {
+      const radio = event.target;
+      const group = radio.dataset['group'];
+      if (radio.getAttribute('role') === 'radio' && group && dom) {
+        event.preventDefault();
+        const members = [...dom.objects.values()].filter(
+          (element) =>
+            element.dataset['group'] === group &&
+            element.getAttribute('role') === 'radio' &&
+            element.style.display !== 'none',
+        );
+        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+        const at = members.indexOf(radio);
+        const next = members[(at + step + members.length) % members.length];
+        const id = next?.dataset['objectId'];
+        if (next && id && next !== radio) {
+          press('click', id);
+          dom.objects.get(id)?.focus();
+        }
         return;
       }
     }

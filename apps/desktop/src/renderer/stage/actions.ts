@@ -11,6 +11,8 @@ import {
   createImageObject,
   createMarkerObject,
   createTextEntryObject,
+  createCheckboxObject,
+  createRadioObject,
   createShapeObject,
   createTextObject,
   createVideoObject,
@@ -236,6 +238,37 @@ export const stage = {
         numeric ? 'Numeric Entry' : 'Text Entry',
       ),
     );
+  },
+
+  /** A checkbox of the author's own (P9.3). */
+  insertCheckbox(): void {
+    if (!editing()) return;
+    stage.insert(createCheckboxObject('Checkbox', { width: 280, height: 44 }));
+  },
+
+  /**
+   * A radio button (P9.3), in the group of the radio button selected now, or
+   * in a new group named for the slide's next free number.
+   */
+  insertRadio(): void {
+    const context = editing();
+    if (!context) return;
+    const chosen = context.selected.find(
+      (object) => object.type === 'choice' && object.props.mark === 'radio' && object.buttonSet,
+    );
+    let group = chosen?.buttonSet ?? null;
+    if (!group) {
+      const taken = new Set<string>();
+      for (const layer of [context.slide.baseLayer, ...context.slide.layers]) {
+        forEachObject(layer.objects, (object) => {
+          if (object.buttonSet) taken.add(object.buttonSet);
+        });
+      }
+      let n = 1;
+      while (taken.has(`Group ${n}`)) n += 1;
+      group = `Group ${n}`;
+    }
+    stage.insert(createRadioObject('Radio button', group, { width: 280, height: 44 }));
   },
 
   /** A small icon that opens its own label in the course (P9.1). */
