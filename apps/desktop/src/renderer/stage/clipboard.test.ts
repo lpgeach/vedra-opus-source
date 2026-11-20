@@ -5,6 +5,9 @@ import {
   createMotionPath,
   createShapeObject,
   createZoomRegion,
+  createPanoramaObject,
+  createVideoObject,
+  createWebObject,
 } from '@vedraopus/model';
 import type { AssetHash, AssetMeta } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
@@ -45,9 +48,9 @@ describe('preparePaste', () => {
   it('gives every object and group child a new id, without changing the input', () => {
     const outer = createGroupObject([rect(), createGroupObject([rect(200, 200)])]);
     const before = leavesOf(outer).map((leaf) => leaf.id);
-    const { objects, missingPictures } = preparePaste([outer], { assets });
+    const { objects, missingMedia } = preparePaste([outer], { assets });
 
-    expect(missingPictures).toBe(0);
+    expect(missingMedia).toBe(0);
     const after = leavesOf(objects[0]!).map((leaf) => leaf.id);
     expect(objects[0]!.id).not.toBe(outer.id);
     expect(after).toHaveLength(before.length);
@@ -61,7 +64,8 @@ describe('preparePaste', () => {
     const sound = createAudioObject('c'.repeat(64), 2);
     sound.props.captions = [{ id: 'caption_old', start: 0, end: 1, text: 'Hi' }];
     sound.animations.motionPaths = [{ ...createMotionPath('line', 'Across'), id: 'path_old' }];
-    const { objects } = preparePaste([sound], { assets });
+    const sounds = { ...assets, ['c'.repeat(64)]: { ...assets[HASH]!, kind: 'audio' as const } };
+    const { objects } = preparePaste([sound], { assets: sounds });
     const pasted = objects[0]!;
     expect(pasted.type === 'audio' && pasted.props.captions[0]!.id).toMatch(/^caption_/);
     expect(pasted.type === 'audio' && pasted.props.captions[0]!.id).not.toBe('caption_old');
@@ -84,22 +88,22 @@ describe('preparePaste', () => {
   });
 
   it('leaves pasted pictures out when the receiving project lacks their file', () => {
-    const { objects, missingPictures } = preparePaste(
+    const { objects, missingMedia } = preparePaste(
       [rect(), createImageObject(HASH, { x: 0, y: 0 })],
       { assets: {} },
     );
 
     expect(objects).toHaveLength(1);
     expect(objects[0]!.type).toBe('shape');
-    expect(missingPictures).toBe(1);
+    expect(missingMedia).toBe(1);
   });
 
   it('keeps the rest of a group when one of its pictures is missing', () => {
     const kept = rect(0, 0);
     const group = createGroupObject([kept, createImageObject(HASH, { x: 0, y: 100 })]);
-    const { objects, missingPictures } = preparePaste([group], { assets: {} });
+    const { objects, missingMedia } = preparePaste([group], { assets: {} });
 
-    expect(missingPictures).toBe(1);
+    expect(missingMedia).toBe(1);
     expect(objects).toHaveLength(1);
     const pasted = objects[0]!;
     expect(pasted.type).toBe('group');
@@ -114,9 +118,9 @@ describe('preparePaste', () => {
       createImageObject(HASH, { x: 0, y: 0 }),
       createImageObject(HASH, { x: 200, y: 0 }),
     ]);
-    const { objects, missingPictures } = preparePaste([group], { assets: {} });
+    const { objects, missingMedia } = preparePaste([group], { assets: {} });
 
-    expect(missingPictures).toBe(2);
+    expect(missingMedia).toBe(2);
     expect(objects).toEqual([]);
   });
 });
@@ -132,5 +136,41 @@ describe('pasting into a master', () => {
     expect(objects.map((object) => object.id)).toEqual([plain.id, moving.id]);
     expect(objects[1]!.animations.motionPaths).toEqual([]);
     expect(forMasters([plain]).changed).toBe(false);
+  });
+});
+
+describe('pasting media into a project without their files (the Phase 9 review)', () => {
+  it('leaves out sounds, videos, 360° images and web folders as well as pictures', () => {
+    const missing = 'f'.repeat(64);
+    const web = createWebObject({
+      kind: 'folder',
+      files: { 'index.html': missing },
+      entry: 'index.html',
+    });
+    const page = createWebObject({ kind: 'url', url: 'https://example.com' });
+    const { objects, missingMedia } = preparePaste(
+      [
+        rect(),
+        createAudioObject(missing, 2),
+        createVideoObject(missing, 2),
+        createPanoramaObject(missing),
+        web,
+        page,
+      ],
+      { assets: {} },
+    );
+    expect(missingMedia).toBe(4);
+    expect(objects.map((object) => object.type)).toEqual(['shape', 'web']);
+    // With the files there, everything is pasted.
+    const meta = {
+      kind: 'image' as const,
+      fileName: 'f',
+      ext: 'png',
+      mimeType: 'image/png',
+      byteLength: 1,
+    };
+    const all = preparePaste([createPanoramaObject(missing), web], { assets: { [missing]: meta } });
+    expect(all.missingMedia).toBe(0);
+    expect(all.objects).toHaveLength(2);
   });
 });
