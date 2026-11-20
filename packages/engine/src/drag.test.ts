@@ -151,6 +151,31 @@ describe('dragging an object outside a question', () => {
     expect(hits()).toBe(3);
   });
 
+  it('counts only the targets its triggers name, so an object above one does not catch the drop', () => {
+    // A Cover over the Bin, drawn above it, that no trigger names (Luke, session 76).
+    const { card, bin, slide, make } = setup([
+      { type: 'droppedOn', object: 'card', target: 'bin' },
+    ]);
+    const cover = box(300, 0, 'Cover');
+    cover.states.push({ id: 'dragOver', name: 'Drag Over', overrides: {} });
+    slide.baseLayer.objects.push(cover);
+    const { engine, view, hits } = make();
+    engine.carry(card.id, 350, 50);
+    expect(view(bin.id).state).toBe('dragOver');
+    expect(view(cover.id).state).toBe('normal');
+    engine.drop(card.id, 350, 50);
+    expect(hits()).toBe(1);
+  });
+
+  it('shows no Drag Over and fires nothing when no trigger names a target', () => {
+    const { card, bin, make } = setup([]);
+    const { engine, view, kinds } = make();
+    expect(engine.carry(card.id, 350, 50)).toBe(false);
+    expect(view(bin.id).state).toBe('normal');
+    engine.drop(card.id, 350, 50);
+    expect(kinds()).toEqual([]);
+  });
+
   it('cannot be dragged while hidden, or when its layer is not shown', () => {
     const { card, make } = setup([]);
     const { engine, view } = make();

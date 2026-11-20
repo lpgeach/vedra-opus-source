@@ -3,6 +3,9 @@ import {
   createTextObject,
   createWebObject,
   parseProject,
+  createGraphicObject,
+  createGroupObject,
+  createShapeObject,
 } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
@@ -171,5 +174,50 @@ describe('publishWeb and web objects (P9.6)', () => {
     );
     expect(indexHtml('T')).not.toContain('remoteWeb');
     expect(indexHtml('T', undefined, '', true)).toContain('remoteWeb: false');
+  });
+});
+
+describe('the icons and illustrations library’s notices (P9.8, Luke, session 76)', () => {
+  const graphic = (library: 'lucide' | 'openDoodles') =>
+    createGraphicObject({
+      library,
+      key: 'heart',
+      title: 'Heart',
+      viewBox: { width: 24, height: 24 },
+      strokeWidth: library === 'lucide' ? 2 : null,
+      nodes: [{ tag: 'circle', attrs: { cx: '12', cy: '12', r: '8' }, children: [] }],
+    });
+  const notices = { lucide: 'ISC License: Lucide', openDoodles: 'CC0: Open Doodles' };
+
+  it('a course with Lucide icons carries their notice, and one with doodles theirs', async () => {
+    const project = projectWithAsset();
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(graphic('lucide'));
+    const { run, written } = collect(project, { notices });
+    const report = await run;
+    expect(report.files).toContain('THIRD-PARTY-NOTICES.txt');
+    const text = written.get('THIRD-PARTY-NOTICES.txt') as string;
+    expect(text).toContain('ISC License: Lucide');
+    expect(text).not.toContain('Open Doodles');
+    // Inside a group too, and both sets.
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(
+      createGroupObject([graphic('openDoodles'), createShapeObject({ kind: 'rect' })]),
+    );
+    const both = collect(project, { notices });
+    await both.run;
+    const second = both.written.get('THIRD-PARTY-NOTICES.txt') as string;
+    expect(second.indexOf('Lucide')).toBeLessThan(second.indexOf('Open Doodles'));
+  });
+
+  it('a course without the library carries no notices file', async () => {
+    const { run } = collect(projectWithAsset(), { notices });
+    expect((await run).files).not.toContain('THIRD-PARTY-NOTICES.txt');
+  });
+
+  it('refuses to publish icons without their notice', async () => {
+    const project = projectWithAsset();
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(graphic('lucide'));
+    await expect(collect(project).run).rejects.toThrow(
+      'The course uses Lucide icons, but their licence notice was not found.',
+    );
   });
 });

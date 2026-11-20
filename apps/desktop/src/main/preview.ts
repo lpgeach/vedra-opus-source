@@ -7,7 +7,7 @@ import { BrowserWindow, session, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { publishWeb, scopeProject } from '@vedraopus/publish';
-import type { PreviewScope } from '@vedraopus/publish';
+import type { GraphicLibrary, PreviewScope } from '@vedraopus/publish';
 import type { Project } from '@vedraopus/model';
 import { mimeTypeForExtension, RESOURCE_EXTENSIONS } from './project/assets';
 import { assetPath } from './project/paths';
@@ -92,6 +92,8 @@ export interface PreviewRequest {
   workspaceDir: string;
   scope: PreviewScope;
   player: { js: string; css: string };
+  /** The library's licence notices (P9.8), for a course that uses its sets. */
+  notices?: Partial<Record<GraphicLibrary, string>>;
 }
 
 export class Previews {
@@ -129,7 +131,7 @@ export class Previews {
     });
   }
 
-  async open({ project, workspaceDir, scope, player }: PreviewRequest): Promise<void> {
+  async open({ project, workspaceDir, scope, player, notices }: PreviewRequest): Promise<void> {
     const files = new Map<string, string | Uint8Array>();
     await publishWeb(scopeProject(project, scope), {
       player,
@@ -137,6 +139,7 @@ export class Previews {
       write: async (path, data) => void files.set(path, data),
       // Web objects from an address are not loaded here (P9.6).
       preview: true,
+      ...(notices ? { notices } : {}),
     });
     const page = files.get('index.html') as string;
     files.set('index.html', page.replace('</body>', `${TOOLBAR}</body>`));
