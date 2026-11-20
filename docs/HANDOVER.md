@@ -6,11 +6,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (PR #69), the Vedra Opus rename (PR #70), P9.2 (PR #71), P9.3 (PR #72), P9.4 (PR #73), P9.5 (PR #74) and P9.6 (PR #75).
-- **P9.7** (dragging and intersections, format 31) on `wp/p9.7-drag-intersections`, once its PR is merged.
-  - **Final state and verification:** `logs/2026-11-20-session-71.md`.
-  - **Design and acceptance:** `docs/briefs/P9.7-drag-intersections.md`.
-- **Still to come:** P9.8 to P9.11, then the Phase 9 review. Luke asked (session 67) for all of Phase 9 and its review, stopping only where the rules say to ask (bundling third-party files such as an icon set in P9.8, native modules, plan section 5's rules).
+- **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (PR #69), the Vedra Opus rename (PR #70), P9.2 (PR #71), P9.3 (PR #72), P9.4 (PR #73), P9.5 (PR #74), P9.6 (PR #75) and P9.7 (PR #76).
+- **P9.8** (icons and illustrations, format 32) on `wp/p9.8-icons-library`, once its PR is merged.
+  - **Final state and verification:** `logs/2026-11-20-session-72.md`.
+  - **Design and acceptance:** `docs/briefs/P9.8-icons-library.md`.
+- **Still to come:** P9.9 to P9.11, then the Phase 9 review. Luke asked (session 67) for all of Phase 9 and its review, stopping only where the rules say to ask (bundling third-party files, native modules, plan section 5's rules). For P9.8 Luke chose Lucide and a CC0 illustration set (session 71).
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

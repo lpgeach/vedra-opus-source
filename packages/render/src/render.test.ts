@@ -18,6 +18,7 @@ import {
   createMarkerObject,
   createSliderObject,
   createWebObject,
+  createGraphicObject,
   createDialObject,
   shapePreset,
 } from '@vedraopus/model';
@@ -987,5 +988,83 @@ describe('web objects (P9.6)', () => {
     expect(
       all(renderObject(folder(), live({ remoteWeb: false }))).some((node) => node.tag === 'iframe'),
     ).toBe(true);
+  });
+});
+
+describe('graphics (P9.8)', () => {
+  const project = createEmptyProject();
+  project.theme.colors.text = '#111111';
+  project.theme.colors.accent1 = '#ff5678';
+  const ctx = createRenderContext(project, { assetUrl: () => undefined });
+  const icon = () =>
+    createGraphicObject({
+      library: 'lucide',
+      key: 'heart',
+      title: 'Heart',
+      viewBox: { width: 24, height: 24 },
+      strokeWidth: 2,
+      nodes: [
+        {
+          tag: 'g',
+          attrs: { fill: 'none', stroke: 'ink', 'stroke-linejoin': 'round' },
+          children: [
+            { tag: 'path', attrs: { d: 'M2 9.5L12 20Z' }, children: [] },
+            { tag: 'circle', attrs: { cx: '12', cy: '8', r: '2', fill: 'accent' }, children: [] },
+            {
+              tag: 'rect',
+              attrs: { x: '1', y: '1', width: '4', height: '4', fill: '#00ff00' },
+              children: [],
+            },
+          ],
+        },
+      ],
+    });
+
+  it('draws its shapes in an SVG kept in proportion, ink and accent in the object’s colours', () => {
+    const graphic = icon();
+    graphic.frame.width = 200;
+    graphic.frame.height = 100;
+    const node = renderObject(graphic, ctx);
+    const svg = only(node, 'svg');
+    expect(svg.attrs).toMatchObject({
+      class: 'vo-graphic',
+      width: '200',
+      height: '100',
+      viewBox: '0 0 24 24',
+      preserveAspectRatio: 'xMidYMid meet',
+      'stroke-width': '2',
+    });
+    expect(only(node, 'g').attrs).toMatchObject({ stroke: '#111111', fill: 'none' });
+    expect(only(node, 'circle').attrs['fill']).toBe('#ff5678');
+    expect(only(node, 'rect').attrs['fill']).toBe('#00ff00');
+    expect(only(node, 'path').attrs['d']).toBe('M2 9.5L12 20Z');
+    // Fixed colours, and a line width of its own.
+    graphic.props.ink = '#0000aa';
+    graphic.props.strokeWidth = 1.5;
+    const again = renderObject(graphic, ctx);
+    expect(only(again, 'g').attrs['stroke']).toBe('#0000aa');
+    expect(only(again, 'svg').attrs['stroke-width']).toBe('1.5');
+    graphic.props.strokeWidth = null;
+    expect(only(renderObject(graphic, ctx), 'svg').attrs['stroke-width']).toBeUndefined();
+  });
+
+  it('is named by its alt text for screen readers, or hidden from them when decorative', () => {
+    const graphic = icon();
+    expect(only(renderObject(graphic, ctx), 'svg').attrs).toMatchObject({
+      role: 'img',
+      'aria-label': 'Heart icon',
+    });
+    graphic.a11y.visibleToAssistiveTech = false;
+    const hidden = only(renderObject(graphic, ctx), 'svg').attrs;
+    expect(hidden['aria-hidden']).toBe('true');
+    expect(hidden['role']).toBeUndefined();
+    expect(hidden['aria-label']).toBeUndefined();
+  });
+
+  it('writes the same drawing as static markup', () => {
+    const markup = toMarkup(renderObject(icon(), ctx));
+    expect(markup).toContain('<svg');
+    expect(markup).toContain('d="M2 9.5L12 20Z"');
+    expect(markup).not.toContain('ink');
   });
 });

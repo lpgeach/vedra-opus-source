@@ -54,6 +54,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  // v32 (docs/briefs/P9.8-icons-library.md) added graphic objects: a v31 file is valid as it is.
+  31: (doc) => structuredCloneJson(doc),
   30: (doc) => {
     // v31 (docs/briefs/P9.7-drag-intersections.md): objects may be draggable; none are yet.
     const copy = structuredCloneJson(doc);

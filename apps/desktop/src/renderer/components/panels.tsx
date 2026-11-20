@@ -948,6 +948,53 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {sameType && first.type === 'graphic' && (
+        <section data-testid="graphic-format">
+          <h3 className="panel-subtitle">
+            {first.props.library === 'lucide' ? 'Icon' : 'Illustration'}
+          </h3>
+          <ColorField
+            label="Graphic ink"
+            color={first.props.ink}
+            themeSlots={themeSlots}
+            onChange={(c) => updateSelected(() => ({ props: { ink: c as Color } }))}
+          />
+          {first.props.library !== 'lucide' && (
+            <ColorField
+              label="Graphic accent"
+              color={first.props.accent}
+              themeSlots={themeSlots}
+              onChange={(c) => updateSelected(() => ({ props: { accent: c as Color } }))}
+            />
+          )}
+          {first.props.strokeWidth !== null && (
+            <label className="field">
+              <span>Line width</span>
+              <NumericInput
+                aria-label="Graphic line width"
+                value={String(first.props.strokeWidth)}
+                min={0.25}
+                max={6}
+                step={0.25}
+                undoLabel="Change the line width"
+                onValue={(n) => {
+                  if (n !== null && n >= 0.25 && n <= 6)
+                    updateSelected((o) =>
+                      o.type === 'graphic' && o.props.strokeWidth !== null
+                        ? { props: { strokeWidth: n } }
+                        : {},
+                    );
+                }}
+              />
+            </label>
+          )}
+          <p className="muted">
+            {first.props.library === 'lucide'
+              ? 'From Lucide (ISC licence).'
+              : 'From Open Doodles by Pablo Stanley (CC0).'}
+          </p>
+        </section>
+      )}
       {sameType && first.type === 'web' && (
         <section data-testid="web-format">
           <h3 className="panel-subtitle">Web object</h3>

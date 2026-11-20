@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 31;
+export const FORMAT_VERSION = 32;
 
 // ---------------------------------------------------------------- primitives
 
@@ -608,6 +608,111 @@ export const dialObjectSchema = z.strictObject({
 });
 export type DialObject = z.infer<typeof dialObjectSchema>;
 
+// ------------------------------------------------- graphics (P9.8)
+
+/** A plain number, as SVG writes them. */
+const SVG_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?%?$/i;
+/** Path data: the path commands, numbers and separators only. */
+export const SVG_PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/;
+/** A polyline's or polygon's points. */
+const SVG_POINTS = /^[0-9eE.,+\-\s]*$/;
+/** Transforms by number only: no `url(…)` or anything else can hide in one. */
+const SVG_TRANSFORM =
+  /^(\s*(matrix|translate|rotate|scale|skewX|skewY)\s*\([0-9eE.,+\-\s]*\)\s*,?)*\s*$/;
+/** The graphic's ink or accent colour, none, or a fixed colour. */
+export const GRAPHIC_PAINT = /^(ink|accent|none|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$/;
+
+const svgNumber = z.string().max(40).regex(SVG_NUMBER);
+const svgPaint = z.string().regex(GRAPHIC_PAINT);
+
+/**
+ * The attributes a graphic's shape may have (docs/briefs/P9.8-icons-library.md):
+ * geometry, paint and line style. Nothing else (no style, no links, no
+ * events) can be saved, so a drawing cannot run or load anything.
+ */
+export const graphicAttrsSchema = z.strictObject({
+  d: z.string().max(200_000).regex(SVG_PATH).optional(),
+  points: z.string().max(20_000).regex(SVG_POINTS).optional(),
+  transform: z.string().max(500).regex(SVG_TRANSFORM).optional(),
+  cx: svgNumber.optional(),
+  cy: svgNumber.optional(),
+  r: svgNumber.optional(),
+  rx: svgNumber.optional(),
+  ry: svgNumber.optional(),
+  x: svgNumber.optional(),
+  y: svgNumber.optional(),
+  width: svgNumber.optional(),
+  height: svgNumber.optional(),
+  x1: svgNumber.optional(),
+  y1: svgNumber.optional(),
+  x2: svgNumber.optional(),
+  y2: svgNumber.optional(),
+  fill: svgPaint.optional(),
+  stroke: svgPaint.optional(),
+  'stroke-width': svgNumber.optional(),
+  'stroke-linecap': z.enum(['butt', 'round', 'square']).optional(),
+  'stroke-linejoin': z.enum(['miter', 'round', 'bevel']).optional(),
+  'fill-rule': z.enum(['nonzero', 'evenodd']).optional(),
+});
+
+export const GRAPHIC_TAGS = [
+  'g',
+  'path',
+  'circle',
+  'ellipse',
+  'rect',
+  'line',
+  'polyline',
+  'polygon',
+] as const;
+
+export interface GraphicNode {
+  tag: (typeof GRAPHIC_TAGS)[number];
+  attrs: z.infer<typeof graphicAttrsSchema>;
+  /** Only a `g` has any. */
+  children: GraphicNode[];
+}
+
+export const graphicNodeSchema: z.ZodType<GraphicNode> = z.lazy(() =>
+  z.strictObject({
+    tag: z.enum(GRAPHIC_TAGS),
+    attrs: graphicAttrsSchema,
+    children: z.array(graphicNodeSchema),
+  }),
+);
+
+/** At most this many shapes in one graphic, counting every group's. */
+export const MAX_GRAPHIC_NODES = 5000;
+
+const countNodes = (nodes: readonly GraphicNode[]): number =>
+  nodes.reduce((sum, node) => sum + 1 + countNodes(node.children), 0);
+
+/** An icon or illustration from the library, holding its own drawing (P9.8). */
+export const graphicObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('graphic'),
+  props: z.strictObject({
+    /** Where it came from: its set, and its name there. */
+    library: z.enum(['lucide', 'openDoodles']),
+    key: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    /** The drawing's own size; it is drawn into the frame keeping these proportions. */
+    viewBox: z.strictObject({ width: finite.positive(), height: finite.positive() }),
+    nodes: z.array(graphicNodeSchema).refine((nodes) => countNodes(nodes) <= MAX_GRAPHIC_NODES, {
+      message: `at most ${MAX_GRAPHIC_NODES} shapes`,
+    }),
+    /** What the paints `ink` and `accent` are drawn in. */
+    ink: colorSchema,
+    accent: colorSchema,
+    /** An icon's line width, in its own units; null keeps the drawing's own. */
+    strokeWidth: finite.min(0.25).max(6).nullable(),
+  }),
+});
+export type GraphicObject = z.infer<typeof graphicObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -632,6 +737,7 @@ export type SceneObject =
   | SliderObject
   | DialObject
   | WebObject
+  | GraphicObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -661,6 +767,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     sliderObjectSchema,
     dialObjectSchema,
     webObjectSchema,
+    graphicObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,
