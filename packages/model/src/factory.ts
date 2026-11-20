@@ -1390,7 +1390,7 @@ export function createGroupObject(children: SceneObject[], name = 'Group'): Grou
     children.length === 0
       ? { ...DEFAULT_FRAME, width: 0, height: 0 }
       : { x: left, y: top, width: right - left, height: bottom - top, rotation: 0 };
-  return { ...objectBase(name, frame), type: 'group', children };
+  return { ...objectBase(name, frame), type: 'group', children, scroll: null };
 }
 
 // ------------------------------------------------------------ masters, layouts

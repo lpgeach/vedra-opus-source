@@ -54,6 +54,14 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  28: (doc) => {
+    // v29 (docs/briefs/P9.5-scrolling-panels.md): a group may scroll; none does yet.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (object['type'] === 'group') object['scroll'] ??= null;
+    });
+    return copy;
+  },
   // v28 (docs/briefs/P9.4-sliders-dials.md) added two object types: a v27 file is valid as it is.
   27: (doc) => structuredCloneJson(doc),
   26: (doc) => {

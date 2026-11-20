@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 28;
+export const FORMAT_VERSION = 29;
 
 // ---------------------------------------------------------------- primitives
 
@@ -578,6 +578,11 @@ export interface GroupObject extends ObjectBase {
   type: 'group';
   /** Back-to-front. Children's frames are in stage units, like every other object. */
   children: SceneObject[];
+  /**
+   * A scrolling panel (docs/briefs/P9.5-scrolling-panels.md): the group shows its
+   * top `height` stage pixels and scrolls through the rest. Null: an ordinary group.
+   */
+  scroll: { height: number } | null;
 }
 export type SceneObject =
   | TextObject
@@ -602,6 +607,7 @@ export const groupObjectSchema: z.ZodType<GroupObject> = z.lazy(() =>
     ...objectBase,
     type: z.literal('group'),
     children: z.array(sceneObjectSchema),
+    scroll: z.strictObject({ height: finite.positive() }).nullable(),
   }),
 );
 

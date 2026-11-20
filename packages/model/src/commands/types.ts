@@ -49,6 +49,8 @@ export interface ObjectChanges {
   buttonSet?: string | null;
   /** Must be one of the object's states. */
   initialState?: string;
+  /** Groups only: make it a scrolling panel, or an ordinary group (P9.5). */
+  scroll?: { height: number } | null;
   frame?: Partial<Frame>;
   timing?: Partial<Timing>;
   a11y?: Partial<SceneObject['a11y']>;

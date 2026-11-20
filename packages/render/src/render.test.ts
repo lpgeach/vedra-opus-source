@@ -873,3 +873,61 @@ describe('sliders and dials (P9.4)', () => {
     });
   });
 });
+
+describe('scrolling panels (P9.5)', () => {
+  /** Two shapes stacked 400 high, from (100, 50), in a group that shows its top 150. */
+  function panel() {
+    const top = createShapeObject({ kind: 'rect' }, { x: 100, y: 50, width: 200, height: 100 });
+    const bottom = createShapeObject({ kind: 'rect' }, { x: 100, y: 350, width: 200, height: 100 });
+    const group = createGroupObject([top, bottom]);
+    group.scroll = { height: 150 };
+    return { group, top, bottom };
+  }
+
+  it('in a course, clip to the window and scroll, a named region with the content at full height', () => {
+    const { group, top } = panel();
+    const live = renderObject(
+      group,
+      createRenderContext(createEmptyProject(), { assetUrl: () => undefined, liveMedia: true }),
+    );
+    expect(live.attrs).toMatchObject({ role: 'region', tabindex: '0', 'aria-label': 'Group' });
+    expect(live.style).toMatchObject({
+      left: '100px',
+      top: '50px',
+      width: '200px',
+      height: '150px',
+      'overflow-y': 'auto',
+    });
+    const content = live.children[0] as RenderNode;
+    expect(content.style).toMatchObject({ height: '400px' });
+    // The objects are drawn at their stage positions, inside a layer moved back by the panel's.
+    const layer = content.children[0] as RenderNode;
+    expect(layer.style).toMatchObject({ left: '-100px', top: '-50px' });
+    expect((layer.children[0] as RenderNode).attrs['data-object-id']).toBe(top.id);
+  });
+
+  it('in a thumbnail, clip without scrolling; in the editor, draw it all with the window outlined', () => {
+    const { group } = panel();
+    const project = createEmptyProject();
+    const thumb = renderObject(group, createRenderContext(project, { assetUrl: () => undefined }));
+    expect(thumb.style['overflow-y']).toBe('hidden');
+    expect(thumb.attrs['role']).toBeUndefined();
+    const editor = renderObject(
+      group,
+      createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true }),
+    );
+    const outline = all(editor).find((node) => node.attrs['class'] === 'vo-scroll-window')!;
+    expect(outline.style).toMatchObject({ top: '50px', height: '150px' });
+    expect(JSON.stringify(outline)).toContain('Scroll window');
+  });
+
+  it('show no more than the group itself when it is made shorter than its window', () => {
+    const { group } = panel();
+    group.scroll = { height: 1000 };
+    const live = renderObject(
+      group,
+      createRenderContext(createEmptyProject(), { assetUrl: () => undefined, liveMedia: true }),
+    );
+    expect(live.style['height']).toBe('400px');
+  });
+});

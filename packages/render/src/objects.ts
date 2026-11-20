@@ -886,7 +886,99 @@ function renderDial(object: DialObject, context: RenderContext): RenderNode {
   return node;
 }
 
+/**
+ * A scrolling panel (docs/briefs/P9.5-scrolling-panels.md): a group that shows
+ * a window of its top `height` stage pixels. In a course it scrolls; a
+ * thumbnail clips to it. The editor draws everything, with the window outlined.
+ */
+function renderScrollPanel(
+  object: GroupObject & { scroll: { height: number } },
+  context: RenderContext,
+): RenderNode {
+  const { x, y, width, height } = object.frame;
+  const window = Math.min(object.scroll.height, height);
+  const children = object.children.map((child) => renderObject(child, context));
+  if (context.mediaMarkers) {
+    return h(
+      'div',
+      {
+        attrs: { class: 'vo-object', 'data-object-id': object.id, 'data-object-type': 'group' },
+        style: { position: 'absolute', left: '0', top: '0', width: '0', height: '0' },
+      },
+      [
+        ...children,
+        h(
+          'div',
+          {
+            attrs: { class: 'vo-scroll-window' },
+            style: {
+              position: 'absolute',
+              left: px(x),
+              top: px(y),
+              width: px(width),
+              height: px(window),
+              border: `2px dashed ${MARKER.line}`,
+              'box-sizing': 'border-box',
+              'pointer-events': 'none',
+            },
+          },
+          [
+            h(
+              'span',
+              {
+                attrs: { class: 'vo-scroll-label' },
+                style: {
+                  position: 'absolute',
+                  right: '4px',
+                  bottom: '2px',
+                  font: '600 11px sans-serif',
+                  color: MARKER.line,
+                },
+              },
+              ['Scroll window'],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+  const live = context.liveMedia;
+  return h(
+    'div',
+    {
+      attrs: {
+        class: 'vo-object vo-scroll-panel',
+        'data-object-id': object.id,
+        'data-object-type': 'group',
+        ...(live
+          ? { role: 'region', tabindex: '0', 'aria-label': object.a11y.altText || object.name }
+          : {}),
+      },
+      style: {
+        position: 'absolute',
+        left: px(x),
+        top: px(y),
+        width: px(width),
+        height: px(window),
+        'overflow-x': 'hidden',
+        'overflow-y': live ? 'auto' : 'hidden',
+      },
+    },
+    [
+      // The content at its full height; its objects keep their stage positions.
+      h('div', { style: { position: 'relative', width: px(width), height: px(height) } }, [
+        h(
+          'div',
+          { style: { position: 'absolute', left: px(-x), top: px(-y), width: '0', height: '0' } },
+          children,
+        ),
+      ]),
+    ],
+  );
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
+  if (object.scroll) return renderScrollPanel({ ...object, scroll: object.scroll }, context);
   return h(
     'div',
     {

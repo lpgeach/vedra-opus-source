@@ -98,7 +98,7 @@ function shape(name = 'Rectangle'): ShapeObject {
 
 function group(children: SceneObject[]): SceneObject {
   const { props: _props, ...common } = shape('Group');
-  return { ...common, type: 'group', children };
+  return { ...common, type: 'group', children, scroll: null };
 }
 
 function trigger(objectId: string, action: Trigger['action']): Trigger {
@@ -1568,6 +1568,7 @@ const stepArbitrary = fc.record({
     'slideToBank',
     'fieldBind',
     'controlBind',
+    'scrollSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1935,6 +1936,14 @@ function runStep(history: History, step: Step): void {
           controls: { ...project.player.controls, speed: step.number % 4 !== 0 },
         },
       });
+      return;
+    }
+    case 'scrollSet': {
+      // A group made a scrolling panel, its window changed, or made ordinary again (P9.5).
+      const group = slide?.baseLayer.objects.find((each) => each.type === 'group');
+      if (!group || group.type !== 'group') return;
+      const scroll = step.number % 3 === 0 ? null : { height: 1 + (step.number % 300) };
+      history.execute('object.update', { objectId: group.id, changes: { scroll } });
       return;
     }
     case 'controlBind': {

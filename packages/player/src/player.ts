@@ -805,7 +805,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     // A playing video keeps its element: replacing it would start it again.
     if (object.type === 'video' && element.querySelector('video')) return;
+    // A scrolling panel (P9.5) stays where the learner scrolled it.
+    const scrolled = element.scrollTop;
     element.replaceChildren(...fresh.childNodes);
+    if (scrolled) element.scrollTop = scrolled;
     // Hidden parts of a group hide only themselves.
     for (const [id, part] of Object.entries(parts ?? {})) {
       const inner = element.querySelector<HTMLElement>(`[data-object-id="${id}"]`);
@@ -1450,6 +1453,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         press('click', id);
         return;
       }
+    }
+    // A focused scrolling panel scrolls with these keys, as the browser does (P9.5).
+    if (
+      ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key) &&
+      event.target instanceof window.HTMLElement &&
+      event.target.classList.contains('vo-scroll-panel')
+    ) {
+      return;
     }
     // A focused dial takes the arrow, page, Home and End keys (P9.4).
     if (sliders.key(event)) return;

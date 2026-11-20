@@ -461,6 +461,31 @@ export const stage = {
     editor.select([group.id]);
   },
 
+  /**
+   * Group the selection into a scrolling panel (P9.5): its window half the
+   * group's height, at least 40, in one step.
+   */
+  scrollingPanel(): void {
+    const context = editing();
+    const members = context?.selected.filter((object) => !object.locked) ?? [];
+    if (!context) return;
+    if (members.length < 2) {
+      editor.showError('Select two or more objects to put in a scrolling panel.');
+      return;
+    }
+    const top = Math.min(...members.map((object) => object.frame.y));
+    const bottom = Math.max(...members.map((object) => object.frame.y + object.frame.height));
+    const group: GroupObject = {
+      ...createGroupObject([], 'Scrolling Panel'),
+      scroll: { height: Math.max(40, Math.round((bottom - top) / 2)) },
+    };
+    context.history.execute('object.group', {
+      objectIds: members.map((object) => object.id),
+      group,
+    });
+    editor.select([group.id]);
+  },
+
   /** Dissolve every selected group and select what came out of them. */
   ungroup(): void {
     const context = editing();
