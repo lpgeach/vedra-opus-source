@@ -47,6 +47,15 @@ export interface ImportedAsset {
   poster?: ImportedAsset;
 }
 
+/** A screen or window the editor can record (P9.11). */
+export interface ScreenSource {
+  id: string;
+  name: string;
+  kind: 'screen' | 'window';
+  /** A small picture of it as a data URL, shown in the dialog only; empty when there is none. */
+  thumbnail: string;
+}
+
 export interface SpeechVoices {
   /** The system's speech engine, or null when it has none. */
   provider: { id: string; name: string } | null;
@@ -159,6 +168,20 @@ export const ipcChannels = {
         }),
     ]),
   },
+  /** Keep a screen recording made in the editor (WebM bytes) as a video of the project's (P9.11). */
+  'project:storeScreenRecording': {
+    args: z.tuple([
+      z
+        .instanceof(Uint8Array)
+        .refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= 500 * 1024 * 1024, {
+          message: 'a screen recording must hold between 1 byte and 500 MB',
+        }),
+    ]),
+  },
+  /** The screens and windows that can be recorded, each with a small picture (P9.11). */
+  'screen:sources': { args: none },
+  /** The source the editor's next screen capture gets, from the last list; null clears it. */
+  'screen:choose': { args: z.tuple([z.string().min(1).max(200).nullable()]) },
   'project:listRecent': { args: none },
   'project:listRecoverable': { args: none },
   'project:recover': { args: workspaceId },
@@ -234,6 +257,9 @@ export interface IpcResults {
   'project:importFiles': ImportResult;
   'project:importWebFolder': WebFolderResult;
   'project:storeRecording': ImportedAsset;
+  'project:storeScreenRecording': ImportedAsset;
+  'screen:sources': ScreenSource[];
+  'screen:choose': boolean;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
   'project:openCaptions': { fileName: string; text: string } | null;
@@ -312,6 +338,7 @@ export interface VedraOpusApi {
     importFiles(): Promise<ImportResult>;
     importWebFolder(): Promise<WebFolderResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
+    storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     openCaptions(): Promise<{ fileName: string; text: string } | null>;
     saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;
     listRecent(): Promise<RecentFile[]>;
@@ -329,6 +356,11 @@ export interface VedraOpusApi {
     lastFolder(projectId: string): Promise<string | null>;
     cancel(): Promise<void>;
     view(published: { path: string; kind: 'folder' | 'zip' }): Promise<void>;
+  };
+  /** Screen recording (P9.11). */
+  screen: {
+    sources(): Promise<ScreenSource[]>;
+    choose(id: string | null): Promise<boolean>;
   };
   speech: {
     voices(): Promise<SpeechVoices>;

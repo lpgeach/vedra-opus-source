@@ -382,9 +382,18 @@ button.link {
   display: flex;
   height: 76px;
   padding: 4px 8px;
+  /*
+   * A narrow window scrolls the commands sideways, not the whole window (Phase 9
+   * review): by the wheel, by Tab, or by a command scrolling into view. No
+   * scrollbar, so the ribbon is the same height on every tab.
+   */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .ribbon-group {
+  flex: none;
   display: flex;
   flex-direction: column;
   padding: 0 8px;
@@ -2689,4 +2698,47 @@ fieldset p.muted {
   flex-wrap: wrap;
   gap: 4px;
   margin: 4px 0;
+}
+
+/* Insert → Screen Recording (P9.11) */
+.screen-record-dialog {
+  width: min(720px, 90vw);
+  max-width: none;
+}
+.screen-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.screen-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  font-size: 11px;
+}
+.screen-source[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.screen-source img,
+.screen-source-blank {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--hover);
+}
+.screen-source span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-take {
+  width: 100%;
+  max-height: 50vh;
+  background: #000000;
 }

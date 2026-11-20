@@ -326,3 +326,37 @@ test('New Slide adds a slide after the current one and makes it current; undo ta
     await app.close();
   }
 });
+
+test('a narrow window scrolls the ribbon, not the whole editor, and its menus still open whole', async () => {
+  // Found in the Phase 9 review: a click on a command past the window's edge
+  // scrolled the whole page sideways and moved the stage half out of the window.
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(900, 640));
+    await newProject(page);
+    await tab(page, 'Insert').click();
+    const commands = page.getByTestId('ribbon').locator('.ribbon-commands');
+    // (Headless Linux keeps its windows 960 wide, which is narrow enough.)
+    await expect
+      .poll(() => commands.evaluate((row) => row.scrollWidth > row.clientWidth))
+      .toBe(true);
+    // A command at the far end: the row scrolls to it, the page does not move.
+    await page.getByRole('button', { name: 'Data Entry', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'Data Entry' });
+    await expect(menu).toBeVisible();
+    const inside = await box(menu);
+    const view = await page.evaluate(() => window.innerWidth);
+    expect(inside.x).toBeGreaterThanOrEqual(0);
+    expect(inside.x + inside.width).toBeLessThanOrEqual(view);
+    await menu.getByRole('menuitem', { name: 'Slider' }).click();
+    expect(await page.evaluate(() => document.scrollingElement!.scrollLeft)).toBe(0);
+    // The editor still starts at the window's left edge.
+    expect((await box(page.getByTestId('editor'))).x).toBe(0);
+    await expect(
+      page.getByTestId('stage-canvas').locator('[data-object-type="slider"]'),
+    ).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});

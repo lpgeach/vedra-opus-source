@@ -14,6 +14,7 @@ import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
 import { RecordDialog } from './RecordDialog';
 import { LibraryDialog } from './LibraryDialog';
+import { ScreenRecordDialog } from './ScreenRecordDialog';
 import { SpeechDialog } from './SpeechDialog';
 import { VariablesDialog } from './VariablesDialog';
 import { DrawForm, describeDraw } from './DrawForm';
@@ -38,6 +39,7 @@ export function Editor({ open }: { open: OpenProject }) {
     variablesOpen,
     recordingOpen,
     libraryOpen,
+    screenRecordingOpen,
     speechDialog,
   } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
@@ -55,6 +57,9 @@ export function Editor({ open }: { open: OpenProject }) {
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
       {recordingOpen && <RecordDialog open={open} onClose={() => editor.setRecordingOpen(false)} />}
+      {screenRecordingOpen && (
+        <ScreenRecordDialog open={open} onClose={() => editor.setScreenRecordingOpen(false)} />
+      )}
       {libraryOpen && <LibraryDialog onClose={() => editor.setLibraryOpen(false)} />}
       {speechDialog && <SpeechDialog open={open} objectId={speechDialog.objectId} />}
       {variablesOpen && (

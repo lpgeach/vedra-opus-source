@@ -34,6 +34,7 @@ const api: VedraOpusApi = {
     importFiles: () => invoke('project:importFiles'),
     importWebFolder: () => invoke('project:importWebFolder'),
     storeRecording: (bytes) => invoke('project:storeRecording', bytes),
+    storeScreenRecording: (bytes) => invoke('project:storeScreenRecording', bytes),
     openCaptions: () => invoke('project:openCaptions'),
     saveCaptions: (files) => invoke('project:saveCaptions', files),
     listRecent: () => invoke('project:listRecent'),
@@ -47,6 +48,10 @@ const api: VedraOpusApi = {
     lastFolder: (projectId) => invoke('publish:lastFolder', projectId),
     cancel: () => invoke('publish:cancel'),
     view: (published) => invoke('publish:view', published),
+  },
+  screen: {
+    sources: () => invoke('screen:sources'),
+    choose: (id) => invoke('screen:choose', id),
   },
   speech: {
     voices: () => invoke('speech:voices'),

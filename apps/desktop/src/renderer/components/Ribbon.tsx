@@ -8,7 +8,7 @@ import {
 import type { FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
 import {
@@ -78,7 +78,16 @@ export function Ribbon() {
         active={tab}
         onSelect={editor.setRibbonTab}
       />
-      <div className="ribbon-commands" role="tabpanel" aria-label={tab}>
+      <div
+        className="ribbon-commands"
+        role="tabpanel"
+        aria-label={tab}
+        // In a narrow window the wheel scrolls the commands sideways (Phase 9 review).
+        onWheel={(event) => {
+          if (event.deltaX === 0 && event.deltaY !== 0)
+            event.currentTarget.scrollLeft += event.deltaY;
+        }}
+      >
         {tab === 'home' && <HomeTab />}
         {tab === 'insert' && <InsertTab />}
         {tab === 'design' && <DesignTab />}
@@ -339,9 +348,15 @@ function IconPopover({
   pressed?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const open = place !== null;
   const container = useRef<HTMLDivElement>(null);
-  useDismiss(container, open, () => setOpen(false));
+  useDismiss(
+    container,
+    open,
+    () => setPlace(null),
+    () => setPlace(popupPlace(container)),
+  );
   return (
     <div className="gallery" ref={container}>
       <button
@@ -351,13 +366,13 @@ function IconPopover({
         aria-haspopup="true"
         aria-expanded={open}
         aria-pressed={pressed}
-        onClick={() => setOpen(!open)}
+        onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name={icon} />
       </button>
-      {open && (
-        <div className="menu-panel" role="menu" aria-label={label}>
-          {children(() => setOpen(false))}
+      {place && (
+        <div className="menu-panel" role="menu" aria-label={label} style={place}>
+          {children(() => setPlace(null))}
         </div>
       )}
     </div>
@@ -837,9 +852,15 @@ function CommandMenu({
   label: string;
   items: readonly MenuItem[];
 }) {
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const open = place !== null;
   const container = useRef<HTMLDivElement>(null);
-  useDismiss(container, open, () => setOpen(false));
+  useDismiss(
+    container,
+    open,
+    () => setPlace(null),
+    () => setPlace(popupPlace(container)),
+  );
 
   return (
     <div className="gallery" ref={container}>
@@ -847,17 +868,18 @@ function CommandMenu({
         className="ribbon-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name={icon} size={20} />
         <span>{label}</span>
       </button>
-      {open && (
+      {place && (
         <div
           className="menu-panel"
           role="menu"
           aria-label={label}
           data-testid={`menu-${label.toLowerCase()}`}
+          style={place}
         >
           {items.map((item) => (
             <button
@@ -865,7 +887,7 @@ function CommandMenu({
               role="menuitem"
               className="menu-item"
               onClick={() => {
-                setOpen(false);
+                setPlace(null);
                 item.onClick();
               }}
             >
@@ -878,8 +900,32 @@ function CommandMenu({
   );
 }
 
-/** Close a popover on a click elsewhere or Escape. */
-function useDismiss(container: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+/**
+ * Where a ribbon popover opens: under its button, fixed to the window, so the
+ * command row (which scrolls sideways when the window is narrow) does not cut
+ * it off. Near the window's right edge it opens leftwards from the button.
+ */
+function popupPlace(container: RefObject<HTMLElement | null>): CSSProperties {
+  const box = container.current?.getBoundingClientRect();
+  if (!box) return {};
+  return box.left + 300 > window.innerWidth
+    ? {
+        position: 'fixed',
+        top: box.bottom,
+        left: 'auto',
+        right: Math.max(4, window.innerWidth - box.right),
+      }
+    : { position: 'fixed', top: box.bottom, left: Math.max(4, box.left) };
+}
+
+/** Close a popover on a click elsewhere, Escape, or the ribbon scrolling under it. */
+function useDismiss(
+  container: RefObject<HTMLElement | null>,
+  open: boolean,
+  close: () => void,
+  /** The command row scrolled under the open popover: put it under its button again. */
+  follow?: () => void,
+) {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -888,13 +934,21 @@ function useDismiss(container: RefObject<HTMLElement | null>, open: boolean, clo
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
     };
+    // A popover is fixed to the window: when the command row scrolls, it follows its button.
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.classList.contains('ribbon-commands')) {
+        follow?.();
+      }
+    };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('scroll', onScroll, true);
     };
-  }, [container, open, close]);
+  }, [container, open, close, follow]);
 }
 
 function InsertTab() {
@@ -931,6 +985,11 @@ function InsertTab() {
           icon="microphone"
           label="Record Audio…"
           onClick={() => editor.setRecordingOpen(true)}
+        />
+        <Command
+          icon="screen"
+          label="Screen Recording…"
+          onClick={() => editor.setScreenRecordingOpen(true)}
         />
         <Command icon="speech" label="Text to Speech…" onClick={() => editor.openSpeech(null)} />
         <Command icon="image" label="Import Media…" onClick={() => void editor.importAssets()} />
@@ -1319,9 +1378,15 @@ function ShapePreview({ geometry }: { geometry: ShapeGeometry }) {
 
 /** The Shape command: opens a grid of shapes; choosing one puts it on the slide. */
 function ShapeGallery() {
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const open = place !== null;
   const container = useRef<HTMLDivElement>(null);
-  useDismiss(container, open, () => setOpen(false));
+  useDismiss(
+    container,
+    open,
+    () => setPlace(null),
+    () => setPlace(popupPlace(container)),
+  );
 
   return (
     <div className="gallery" ref={container}>
@@ -1329,13 +1394,19 @@ function ShapeGallery() {
         className="ribbon-button"
         aria-haspopup="true"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name="shape" size={20} />
         <span>Shape</span>
       </button>
-      {open && (
-        <div className="gallery-panel" role="group" aria-label="Shapes" data-testid="shape-gallery">
+      {place && (
+        <div
+          className="gallery-panel"
+          role="group"
+          aria-label="Shapes"
+          data-testid="shape-gallery"
+          style={place}
+        >
           {ALL_SHAPES.map(({ label, geometry }) => (
             <button
               key={label}
@@ -1343,7 +1414,7 @@ function ShapeGallery() {
               aria-label={label}
               title={label}
               onClick={() => {
-                setOpen(false);
+                setPlace(null);
                 stage.insertShape(geometry, label);
               }}
             >

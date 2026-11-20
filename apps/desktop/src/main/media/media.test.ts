@@ -263,6 +263,25 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.meta.duration).toBeCloseTo(2, 0);
   });
 
+  it('stores a screen recording as a WebM video with a poster, as MediaRecorder writes it (P9.11)', async () => {
+    // Streamed, as MediaRecorder writes: no length, no seek index.
+    const take = make('screen.webm', [...picture, '-c:v', 'libvpx', '-f', 'webm'], true);
+    const recording = await storeRecording(
+      join(temp, 'ws-screen'),
+      readFileSync(take),
+      new Date(2026, 10, 20, 18, 5, 9),
+      media(),
+      'video',
+    );
+    expect(recording.meta).toMatchObject({
+      kind: 'video',
+      fileName: 'Screen recording 18:05:09.webm',
+      ext: 'webm',
+    });
+    expect(recording.meta.duration).toBeCloseTo(2, 0);
+    expect(recording.poster?.meta.kind).toBe('image');
+  });
+
   it('on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats', async () => {
     const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
     const workspace = join(temp, 'ws-linux');

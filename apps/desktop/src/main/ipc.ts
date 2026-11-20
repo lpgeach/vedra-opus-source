@@ -1,6 +1,7 @@
 import { app, clipboard, dialog, ipcMain, shell } from 'electron';
 import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
+import type { createScreenCapture } from './screen-capture';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
@@ -26,6 +27,8 @@ export interface IpcContext {
   settings: SettingsStore;
   publishFolders: PublishFolders;
   previews: Previews;
+  /** Screen recording's chosen source (P9.11). */
+  screenCapture: ReturnType<typeof createScreenCapture>;
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
   launchPath: string | null;
@@ -57,6 +60,9 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:importFiles': () => sessions.importFiles(),
     'project:importWebFolder': () => sessions.importWebFolder(),
     'project:storeRecording': (bytes) => sessions.storeRecording(bytes),
+    'project:storeScreenRecording': (bytes) => sessions.storeScreenRecording(bytes),
+    'screen:sources': () => context.screenCapture.sources(),
+    'screen:choose': async (id) => context.screenCapture.choose(id),
     'speech:voices': async () => {
       const provider = sessions.speech;
       if (!provider) return { provider: null, voices: [], hint: NO_VOICES_HINT };

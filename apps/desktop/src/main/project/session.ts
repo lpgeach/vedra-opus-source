@@ -337,6 +337,12 @@ export class ProjectSessions {
     return storeRecording(session.workspace.dir, bytes, new Date(), this.media);
   }
 
+  /** A screen recording made in the editor (P9.11), kept with the project's media as a video. */
+  storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset> {
+    const session = this.requireSession();
+    return storeRecording(session.workspace.dir, bytes, new Date(), this.media, 'video');
+  }
+
   /** Speak text and keep the sound in the open project (docs/briefs/P6.8-text-to-speech.md). */
   makeSpeech(request: SpeechRequest): Promise<ImportedAsset> {
     const session = this.requireSession();
