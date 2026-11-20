@@ -6,15 +6,12 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 1. Where the work is
 
-- **`master`:** all of Phase 8 and its review (PRs #62 to #68), plus P9.1 (hotspots and markers, format 26, PR #69).
-- **In progress:** the full technical rename to Vedra Opus on `fix/vedraopus-rename`, from `master` at `c26e496`. It is committed and pushed, with no PR opened. It changes the display name, package names, executable, project-file extension, protocols, renderer bridge, environment variables and CSS prefix. `.eloquent` project files still open; new Save/Save As writes `.vedraopus`. The GitHub repository URL and clone directory stay unchanged.
-  - **Rename design and acceptance:** `docs/briefs/vedraopus-rename.md`.
-  - **Handover back to Claude:** `logs/2026-11-20-session-66.md`.
-  - **P9.1 close-out and verification:** `logs/2026-11-20-session-65.md`.
-  - **Design and acceptance for P9.1:** `docs/briefs/P9.1-hotspots-markers.md`.
-  - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure; every P9.1 browser case passed in Chromium, Firefox and WebKit.
-- **Not started:** P9.2 (data-entry fields), only when Luke says go on.
-- **Luke's instruction for Phase 9:** stop after each work package and report, then wait for him to say go on.
+- **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (hotspots and markers, PR #69) and the Vedra Opus rename (PR #70).
+- **P9.2** (data-entry fields, format 27) on `wp/p9.2-data-entry`, once its PR is merged.
+  - **Final state and verification:** `logs/2026-11-20-session-67.md`.
+  - **Design and acceptance:** `docs/briefs/P9.2-data-entry.md`.
+- **Still to come:** P9.3 to P9.11, then the Phase 9 review. Luke asked (session 67) for all of Phase 9 and its review, stopping only where the rules say to ask (bundling third-party files such as an icon set in P9.8, native modules, plan section 5's rules).
+- The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:
 
