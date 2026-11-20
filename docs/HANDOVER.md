@@ -1,24 +1,25 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, and at the end of sessions 51 to 55 (P7.3 to P7.7), so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, at the end of sessions 51 to 55 (P7.3 to P7.7), and at the end of session 65 (P9.1), so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
 ## 1. Where the work is
 
-- **`master`:** all of Phase 8 and its review (PRs #62 to #68).
-- **In progress: P9.1** (hotspots and markers) on `wp/p9.1-hotspots-markers`, pushed, not merged and not ticked.
-  - **Where it stopped, and the steps left in order:** `logs/2026-11-20-session-64.md`, "Where this stopped".
+- **`master`:** all of Phase 8 and its review (PRs #62 to #68), plus P9.1 (hotspots and markers, format 26, PR #69).
+- **In progress:** nothing. P9.2 (data-entry fields) is next, but only when Luke says go on.
+  - **P9.1 close-out and verification:** `logs/2026-11-20-session-65.md`.
   - **Design and acceptance:** `docs/briefs/P9.1-hotspots-markers.md`.
+  - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure; every P9.1 browser case passed in Chromium, Firefox and WebKit.
 - **Luke's instruction for Phase 9:** stop after each work package and report, then wait for him to say go on.
 
 To pick up:
 
 ```bash
 git fetch origin
-git switch wp/p9.1-hotspots-markers
+git switch master
 git pull --ff-only
-gh pr list            # nothing open is expected; P9.1 has no PR yet
+gh pr list            # nothing open is expected
 ```
 
 ## 2. Setting up the new computer
