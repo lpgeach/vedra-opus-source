@@ -7,8 +7,8 @@ import {
   createLayer,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Trigger, TriggerAction, TriggerEvent } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, TriggerAction, TriggerEvent } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 import type { EngineEvent } from './index';

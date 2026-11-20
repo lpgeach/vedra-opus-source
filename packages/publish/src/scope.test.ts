@@ -9,7 +9,7 @@ import {
   createShapeObject,
   createSlide,
   findReferenceIssues,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { scopeProject } from './index';
 

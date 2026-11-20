@@ -1,5 +1,5 @@
-import { forEachObject } from '@eloquent/model';
-import type { AudioObject, RichText, RichTextNode, Speech } from '@eloquent/model';
+import { forEachObject } from '@vedraopus/model';
+import type { AudioObject, RichText, RichTextNode, Speech } from '@vedraopus/model';
 import { useEffect, useState } from 'react';
 import type { SpeechVoices } from '../../shared/ipc';
 import { editor, editedSlide, useEditor } from '../project-store';
@@ -61,7 +61,7 @@ export function SpeechDialog({ open, objectId }: { open: OpenProject; objectId: 
 
   useEffect(() => {
     let live = true;
-    window.eloquent.speech.voices().then(
+    window.vedraopus.speech.voices().then(
       (found) => {
         if (!live) return;
         setVoices(found);
@@ -97,7 +97,7 @@ export function SpeechDialog({ open, objectId }: { open: OpenProject; objectId: 
     if (!said || !voice) return;
     setPhase({ kind: 'making' });
     try {
-      const asset = await window.eloquent.speech.make({ text: said, voice, rate });
+      const asset = await window.vedraopus.speech.make({ text: said, voice, rate });
       lastVoice = voice;
       const speech: Speech = { text: said, voice, rate };
       const { history } = open;

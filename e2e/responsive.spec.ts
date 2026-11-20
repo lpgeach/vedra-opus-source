@@ -12,7 +12,7 @@ import { answerDialogs, launchApp } from './launch';
 
 test('a course published from the app works on a phone-sized touch screen', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-responsive-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-responsive-'));
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -41,9 +41,9 @@ test('a course published from the app works on a phone-sized touch screen', asyn
     });
     const page = await context.newPage();
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const player = page.locator('.elo-player');
+    const player = page.locator('.vo-player');
     await expect(player).toHaveAttribute('data-compact', 'true');
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 
     // The landscape course on a portrait phone: the hint, which Dismiss puts away.
     const hint = page.getByRole('status').filter({ hasText: 'Turn your device sideways' });
@@ -59,7 +59,7 @@ test('a course published from the app works on a phone-sized touch screen', asyn
     await more.tap();
 
     // A finger swiping left across the course.
-    const box = (await page.locator('.elo-player-stage').boundingBox())!;
+    const box = (await page.locator('.vo-player-stage').boundingBox())!;
     await page.evaluate(
       ([x, y]) => {
         const at = document.elementFromPoint(x!, y!)!;
@@ -71,7 +71,7 @@ test('a course published from the app works on a phone-sized touch screen', asyn
       },
       [box.x + box.width * 0.8, box.y + box.height / 2],
     );
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   } finally {
     await browser.close();
   }

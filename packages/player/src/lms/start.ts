@@ -1,8 +1,8 @@
 import { interactionsOf } from './interactions';
-import { reportStatus } from '@eloquent/engine';
-import type { Engine } from '@eloquent/engine';
-import { everySlide, labelText } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { reportStatus } from '@vedraopus/engine';
+import type { Engine } from '@vedraopus/engine';
+import { everySlide, labelText } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
 import type { LmsDriver } from './driver';
@@ -21,7 +21,7 @@ export interface StartOptions extends Omit<PlayerOptions, 'restore'> {
   lms?: LmsStandard;
   /** For SCORM 2004: the edition published, which sets how much the LMS keeps. Default 4. */
   edition?: Scorm2004Edition;
-  /** For xAPI and cmi5: the activity IRI when the launch gives none. Default `urn:eloquent:course:<project id>`. */
+  /** For xAPI and cmi5: the activity IRI when the launch gives none. Default `urn:vedraopus:course:<project id>`. */
   activityId?: string;
 }
 
@@ -39,7 +39,7 @@ function driverFor(
     case 'xapi':
     case 'cmi5':
       return (options.lms === 'xapi' ? xapiDriver : cmi5Driver)(window, warn, {
-        activityId: options.activityId ?? `urn:eloquent:course:${encodeURIComponent(project.id)}`,
+        activityId: options.activityId ?? `urn:vedraopus:course:${encodeURIComponent(project.id)}`,
         title: project.title,
       });
     default:
@@ -72,7 +72,7 @@ export function startCourse(
   const document = container.ownerDocument;
   const window = document.defaultView!;
   const warn =
-    options.onWarning ?? ((message: string) => window.console.warn(`[Eloquent] ${message}`));
+    options.onWarning ?? ((message: string) => window.console.warn(`[Vedra Opus] ${message}`));
   const driver = driverFor(window, project, options, warn);
   const connected = driver?.init() ?? false;
   const started = window.performance.now();
@@ -173,7 +173,7 @@ export function startCourse(
   let loading: HTMLElement | null = null;
   if (connected && driver?.ready) {
     loading = document.createElement('div');
-    loading.className = 'elo-player elo-loading';
+    loading.className = 'vo-player vo-loading';
     loading.setAttribute('role', 'status');
     loading.textContent = labelText(project.player.labels, 'loading');
     container.append(loading);

@@ -77,7 +77,7 @@ function fakeLrs(
 }
 
 const window = {} as Window;
-const course = { activityId: 'urn:eloquent:course:p1', title: 'Safety' };
+const course = { activityId: 'urn:vedraopus:course:p1', title: 'Safety' };
 const verbs = (list: { verb: { id: string } }[]) => list.map((s) => s.verb.id.split('/').pop());
 
 describe('xAPI launch', () => {
@@ -225,14 +225,14 @@ describe('the xAPI driver', () => {
     >[];
     expect(slide!['object']).toEqual({
       objectType: 'Activity',
-      id: 'urn:eloquent:course:p1/slides/slide_a',
+      id: 'urn:vedraopus:course:p1/slides/slide_a',
       definition: {
         name: { 'en-US': 'Welcome' },
         type: 'http://id.tincanapi.com/activitytype/slide',
       },
     });
     expect(slide!['context']).toMatchObject({
-      contextActivities: { parent: [{ objectType: 'Activity', id: 'urn:eloquent:course:p1' }] },
+      contextActivities: { parent: [{ objectType: 'Activity', id: 'urn:vedraopus:course:p1' }] },
     });
     expect(completed!['result']).toEqual({ completion: true });
     expect(terminated!['result']).toEqual({ duration: 'PT1M5.5S', completion: true });
@@ -244,7 +244,7 @@ describe('the xAPI driver', () => {
       'https://lrs.example.com/xapi/activities/state',
     );
     expect(Object.fromEntries(stateUrl.searchParams)).toEqual({
-      activityId: 'urn:eloquent:course:p1',
+      activityId: 'urn:vedraopus:course:p1',
       agent: JSON.stringify(ACTOR),
       stateId: STATE_ID,
       registration: REG,
@@ -383,7 +383,7 @@ describe('the xAPI driver', () => {
     >[];
     expect(answered!['object']).toEqual({
       objectType: 'Activity',
-      id: 'urn:eloquent:course:p1/interactions/q%201',
+      id: 'urn:vedraopus:course:p1/interactions/q%201',
       definition: {
         type: 'http://adlnet.gov/expapi/activities/cmi.interaction',
         interactionType: 'choice',

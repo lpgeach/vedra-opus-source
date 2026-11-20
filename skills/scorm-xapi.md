@@ -1,4 +1,4 @@
-# SCORM, xAPI and cmi5 in Eloquent
+# SCORM, xAPI and cmi5 in Vedra Opus
 
 How published courses talk to an LMS, and what to know before changing it. The design decisions are in the briefs: `docs/briefs/P5.1-tracking-model.md` through `P5.6-publish-ui.md`. Read the one for the standard you are touching.
 

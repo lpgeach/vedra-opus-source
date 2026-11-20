@@ -1,5 +1,5 @@
-import { serializeProject } from '@eloquent/model';
-import type { AssetMeta, Project } from '@eloquent/model';
+import { serializeProject } from '@vedraopus/model';
+import type { AssetMeta, Project } from '@vedraopus/model';
 
 export type PublishData = Uint8Array | string;
 
@@ -82,7 +82,7 @@ export function courseDataScript(project: Project): string {
     .replace(/</g, '\\u003c')
     .replace(new RegExp('\\u2028', 'g'), '\\u2028')
     .replace(new RegExp('\\u2029', 'g'), '\\u2029');
-  return `window.ELOQUENT_COURSE = ${json};\n`;
+  return `window.VEDRAOPUS_COURSE = ${json};\n`;
 }
 
 /** The page that loads the player and the data and starts the course. */
@@ -102,7 +102,7 @@ ${description.trim() ? `<meta name="description" content="${escapeHtml(descripti
 <script src="content/data.js"></script>
 <script src="player/player.js"></script>
 <script>
-window.ELOQUENT_PLAYER = EloquentPlayer.startCourse(document.getElementById('course'), window.ELOQUENT_COURSE, {
+window.VEDRAOPUS_PLAYER = VedraOpusPlayer.startCourse(document.getElementById('course'), window.VEDRAOPUS_COURSE, {
   ${connect}assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; }
 });
 </script>

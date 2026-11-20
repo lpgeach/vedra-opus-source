@@ -4,8 +4,8 @@ import {
   createId,
   createMarkerObject,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Trigger } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -51,7 +51,7 @@ function wav(): Buffer {
 }
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-markers-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-markers-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${image}.png`), pictureBytes);
   writeFileSync(join(dir, 'assets', `${sound}.wav`), wav());
@@ -140,7 +140,7 @@ async function mount(browserPage: Page, url: string, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, { autoStart: false, clock: () => 0 });
   }, project);
   await tick(browserPage, 0);
@@ -164,7 +164,7 @@ const valueOf = (browserPage: Page, id: string) =>
     id,
   );
 const object = (browserPage: Page, id: string) => browserPage.locator(`[data-object-id="${id}"]`);
-const label = (browserPage: Page) => browserPage.locator('.elo-marker-label');
+const label = (browserPage: Page) => browserPage.locator('.vo-marker-label');
 
 test('hotspots run their trigger with a click or Enter, and an ellipse ignores its corners', async ({
   page,
@@ -228,7 +228,7 @@ test('a hover marker opens when pointed at or focused, and closes when left', as
 
   await object(page, first.id).focus();
   await expect(label(page)).toHaveCount(1);
-  await page.locator('.elo-player').focus();
+  await page.locator('.vo-player').focus();
   await expect(label(page)).toHaveCount(0);
 });
 
@@ -277,7 +277,7 @@ test('a label’s sound follows the learner’s volume and speed and stops when 
   await page.getByLabel('Playback speed').selectOption('2');
 
   await object(page, first.id).click();
-  const audio = page.locator('.elo-marker-sound');
+  const audio = page.locator('.vo-marker-sound');
   await expect(audio).toHaveCount(1);
   await expect(audio).toHaveAttribute('src', `assets/${sound}.wav`);
   expect(await audio.evaluate((each) => (each as HTMLAudioElement).volume)).toBeCloseTo(0.5);
@@ -305,14 +305,14 @@ test('a marker pulses, unless the learner prefers reduced motion', async ({ page
   const motion = await object(page, last.id).evaluate(
     (each) => getComputedStyle(each, '::after').animationName,
   );
-  expect(motion).toBe('elo-marker-pulse');
+  expect(motion).toBe('vo-marker-pulse');
 });
 
 test('reduced motion turns the pulse off', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { url, project, last } = course();
   await mount(page, url, project);
-  await expect(page.locator('.elo-player')).toHaveAttribute('data-reduced-motion', 'true');
+  await expect(page.locator('.vo-player')).toHaveAttribute('data-reduced-motion', 'true');
   const motion = await object(page, last.id).evaluate(
     (each) => getComputedStyle(each, '::after').animationName,
   );

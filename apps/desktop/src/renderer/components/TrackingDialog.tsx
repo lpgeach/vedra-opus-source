@@ -1,4 +1,4 @@
-import type { Tracking } from '@eloquent/model';
+import type { Tracking } from '@vedraopus/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';

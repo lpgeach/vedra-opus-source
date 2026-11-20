@@ -1,6 +1,6 @@
-import type { Slide } from '@eloquent/model';
-import { renderSlide } from '@eloquent/render';
-import type { RenderContext } from '@eloquent/render';
+import type { Slide } from '@vedraopus/model';
+import { renderSlide } from '@vedraopus/render';
+import type { RenderContext } from '@vedraopus/render';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { toReact } from '../stage/RenderTree';
 

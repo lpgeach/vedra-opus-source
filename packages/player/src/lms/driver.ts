@@ -1,4 +1,4 @@
-import type { ReportedStatus } from '@eloquent/engine';
+import type { ReportedStatus } from '@vedraopus/engine';
 
 /**
  * What a course needs from any LMS standard (plan section 8, Phase 5). The

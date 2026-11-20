@@ -1,4 +1,4 @@
-import type { Project, Tracking } from '@eloquent/model';
+import type { Project, Tracking } from '@vedraopus/model';
 import { PublishCancelled, publishWeb } from './web';
 import type { WebPublishOptions } from './web';
 import { defaultActivityId, isIri } from './xapi';
@@ -42,7 +42,7 @@ export function cmi5Xml(options: {
 }
 
 export interface Cmi5PublishOptions extends Omit<WebPublishOptions, 'lms'> {
-  /** The course's IRI. Default `urn:eloquent:course:<project id>`; the unit's is this plus `/au`. */
+  /** The course's IRI. Default `urn:vedraopus:course:<project id>`; the unit's is this plus `/au`. */
   courseId?: string;
 }
 

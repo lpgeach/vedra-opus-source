@@ -4,7 +4,7 @@
  * written back whenever a change is finished (see docs/briefs/P2.1).
  */
 import { useSyncExternalStore } from 'react';
-import type { PlayerPreset } from '@eloquent/model';
+import type { PlayerPreset } from '@vedraopus/model';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import type {
   BottomTab,
@@ -39,12 +39,12 @@ function tidyGuides(lines: readonly number[]): number[] {
 }
 
 function persist(): void {
-  void window.eloquent.settings.save(settings);
+  void window.vedraopus.settings.save(settings);
 }
 
 /** Fetch the stored settings. Call once, before the first render. */
 export async function loadSettings(): Promise<void> {
-  set(await window.eloquent.settings.load());
+  set(await window.vedraopus.settings.load());
 }
 
 export const ui = {

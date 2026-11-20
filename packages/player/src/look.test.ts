@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createEmptyProject } from '@eloquent/model';
+import { createEmptyProject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { applyLook, fontStack } from './look';
 import { resultsPage } from './player';
@@ -23,9 +23,9 @@ describe('the player look', () => {
     expect(element.dataset['scheme']).toBe('light');
     expect(element.dataset['controls']).toBe('top');
     expect(element.dataset['menuSide']).toBe('right');
-    expect(element.style.getPropertyValue('--elo-accent')).toBe('#ffd23f');
+    expect(element.style.getPropertyValue('--vo-accent')).toBe('#ffd23f');
     // Yellow is light: black text on it.
-    expect(element.style.getPropertyValue('--elo-accent-text')).toBe('#000000');
+    expect(element.style.getPropertyValue('--vo-accent-text')).toBe('#000000');
     expect(element.lang).toBe('fr-CA');
     // The theme's font first, its quotes taken out so the CSS stays whole.
     expect(fontStack(project)).toBe('"Brand Sans", system-ui, sans-serif');

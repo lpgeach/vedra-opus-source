@@ -1,5 +1,5 @@
-import { createEmptyProject, defaultPublishSettings } from '@eloquent/model';
-import type { PublishSettings } from '@eloquent/model';
+import { createEmptyProject, defaultPublishSettings } from '@vedraopus/model';
+import type { PublishSettings } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { checkPublishSettings, defaultIdentifier, publishCourse, settingsFields } from './index';
 
@@ -88,7 +88,7 @@ describe('publishing for the target in the settings', () => {
     expect(plain.text('index.html')).not.toContain('meta name="description"');
     // Empty settings mean the defaults.
     expect((await publish({ target: 'scorm12', title: '' })).text('imsmanifest.xml')).toContain(
-      '<manifest identifier="eloquent-project_1" version="1.0"',
+      '<manifest identifier="vedraopus-project_1" version="1.0"',
     );
   });
 
@@ -143,8 +143,8 @@ describe('publish settings, field by field', () => {
       reporting: true,
     });
     expect(settingsFields('cmi5')).toMatchObject({ version: false, description: true });
-    expect(defaultIdentifier(project(), 'scorm12')).toBe('eloquent-project_1');
-    expect(defaultIdentifier(project(), 'xapi')).toBe('urn:eloquent:course:project_1');
+    expect(defaultIdentifier(project(), 'scorm12')).toBe('vedraopus-project_1');
+    expect(defaultIdentifier(project(), 'xapi')).toBe('urn:vedraopus:course:project_1');
     expect(defaultIdentifier(project(), 'web')).toBe('');
   });
 });

@@ -1,5 +1,5 @@
-import { createId, createMotionPath } from '@eloquent/model';
-import type { Animations, MotionPath, SceneObject, Slide } from '@eloquent/model';
+import { createId, createMotionPath } from '@vedraopus/model';
+import type { Animations, MotionPath, SceneObject, Slide } from '@vedraopus/model';
 import { editor } from './project-store';
 import type { OpenProject } from './project-store';
 export { defaultPathPoints, MAX_DRAWN_POINTS, strokeToPath } from './path-drawing';

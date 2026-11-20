@@ -37,8 +37,8 @@ async function buttonDoing(page: Page, action: string, fill: () => Promise<void>
 
 test('send email, restart and exit, made in the wizard, work in the published course', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-actions-'));
-  const file = join(work, 'actions.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-actions-'));
+  const file = join(work, 'actions.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -120,8 +120,8 @@ test('send email, restart and exit, made in the wizard, work in the published co
       'cmi.success_status': 'unknown',
       'cmi.entry': 'ab-initio',
     });
-    const position = course.locator('.elo-player-position');
-    const button = course.locator('.elo-player-stage').getByText('Button', { exact: true });
+    const position = course.locator('.vo-player-position');
+    const button = course.locator('.vo-player-stage').getByText('Button', { exact: true });
     await expect(position).toHaveText('Slide 1 of 3');
 
     // Slide 1: the email, its subject filled in from the Slide variable.

@@ -5,8 +5,8 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { ChoiceQuestion, Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { ChoiceQuestion, Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-feedback-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-feedback-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -36,13 +36,13 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
-const position = (browserPage: Page) => browserPage.locator('.elo-player-position');
+const position = (browserPage: Page) => browserPage.locator('.vo-player-position');
 const object = (browserPage: Page, id: string) =>
-  browserPage.locator(`.elo-player-stage [data-object-id="${id}"]`).first();
+  browserPage.locator(`.vo-player-stage [data-object-id="${id}"]`).first();
 
 test('a wrong answer shows Try Again, which closes; a right one shows Correct, whose Continue moves on', async ({
   page: browserPage,
@@ -115,7 +115,7 @@ test('review: a Review button shows each question’s result and marks the right
   });
   project.scenes = [{ ...createScene(), slides: [slide, results] }];
   await mount(browserPage, project);
-  const banner = browserPage.locator('.elo-review-banner');
+  const banner = browserPage.locator('.vo-review-banner');
   await expect(banner).toBeHidden();
 
   await object(browserPage, question.choices[2]!.object).click();

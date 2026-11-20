@@ -5,8 +5,8 @@ import {
   createScene,
   createSlide,
   createVideoObject,
-} from '@eloquent/model';
-import type { Project, Trigger, TriggerAction, TriggerEvent, VideoObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, TriggerAction, TriggerEvent, VideoObject } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -60,7 +60,7 @@ function course(build: (s: { project: Project; video: VideoObject }) => void, fi
   );
   project.scenes = [{ ...createScene(), slides: [slide] }];
   build({ project, video });
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-video-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-video-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${hash}.webm`), bytes);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -79,7 +79,7 @@ async function mount(page: Page, url: string, project: Project) {
   await page.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }

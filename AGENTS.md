@@ -1,6 +1,6 @@
-# Agent Guide — Project Eloquent
+# Agent Guide — Project Vedra Opus
 
-Eloquent is an Electron desktop eLearning authoring tool (Linux, macOS, Windows) being built to match Articulate Storyline's capabilities. You are picking up work part-way through. This file tells you how to get oriented and what the rules are.
+Vedra Opus is an Electron desktop eLearning authoring tool (Linux, macOS, Windows) being built to match Articulate Storyline's capabilities. You are picking up work part-way through. This file tells you how to get oriented and what the rules are.
 
 ## Start of every session
 

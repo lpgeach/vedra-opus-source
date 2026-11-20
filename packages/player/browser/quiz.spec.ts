@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Project, Question } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Project, Question } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -20,7 +25,7 @@ const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-quiz-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-quiz-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -49,7 +54,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -57,7 +62,7 @@ const choice = (browserPage: Page, question: Question, n: number) =>
   browserPage.locator(`[data-object-id="${question.choices[n]!.object}"]`);
 const submit = (browserPage: Page, question: Question) =>
   browserPage.locator(`[data-object-id="${question.submit!}"]`).click();
-const position = (browserPage: Page) => browserPage.locator('.elo-player-position');
+const position = (browserPage: Page) => browserPage.locator('.vo-player-position');
 
 test('a multiple-choice question: required, picked, marked, answered right', async ({
   page: browserPage,
@@ -70,11 +75,11 @@ test('a multiple-choice question: required, picked, marked, answered right', asy
   await choice(browserPage, question, 1).click();
   await choice(browserPage, question, 0).click();
   // One pick at a time: the mark shows which.
-  await expect(choice(browserPage, question, 0).locator('.elo-choice-mark')).toHaveAttribute(
+  await expect(choice(browserPage, question, 0).locator('.vo-choice-mark')).toHaveAttribute(
     'data-selected',
     'true',
   );
-  await expect(choice(browserPage, question, 1).locator('.elo-choice-mark')).not.toHaveAttribute(
+  await expect(choice(browserPage, question, 1).locator('.vo-choice-mark')).not.toHaveAttribute(
     'data-selected',
   );
   await submit(browserPage, question);

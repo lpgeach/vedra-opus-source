@@ -25,7 +25,7 @@ async function chooseAsset(page: Page, field: string, name: string): Promise<voi
 
 test('a hotspot and a marker: inserted, given their properties, kept, published and used', async () => {
   test.setTimeout(180_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-markers-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-markers-'));
   const picture = join(work, 'picture.png');
   const fixtureAssets = join(import.meta.dirname, '../fixtures/projects/two-slides/assets');
   cpSync(
@@ -37,7 +37,7 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
   );
   const sound = join(work, 'tone.wav');
   writeFileSync(sound, wav(1));
-  const file = join(work, 'markers.eloquent');
+  const file = join(work, 'markers.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -151,15 +151,15 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 700 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const stage = page.locator('.elo-player-stage');
+    const stage = page.locator('.vo-player-stage');
     const complete = () =>
       page.evaluate(
         () =>
           (
             window as unknown as {
-              ELOQUENT_PLAYER: { engine: { getTracking(): { complete: boolean } } };
+              VEDRAOPUS_PLAYER: { engine: { getTracking(): { complete: boolean } } };
             }
-          ).ELOQUENT_PLAYER.engine.getTracking().complete,
+          ).VEDRAOPUS_PLAYER.engine.getTracking().complete,
       );
     expect(await complete()).toBe(false);
     // Pressing is what a keyboard learner does; the browser specs cover clicks.

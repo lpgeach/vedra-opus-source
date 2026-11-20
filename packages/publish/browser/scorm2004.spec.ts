@@ -50,7 +50,7 @@ test('a first attempt: the call sequence, progress saved on each slide, completi
   page,
 }) => {
   const course = await openCourse(page, NEW_ATTEMPT);
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 
   const first = await calls(page);
   expect(first[0]).toEqual(['Initialize', '', 'true']);
@@ -65,7 +65,7 @@ test('a first attempt: the call sequence, progress saved on each slide, completi
   // The second slide completes this course (every slide seen). It reports
   // completed/incomplete, so success stays unknown.
   await course.getByRole('button', { name: 'Next' }).click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await expect.poll(async () => (await store(page))['cmi.completion_status']).toBe('completed');
   expect((await store(page))['cmi.location']).toBe('2');
   expect((await store(page))['cmi.success_status']).toBe('unknown');
@@ -87,7 +87,7 @@ test('leaving part way suspends, and coming back resumes after the learner choos
   page,
 }) => {
   let course = await openCourse(page, NEW_ATTEMPT);
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await closeCourse(page);
   await expect.poll(async () => (await calls(page)).at(-1)?.[0]).toBe('Terminate');
   expect(sets(await calls(page), 'cmi.exit')).toEqual(['suspend']);
@@ -98,7 +98,7 @@ test('leaving part way suspends, and coming back resumes after the learner choos
   const ask = course.getByRole('dialog', { name: 'Continue where you left off?' });
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Continue' }).click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   const back = await calls(page);
   expect(back.some((c) => c[0] === 'GetValue' && c[1] === 'cmi.suspend_data')).toBe(true);
   await course.getByRole('button', { name: 'Next' }).click();
@@ -119,7 +119,7 @@ test('a learner who completed and starts over is still completed', async ({ page
     .getByRole('dialog', { name: 'Continue where you left off?' })
     .getByRole('button', { name: 'Start over' })
     .click();
-  await expect(course.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(course.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await expect.poll(async () => sets(await calls(page), 'cmi.location')).toEqual(['1']);
   expect(sets(await calls(page), 'cmi.completion_status')).toEqual([]);
   expect((await store(page))['cmi.completion_status']).toBe('completed');
@@ -131,6 +131,6 @@ test('without an LMS the course still plays, untracked', async ({ page }) => {
     if (message.type() === 'warning') warnings.push(message.text());
   });
   await page.goto(`${base}course/index.html`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   expect(warnings).toEqual([expect.stringContaining('No SCORM 2004 LMS was found')]);
 });

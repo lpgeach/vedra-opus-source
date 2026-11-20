@@ -2,8 +2,8 @@
  * The project open in the main window, and everything that happens to it on
  * disk. One window, one project: opening another replaces the current one.
  */
-import { createEmptyProject, parseProject, ProjectValidationError } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { createEmptyProject, parseProject, ProjectValidationError } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { app, dialog } from 'electron';
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
 import { rmSync } from 'node:fs';
@@ -30,7 +30,7 @@ import { makeSpeech } from '../speech/make';
 import type { SpeechRequest } from '../speech/make';
 import type { SpeechProvider } from '../speech/providers';
 import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
-import { FILE_EXTENSION } from './paths';
+import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
 import {
   createWorkspace,
@@ -52,7 +52,17 @@ interface Session {
 }
 
 const AUTOSAVE_DELAY_MS = 400;
-const fileFilter = { name: 'Eloquent Project', extensions: [FILE_EXTENSION] };
+const fileFilter = {
+  name: 'Vedra Opus Project',
+  extensions: [FILE_EXTENSION, LEGACY_FILE_EXTENSION],
+};
+
+/** Replace any existing extension, including the legacy one, with the current one. */
+function withCurrentExtension(filePath: string): string {
+  const extension = extname(filePath);
+  const stem = extension ? filePath.slice(0, -extension.length) : filePath;
+  return `${stem}.${FILE_EXTENSION}`;
+}
 
 export class ProjectSessions {
   private session: Session | null = null;
@@ -184,9 +194,9 @@ export class ProjectSessions {
   async saveAs(projectJson: string): Promise<SaveResult> {
     const session = this.requireSession();
     session.project = parseProject(JSON.parse(projectJson));
-    const suggested =
-      session.sourcePath ??
-      join(app.getPath('documents'), `${safeFileName(session.project.title)}.${FILE_EXTENSION}`);
+    const suggested = session.sourcePath
+      ? withCurrentExtension(session.sourcePath)
+      : join(app.getPath('documents'), `${safeFileName(session.project.title)}.${FILE_EXTENSION}`);
     const window = this.getWindow();
     const options = { defaultPath: suggested, filters: [fileFilter] };
     const result = window
@@ -196,7 +206,7 @@ export class ProjectSessions {
     const target =
       extname(result.filePath).toLowerCase() === `.${FILE_EXTENSION}`
         ? result.filePath
-        : `${result.filePath}.${FILE_EXTENSION}`;
+        : withCurrentExtension(result.filePath);
     return this.saveTo(session, target);
   }
 
@@ -404,14 +414,14 @@ export class ProjectSessions {
     if (!window || window.isDestroyed()) return;
     const session = this.session;
     if (!session) {
-      window.setTitle('Eloquent');
+      window.setTitle('Vedra Opus');
       window.setDocumentEdited(false);
       window.setRepresentedFilename('');
       return;
     }
     // macOS marks unsaved documents with a dot in the close button instead of in the title.
     const marker = session.dirty && process.platform !== 'darwin' ? ' •' : '';
-    window.setTitle(`${session.project.title}${marker} — Eloquent`);
+    window.setTitle(`${session.project.title}${marker} — Vedra Opus`);
     window.setDocumentEdited(session.dirty);
     window.setRepresentedFilename(session.sourcePath ?? '');
   }

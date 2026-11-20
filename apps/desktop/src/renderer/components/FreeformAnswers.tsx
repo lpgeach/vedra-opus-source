@@ -1,5 +1,5 @@
-import { createId, keyComboText, NOT_A_SHORTCUT } from '@eloquent/model';
-import type { KeyCombo, Question, SceneObject, Slide } from '@eloquent/model';
+import { createId, keyComboText, NOT_A_SHORTCUT } from '@vedraopus/model';
+import type { KeyCombo, Question, SceneObject, Slide } from '@vedraopus/model';
 import type { OpenProject } from '../project-store';
 import { addFreeEntry, setFreeChoice, setFreeCorrect, setQuestion } from '../question-edit';
 import { Words } from './QuestionWords';

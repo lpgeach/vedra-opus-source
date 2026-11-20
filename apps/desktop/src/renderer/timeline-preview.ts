@@ -1,6 +1,6 @@
-import { createEngine } from '@eloquent/engine';
-import type { ObjectView } from '@eloquent/engine';
-import type { Project } from '@eloquent/model';
+import { createEngine } from '@vedraopus/engine';
+import type { ObjectView } from '@vedraopus/engine';
+import type { Project } from '@vedraopus/model';
 
 /** What the engine shows on a layer at a time: which objects, and how each is animated. */
 export interface PreviewAt {

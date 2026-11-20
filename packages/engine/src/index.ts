@@ -1,8 +1,8 @@
 /**
- * @eloquent/engine — headless runtime: timelines, states, triggers, variables,
+ * @vedraopus/engine — headless runtime: timelines, states, triggers, variables,
  * quiz scoring. Driven by an injected clock; never touches the DOM or timers.
  *
- * May import @eloquent/model only. See docs/PLAN.md section 5 and
+ * May import @vedraopus/model only. See docs/PLAN.md section 5 and
  * docs/briefs/P3.1-engine-core.md.
  */
 export { createEngine, isOnStage, playedLength } from './engine';

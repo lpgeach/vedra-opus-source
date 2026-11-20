@@ -1,5 +1,5 @@
 /**
- * @eloquent/model — project schema, validation, migrations and commands.
+ * @vedraopus/model — project schema, validation, migrations and commands.
  *
  * Pure TypeScript: no DOM, React, Node or Electron imports (enforced by lint
  * and by this package's tsconfig). See docs/PLAN.md sections 4 and 8 (P1).

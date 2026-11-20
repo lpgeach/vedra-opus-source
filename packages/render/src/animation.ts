@@ -1,4 +1,4 @@
-import type { Effect, EffectDirection, Frame, SceneObject } from '@eloquent/model';
+import type { Effect, EffectDirection, Frame, SceneObject } from '@vedraopus/model';
 import { num } from './node';
 import { TEXT_CLASS } from './text';
 

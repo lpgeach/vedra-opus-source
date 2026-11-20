@@ -1,5 +1,5 @@
-import { createEngine } from '@eloquent/engine';
-import { parseProject } from '@eloquent/model';
+import { createEngine } from '@vedraopus/engine';
+import { parseProject } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ function engineShows(seconds: number): string[] {
 }
 
 async function start(): Promise<{ app: ElectronApplication; page: Page }> {
-  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'eloquent-e2e-timeline-')));
+  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'vedraopus-e2e-timeline-')));
   const { app, page } = await launchApp({ args: [file] });
   await expect(page.getByTestId('stage-canvas')).toBeVisible();
   await answerDialogs(app, { message: [1] });

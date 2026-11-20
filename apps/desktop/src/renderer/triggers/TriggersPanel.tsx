@@ -1,5 +1,5 @@
-import { createId, findSlide } from '@eloquent/model';
-import type { Slide, Trigger } from '@eloquent/model';
+import { createId, findSlide } from '@vedraopus/model';
+import type { Slide, Trigger } from '@vedraopus/model';
 import { useState } from 'react';
 import { editor, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';

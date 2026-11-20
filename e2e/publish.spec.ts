@@ -52,19 +52,19 @@ async function playCourse(page: Page, address: string): Promise<void> {
   page.on('pageerror', (error) => failed.push(error.message));
   await page.goto(address);
   await expect(page).toHaveTitle('Two Slides');
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   // The title text is on stage from the start; the picture comes in at one second.
   await expect(page.locator('[data-object-type="text"]').first()).toBeVisible();
   await expect(page.locator('[data-object-type="image"]')).toBeVisible({ timeout: 5000 });
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await page.getByRole('button', { name: 'Previous' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   expect(failed).toEqual([]);
 }
 
 test('publishes the two-slides fixture; the course plays over HTTP and from file://', async () => {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-publish-'));
   const out = join(work, 'out');
   const projectFile = await packTwoSlides(work);
   const { app, page } = await launchApp({ args: [projectFile] });
@@ -104,7 +104,7 @@ test('publishes the two-slides fixture; the course plays over HTTP and from file
 });
 
 test('cancelling the dialog or an unusable folder leaves the author in control', async () => {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-publish-'));
   const projectFile = await packTwoSlides(work);
   const { app, page } = await launchApp({ args: [projectFile] });
   try {
@@ -153,7 +153,7 @@ function zipEntries(file: string): Promise<Map<string, string>> {
 }
 
 test('publishes a SCORM 1.2 zip, refuses a bad identifier, and remembers the settings', async () => {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-publish-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-publish-'));
   const out = join(work, 'out');
   mkdirSync(out);
   const projectFile = await packTwoSlides(work);

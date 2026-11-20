@@ -4,8 +4,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { CaptionCue, Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { CaptionCue, Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -44,7 +44,7 @@ function course(captions: (slide: number) => CaptionCue[]) {
     return slide;
   });
   project.scenes = [{ ...createScene(), slides }];
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-captions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-captions-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${hash}.wav`), bytes);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -63,7 +63,7 @@ async function mount(page: Page, url: string, project: Project) {
   await page.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -71,7 +71,7 @@ async function mount(page: Page, url: string, project: Project) {
 test('no CC button for a course without captions', async ({ page }) => {
   const { url, project } = course(() => []);
   await mount(page, url, project);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await expect(page.getByRole('button', { name: 'Captions' })).toBeHidden();
 });
 
@@ -103,7 +103,7 @@ test('CC shows the captions in time with the sound, hides them, and stays on acr
   await expect(band).toBeHidden();
   await button.click();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
   await expect(band).toHaveText('Slide two speaking');
   await expect(band).toBeVisible();
 });

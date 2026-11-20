@@ -78,7 +78,7 @@ async function launch(page: Page, registration: string, launchData: Record<strin
     activityId: AU,
   });
   await page.goto(`${served.base}course/index.html?${query}`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 }
 
 const verbs = () =>
@@ -167,7 +167,7 @@ test('reloading the unit carries on with the same token', async ({ page }) => {
     .getByRole('dialog', { name: 'Continue where you left off?' })
     .getByRole('button', { name: 'Continue' })
     .click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   await expect.poll(() => verbs().filter((v) => v === 'initialized').length).toBe(2);
   expect(lrs.fetches).toBe(1);
   expect(lrs.problems).toEqual([]);
@@ -178,7 +178,7 @@ test('exiting sends terminated and returns the learner to the LMS', async ({ pag
   await launch(page, registration);
   await until('experienced');
   await page.evaluate(() =>
-    (window as unknown as { ELOQUENT_PLAYER: { exit(): void } }).ELOQUENT_PLAYER.exit(),
+    (window as unknown as { VEDRAOPUS_PLAYER: { exit(): void } }).VEDRAOPUS_PLAYER.exit(),
   );
   await expect(page).toHaveURL(`${served.base}lms.html`);
   await expect(page.getByText('Back in the LMS')).toBeVisible();
@@ -226,7 +226,7 @@ test('without a token the course plays untracked', async ({ page }) => {
     activityId: AU,
   });
   await page.goto(`${served.base}course/index.html?${query}`);
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   expect(warnings).toEqual([expect.stringContaining('no access token: Already used')]);
   expect(lrs.statements).toEqual([]);
 });

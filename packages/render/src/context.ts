@@ -1,4 +1,4 @@
-import type { AssetHash, AssetMeta, Color, Project, SlideMaster, Theme } from '@eloquent/model';
+import type { AssetHash, AssetMeta, Color, Project, SlideMaster, Theme } from '@vedraopus/model';
 
 /** Everything a renderer needs to know about an object's surroundings. */
 export interface RenderContext {

@@ -29,13 +29,13 @@ Third line
 
 test('captions: imported, edited against the waveform, exported, kept, and shown by CC', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-captions-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-captions-'));
   const sound = join(work, 'talk.wav');
   writeFileSync(sound, wav(4));
   const vtt = join(work, 'talk.vtt');
   writeFileSync(vtt, VTT);
   const srt = join(work, 'out.srt');
-  const file = join(work, 'captions.eloquent');
+  const file = join(work, 'captions.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -149,7 +149,7 @@ test('captions: imported, edited against the waveform, exported, kept, and shown
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 1');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 1');
     const cc = page.getByRole('button', { name: 'Captions' });
     await cc.click();
     await expect(cc).toHaveAttribute('aria-pressed', 'true');
@@ -179,7 +179,7 @@ const time = async (page: Page, n: number, which: 'start' | 'end') =>
 
 test('captions: dragged by their edges and bodies on the waveform, each drag one undo step; the cursor by keys', async () => {
   test.setTimeout(90_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-captions-drag-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-captions-drag-'));
   const sound = join(work, 'talk.wav');
   writeFileSync(sound, wav(4));
   const vtt = join(work, 'talk.vtt');
@@ -258,7 +258,7 @@ test('captions: dragged by their edges and bodies on the waveform, each drag one
 
 test('captions for a video with no sound: its picture plays in the tab, and it says there is no waveform', async () => {
   test.setTimeout(90_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-captions-silent-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-captions-silent-'));
   const film = join(work, 'silent.webm');
   const made = spawnSync(vendorFfmpeg(), [
     '-hide_banner',

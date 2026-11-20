@@ -70,7 +70,7 @@ export type Theme = z.infer<typeof themeSchema>;
 /**
  * A ProseMirror-style JSON node. The model only guarantees the tree shape; the
  * set of node and mark types is owned by the text editor and the static
- * serializer in @eloquent/render (P2.4).
+ * serializer in @vedraopus/render (P2.4).
  */
 export interface RichTextNode {
   type: string;

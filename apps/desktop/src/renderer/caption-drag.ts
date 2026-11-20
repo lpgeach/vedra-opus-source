@@ -1,4 +1,4 @@
-import type { CaptionCue } from '@eloquent/model';
+import type { CaptionCue } from '@vedraopus/model';
 
 /** The shortest a caption can be made by editing or dragging its times. */
 export const SHORTEST = 0.05;

@@ -8,7 +8,7 @@
  * transforming a group means transforming every object inside it and then
  * re-boxing the group around the result.
  */
-import type { Frame, SceneObject } from '@eloquent/model';
+import type { Frame, SceneObject } from '@vedraopus/model';
 import { unionBounds } from './geometry';
 
 export interface FrameUpdate {

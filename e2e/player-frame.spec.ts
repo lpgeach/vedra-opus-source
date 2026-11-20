@@ -22,8 +22,8 @@ const openPlayerDialog = async (page: Page) => {
 
 test('the Player dialog sets up the frame, which survives saving and is in the published course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-player-'));
-  const file = join(work, 'player.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-player-'));
+  const file = join(work, 'player.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -95,9 +95,9 @@ test('the Player dialog sets up the frame, which survives saving and is in the p
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 3');
+    await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 3');
     await expect(page.getByRole('slider', { name: 'Slide time', exact: true })).toBeEnabled();
-    await expect(page.locator('.elo-player-speed')).toHaveCount(0);
+    await expect(page.locator('.vo-player-speed')).toHaveCount(0);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     const menu = page.getByRole('navigation', { name: 'Course menu' });
     // The renamed first, the hidden second left out, the third not yet seen.

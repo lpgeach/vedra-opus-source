@@ -1,5 +1,5 @@
-import { createId, formatSrt, formatVtt, parseCaptions } from '@eloquent/model';
-import type { AudioObject, CaptionCue, VideoObject } from '@eloquent/model';
+import { createId, formatSrt, formatVtt, parseCaptions } from '@vedraopus/model';
+import type { AudioObject, CaptionCue, VideoObject } from '@vedraopus/model';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { PEAK_STEP, useAudioAnalysisState, waveformPath } from '../audio-analysis';
@@ -231,7 +231,7 @@ function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
 
   const importFile = async () => {
     try {
-      const file = await window.eloquent.project.openCaptions();
+      const file = await window.vedraopus.project.openCaptions();
       if (!file) return;
       const { cues: read, problems } = parseCaptions(file.text);
       const fits = read.filter((cue) => cue.start < length);
@@ -253,7 +253,7 @@ function MediaCaptions({ open, media }: { open: OpenProject; media: Media }) {
     try {
       // A caption still waiting for its words would make an unreadable file.
       const written = cues.filter((cue) => cue.text.trim() !== '');
-      const saved = await window.eloquent.project.saveCaptions({
+      const saved = await window.vedraopus.project.saveCaptions({
         defaultName: `${media.name}.vtt`,
         vtt: formatVtt(written),
         srt: formatSrt(written),

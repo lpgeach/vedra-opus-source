@@ -25,8 +25,8 @@ import type {
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
-} from '@eloquent/model';
-import { textOnAccent } from '@eloquent/model';
+} from '@vedraopus/model';
+import { textOnAccent } from '@vedraopus/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
 import {
@@ -67,7 +67,7 @@ function wrapper(
     'div',
     {
       attrs: {
-        class: 'elo-object',
+        class: 'vo-object',
         'data-object-id': object.id,
         'data-object-type': object.type,
       },
@@ -347,7 +347,7 @@ function renderChoice(object: ChoiceObject, context: RenderContext, selected: bo
       'svg',
       {
         attrs: {
-          class: 'elo-choice-mark',
+          class: 'vo-choice-mark',
           'data-selected': selected ? 'true' : false,
           width: size,
           height: size,
@@ -404,7 +404,7 @@ function renderTextEntry(object: TextEntryObject, context: RenderContext): Rende
       return wrapper(object, {}, [
         h('textarea', {
           attrs: {
-            class: 'elo-entry',
+            class: 'vo-entry',
             placeholder,
             autocomplete: 'off',
             spellcheck: 'true',
@@ -425,7 +425,7 @@ function renderTextEntry(object: TextEntryObject, context: RenderContext): Rende
       h('input', {
         attrs: {
           type: 'text',
-          class: 'elo-entry',
+          class: 'vo-entry',
           placeholder,
           inputmode: numeric ? 'decimal' : false,
           autocomplete: 'off',
@@ -450,7 +450,7 @@ function renderDropdown(object: DropdownObject, context: RenderContext): RenderN
       h(
         'select',
         {
-          attrs: { class: 'elo-dropdown', 'aria-label': object.a11y.altText || object.name },
+          attrs: { class: 'vo-dropdown', 'aria-label': object.a11y.altText || object.name },
           style,
         },
         [
@@ -589,7 +589,7 @@ function renderZoomRegion(object: ZoomRegionObject, context: RenderContext): Ren
       h(
         'span',
         {
-          attrs: { class: 'elo-zoom-label' },
+          attrs: { class: 'vo-zoom-label' },
           style: {
             position: 'absolute',
             left: '6px',
@@ -626,7 +626,7 @@ function renderHotspot(object: HotspotObject, context: RenderContext): RenderNod
       h(
         'span',
         {
-          attrs: { class: 'elo-hotspot-label' },
+          attrs: { class: 'vo-hotspot-label' },
           style: {
             position: 'absolute',
             left: '50%',
@@ -707,7 +707,7 @@ function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
     {
-      attrs: { class: 'elo-object', 'data-object-id': object.id, 'data-object-type': 'group' },
+      attrs: { class: 'vo-object', 'data-object-id': object.id, 'data-object-type': 'group' },
       style: { position: 'absolute', left: '0', top: '0', width: '0', height: '0' },
     },
     object.children.map((child) => renderObject(child, context)),
@@ -761,7 +761,7 @@ export function renderLayer(layer: Layer, context: RenderContext): RenderNode {
   return h(
     'div',
     {
-      attrs: { class: 'elo-layer', 'data-layer-id': layer.id },
+      attrs: { class: 'vo-layer', 'data-layer-id': layer.id },
       style: { position: 'absolute', left: '0', top: '0', width: '0', height: '0' },
     },
     layer.objects.map((object) => renderObject(object, context)),
@@ -800,7 +800,7 @@ export function renderSlide(slide: Slide, context: RenderContext): RenderNode {
   return h(
     'div',
     {
-      attrs: { class: 'elo-slide', 'data-slide-id': slide.id },
+      attrs: { class: 'vo-slide', 'data-slide-id': slide.id },
       style: {
         position: 'relative',
         width: px(context.stage.width),

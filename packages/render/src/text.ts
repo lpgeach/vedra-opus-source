@@ -4,15 +4,15 @@
  * framework-agnostic — the editor may add an interactive TipTap view on top,
  * but the pixels must match this output. See docs/briefs/P2.4-text.md.
  */
-import { replaceVariableReferences } from '@eloquent/model';
-import type { RichText, RichTextNode } from '@eloquent/model';
+import { replaceVariableReferences } from '@vedraopus/model';
+import type { RichText, RichTextNode } from '@vedraopus/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
 import { h, num, px } from './node';
 import type { RenderChild, RenderNode } from './node';
 
 /** CSS class prefix used for rich text content so editor and static output share styles. */
-export const TEXT_CLASS = 'elo-rich-text';
+export const TEXT_CLASS = 'vo-rich-text';
 
 type Style = Record<string, string | number | false | undefined | null>;
 
@@ -250,7 +250,7 @@ export function renderTextBlock(
     'div',
     {
       attrs: {
-        class: ['elo-text', className].filter(Boolean).join(' '),
+        class: ['vo-text', className].filter(Boolean).join(' '),
         'data-autofit': autofit !== 'none' ? autofit : false,
         'data-align': align,
       },

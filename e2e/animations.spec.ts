@@ -40,8 +40,8 @@ const translateX = (style: string) => (style === '' ? 0 : Number.parseFloat(styl
 
 test('animations: an entrance, an exit and a motion path, set in the editor, kept, scrubbed and published', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-animations-'));
-  const file = join(work, 'animated.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-animations-'));
+  const file = join(work, 'animated.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
   let end: { x: number; y: number };

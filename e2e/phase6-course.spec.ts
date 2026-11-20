@@ -57,7 +57,7 @@ const slideItem = (page: Page, n: number) =>
 
 /** Play the course in a page, preview or published: what Phase 6 added, as the learner meets it. */
 async function play(page: Page) {
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
   // Captions, on request, in time with the sound.
   const cc = page.getByRole('button', { name: 'Captions' });
   await cc.click();
@@ -65,7 +65,7 @@ async function play(page: Page) {
     /Welcome to the course|Here is the first part/,
   );
   // The zoom region zooms the view in.
-  const slide = page.locator('.elo-player-slide:not(.elo-player-leaving)');
+  const slide = page.locator('.vo-player-slide:not(.vo-player-leaving)');
   await expect
     .poll(() => slide.evaluate((each: HTMLElement) => Number(each.style.scale || 1)))
     .toBeGreaterThan(1.2);
@@ -82,28 +82,26 @@ async function play(page: Page) {
 
   // On to slide 2, pushed in: both slides drawn for a moment.
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.elo-player-position')).toHaveText('Slide 2 of 2');
-  await expect(page.locator('.elo-player-leaving')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
+  await expect(page.locator('.vo-player-leaving')).toHaveCount(0, { timeout: 3000 });
   await expect(page.locator('video[data-media-id]')).toHaveCount(1);
   // The layer fades in when the button is clicked.
-  await page.locator('.elo-player-slide [data-object-type="button"]').click();
-  const layer = page
-    .locator('.elo-player-slide:not(.elo-player-leaving) > .elo-player-layer')
-    .nth(1);
+  await page.locator('.vo-player-slide [data-object-type="button"]').click();
+  const layer = page.locator('.vo-player-slide:not(.vo-player-leaving) > .vo-player-layer').nth(1);
   await expect(layer).toBeVisible();
   await expect(layer.locator('[data-object-type="text"]')).toBeVisible();
 }
 
 test('a course using all of Phase 6 survives saving and plays in preview and published', async () => {
   test.setTimeout(240_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-phase6-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-phase6-'));
   const sound = join(work, 'tone.wav');
   writeFileSync(sound, wav(3));
   const captions = join(work, 'tone.vtt');
   writeFileSync(captions, VTT);
   const film = join(work, 'film.webm');
   writeFileSync(film, await makeWebm(3));
-  const file = join(work, 'phase6.eloquent');
+  const file = join(work, 'phase6.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -283,8 +281,8 @@ test('Master View keeps what does not play there off its layers, and dialogs clo
     await page.getByLabel('Entrance effect').selectOption('fade');
     await menu(app, 'edit.copy');
     await expect
-      .poll(() => page.evaluate(() => window.eloquent.clipboard.read()))
-      .toContain('"eloquent":1');
+      .poll(() => page.evaluate(() => window.vedraopus.clipboard.read()))
+      .toContain('"vedraopus":1');
     await page.getByRole('button', { name: 'Master View', exact: true }).click();
     await page.getByRole('button', { name: 'Add master', exact: true }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();

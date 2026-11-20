@@ -8,7 +8,7 @@ const from = join(root, '../../packages/player/dist');
 const to = join(root, 'out/player');
 
 if (!existsSync(join(from, 'player.js'))) {
-  throw new Error('packages/player has not been built: run "npm run build -w @eloquent/player".');
+  throw new Error('packages/player has not been built: run "npm run build -w @vedraopus/player".');
 }
 mkdirSync(to, { recursive: true });
 for (const name of ['player.js', 'player.css']) cpSync(join(from, name), join(to, name));

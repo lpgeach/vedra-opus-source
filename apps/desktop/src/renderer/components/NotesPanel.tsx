@@ -1,4 +1,4 @@
-import { notesFromText, notesText } from '@eloquent/model';
+import { notesFromText, notesText } from '@vedraopus/model';
 import { useState } from 'react';
 import type { CurrentSlide, OpenProject } from '../project-store';
 

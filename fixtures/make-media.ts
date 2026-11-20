@@ -41,7 +41,7 @@ export function wav(seconds: number, rate = 8000): Buffer {
  * folder.
  */
 export async function makeWebm(seconds = 4): Promise<Buffer> {
-  const cached = join(tmpdir(), `eloquent-test-video-${seconds}s.webm`);
+  const cached = join(tmpdir(), `vedraopus-test-video-${seconds}s.webm`);
   if (existsSync(cached)) return readFileSync(cached);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
@@ -119,9 +119,9 @@ export function vendorFfmpeg(): string {
 
 /** `makeWebm`'s file as the media pipeline leaves a WebM: remuxed, with a seek index and a length. */
 export async function makeSeekableWebm(seconds = 4): Promise<Buffer> {
-  const cached = join(tmpdir(), `eloquent-test-video-${seconds}s-seekable.webm`);
+  const cached = join(tmpdir(), `vedraopus-test-video-${seconds}s-seekable.webm`);
   if (existsSync(cached)) return readFileSync(cached);
-  const raw = join(tmpdir(), `eloquent-test-video-${seconds}s-raw.webm`);
+  const raw = join(tmpdir(), `vedraopus-test-video-${seconds}s-raw.webm`);
   writeFileSync(raw, await makeWebm(seconds));
   const run = spawnSync(
     vendorFfmpeg(),

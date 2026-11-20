@@ -1,4 +1,4 @@
-import type { Draw, Slide } from '@eloquent/model';
+import type { Draw, Slide } from '@vedraopus/model';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';
 import { editor } from '../project-store';

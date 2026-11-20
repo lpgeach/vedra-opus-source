@@ -1,4 +1,4 @@
-import { createEmptyProject, plainRichText } from '@eloquent/model';
+import { createEmptyProject, plainRichText } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -29,7 +29,7 @@ test.describe(() => {
 
   test('text to speech: a sound from the slide’s notes, changed, kept', async () => {
     test.setTimeout(120_000);
-    const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-speech-'));
+    const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-speech-'));
     const project = createEmptyProject('Spoken');
     project.scenes[0]!.slides[0]!.notes = plainRichText('Welcome to the course. It is short.');
     const file = await packProject(work, 'spoken', project);
@@ -109,7 +109,7 @@ test.describe(() => {
 });
 
 test('with no voices installed, Text to Speech says how to get some', async () => {
-  const { app, page } = await launchApp({ env: { ELOQUENT_SPEECH: 'none' } });
+  const { app, page } = await launchApp({ env: { VEDRAOPUS_SPEECH: 'none' } });
   try {
     await answerDialogs(app, { message: [1] });
     await page.getByRole('button', { name: 'New Project' }).click();

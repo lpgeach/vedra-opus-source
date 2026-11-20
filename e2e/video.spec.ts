@@ -17,7 +17,7 @@ const length = (page: Page) => page.getByLabel('Timeline length in seconds');
 
 test('a video: inserted at its size and length, trimmed, started by a click, with controls and a poster; kept, published and played', async () => {
   test.setTimeout(150_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const film = join(work, 'film.webm');
   writeFileSync(film, await makeWebm(4));
   const picture = join(work, 'poster.png');
@@ -31,7 +31,7 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
   );
   const narration = join(work, 'narration.wav');
   writeFileSync(narration, wav(8));
-  const file = join(work, 'film.eloquent');
+  const file = join(work, 'film.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -73,7 +73,7 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
       'data-duration',
       String(Math.round((seconds - 1) * 100) / 100),
     );
-    await expect(onStage.locator('video')).toHaveAttribute('poster', /eloquent-asset:/);
+    await expect(onStage.locator('video')).toHaveAttribute('poster', /vedraopus-asset:/);
 
     // Narration longer than the slide: the timeline grows to fit it.
     await page.getByRole('button', { name: 'Audio…', exact: true }).click();
@@ -140,9 +140,9 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
 
 test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays when published', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const mp4 = join(work, 'clip.mp4');
-  // An mp4 that is not WebM but in formats Eloquent reads everywhere (VP9, Opus); on
+  // An mp4 that is not WebM but in formats Vedra Opus reads everywhere (VP9, Opus); on
   // Windows and macOS H.264/AAC is converted too, on Linux it is refused (next test).
   const made = spawnSync(vendorFfmpeg(), [
     '-hide_banner',
@@ -214,7 +214,7 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
 
 test('on Linux, a file in a patented format (H.264/AAC) is refused, saying how to bring it in', async () => {
   test.skip(process.platform !== 'linux', 'Only Linux refuses patented formats (docs/licences.md)');
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-video-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const camera = join(work, 'camera.mp4');
   const made = spawnSync(vendorFfmpeg(), [
     '-hide_banner',
@@ -244,7 +244,7 @@ test('on Linux, a file in a patented format (H.264/AAC) is refused, saying how t
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Video…', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
-      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Eloquent cannot import it on Linux. Convert it to WebM',
+      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
     );
     await expect(page.getByTestId('timeline-row')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Media', exact: true }).click();

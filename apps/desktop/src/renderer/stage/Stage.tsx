@@ -1,12 +1,12 @@
-import { forEachObject } from '@eloquent/model';
-import type { Frame, RichText, SceneObject } from '@eloquent/model';
+import { forEachObject } from '@vedraopus/model';
+import type { Frame, RichText, SceneObject } from '@vedraopus/model';
 import {
   applyTextAutofit,
   createAnimator,
   createRenderContext,
   renderInheritedLayers,
   renderLayer,
-} from '@eloquent/render';
+} from '@vedraopus/render';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,

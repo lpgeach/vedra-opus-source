@@ -58,9 +58,9 @@ test('tracking settings, and a Complete the course trigger completing the course
         () =>
           (
             window as unknown as {
-              ELOQUENT_PLAYER: { engine: { getTracking(): { complete: boolean } } };
+              VEDRAOPUS_PLAYER: { engine: { getTracking(): { complete: boolean } } };
             }
-          ).ELOQUENT_PLAYER.engine.getTracking().complete,
+          ).VEDRAOPUS_PLAYER.engine.getTracking().complete,
       );
     await expect(preview.locator('[data-object-type="button"]')).toBeVisible();
     // One slide, every slide seen: but this course completes only by trigger.

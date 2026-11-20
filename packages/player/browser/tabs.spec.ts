@@ -4,8 +4,8 @@ import {
   createScene,
   createSlide,
   notesFromText,
-} from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -21,7 +21,7 @@ const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
 const PDF_HASH = createHash('sha256').update(PDF).digest('hex');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-tabs-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-tabs-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${PDF_HASH}.pdf`), PDF);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -40,7 +40,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -125,7 +125,7 @@ test('resources list links and files, and a panel closes on a second click or Es
   await expect(panel).toBeHidden();
   await expect(tab(browserPage, 'Resources')).toBeFocused();
   // Escape is not taken as a move to another slide.
-  await expect(browserPage.locator('.elo-player-position')).toHaveText('Slide 1 of 2');
+  await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
 });
 
 test('the glossary is sorted by term, and notes follow the slide', async ({
@@ -154,7 +154,7 @@ test('a custom tab fires its slide’s trigger, and empty tabs are not there', a
   await tab(browserPage, 'Count').click();
   await tab(browserPage, 'Count').click();
   await expect.poll(() => clicks(browserPage)).toBe(2);
-  await expect(browserPage.locator('.elo-player-tab-panel')).toBeHidden();
+  await expect(browserPage.locator('.vo-player-tab-panel')).toBeHidden();
   // The second slide has no trigger for it.
   await browserPage.getByRole('button', { name: 'Next', exact: true }).click();
   await tab(browserPage, 'Count').click();
@@ -164,6 +164,6 @@ test('a custom tab fires its slide’s trigger, and empty tabs are not there', a
   bare.player.tabs.glossary.terms = [{ id: 'term_a', term: 'A', definition: 'a' }];
   bare.player.tabs.glossary.show = false;
   await mount(browserPage, bare);
-  await expect(browserPage.locator('.elo-player-tab')).toHaveCount(0);
+  await expect(browserPage.locator('.vo-player-tab')).toHaveCount(0);
   await expect(browserPage.getByRole('group', { name: 'Course tabs' })).toHaveCount(0);
 });

@@ -1,19 +1,19 @@
 /**
  * Preview: the real player, fed the same files Publish writes, in a window of
  * its own that has no preload and so no way to reach the editor or the OS.
- * The files are held in memory and served from `eloquent-preview://<token>/`.
+ * The files are held in memory and served from `vedraopus-preview://<token>/`.
  */
 import { BrowserWindow, session, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { publishWeb, scopeProject } from '@eloquent/publish';
-import type { PreviewScope } from '@eloquent/publish';
-import type { Project } from '@eloquent/model';
+import { publishWeb, scopeProject } from '@vedraopus/publish';
+import type { PreviewScope } from '@vedraopus/publish';
+import type { Project } from '@vedraopus/model';
 import { mimeTypeForExtension, RESOURCE_EXTENSIONS } from './project/assets';
 import { assetPath } from './project/paths';
 import { PREVIEW_SCHEME } from './project/protocol';
 
-export const PREVIEW_PARTITION = 'eloquent-preview';
+export const PREVIEW_PARTITION = 'vedraopus-preview';
 const PARTITION = PREVIEW_PARTITION;
 
 const TEXT_TYPES: Record<string, string> = {
@@ -38,14 +38,14 @@ const CSP =
 const TOOLBAR = `
 <style>
 #course{height:calc(100% - 36px)!important}
-#elo-preview-bar{box-sizing:border-box;height:36px;display:flex;gap:8px;align-items:center;padding:0 12px;background:#0b0f12;color:#f0f0f3;font:13px system-ui,sans-serif}
-#elo-preview-bar span{flex:1}
-#elo-preview-bar button{padding:3px 12px;border:1px solid #5c6670;border-radius:4px;background:#2b3138;color:inherit;font:inherit;cursor:pointer}
+#vo-preview-bar{box-sizing:border-box;height:36px;display:flex;gap:8px;align-items:center;padding:0 12px;background:#0b0f12;color:#f0f0f3;font:13px system-ui,sans-serif}
+#vo-preview-bar span{flex:1}
+#vo-preview-bar button{padding:3px 12px;border:1px solid #5c6670;border-radius:4px;background:#2b3138;color:inherit;font:inherit;cursor:pointer}
 </style>
 <script>
 (function () {
   var bar = document.createElement('div');
-  bar.id = 'elo-preview-bar';
+  bar.id = 'vo-preview-bar';
   var label = document.createElement('span');
   label.textContent = 'Preview';
   bar.appendChild(label);
@@ -54,7 +54,7 @@ const TOOLBAR = `
     b.type = 'button';
     b.textContent = text;
     b.addEventListener('click', function () {
-      var engine = window.ELOQUENT_PLAYER.engine;
+      var engine = window.VEDRAOPUS_PLAYER.engine;
       var view = engine ? engine.getView() : { slideId: null };
       location.href = '/__action/' + action + '?slide=' + encodeURIComponent(view.slideId || '');
     });

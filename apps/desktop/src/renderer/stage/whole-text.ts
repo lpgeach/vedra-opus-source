@@ -1,4 +1,4 @@
-import type { RichText } from '@eloquent/model';
+import type { RichText } from '@vedraopus/model';
 import { Editor } from '@tiptap/core';
 import { richTextExtensions } from './textExtensions';
 

@@ -5,10 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { mimeTypeForExtension } from './assets';
 import { ASSET_HASH, ASSETS_DIR, WORKSPACE_ID } from './paths';
 
-export const ASSET_SCHEME = 'eloquent-asset';
+export const ASSET_SCHEME = 'vedraopus-asset';
 
 /** Must run before the app is ready. */
-export const PREVIEW_SCHEME = 'eloquent-preview';
+export const PREVIEW_SCHEME = 'vedraopus-preview';
 
 /**
  * Must run before the app is ready, and only once: Electron accepts a single
@@ -34,7 +34,7 @@ export function registerAssetScheme(): void {
 const notFound = () => new Response('Not found', { status: 404 });
 
 /**
- * Serve `eloquent-asset://<workspaceId>/<hash>` from that workspace's asset
+ * Serve `vedraopus-asset://<workspaceId>/<hash>` from that workspace's asset
  * folder. The path on disk is assembled only from the two validated parts and
  * a directory listing; nothing else in the URL can influence it.
  */

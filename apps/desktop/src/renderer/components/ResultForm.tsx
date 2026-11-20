@@ -1,5 +1,5 @@
-import { allSlides } from '@eloquent/model';
-import type { Result, Slide } from '@eloquent/model';
+import { allSlides } from '@vedraopus/model';
+import type { Result, Slide } from '@vedraopus/model';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';
 import { editor } from '../project-store';

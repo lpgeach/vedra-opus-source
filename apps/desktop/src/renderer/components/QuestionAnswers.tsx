@@ -1,5 +1,5 @@
-import { isChoiceQuestion } from '@eloquent/model';
-import type { ChoiceQuestion, NumericCondition, Question, Slide } from '@eloquent/model';
+import { isChoiceQuestion } from '@vedraopus/model';
+import type { ChoiceQuestion, NumericCondition, Question, Slide } from '@vedraopus/model';
 import type { OpenProject } from '../project-store';
 import {
   addChoice,

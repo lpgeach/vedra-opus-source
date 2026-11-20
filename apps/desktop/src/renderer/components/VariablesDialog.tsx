@@ -1,5 +1,5 @@
-import { BUILT_IN_VARIABLES, createId, variableUsage } from '@eloquent/model';
-import type { Variable } from '@eloquent/model';
+import { BUILT_IN_VARIABLES, createId, variableUsage } from '@vedraopus/model';
+import type { Variable } from '@vedraopus/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';

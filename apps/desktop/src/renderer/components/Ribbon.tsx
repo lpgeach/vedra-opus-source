@@ -4,9 +4,9 @@ import {
   shapePreset,
   shapePresetLabel,
   shapePresetNames,
-} from '@eloquent/model';
-import type { FreeformKind, Question, RichText, ShapeGeometry } from '@eloquent/model';
-import { closedPath } from '@eloquent/render';
+} from '@vedraopus/model';
+import type { FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
+import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';

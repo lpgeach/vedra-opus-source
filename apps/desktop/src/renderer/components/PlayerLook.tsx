@@ -1,5 +1,5 @@
-import { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, presetOf, withPreset } from '@eloquent/model';
-import type { LabelKey, PlayerLook as Look, PlayerSettings } from '@eloquent/model';
+import { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, presetOf, withPreset } from '@vedraopus/model';
+import type { LabelKey, PlayerLook as Look, PlayerSettings } from '@vedraopus/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';

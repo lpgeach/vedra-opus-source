@@ -116,7 +116,7 @@ describe('speaking', () => {
     expect(findSpeechProvider('win32', {})?.id).toBe('sapi');
     expect(findSpeechProvider('linux', {}, () => '/usr/bin/espeak-ng')?.id).toBe('espeak-ng');
     expect(findSpeechProvider('linux', {}, () => null)).toBeNull();
-    expect(findSpeechProvider('darwin', { ELOQUENT_SPEECH: 'none' })).toBeNull();
+    expect(findSpeechProvider('darwin', { VEDRAOPUS_SPEECH: 'none' })).toBeNull();
   });
 
   it('names the sound after the text’s first words', () => {
@@ -131,12 +131,12 @@ describe('speaking', () => {
 
 const espeak = onPath('espeak-ng');
 const tools = findMediaTools([
-  process.env['ELOQUENT_FFMPEG_DIR'],
+  process.env['VEDRAOPUS_FFMPEG_DIR'],
   vendorFolder(resolve(import.meta.dirname, '../../../../..')),
 ]);
 
 describe.skipIf(!espeak || !tools)('speech with the real espeak-ng and ffmpeg (Linux)', () => {
-  const temp = mkdtempSync(join(tmpdir(), 'eloquent-speech-test-'));
+  const temp = mkdtempSync(join(tmpdir(), 'vedraopus-speech-test-'));
   afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
   it('lists real voices, and makes a sentence into an MP3 whose length grows with the text', async () => {

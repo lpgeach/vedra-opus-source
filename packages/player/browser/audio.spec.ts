@@ -5,8 +5,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Trigger, TriggerAction, TriggerEvent } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, TriggerAction, TriggerEvent } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -76,7 +76,7 @@ function course(
   slide.baseLayer.objects.push(audio);
   project.scenes = [{ ...createScene(), slides: [slide] }];
   build({ project, audio });
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-audio-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-audio-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets', `${hash}.wav`), bytes);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -95,7 +95,7 @@ async function mount(page: Page, url: string, project: Project) {
   await page.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }

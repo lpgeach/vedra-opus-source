@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createEmptyProject, createSlide, notesFromText } from '@eloquent/model';
+import { createEmptyProject, createSlide, notesFromText } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createTabs, notesParagraphs, sortedGlossary, visibleTabs } from './tabs';
 

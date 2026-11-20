@@ -1,6 +1,6 @@
-import type { Frame, RichText, SceneObject } from '@eloquent/model';
-import { TEXT_CLASS, applyTextAutofit, measureGrowHeight } from '@eloquent/render';
-import type { RenderContext } from '@eloquent/render';
+import type { Frame, RichText, SceneObject } from '@vedraopus/model';
+import { TEXT_CLASS, applyTextAutofit, measureGrowHeight } from '@vedraopus/render';
+import type { RenderContext } from '@vedraopus/render';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { richTextExtensions } from './textExtensions';
@@ -96,14 +96,14 @@ export function TextEditor({
   const syncAutofit = () => {
     const root = rootRef.current;
     if (!root) return;
-    const block = root.querySelector<HTMLElement>('.elo-text');
+    const block = root.querySelector<HTMLElement>('.vo-text');
     if (autofit === 'shrinkText' && block) {
       block.setAttribute('data-autofit', 'shrinkText');
       block.setAttribute('data-align', align);
       applyTextAutofit(root);
     } else if (block) {
       block.setAttribute('data-autofit', autofit !== 'none' ? autofit : '');
-      const content = root.querySelector<HTMLElement>('.elo-rich-text');
+      const content = root.querySelector<HTMLElement>('.vo-rich-text');
       if (content) {
         content.style.transform = '';
         content.style.transformOrigin = '';
@@ -190,7 +190,7 @@ export function TextEditor({
       }}
     >
       <div
-        className="elo-text"
+        className="vo-text"
         data-align={align}
         data-autofit={autofit !== 'none' ? autofit : undefined}
         style={{

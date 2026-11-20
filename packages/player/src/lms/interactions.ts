@@ -1,7 +1,7 @@
-import { keyComboText } from '@eloquent/model';
-import type { Question } from '@eloquent/model';
-import { freePlace } from '@eloquent/engine';
-import type { SavedQuestion } from '@eloquent/engine';
+import { keyComboText } from '@vedraopus/model';
+import type { Question } from '@vedraopus/model';
+import { freePlace } from '@vedraopus/engine';
+import type { SavedQuestion } from '@vedraopus/engine';
 import type { InteractionAnswer, LmsInteraction } from './driver';
 
 /**

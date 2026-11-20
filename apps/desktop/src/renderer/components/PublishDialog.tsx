@@ -1,6 +1,6 @@
-import { serializeProject } from '@eloquent/model';
-import type { PublishSettings, Tracking } from '@eloquent/model';
-import { checkPublishSettings, defaultIdentifier, settingsFields } from '@eloquent/publish';
+import { serializeProject } from '@vedraopus/model';
+import type { PublishSettings, Tracking } from '@vedraopus/model';
+import { checkPublishSettings, defaultIdentifier, settingsFields } from '@vedraopus/publish';
 import { useEffect, useState } from 'react';
 import { editor } from '../project-store';
 import type { OpenProject } from '../project-store';
@@ -49,14 +49,14 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
 
   useEffect(
     () =>
-      window.eloquent.events.onPublishProgress(({ done, total }) =>
+      window.vedraopus.events.onPublishProgress(({ done, total }) =>
         setPhase((now) => (now.kind === 'working' ? { kind: 'working', done, total } : now)),
       ),
     [],
   );
   useEffect(() => {
     let live = true;
-    void window.eloquent.publish.lastFolder(project.id).then((last) => {
+    void window.vedraopus.publish.lastFolder(project.id).then((last) => {
       if (live && last) setFolder((now) => now ?? last);
     });
     return () => {
@@ -65,7 +65,7 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
   }, [project.id]);
 
   const choose = async () => {
-    const chosen = await window.eloquent.publish.chooseFolder();
+    const chosen = await window.vedraopus.publish.chooseFolder();
     if (chosen) setFolder(chosen);
   };
 
@@ -89,7 +89,7 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
     }
     setPhase({ kind: 'working', done: 0, total: 1 });
     try {
-      const result = await window.eloquent.publish.run({
+      const result = await window.vedraopus.publish.run({
         workspaceId: open.session.workspaceId,
         projectJson: serializeProject(open.history.project),
         folder,
@@ -313,14 +313,14 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
             <button
               type="button"
               onClick={() =>
-                void window.eloquent.publish.view({ path: phase.path, kind: phase.output })
+                void window.vedraopus.publish.view({ path: phase.path, kind: phase.output })
               }
             >
               {phase.output === 'zip' ? 'Show zip file' : 'View published course'}
             </button>
           )}
           {working ? (
-            <button type="button" onClick={() => void window.eloquent.publish.cancel()}>
+            <button type="button" onClick={() => void window.vedraopus.publish.cancel()}>
               Cancel publishing
             </button>
           ) : (

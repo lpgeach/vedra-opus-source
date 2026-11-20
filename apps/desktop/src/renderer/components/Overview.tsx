@@ -1,5 +1,5 @@
-import { createRenderContext } from '@eloquent/render';
-import { slideLinks, unreachableSlides } from '@eloquent/model';
+import { createRenderContext } from '@vedraopus/render';
+import { slideLinks, unreachableSlides } from '@vedraopus/model';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl, editor, slideNumbers } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';

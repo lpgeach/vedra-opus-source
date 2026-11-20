@@ -1,5 +1,5 @@
-import { feedbackRolesFor } from '@eloquent/model';
-import type { FeedbackPart, FeedbackRole, Question, Slide } from '@eloquent/model';
+import { feedbackRolesFor } from '@vedraopus/model';
+import type { FeedbackPart, FeedbackRole, Question, Slide } from '@vedraopus/model';
 import type { OpenProject } from '../project-store';
 import { makeFeedbackLayer, plainWords, setWords } from '../question-edit';
 import { Words } from './QuestionWords';

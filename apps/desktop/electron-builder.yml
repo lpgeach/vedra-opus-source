@@ -1,6 +1,6 @@
 # Unsigned builds for now; signing, notarisation and auto-update are P11.4.
-appId: app.eloquent.desktop
-productName: Eloquent
+appId: app.vedraopus.desktop
+productName: Vedra Opus
 artifactName: ${productName}-${version}-${arch}.${ext}
 directories:
   output: release
@@ -8,15 +8,20 @@ files:
   - out/**
   - package.json
 fileAssociations:
+  - ext: vedraopus
+    name: Vedra Opus Project
+    description: Vedra Opus Project
+    mimeType: application/x-vedraopus-project
+    role: Editor
   - ext: eloquent
-    name: Eloquent Project
-    description: Eloquent Project
-    mimeType: application/x-eloquent-project
+    name: Vedra Opus Project (legacy extension)
+    description: Older Vedra Opus project files remain openable
+    mimeType: application/x-vedraopus-project
     role: Editor
 linux:
-  executableName: eloquent
+  executableName: vedraopus
   # Required by the deb target. Placeholder: replace with a real contact before any public release.
-  maintainer: Eloquent contributors <maintainers@eloquent.invalid>
+  maintainer: Vedra Opus contributors <maintainers@vedraopus.invalid>
   category: Education
   target:
     - AppImage
@@ -29,11 +34,11 @@ mac:
   category: public.app-category.education
   # Asked when the author records narration (Insert → Record Audio…).
   extendInfo:
-    NSMicrophoneUsageDescription: Eloquent records narration for your slides when you choose Record Audio.
+    NSMicrophoneUsageDescription: Vedra Opus records narration for your slides when you choose Record Audio.
   target:
     - dmg
 win:
-  executableName: Eloquent
+  executableName: Vedra Opus
   target:
     - nsis
   extraResources:

@@ -18,7 +18,7 @@ export type MediaPlan =
     };
 
 /**
- * Formats Eloquent reads on Linux: only those known to be royalty-free. Linux
+ * Formats Vedra Opus reads on Linux: only those known to be royalty-free. Linux
  * has no licensed decoder of its own, so anything that needs a patent licence
  * to decode is refused there (Luke, 2026-11-17; docs/licences.md). An allow-list,
  * so a format nobody thought of is refused rather than let through. On Windows
@@ -56,7 +56,7 @@ const FORMAT_NAMES: Record<string, string> = {
 };
 const formatName = (codec: string) => FORMAT_NAMES[codec] ?? codec.toUpperCase();
 
-/** A file in a format Eloquent will not read here. `message` is safe to show the author. */
+/** A file in a format Vedra Opus will not read here. `message` is safe to show the author. */
 export class PatentedFormatError extends Error {
   constructor(readonly format: string) {
     super(`uses ${format}`);

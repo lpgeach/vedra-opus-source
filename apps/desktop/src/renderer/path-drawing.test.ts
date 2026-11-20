@@ -1,4 +1,4 @@
-import { createShapeObject } from '@eloquent/model';
+import { createShapeObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { defaultPathPoints, MAX_DRAWN_POINTS, strokeToPath } from './path-drawing';
 

@@ -1,5 +1,5 @@
-import { pathPolyline } from '@eloquent/engine';
-import type { MotionPath, SceneObject, Slide } from '@eloquent/model';
+import { pathPolyline } from '@vedraopus/engine';
+import type { MotionPath, SceneObject, Slide } from '@vedraopus/model';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { addMotionPath, strokeToPath } from '../animations-edit';

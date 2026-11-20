@@ -3,8 +3,8 @@ import {
   createQuestionSlide,
   createResultSlide,
   createScene,
-} from '@eloquent/model';
-import type { ChoiceQuestion, Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { ChoiceQuestion, Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-results-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-results-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -42,14 +42,14 @@ test('two questions, then the result: the score, Print, Retry and Review', async
     const w = window as unknown as Record<string, unknown>;
     w['printed'] = [];
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {
       onPrintResults: (_summary: unknown, html: string) => (w['printed'] as string[]).push(html),
     });
   }, project);
   const object = (id: string) =>
-    browserPage.locator(`.elo-player-stage [data-object-id="${id}"]`).first();
-  const position = browserPage.locator('.elo-player-position');
+    browserPage.locator(`.vo-player-stage [data-object-id="${id}"]`).first();
+  const position = browserPage.locator('.vo-player-position');
   const [a, b] = [q1.question as ChoiceQuestion, q2.question as ChoiceQuestion];
 
   // Right, then wrong: 10 of 20, 50%, below 80.
@@ -80,13 +80,13 @@ test('two questions, then the result: the score, Print, Retry and Review', async
   // Review: the first question, marked, and back to the result past the last.
   await button('Review').click();
   await expect(position).toHaveText('Slide 1 of 3');
-  await expect(browserPage.locator('.elo-review-banner')).toHaveText(
+  await expect(browserPage.locator('.vo-review-banner')).toHaveText(
     'Review: you answered this correctly',
   );
   await browserPage.getByRole('button', { name: 'Next' }).click();
   await browserPage.getByRole('button', { name: 'Next' }).click();
   await expect(position).toHaveText('Slide 3 of 3');
-  await expect(browserPage.locator('.elo-review-banner')).toBeHidden();
+  await expect(browserPage.locator('.vo-review-banner')).toBeHidden();
 
   // Retry: back to the first question, unanswered.
   await button('Retry').click();

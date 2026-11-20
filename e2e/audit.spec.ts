@@ -9,7 +9,7 @@ import { answerDialogs, launchApp } from './launch';
 /** Checks that span the app: theming of every dialog and panel, and fields that must take typing anywhere. */
 
 async function start(): Promise<{ app: ElectronApplication; page: Page }> {
-  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'eloquent-e2e-audit-')));
+  const file = await packTwoSlides(mkdtempSync(join(tmpdir(), 'vedraopus-e2e-audit-')));
   const { app, page } = await launchApp({ args: [file] });
   await expect(page.getByTestId('stage-canvas')).toBeVisible();
   await answerDialogs(app, { message: [1, 1] });

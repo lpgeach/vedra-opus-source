@@ -6,7 +6,7 @@ import {
   createScene,
   createShapeObject,
   createSlide,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type {
   Condition,
   Project,
@@ -16,7 +16,7 @@ import type {
   TriggerAction,
   TriggerEvent,
   Variable,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { compare, nextValue, sameKey } from './triggers';
 import { createEngine, MAX_CASCADE_DEPTH } from './index';

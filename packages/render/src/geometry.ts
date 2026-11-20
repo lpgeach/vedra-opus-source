@@ -2,7 +2,7 @@
  * Outlines of shapes as SVG path data, in the object's own box: (0, 0) at its
  * top-left corner, `width` × `height` pixels.
  */
-import type { ShapeGeometry } from '@eloquent/model';
+import type { ShapeGeometry } from '@vedraopus/model';
 import { num } from './node';
 
 export type OpenGeometry = Extract<ShapeGeometry, { kind: 'line' | 'arrow' }>;

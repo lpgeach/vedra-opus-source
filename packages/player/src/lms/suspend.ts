@@ -6,9 +6,9 @@
  * 2. The JSON of that is compressed with LZW and written in URL-safe base64.
  * 3. If it is still too long, detail is dropped in a fixed order.
  */
-import { everySlide, choiceMarks, forEachObject, isSurveyQuestion } from '@eloquent/model';
-import type { Project, SceneObject, Slide, VariableValue } from '@eloquent/model';
-import type { SavedQuestion, SavedSlide, SessionState } from '@eloquent/engine';
+import { everySlide, choiceMarks, forEachObject, isSurveyQuestion } from '@vedraopus/model';
+import type { Project, SceneObject, Slide, VariableValue } from '@vedraopus/model';
+import type { SavedQuestion, SavedSlide, SessionState } from '@vedraopus/engine';
 
 const PREFIX = 'E1.';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

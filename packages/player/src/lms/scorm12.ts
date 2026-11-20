@@ -1,4 +1,4 @@
-import type { ReportedStatus } from '@eloquent/engine';
+import type { ReportedStatus } from '@vedraopus/engine';
 import type { LmsDriver } from './driver';
 import { formatAnswer } from './driver';
 import { findApi, hasMethod } from './find-api';

@@ -1,5 +1,5 @@
-import { parseProject } from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+import { parseProject } from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import type { Page } from '@playwright/test';
 import {
   cpSync,
@@ -98,7 +98,7 @@ type Publisher = (
  * share an origin, as in a real LMS.
  */
 export async function servePackage(publisher: Publisher, lmsPage: string) {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-lms-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-lms-'));
   const course = join(work, 'course');
   const project = parseProject(JSON.parse(readFileSync(join(fixture, 'project.json'), 'utf8')));
   await publisher(project, {
@@ -118,7 +118,7 @@ export async function servePackage(publisher: Publisher, lmsPage: string) {
 
 /** Serve an already-published course at `course/`, beside the mock LMS page at `lms.html`. */
 export async function serveFolder(courseFolder: string, lmsPage: string) {
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-lms-'));
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-lms-'));
   cpSync(courseFolder, join(work, 'course'), { recursive: true });
   return serveWork(work, lmsPage);
 }

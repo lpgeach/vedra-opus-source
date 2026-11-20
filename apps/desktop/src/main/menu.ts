@@ -23,6 +23,7 @@ export function buildApplicationMenu(
         { type: 'separator' },
         { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
         {
+          id: 'file.saveAs',
           label: 'Save As…',
           accelerator: 'CmdOrCtrl+Shift+S',
           click: () => onCommand('saveAs'),

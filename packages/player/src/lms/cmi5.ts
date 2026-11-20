@@ -75,7 +75,7 @@ export function readLaunchData(text: string): Cmi5LaunchData | { problem: string
   };
 }
 
-const tokenKey = (fetchUrl: string) => `eloquent.cmi5.token:${fetchUrl}`;
+const tokenKey = (fetchUrl: string) => `vedraopus.cmi5.token:${fetchUrl}`;
 
 /** The token this tab already traded the fetch URL for, if any. */
 function storedToken(io: XapiDeps, fetchUrl: string): string | null {

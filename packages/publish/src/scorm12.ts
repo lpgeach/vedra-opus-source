@@ -1,7 +1,7 @@
-import type { SessionState } from '@eloquent/engine';
-import { everySlide, forEachObject } from '@eloquent/model';
-import type { Project, SceneObject } from '@eloquent/model';
-import { encodeSession } from '@eloquent/player/suspend';
+import type { SessionState } from '@vedraopus/engine';
+import { everySlide, forEachObject } from '@vedraopus/model';
+import type { Project, SceneObject } from '@vedraopus/model';
+import { encodeSession } from '@vedraopus/player/suspend';
 import { SCORM12_SCHEMAS } from './scorm12-schemas';
 import { PublishCancelled, publishWeb } from './web';
 import type { PublishData, WebPublishOptions } from './web';

@@ -4,7 +4,7 @@ import {
   createEmptyProject,
   createScene,
   createSlide,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { menuAllows, menuTree, speedClock } from './frame';
 

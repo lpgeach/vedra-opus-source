@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Appearance, SceneObject } from '@eloquent/model';
+import type { Appearance, SceneObject } from '@vedraopus/model';
 
 interface CopiedFormat {
   appearance?: Appearance;

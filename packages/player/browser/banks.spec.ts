@@ -5,8 +5,8 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-banks-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-banks-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -50,10 +50,10 @@ test('a draw of 2 from a bank of 3 plays two of them, and the slide numbers coun
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
-  const position = browserPage.locator('.elo-player-position');
+  const position = browserPage.locator('.vo-player-position');
   const next = browserPage.getByRole('button', { name: 'Next' });
   await expect(position).toHaveText('Slide 1 of 4');
   const seen: string[] = [];
@@ -62,7 +62,7 @@ test('a draw of 2 from a bank of 3 plays two of them, and the slide numbers coun
     await expect(position).toHaveText(`Slide ${n} of 4`);
     // Which bank question this is: its own objects are on the stage.
     const ids = await browserPage
-      .locator('.elo-player-stage [data-object-id]')
+      .locator('.vo-player-stage [data-object-id]')
       .evaluateAll((elements) => elements.map((e) => e.getAttribute('data-object-id')));
     const which = pool.slides.findIndex((slide) =>
       slide.baseLayer.objects.some((object) => ids.includes(object.id)),

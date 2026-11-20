@@ -5,8 +5,8 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Draw } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Draw } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { drawAll, drawQuestions } from './draw';
 import { createEngine } from './index';

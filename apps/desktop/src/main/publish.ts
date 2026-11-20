@@ -3,8 +3,8 @@ import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { publishCourse, PublishCancelled } from '@eloquent/publish';
-import type { Project, PublishSettings } from '@eloquent/model';
+import { publishCourse, PublishCancelled } from '@vedraopus/publish';
+import type { Project, PublishSettings } from '@vedraopus/model';
 import { ZipFile } from 'yazl';
 import { assetPath } from './project/paths';
 
@@ -90,7 +90,7 @@ export async function publishProject(
   const name = courseFolderName(settings.title.trim() || project.title);
   const target = join(parentFolder, settings.zip ? `${name}.zip` : name);
   const stagingId = randomBytes(6).toString('hex');
-  const staging = join(parentFolder, `.eloquent-publish-${stagingId}`);
+  const staging = join(parentFolder, `.vedraopus-publish-${stagingId}`);
   const stagingZip = `${staging}.zip`;
 
   if (existsSync(target)) {

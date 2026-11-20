@@ -17,7 +17,7 @@ import {
   likertGrid,
   plainRichText,
   withSelectedState,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 import type {
   ChoiceQuestion,
   FeedbackRole,
@@ -25,7 +25,7 @@ import type {
   RichText,
   SceneObject,
   Slide,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 
 /** The kinds answered by picking choice objects: graded (P7.1) or survey (P7.3). */
 export type Picks = ChoiceQuestion | Extract<Question, { kind: 'pickOne' | 'pickMany' }>;

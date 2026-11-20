@@ -1,5 +1,5 @@
-import { createGroupObject, createShapeObject, sceneObjectSchema } from '@eloquent/model';
-import type { Frame } from '@eloquent/model';
+import { createGroupObject, createShapeObject, sceneObjectSchema } from '@vedraopus/model';
+import type { Frame } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { centreOf, moveFrame, rotateFrame, scaleFrame, unionBounds } from './geometry';
 import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';

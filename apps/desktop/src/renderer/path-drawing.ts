@@ -1,4 +1,4 @@
-import type { MotionPath, SceneObject } from '@eloquent/model';
+import type { MotionPath, SceneObject } from '@vedraopus/model';
 
 /** Where new motion paths go, and freehand drawings as paths. Pure, for unit tests. */
 

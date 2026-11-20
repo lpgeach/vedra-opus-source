@@ -31,8 +31,8 @@ const slideItem = (page: Page, n: number) =>
 
 test('pick one and essay: set up in Form View, kept, and answered in the course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-survey-'));
-  const file = join(work, 'survey.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-survey-'));
+  const file = join(work, 'survey.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -109,7 +109,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 4');
     // Nothing picked: no answer yet.
@@ -118,7 +118,7 @@ test('pick one and essay: set up in Form View, kept, and answered in the course'
     await page.getByText('Never', { exact: true }).click();
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 3 of 4');
-    await page.locator('textarea.elo-entry').fill('Do it for me.\nAt night.');
+    await page.locator('textarea.vo-entry').fill('Do it for me.\nAt night.');
     await submitAnswer(page);
     await expect(position).toHaveText('Slide 4 of 4');
   } finally {
@@ -144,8 +144,8 @@ async function drag(page: Page, from: Locator, to: Locator) {
 
 test('which word and ranking: set up in Form View, kept, and answered by dragging', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-survey-drag-'));
-  const file = join(work, 'survey-drag.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-survey-drag-'));
+  const file = join(work, 'survey-drag.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -207,7 +207,7 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     const tile = (words: string) =>
       page.locator('[data-draggable="true"]').filter({ hasText: words });
     await page.getByRole('button', { name: 'Next' }).click();
@@ -240,8 +240,8 @@ test('which word and ranking: set up in Form View, kept, and answered by draggin
 
 test('Likert: scale and statements set up in Form View, kept, and rated in the course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-likert-'));
-  const file = join(work, 'likert.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-likert-'));
+  const file = join(work, 'likert.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -317,7 +317,7 @@ test('Likert: scale and statements set up in Form View, kept, and rated in the c
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 3');
     // The points, row by row (four to a row): rate the first three rows only.

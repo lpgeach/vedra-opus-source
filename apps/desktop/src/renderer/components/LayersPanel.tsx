@@ -1,5 +1,5 @@
-import { cloneLayer, createLayer, findSlide } from '@eloquent/model';
-import type { Layer } from '@eloquent/model';
+import { cloneLayer, createLayer, findSlide } from '@vedraopus/model';
+import type { Layer } from '@vedraopus/model';
 import { useState } from 'react';
 import { editor, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';

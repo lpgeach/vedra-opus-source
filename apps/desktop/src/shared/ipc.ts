@@ -3,14 +3,14 @@
  *
  * Every channel is listed here with a Zod schema for its arguments. Main
  * validates arguments against the schema before running the handler; preload
- * derives `window.eloquent` from the same table. To add a channel: add an
+ * derives `window.vedraopus` from the same table. To add a channel: add an
  * entry to `ipcChannels` and `IpcResults`, add its handler in main/ipc.ts
  * (the compiler flags a missing one), and expose it in preload/index.ts.
  *
  * Preload must import this file for types only: it is sandboxed and cannot
  * carry Zod.
  */
-import type { AssetMeta, Project, ProjectIssue } from '@eloquent/model';
+import type { AssetMeta, Project, ProjectIssue } from '@vedraopus/model';
 import { z } from 'zod';
 import { settingsSchema } from './settings';
 import type { Settings } from './settings';
@@ -23,9 +23,9 @@ export interface AppInfo {
 
 /** The project currently open in the window, as main sees it. */
 export interface SessionInfo {
-  /** Also the host of this project's asset URLs: `eloquent-asset://<workspaceId>/<hash>`. */
+  /** Also the host of this project's asset URLs: `vedraopus-asset://<workspaceId>/<hash>`. */
   workspaceId: string;
-  /** The `.eloquent` file on disk, or null if the project has never been saved. */
+  /** The `.vedraopus` file on disk, or null if the project has never been saved. */
   sourcePath: string | null;
   /** True when there are changes not yet written to `sourcePath`. */
   dirty: boolean;
@@ -282,8 +282,8 @@ export type IpcEvent = keyof IpcEvents;
 
 type Unsubscribe = () => void;
 
-/** Shape of `window.eloquent` in the renderer. */
-export interface EloquentApi {
+/** Shape of `window.vedraopus` in the renderer. */
+export interface VedraOpusApi {
   app: {
     getInfo(): Promise<AppInfo>;
     getLaunchPath(): Promise<string | null>;

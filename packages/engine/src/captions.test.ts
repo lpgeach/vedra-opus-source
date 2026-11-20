@@ -5,8 +5,8 @@ import {
   createScene,
   createSlide,
   createVideoObject,
-} from '@eloquent/model';
-import type { AudioObject, CaptionCue, VideoObject } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { AudioObject, CaptionCue, VideoObject } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { createEngine } from './index';
 

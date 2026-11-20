@@ -56,7 +56,7 @@ export function attachResponsive(parts: ResponsiveParts): () => void {
   const { root, viewport, more, extras, hint, dismiss } = parts;
   const window = root.ownerDocument.defaultView!;
   let dismissed = false;
-  for (const extra of extras) extra.classList.add('elo-player-extra');
+  for (const extra of extras) extra.classList.add('vo-player-extra');
 
   const setMore = (open: boolean) => {
     more.setAttribute('aria-expanded', String(open));

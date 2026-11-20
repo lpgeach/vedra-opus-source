@@ -6,8 +6,8 @@ import {
   createShapeObject,
   createSlide,
   createTransition,
-} from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-transitions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-transitions-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -50,7 +50,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, { autoStart: false, clock: () => 0 });
   }, project);
 }
@@ -60,8 +60,8 @@ const tick = (browserPage: Page, ms: number) =>
     ms,
   );
 const incoming = (browserPage: Page) =>
-  browserPage.locator('.elo-player-slide:not(.elo-player-leaving)');
-const leaving = (browserPage: Page) => browserPage.locator('.elo-player-leaving');
+  browserPage.locator('.vo-player-slide:not(.vo-player-leaving)');
+const leaving = (browserPage: Page) => browserPage.locator('.vo-player-leaving');
 const opacity = (target: ReturnType<Page['locator']>) =>
   target.evaluate((each) => Number(getComputedStyle(each).opacity));
 const left = (target: ReturnType<Page['locator']>) =>
@@ -74,7 +74,7 @@ test('a fade and a push between slides, the old slide drawn until they end', asy
   await tick(browserPage, 0);
   await browserPage.getByRole('button', { name: 'Next' }).click();
   await tick(browserPage, 500);
-  await expect(browserPage.locator('.elo-player-position')).toHaveText('Slide 2 of 3');
+  await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 2 of 3');
   // Half way: the new slide part faded in over the old, which is still there.
   const half = await opacity(incoming(browserPage));
   expect(half).toBeGreaterThan(0);

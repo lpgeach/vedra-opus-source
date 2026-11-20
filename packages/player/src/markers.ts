@@ -1,5 +1,5 @@
-import { forEachObject } from '@eloquent/model';
-import type { MarkerObject, Project, SceneObject, Slide } from '@eloquent/model';
+import { forEachObject } from '@vedraopus/model';
+import type { MarkerObject, Project, SceneObject, Slide } from '@vedraopus/model';
 
 /**
  * Hotspots and markers in a course (docs/briefs/P9.1-hotspots-markers.md):
@@ -98,18 +98,18 @@ export function createMarkers(
   const show = (marker: MarkerObject) => {
     close();
     const { props } = marker;
-    const label = make('div', 'elo-marker-label');
+    const label = make('div', 'vo-marker-label');
     label.setAttribute('role', 'region');
     label.setAttribute('aria-label', props.title || marker.name);
     label.dataset['markerId'] = marker.id;
     label.style.width = `${LABEL_WIDTH}px`;
-    if (props.title) label.append(make('h2', 'elo-marker-title', props.title));
+    if (props.title) label.append(make('h2', 'vo-marker-title', props.title));
     for (const line of bodyParagraphs(props.body)) label.append(make('p', '', line));
     const media = props.media ? project.assets[props.media] : undefined;
     if (props.media && media) {
       const url = events.assetUrl(props.media, media.ext);
       if (media.kind === 'video') {
-        const video = make('video', 'elo-marker-media');
+        const video = make('video', 'vo-marker-media');
         video.src = url;
         video.controls = true;
         video.playsInline = true;
@@ -117,7 +117,7 @@ export function createMarkers(
         video.height = MEDIA_HEIGHT;
         label.append(video);
       } else {
-        const picture = make('img', 'elo-marker-media');
+        const picture = make('img', 'vo-marker-media');
         picture.src = url;
         picture.alt = '';
         picture.width = MEDIA_WIDTH;
@@ -139,7 +139,7 @@ export function createMarkers(
     let sound: HTMLAudioElement | null = null;
     const audio = props.audio ? project.assets[props.audio] : undefined;
     if (props.audio && audio) {
-      sound = make('audio', 'elo-marker-sound');
+      sound = make('audio', 'vo-marker-sound');
       sound.src = events.assetUrl(props.audio, audio.ext);
       sound.volume = Math.min(1, Math.max(0, events.level()));
       sound.playbackRate = events.rate();

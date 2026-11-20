@@ -1,5 +1,5 @@
-import { allSlides, freeformKinds, isChoiceQuestion, isSurveyQuestion } from '@eloquent/model';
-import type { GradedQuestion, JumpTarget, Question, Slide, SurveyQuestion } from '@eloquent/model';
+import { allSlides, freeformKinds, isChoiceQuestion, isSurveyQuestion } from '@vedraopus/model';
+import type { GradedQuestion, JumpTarget, Question, Slide, SurveyQuestion } from '@vedraopus/model';
 import type { ReactNode } from 'react';
 import type { OpenProject } from '../project-store';
 import {

@@ -247,7 +247,7 @@ test('the arrangement and theme are restored after a restart', async () => {
 });
 
 test('a damaged settings file is ignored and the app starts with the defaults', async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'eloquent-e2e-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-'));
   writeFileSync(join(userDataDir, 'settings.json'), '{ "layout": { "left": "wide" }, "theme": ');
 
   const { app, page } = await launchApp({ userDataDir });

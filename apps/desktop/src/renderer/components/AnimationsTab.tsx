@@ -1,5 +1,11 @@
-import { createEffect, effectDirections, effectKinds } from '@eloquent/model';
-import type { Effect, EffectDirection, EffectKind, MotionPath, SceneObject } from '@eloquent/model';
+import { createEffect, effectDirections, effectKinds } from '@vedraopus/model';
+import type {
+  Effect,
+  EffectDirection,
+  EffectKind,
+  MotionPath,
+  SceneObject,
+} from '@vedraopus/model';
 import { addMotionPath, defaultPathPoints, setAnimations } from '../animations-edit';
 import { editedSlide, editor, getEditorState, selectedObjects, useEditor } from '../project-store';
 import type { OpenProject } from '../project-store';

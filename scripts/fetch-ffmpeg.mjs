@@ -55,7 +55,7 @@ if (existsSync(join(out, 'bin')) && !force) {
   process.exit(0);
 }
 
-const work = mkdtempSync(join(tmpdir(), 'eloquent-ffmpeg-'));
+const work = mkdtempSync(join(tmpdir(), 'vedraopus-ffmpeg-'));
 try {
   const archive = join(work, build.file);
   console.log(`Downloading ${build.file} …`);

@@ -117,9 +117,7 @@ test('layers: duplicate, reorder, delete with undo, and a trigger that shows one
     ]);
     const text = preview.locator('[data-object-type="text"]');
     const shown = () =>
-      text.evaluate(
-        (e) => (e.closest('.elo-player-layer') as HTMLElement).style.display !== 'none',
-      );
+      text.evaluate((e) => (e.closest('.vo-player-layer') as HTMLElement).style.display !== 'none');
     await expect(preview.locator('[data-object-type="button"]')).toBeVisible();
     expect(await shown()).toBe(false);
     await preview.locator('[data-object-type="button"]').click();

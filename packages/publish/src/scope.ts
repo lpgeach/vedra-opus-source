@@ -1,5 +1,5 @@
-import { triggerReferencesAny, withoutBranchesTo } from '@eloquent/model';
-import type { PlayerSettings, Project, Slide } from '@eloquent/model';
+import { triggerReferencesAny, withoutBranchesTo } from '@vedraopus/model';
+import type { PlayerSettings, Project, Slide } from '@vedraopus/model';
 
 export type PreviewScope =
   { kind: 'project' } | { kind: 'scene'; sceneId: string } | { kind: 'slide'; slideId: string };

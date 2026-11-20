@@ -9,11 +9,11 @@ const appDir = join(import.meta.dirname, '../apps/desktop');
 /**
  * On a Linux desktop, the app draws to an off-screen surface so test runs do
  * not pop windows up over whatever the developer is doing. CI already has a
- * virtual display, and ELOQUENT_E2E_SHOW=1 brings the windows back for
+ * virtual display, and VEDRAOPUS_E2E_SHOW=1 brings the windows back for
  * debugging. Tests about real window geometry cannot run while hidden.
  */
 export const windowsHidden =
-  process.platform === 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
+  process.platform === 'linux' && !process.env['CI'] && !process.env['VEDRAOPUS_E2E_SHOW'];
 
 /**
  * Windows and macOS have no off-screen surface, so there the windows are real
@@ -22,7 +22,7 @@ export const windowsHidden =
  * geometry still works; two apps cannot share a copy.
  */
 export const windowsTransparent =
-  process.platform !== 'linux' && !process.env['CI'] && !process.env['ELOQUENT_E2E_SHOW'];
+  process.platform !== 'linux' && !process.env['CI'] && !process.env['VEDRAOPUS_E2E_SHOW'];
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -35,20 +35,20 @@ export interface LaunchedApp {
  * relaunch against the same settings, e.g. to test persistence.
  *
  * By default this runs the build in apps/desktop/out (`npm run e2e` builds it
- * first). Set ELOQUENT_E2E_EXECUTABLE to a packaged binary to run the same
+ * first). Set VEDRAOPUS_E2E_EXECUTABLE to a packaged binary to run the same
  * tests against an installer's output instead.
  */
 export async function launchApp(
   options: { userDataDir?: string; args?: string[]; env?: Record<string, string> } = {},
 ): Promise<LaunchedApp> {
-  const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'eloquent-e2e-'));
+  const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'vedraopus-e2e-'));
 
   // Editors built on Electron (VS Code and friends) export ELECTRON_RUN_AS_NODE
   // into their terminals, which would make our app start as plain Node.
   const env = {
     ...process.env,
     ...options.env,
-    ELOQUENT_USER_DATA: userDataDir,
+    VEDRAOPUS_USER_DATA: userDataDir,
   } as Record<string, string>;
   delete env['ELECTRON_RUN_AS_NODE'];
 
@@ -59,7 +59,7 @@ export async function launchApp(
     ? ['-r', join(import.meta.dirname, 'transparent-windows.cjs')]
     : [];
 
-  const executablePath = process.env['ELOQUENT_E2E_EXECUTABLE'];
+  const executablePath = process.env['VEDRAOPUS_E2E_EXECUTABLE'];
   const app = await electron.launch(
     executablePath
       ? { executablePath, args: [...preload, ...flags, ...(options.args ?? [])], env }

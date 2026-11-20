@@ -1,13 +1,13 @@
 /**
  * What Cut, Copy, Paste and Duplicate carry between slides and app instances.
  *
- * The system clipboard holds JSON text under an Eloquent marker, so pasting
+ * The system clipboard holds JSON text under an Vedra Opus marker, so pasting
  * into another project or another running copy of the app works without any
  * shared file. Anything else on the clipboard is ignored. Pure apart from
  * new ids, so it can be unit tested without the DOM.
  */
-import { forEachObject, noAnimations, renewObjectIds, sceneObjectSchema } from '@eloquent/model';
-import type { AssetHash, AssetMeta, SceneObject } from '@eloquent/model';
+import { forEachObject, noAnimations, renewObjectIds, sceneObjectSchema } from '@vedraopus/model';
+import type { AssetHash, AssetMeta, SceneObject } from '@vedraopus/model';
 import { z } from 'zod';
 import { selectionFrame } from './transform';
 
@@ -16,13 +16,13 @@ export const PASTE_OFFSET = 16;
 
 /** The marker and version that say a clipboard payload is ours. */
 const payloadSchema = z.object({
-  eloquent: z.literal(1),
+  vedraopus: z.literal(1),
   objects: z.array(sceneObjectSchema),
 });
 
 /** The JSON text to put on the clipboard for these objects. */
 export function serializeObjects(objects: readonly SceneObject[]): string {
-  return JSON.stringify({ eloquent: 1, objects });
+  return JSON.stringify({ vedraopus: 1, objects });
 }
 
 /** The objects in a clipboard payload, or null when the text is not one. */

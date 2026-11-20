@@ -21,7 +21,7 @@ const clock = (seconds: number) => {
 function explain(error: unknown): string {
   const name = (error as { name?: string } | null)?.name;
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'Eloquent is not allowed to use the microphone. Allow it in your system settings, then try again.';
+    return 'Vedra Opus is not allowed to use the microphone. Allow it in your system settings, then try again.';
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError')
     return 'No microphone was found.';
@@ -121,7 +121,7 @@ export function RecordDialog({ open, onClose }: { open: OpenProject; onClose: ()
   const insert = async (blob: Blob) => {
     setPhase({ kind: 'saving' });
     try {
-      const asset = await window.eloquent.project.storeRecording(
+      const asset = await window.vedraopus.project.storeRecording(
         new Uint8Array(await blob.arrayBuffer()),
       );
       open.history.execute('asset.add', asset);

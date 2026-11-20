@@ -4,8 +4,8 @@ import {
   createId,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project, Trigger, TriggerAction } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project, Trigger, TriggerAction } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-lightbox-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-lightbox-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -35,7 +35,7 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -87,18 +87,18 @@ test('a button opens a lightbox over the slide, which stays drawn behind it; Clo
   await expect(lightboxBar(browserPage)).toBeHidden();
   await browserPage.locator(`[data-object-id="${open.id}"]`).click();
   await expect.poll(() => playing(browserPage)).toBe(two.id);
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-lightbox', 'true');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-lightbox', 'true');
   // The slide under it, drawn still behind the lightbox; the lightbox smaller than the stage.
-  const under = browserPage.locator('.elo-player-lightbox-under');
+  const under = browserPage.locator('.vo-player-lightbox-under');
   await expect(under.locator(`[data-object-id="${open.id}"]`)).toBeAttached();
-  const lightboxBox = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const lightboxBox = (await browserPage.locator('.vo-player-stage').boundingBox())!;
   const underBox = (await under.boundingBox())!;
   expect(lightboxBox.width).toBeCloseTo(underBox.width * 0.8, 0);
   await expect(
-    browserPage.locator(`.elo-player-stage [data-object-id="${inside.id}"]`),
+    browserPage.locator(`.vo-player-stage [data-object-id="${inside.id}"]`),
   ).toBeVisible();
   // The slide count is the slide under it.
-  await expect(browserPage.locator('.elo-player-position')).toHaveText('Slide 1 of 3');
+  await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 1 of 3');
   // Keyboard focus moved into the lightbox (the Phase 8 review).
   await expect(
     lightboxBar(browserPage).getByRole('button', { name: 'Close', exact: true }),
@@ -118,7 +118,7 @@ test('a button opens a lightbox over the slide, which stays drawn behind it; Clo
 
   await browserPage.locator(`[data-object-id="${open.id}"]`).click();
   await expect.poll(() => playing(browserPage)).toBe(two.id);
-  await browserPage.locator('.elo-player').focus();
+  await browserPage.locator('.vo-player').focus();
   await browserPage.keyboard.press('Escape');
   await expect.poll(() => playing(browserPage)).toBe(one.id);
 });

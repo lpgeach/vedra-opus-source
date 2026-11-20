@@ -1,5 +1,10 @@
-import { createEmptyProject, createQuestionSlide, createScene, createSlide } from '@eloquent/model';
-import type { Project, Question } from '@eloquent/model';
+import {
+  createEmptyProject,
+  createQuestionSlide,
+  createScene,
+  createSlide,
+} from '@vedraopus/model';
+import type { Project, Question } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -20,7 +25,7 @@ const quizSlide = (...args: Parameters<typeof createQuestionSlide>) => {
 const dist = join(import.meta.dirname, '../dist');
 
 function page(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-graded-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-graded-'));
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
   cpSync(join(dist, 'player.css'), join(dir, 'player.css'));
   writeFileSync(
@@ -57,13 +62,13 @@ async function mount(browserPage: Page, project: Project) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
 const field = (browserPage: Page, id: string) =>
   browserPage.locator(`[data-object-id="${id}"] input, [data-object-id="${id}"] select`);
-const position = (browserPage: Page) => browserPage.locator('.elo-player-position');
+const position = (browserPage: Page) => browserPage.locator('.vo-player-position');
 const submit = (browserPage: Page, question: Question) =>
   browserPage.locator(`[data-object-id="${question.submit!}"]`).click();
 
@@ -133,7 +138,7 @@ function dragCourse() {
 
 /** A point on the stage, in stage units, as a point on the screen. */
 async function onScreen(browserPage: Page, point: { x: number; y: number }) {
-  const box = (await browserPage.locator('.elo-player-stage').boundingBox())!;
+  const box = (await browserPage.locator('.vo-player-stage').boundingBox())!;
   const scale = box.width / 1280;
   return { x: box.x + point.x * scale, y: box.y + point.y * scale };
 }
@@ -179,9 +184,9 @@ test('hotspot: a mark on a spot is submitted and kept; the guides stay hidden', 
     document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
   });
   await expect
-    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .poll(async () => (await browserPage.locator('.vo-player-stage').boundingBox())!.width)
     .toBeLessThanOrEqual(960);
-  const mark = browserPage.locator('.elo-hotspot-mark');
+  const mark = browserPage.locator('.vo-hotspot-mark');
   await expect(browserPage.locator(`[data-object-id="${question.picture!}"]`)).toBeVisible();
   for (const spot of question.spots) {
     await expect(browserPage.locator(`[data-object-id="${spot.object}"]`)).toBeHidden();
@@ -222,7 +227,7 @@ test('drag questions: a word into the blank, items onto targets, steps into orde
     document.getElementById('app')!.style.cssText = 'width:100vw;height:100vh';
   });
   await expect
-    .poll(async () => (await browserPage.locator('.elo-player-stage').boundingBox())!.width)
+    .poll(async () => (await browserPage.locator('.vo-player-stage').boundingBox())!.width)
     .toBeLessThanOrEqual(960);
   const [right, wrong] = bank.question.words.map((word) => word.object);
   const tile = (id: string) => browserPage.locator(`[data-object-id="${id}"]`);

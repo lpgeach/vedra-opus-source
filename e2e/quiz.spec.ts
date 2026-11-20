@@ -24,8 +24,8 @@ async function type(page: Page, label: string, text: string) {
 
 test('a multiple-choice question: made in Form View, seen in Slide View, kept, and answered in the course', async () => {
   test.setTimeout(120_000);
-  const work = mkdtempSync(join(tmpdir(), 'eloquent-e2e-quiz-'));
-  const file = join(work, 'quiz.eloquent');
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-quiz-'));
+  const file = join(work, 'quiz.vedraopus');
   const out = join(work, 'out');
   mkdirSync(out);
 
@@ -110,7 +110,7 @@ test('a multiple-choice question: made in Form View, seen in Slide View, kept, a
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.goto(pathToFileURL(join(out, 'untitled-project', 'index.html')).href);
-    const position = page.locator('.elo-player-position');
+    const position = page.locator('.vo-player-position');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(position).toHaveText('Slide 2 of 3');
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();

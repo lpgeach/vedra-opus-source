@@ -1,4 +1,4 @@
-import { BUILT_IN_STATE_NAMES } from '@eloquent/model';
+import { BUILT_IN_STATE_NAMES } from '@vedraopus/model';
 import type {
   Condition,
   Operand,
@@ -8,7 +8,7 @@ import type {
   Trigger,
   TriggerAction,
   TriggerEvent,
-} from '@eloquent/model';
+} from '@vedraopus/model';
 
 /** Names for the things a trigger can refer to on one slide. */
 export interface Names {

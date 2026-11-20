@@ -10,10 +10,10 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { ChoiceQuestion, Project, Question } from '@eloquent/model';
-import { createEngine } from '@eloquent/engine';
-import type { SessionState } from '@eloquent/engine';
+} from '@vedraopus/model';
+import type { ChoiceQuestion, Project, Question } from '@vedraopus/model';
+import { createEngine } from '@vedraopus/engine';
+import type { SessionState } from '@vedraopus/engine';
 import { describe, expect, it } from 'vitest';
 import { compress, decodeSession, decompress, encodeSession } from './suspend';
 

@@ -10,7 +10,9 @@ export const PROJECT_FILE = 'project.json';
 export const META_FILE = 'meta.json';
 export const WORKSPACE_FILE = 'workspace.json';
 export const ASSETS_DIR = 'assets';
-export const FILE_EXTENSION = 'eloquent';
+export const FILE_EXTENSION = 'vedraopus';
+/** Old project files still open, but new Save and Save As use `FILE_EXTENSION`. */
+export const LEGACY_FILE_EXTENSION = 'eloquent';
 
 export function assetPath(workspaceDir: string, hash: string, ext: string): string {
   const name = `${hash}.${ext}`;

@@ -4,8 +4,8 @@ import {
   createQuestionSlide,
   createScene,
   createSlide,
-} from '@eloquent/model';
-import type { Project } from '@eloquent/model';
+} from '@vedraopus/model';
+import type { Project } from '@vedraopus/model';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -20,7 +20,7 @@ const dist = join(import.meta.dirname, '../dist');
 
 /** A page for `project`, with `files` (by path) beside the player. */
 function page(files: Record<string, Buffer> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'eloquent-player-frame-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vedraopus-player-frame-'));
   mkdirSync(join(dir, 'assets'));
   for (const [path, bytes] of Object.entries(files)) writeFileSync(join(dir, path), bytes);
   cpSync(join(dist, 'player.js'), join(dir, 'player.js'));
@@ -39,7 +39,7 @@ async function mount(browserPage: Page, project: Project, url = page()) {
   await browserPage.evaluate((data) => {
     const w = window as unknown as Record<string, unknown>;
     w['player'] = (
-      w['EloquentPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
+      w['VedraOpusPlayer'] as { mountPlayer: (...args: unknown[]) => unknown }
     ).mountPlayer(document.getElementById('app'), data, {});
   }, project);
 }
@@ -58,7 +58,7 @@ function course(change: (project: Project) => void = () => {}) {
   return { project, quiz };
 }
 
-const position = (p: Page) => p.locator('.elo-player-position');
+const position = (p: Page) => p.locator('.vo-player-position');
 const menu = (p: Page) => p.getByRole('navigation', { name: 'Course menu' });
 const entry = (p: Page, title: string) => menu(p).getByRole('button', { name: title, exact: true });
 
@@ -120,7 +120,7 @@ test('a draggable seekbar shows the time and seeks; the player’s Submit submit
     );
   expect(await playhead()).toBeGreaterThanOrEqual(4);
   // Submit shows on the question slide only.
-  const submit = browserPage.locator('.elo-player-submit');
+  const submit = browserPage.locator('.vo-player-submit');
   await expect(submit).toBeHidden();
   await browserPage.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(submit).toBeVisible();
@@ -141,7 +141,7 @@ test('the accessibility panel sets the caption size; full screen; and controls t
     'Right arrow',
   );
   await panel.getByLabel('Caption size', { exact: true }).selectOption('large');
-  await expect(browserPage.locator('.elo-player')).toHaveAttribute('data-caption-size', 'large');
+  await expect(browserPage.locator('.vo-player')).toHaveAttribute('data-caption-size', 'large');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel).toBeHidden();
   // The seekbar is there, view only.
@@ -149,7 +149,7 @@ test('the accessibility panel sets the caption size; full screen; and controls t
   await browserPage.getByRole('button', { name: 'Full screen', exact: true }).click();
   await expect
     .poll(() => browserPage.evaluate(() => document.fullscreenElement?.className ?? ''))
-    .toContain('elo-player');
+    .toContain('vo-player');
 
   const bare = course((p) => {
     p.player.title = false;
@@ -166,13 +166,13 @@ test('the accessibility panel sets the caption size; full screen; and controls t
   });
   await mount(browserPage, bare.project);
   for (const selector of [
-    '.elo-player-title',
-    '.elo-player-menu-button',
-    '.elo-player-seek',
-    '.elo-player-volume',
-    '.elo-player-speed',
-    '.elo-player-fullscreen',
-    '.elo-player-a11y-button',
+    '.vo-player-title',
+    '.vo-player-menu-button',
+    '.vo-player-seek',
+    '.vo-player-volume',
+    '.vo-player-speed',
+    '.vo-player-fullscreen',
+    '.vo-player-a11y-button',
   ]) {
     await expect(browserPage.locator(selector)).toHaveCount(0);
   }
@@ -240,7 +240,7 @@ test('volume and speed reach the sound, and the logo shows', async ({ page: brow
     project,
     page({ [`assets/${hash}.wav`]: bytes, [`assets/${logoHash}.png`]: PNG }),
   );
-  await expect(browserPage.locator('.elo-player-logo')).toHaveAttribute(
+  await expect(browserPage.locator('.vo-player-logo')).toHaveAttribute(
     'src',
     `assets/${logoHash}.png`,
   );

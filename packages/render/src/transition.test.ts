@@ -1,5 +1,5 @@
-import { createTransition, transitionDirections, transitionKinds } from '@eloquent/model';
-import type { Transition } from '@eloquent/model';
+import { createTransition, transitionDirections, transitionKinds } from '@vedraopus/model';
+import type { Transition } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { layerTransitionKeyframes, transitionKeyframes } from './transition';
 
