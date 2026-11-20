@@ -59,6 +59,8 @@ export function listensFor(event: TriggerEvent, happened: EngineEvent): boolean 
       return happened.type === 'variableChange' && happened.variableId === event.variable;
     case 'mediaCompletes':
       return happened.type === 'mediaComplete' && happened.objectId === event.object;
+    case 'controlMoves':
+      return happened.type === 'controlMoves' && happened.objectId === event.object;
     case 'controlLosesFocus':
       return happened.type === 'controlLosesFocus' && happened.objectId === event.object;
     case 'animationCompletes':

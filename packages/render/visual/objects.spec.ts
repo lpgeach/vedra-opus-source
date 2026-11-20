@@ -4,6 +4,8 @@ import {
   createZoomRegion,
   createHotspotObject,
   createMarkerObject,
+  createSliderObject,
+  createDialObject,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -335,4 +337,20 @@ test('hotspot-marked', async ({ page }) => {
       `<body style="margin:0;background:#ffffff">${toMarkup(renderObject(rect, marked))}${toMarkup(renderObject(ellipse, marked))}</body></html>`,
   );
   await expect(page).toHaveScreenshot('hotspot-marked.png');
+});
+
+test('sliders-dials', async ({ page }) => {
+  // Sliders across and upright and a dial (P9.4), as the editor and thumbnails draw them.
+  const across = createSliderObject({ x: 20, y: 30, width: 200, height: 40 });
+  Object.assign(across.props, { min: 0, max: 10, initial: 7 });
+  const upright = createSliderObject({ x: 250, y: 20, width: 40, height: 200 });
+  Object.assign(upright.props, { min: 0, max: 10, initial: 3, orientation: 'vertical' });
+  const dial = createDialObject({ x: 40, y: 100, width: 120, height: 120 });
+  Object.assign(dial.props, { min: 0, max: 100, initial: 60 });
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${[across, upright, dial]
+      .map((object) => toMarkup(renderObject(object, context)))
+      .join('')}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('sliders-dials.png');
 });

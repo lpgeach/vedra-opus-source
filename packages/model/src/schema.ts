@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 27;
+export const FORMAT_VERSION = 28;
 
 // ---------------------------------------------------------------- primitives
 
@@ -544,6 +544,35 @@ export const markerObjectSchema = z.strictObject({
 });
 export type MarkerObject = z.infer<typeof markerObjectSchema>;
 
+/** What a slider and a dial share (docs/briefs/P9.4-sliders-dials.md). */
+const controlProps = {
+  /** A number variable it shows and writes as it moves. */
+  variable: idSchema.nullable(),
+  min: finite,
+  max: finite,
+  step: finite.positive(),
+  /** Where it starts when it is not bound. */
+  initial: finite,
+  /** The thumb, the filled part, a dial's pointer and arc. */
+  color: colorSchema,
+  trackColor: colorSchema,
+};
+
+export const sliderObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('slider'),
+  props: z.strictObject({ ...controlProps, orientation: z.enum(['horizontal', 'vertical']) }),
+});
+export type SliderObject = z.infer<typeof sliderObjectSchema>;
+
+/** A knob turned through three quarters of a circle (P9.4). */
+export const dialObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('dial'),
+  props: z.strictObject(controlProps),
+});
+export type DialObject = z.infer<typeof dialObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -560,6 +589,8 @@ export type SceneObject =
   | ZoomRegionObject
   | HotspotObject
   | MarkerObject
+  | SliderObject
+  | DialObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -585,6 +616,8 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     zoomRegionObjectSchema,
     hotspotObjectSchema,
     markerObjectSchema,
+    sliderObjectSchema,
+    dialObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,
@@ -635,6 +668,8 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('mediaCompletes'), object: idSchema }),
   /** Focus left a text entry or dropdown, after any variable it is bound to was written (P9.2). */
   z.strictObject({ type: z.literal('controlLosesFocus'), object: idSchema }),
+  /** A slider or dial moved to a new value, after any variable it is bound to was written (P9.4). */
+  z.strictObject({ type: z.literal('controlMoves'), object: idSchema }),
   /** An object's entrance, exit or a run of one of its motion paths finished. */
   z.strictObject({
     type: z.literal('animationCompletes'),

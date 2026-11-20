@@ -12,6 +12,7 @@ import {
   pickedFrom,
   questionObjects,
   replaceVariableReferences,
+  snapToStep,
   variableValueText,
 } from '@vedraopus/model';
 import type { BuiltInVariableName, FeedbackRole } from '@vedraopus/model';
@@ -24,6 +25,8 @@ import type {
   Project,
   SceneObject,
   TextEntryObject,
+  SliderObject,
+  DialObject,
   Slide,
   Trigger,
   Transition,
@@ -117,6 +120,8 @@ interface SlideRuntime {
   layerOfObject: Map<string, LayerRuntime>;
   /** What the learner typed or chose in text entries and dropdowns (P7.2), by object id. */
   inputs: Map<string, string>;
+  /** Unbound sliders' and dials' values (P9.4), by object id; bound ones follow their variable. */
+  controls: Map<string, number>;
 }
 
 /** One run of a motion path. */
@@ -609,6 +614,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       everShown: new Set(),
       scriptHidden: new Set(),
       inputs: new Map(),
+      controls: new Map(),
       media: new Map(),
       runs: new Map(),
       offsets: new Map(),
@@ -1587,6 +1593,36 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
     }
     return view;
+  };
+
+  /**
+   * A slider's or dial's value (P9.4): its variable's, at the nearest step,
+   * when bound; else its own, from its initial value.
+   */
+  const controlValue = (rt: SlideRuntime, object: SliderObject | DialObject): number => {
+    const { variable } = object.props;
+    const value =
+      variable !== null
+        ? values.get(variable)
+        : (rt.controls.get(object.id) ?? object.props.initial);
+    return snapToStep(object.props, typeof value === 'number' ? value : object.props.initial);
+  };
+
+  /**
+   * The learner moved a slider or dial (P9.4): to a step within its range. A
+   * new value writes a bound variable, then raises `controlMoves`.
+   */
+  const moveControl = (objectId: string, wanted: number): boolean => {
+    const rt = current;
+    const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+    if (!rt || !object || (object.type !== 'slider' && object.type !== 'dial')) return false;
+    if (!acceptsInput(rt, object)) return false;
+    const value = snapToStep(object.props, wanted);
+    if (value === controlValue(rt, object)) return false;
+    if (object.props.variable !== null) assignVariable(object.props.variable, value);
+    else rt.controls.set(objectId, value);
+    emit({ type: 'controlMoves', slideId: rt.slide.id, objectId });
+    return true;
   };
 
   /** A bound data-entry field's variable as text (P9.2); empty when it is not bound. */
@@ -2674,6 +2710,17 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             if (Number.isFinite(px) && Number.isFinite(py)) input.mark = { x: px, y: py };
           }
         }
+        // A slider's or dial's value (P9.4).
+        if (object.type === 'slider' || object.type === 'dial') {
+          return {
+            id: object.id,
+            onStage,
+            state,
+            visible,
+            ...motion,
+            controlValue: controlValue(rt, object),
+          };
+        }
         if (object.type !== 'group') {
           return { id: object.id, onStage, state, visible, ...motion, ...input };
         }
@@ -2882,6 +2929,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       const taken = takeInput(objectId, value);
       flush();
       return taken;
+    },
+
+    moveControl(objectId, value) {
+      const moved = moveControl(objectId, value);
+      flush();
+      return moved;
     },
 
     blur(objectId) {

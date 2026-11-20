@@ -35,6 +35,7 @@ import { createMarkers } from './markers';
 import { createTabs } from './tabs';
 import { applyLook } from './look';
 import { attachResponsive } from './responsive';
+import { createControls } from './controls';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -317,6 +318,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     assetUrl,
     level: () => learnerLevel,
     rate: () => learnerRate,
+  });
+  // Sliders and dials (P9.4).
+  const sliders = createControls(project, stage, {
+    move: (objectId, value) => {
+      if (engine.moveControl(objectId, value)) draw();
+    },
   });
   const footer = el(document, 'div', 'vo-player-footer');
   const previous = el(document, 'button', 'vo-player-previous', say('previous'));
@@ -905,6 +912,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     drawTransitions(view, dom);
     drawCamera(view, dom);
     drawFields(view, dom);
+    sliders.sync(
+      view.layers.flatMap((layer) => layer.objects),
+      dom.objects,
+    );
     drawMark(view, dom);
     // Entrances, exits and motion paths move with the engine's time on every frame.
     for (const layer of view.layers) {
@@ -1383,6 +1394,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     ))
       return;
     const id = chainOf(field)[0];
+    if (sliders.input(field, id)) return;
     if (id) engine.input(id, field.value);
   };
   listen<Event>(stage, 'input', typed);
@@ -1439,6 +1451,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         return;
       }
     }
+    // A focused dial takes the arrow, page, Home and End keys (P9.4).
+    if (sliders.key(event)) return;
     // The arrow keys move between a group's radio buttons and select the one
     // moved to, as a native radio group does, not between slides (P9.3).
     if (event.key.startsWith('Arrow') && event.target instanceof window.HTMLElement) {
@@ -1570,6 +1584,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       stopEngineEvents();
       for (const remove of listeners) remove();
       markers.destroy();
+      sliders.destroy();
       sound.destroy();
       root.remove();
     },

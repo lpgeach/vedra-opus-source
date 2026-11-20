@@ -936,6 +936,91 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {sameType && (first.type === 'slider' || first.type === 'dial') && (
+        <section data-testid="control-format">
+          <h3 className="panel-subtitle">{first.type === 'slider' ? 'Slider' : 'Dial'}</h3>
+          <label className="field">
+            <span>Variable</span>
+            <select
+              aria-label="Control variable"
+              value={first.props.variable ?? ''}
+              onChange={(e) =>
+                updateSelected(() => ({ props: { variable: e.target.value || null } }))
+              }
+            >
+              <option value="">None</option>
+              {open.project.variables
+                .filter((each) => each.type === 'number')
+                .map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <div className="field-grid">
+            {(
+              [
+                ['min', 'Least', 'Control least value'],
+                ['max', 'Greatest', 'Control greatest value'],
+                ['step', 'Step', 'Control step'],
+                ['initial', 'Starts at', 'Control starting value'],
+              ] as const
+            ).map(([key, label, aria]) => (
+              <label key={key} className="field">
+                <span>{label}</span>
+                <NumericInput
+                  aria-label={aria}
+                  value={String(first.props[key])}
+                  undoLabel="Change the control’s range"
+                  onValue={(n) => {
+                    if (n === null) return;
+                    const next = { ...first.props, [key]: n };
+                    // Keep it a valid control: least below greatest, the step in range, the start inside.
+                    if (next.min >= next.max || next.step <= 0 || next.step > next.max - next.min) {
+                      return;
+                    }
+                    const initial = Math.min(next.max, Math.max(next.min, next.initial));
+                    updateSelected(() => ({ props: { [key]: n, initial } }));
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          {first.type === 'slider' && (
+            <label className="field">
+              <span>Direction</span>
+              <select
+                aria-label="Slider direction"
+                value={first.props.orientation}
+                onChange={(e) =>
+                  updateSelected(() => ({
+                    props: { orientation: e.target.value as 'horizontal' | 'vertical' },
+                  }))
+                }
+              >
+                <option value="horizontal">Across</option>
+                <option value="vertical">Upright</option>
+              </select>
+            </label>
+          )}
+          <ColorField
+            label="Control colour"
+            color={first.props.color}
+            themeSlots={themeSlots}
+            onChange={(color) => updateSelected(() => ({ props: { color } }))}
+          />
+          <ColorField
+            label="Control track colour"
+            color={first.props.trackColor}
+            themeSlots={themeSlots}
+            onChange={(trackColor) => updateSelected(() => ({ props: { trackColor } }))}
+          />
+          <p className="muted">
+            A number variable follows the control as the learner moves it, a step at a time.
+          </p>
+        </section>
+      )}
       {sameType && first.type === 'textEntry' && (
         <section data-testid="field-format">
           <h3 className="panel-subtitle">{first.props.numeric ? 'Numeric entry' : 'Text entry'}</h3>

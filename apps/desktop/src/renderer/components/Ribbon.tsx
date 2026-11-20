@@ -950,6 +950,8 @@ function InsertTab() {
             { label: 'Numeric Entry', onClick: () => stage.insertField(true) },
             { label: 'Checkbox', onClick: stage.insertCheckbox },
             { label: 'Radio Button', onClick: stage.insertRadio },
+            { label: 'Slider', onClick: stage.insertSlider },
+            { label: 'Dial', onClick: stage.insertDial },
           ]}
         />
       </Group>

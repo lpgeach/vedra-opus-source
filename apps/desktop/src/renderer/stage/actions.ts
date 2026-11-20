@@ -12,6 +12,8 @@ import {
   createMarkerObject,
   createTextEntryObject,
   createCheckboxObject,
+  createSliderObject,
+  createDialObject,
   createRadioObject,
   createShapeObject,
   createTextObject,
@@ -238,6 +240,14 @@ export const stage = {
         numeric ? 'Numeric Entry' : 'Text Entry',
       ),
     );
+  },
+
+  /** A slider and a dial the learner moves to choose a number (P9.4). */
+  insertSlider(): void {
+    if (editing()) stage.insert(createSliderObject());
+  },
+  insertDial(): void {
+    if (editing()) stage.insert(createDialObject());
   },
 
   /** A checkbox of the author's own (P9.3). */
