@@ -1054,16 +1054,29 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   /**
-   * The object under a point: the topmost one at the top of a shown layer whose
-   * box contains it, other than `except` (P9.7). A group counts as a whole.
+   * The target under a dragged object's middle: the topmost of the objects that
+   * its "dragged over" and "dropped on" triggers name, at the top of a shown
+   * layer, whose box contains the point (P9.7). A group counts as a whole. Only
+   * named targets count, so an object above one cannot catch the drop (Luke,
+   * session 76).
    */
-  const objectUnder = (rt: SlideRuntime, except: string, x: number, y: number): string | null => {
+  const objectUnder = (rt: SlideRuntime, dragged: string, x: number, y: number): string | null => {
+    const named = new Set<string>();
+    for (const { event } of rt.slide.triggers) {
+      if (
+        (event.type === 'draggedOver' || event.type === 'droppedOn') &&
+        event.object === dragged
+      ) {
+        named.add(event.target);
+      }
+    }
+    if (named.size === 0) return null;
     const layers = layersOf(rt);
     for (let l = layers.length - 1; l >= 0; l--) {
       const objects = layers[l]!.layer.objects;
       for (let i = objects.length - 1; i >= 0; i--) {
         const object = objects[i]!;
-        if (object.id === except || !shownNow(rt, object)) continue;
+        if (object.id === dragged || !named.has(object.id) || !shownNow(rt, object)) continue;
         const box = boxOf(rt, object);
         if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) {
           return object.id;

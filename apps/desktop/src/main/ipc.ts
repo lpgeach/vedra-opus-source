@@ -2,6 +2,7 @@ import { app, clipboard, dialog, ipcMain, shell } from 'electron';
 import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
+import { readNotices } from './notices';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
@@ -41,6 +42,12 @@ export function registerIpcHandlers(context: IpcContext): void {
     findPlayerDir([
       join(import.meta.dirname, '../player'),
       resolve(import.meta.dirname, '../../../../packages/player/dist'),
+    ]);
+  // The library's licence notices, which courses that use its sets carry (P9.8).
+  const notices = () =>
+    readNotices([
+      app.isPackaged ? join(process.resourcesPath, 'licences') : undefined,
+      resolve(import.meta.dirname, '../../resources/licences'),
     ]);
   const handlers: Handlers = {
     'app:getInfo': () => ({
@@ -141,6 +148,7 @@ export function registerIpcHandlers(context: IpcContext): void {
           parentFolder: folder,
           settings: project.publish,
           playerDir,
+          notices: await notices(),
           signal,
           onProgress: (done, total) =>
             sendToRenderer(context.getWindow(), 'event:publishProgress', { done, total }),
@@ -162,6 +170,7 @@ export function registerIpcHandlers(context: IpcContext): void {
         workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
         scope,
         player: { js, css },
+        notices: await notices(),
       });
     },
     'publish:cancel': () => {

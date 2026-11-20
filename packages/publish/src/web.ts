@@ -1,5 +1,5 @@
 import { allLayers, forEachObject, serializeProject, WEB_PATH } from '@vedraopus/model';
-import type { AssetMeta, Project } from '@vedraopus/model';
+import type { AssetMeta, GraphicObject, Project } from '@vedraopus/model';
 
 export type PublishData = Uint8Array | string;
 
@@ -25,6 +25,46 @@ export interface WebPublishOptions {
    * placeholder instead of loading, so nothing leaves the machine.
    */
   preview?: boolean;
+  /**
+   * The licence notices of the icons and illustrations library (P9.8), by set.
+   * A course that uses a set carries its notice in `THIRD-PARTY-NOTICES.txt`;
+   * publishing one without the notice it needs fails.
+   */
+  notices?: Partial<Record<GraphicLibrary, string>>;
+}
+
+export type GraphicLibrary = GraphicObject['props']['library'];
+
+/** Every library set the course's graphics come from, in a fixed order. */
+export function graphicLibraries(project: Project): GraphicLibrary[] {
+  const used = new Set<GraphicLibrary>();
+  for (const { layer } of allLayers(project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'graphic') used.add(object.props.library);
+    });
+  }
+  return (['lucide', 'openDoodles'] as const).filter((library) => used.has(library));
+}
+
+/** The notices file for the sets a course uses, or null when it uses none. */
+export function noticesText(
+  libraries: readonly GraphicLibrary[],
+  notices: Partial<Record<GraphicLibrary, string>>,
+): string | null {
+  if (libraries.length === 0) return null;
+  const names: Record<GraphicLibrary, string> = {
+    lucide: 'Lucide icons',
+    openDoodles: 'Open Doodles',
+  };
+  const parts = libraries.map((library) => {
+    const notice = notices[library]?.trim();
+    if (!notice) {
+      throw new Error(`The course uses ${names[library]}, but their licence notice was not found.`);
+    }
+    return notice;
+  });
+  const rule = '\n\n========================================\n\n';
+  return `This course uses pictures from the following sets. Their licences follow.\n\n${parts.join(rule)}\n`;
 }
 
 /** SCORM 2004 editions: the 2nd keeps less suspend data and its manifest differs. */
@@ -183,8 +223,13 @@ export async function publishWeb(
     folders.flatMap(({ files }) => Object.values(files)).filter((hash) => !rest.includes(hash)),
   );
   const written = assets.filter(([hash]) => !folderOnly.has(hash));
+  // The icons and illustrations library's notices (P9.8), for the sets the course uses.
+  const notices = noticesText(graphicLibraries(course), options.notices ?? {});
   const total =
-    4 + written.length + folders.reduce((n, { files }) => n + Object.keys(files).length, 0);
+    4 +
+    (notices === null ? 0 : 1) +
+    written.length +
+    folders.reduce((n, { files }) => n + Object.keys(files).length, 0);
   const files: string[] = [];
   const put = async (path: string, data: PublishData) => {
     if (options.signal?.aborted) throw new PublishCancelled();
@@ -207,6 +252,7 @@ export async function publishWeb(
       await put(`content/web/${id}/${path}`, await options.readAsset(hash, meta));
     }
   }
+  if (notices !== null) await put('THIRD-PARTY-NOTICES.txt', notices);
   await put('index.html', indexHtml(title, options.lms, options.description, options.preview));
   return { files };
 }

@@ -5,6 +5,7 @@ import {
   createScene,
   createSlide,
   createWebObject,
+  createGraphicObject,
 } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
@@ -34,12 +35,16 @@ function course(slides = 2): Project {
   return project;
 }
 
-async function publish(project: Project) {
+async function publish(
+  project: Project,
+  extra: Partial<Parameters<typeof publishScorm12>[1]> = {},
+) {
   const written = new Map<string, string | Uint8Array>();
   const report = await publishScorm12(project, {
     player: { js: 'JS', css: 'CSS' },
     readAsset: async () => new Uint8Array([1]),
     write: async (path, data) => void written.set(path, data),
+    ...extra,
   });
   return { report, written };
 }
@@ -169,5 +174,23 @@ describe('SCORM 1.2 and web objects (P9.6)', () => {
     expect(written.get('imsmanifest.xml')).toContain(
       `<file href="content/web/${web.id}/index.html"/>`,
     );
+  });
+});
+
+describe('SCORM 1.2 and the library’s notices (P9.8)', () => {
+  it('lists the notices file in the manifest', async () => {
+    const project = course();
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(
+      createGraphicObject({
+        library: 'lucide',
+        key: 'heart',
+        title: 'Heart',
+        viewBox: { width: 24, height: 24 },
+        strokeWidth: 2,
+        nodes: [{ tag: 'circle', attrs: { r: '8' }, children: [] }],
+      }),
+    );
+    const { written } = await publish(project, { notices: { lucide: 'ISC License' } });
+    expect(written.get('imsmanifest.xml')).toContain('<file href="THIRD-PARTY-NOTICES.txt"/>');
   });
 });

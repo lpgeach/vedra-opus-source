@@ -1,6 +1,6 @@
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -98,6 +98,11 @@ test('an icon and an illustration from the library survive saving and are drawn 
     const reading = stage.getByRole('img', { name: 'Reading illustration' });
     await expect(reading).toBeVisible();
     await expect(reading.locator('[fill="#30a46c"]').first()).toBeAttached();
+    // The course carries both sets' licence notices (Luke, session 76).
+    const notices = readFileSync(join(out, 'untitled-project', 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    expect(notices).toContain('Lucide icons');
+    expect(notices).toContain('ISC License');
+    expect(notices).toContain('Open Doodles by Pablo Stanley');
   } finally {
     await browser.close();
   }

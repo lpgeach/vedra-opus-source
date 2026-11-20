@@ -148,15 +148,15 @@ test('a course using all of Phase 9 survives saving, plays in Preview and publis
 
     // ---------------------------------------------------------------- slide 2
     await slides(page).nth(1).click();
-    // The web page first, so the rectangles are above it: a drop lands on the topmost object.
-    await insert(page, 'Web Object', 'From a Web Address');
-    await format(page);
-    await page.getByLabel('Web object shown', { exact: true }).selectOption('window');
     await rectangleAt(page, 100);
     await page.getByTestId('drag-format').getByLabel('Learners can drag it').check();
     await rectangleAt(page, 800);
     await newTrigger(page, 'droppedOn', 'jumpToSlide', 'Rectangle');
     await expect(page.getByTestId('triggers-panel')).toContainText('when the learner drops');
+    // The web page goes on top of the target: only the trigger's target catches the drop (Luke, session 76).
+    await insert(page, 'Web Object', 'From a Web Address');
+    await format(page);
+    await page.getByLabel('Web object shown', { exact: true }).selectOption('window');
 
     // ---------------------------------------------------------------- slide 3
     await slides(page).nth(2).click();

@@ -7,8 +7,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 ## 1. Where the work is
 
 - **`master`:** all of Phase 8 and its review (PRs #62 to #68), P9.1 (PR #69), the Vedra Opus rename (PR #70), P9.2 (PR #71), P9.3 (PR #72), P9.4 (PR #73), P9.5 (PR #74), P9.6 (PR #75), P9.7 (PR #76), P9.8 (PR #77), P9.9 (PR #78), P9.10 (PR #79) and P9.11 (PR #80).
-- **The Phase 9 review** on `check/phase-9`, once its PR is merged: `logs/2026-11-20-session-76.md`.
-- **Still to come:** Phase 10, once Luke says so: he asked (session 67) for Phase 9 and its review, stopping only where the rules say to ask. For P9.8 he chose Lucide and a CC0 illustration set (session 71).
+- **The Phase 9 review** (PR #81): `logs/2026-11-20-session-76.md`.
+- **Phase 9 follow-ups** (Luke's decisions on icon notices and drop targets) on `wp/p9-follow-ups`, once its PR is merged: `logs/2026-11-20-session-77.md`.
+- **Still to come:** Phase 10, from P10.1. Luke said to go on to it (session 77), after the follow-ups.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

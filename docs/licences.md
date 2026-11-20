@@ -62,9 +62,9 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
 
 - **Lucide** icons, `lucide-static` 1.77.0 (2,098 icons), https://lucide.dev.
   - **Licence: ISC.** It asks that the copyright notice and the permission notice go with copies. `lucide.txt` holds them; the app ships it, and the Insert dialog and Format panel name Lucide.
-  - **Open question for Luke:** a published course holds copies of the icons it uses, but not the notice. Before a public release, decide whether courses should carry it, for example in a small `THIRD-PARTY.txt` beside `index.html`.
+  - **Published courses (Luke, session 76):** a course that uses Lucide icons carries Lucide's whole notice, the Feather icons' MIT notice included, in `THIRD-PARTY-NOTICES.txt` beside `index.html`. SCORM manifests list it. Main reads the notices from `resources/licences/`, and `publishWeb` refuses to publish without one a course needs.
 - **Open Doodles** by Pablo Stanley (33 drawings), https://www.opendoodles.com.
-  - **Licence: CC0 1.0**, public domain; no notice is required, but we credit it in the dialog and in `open-doodles.txt`.
+  - **Licence: CC0 1.0**, public domain; no notice is required, but we credit it in the dialog, in `open-doodles.txt`, and in a course's `THIRD-PARTY-NOTICES.txt` when it uses one.
   - They come from `react-open-doodles` 1.0.5, whose own code (MIT) is not shipped; its licence is kept in the same file.
 
 ## SCORM schema files (P5.2, P5.3)

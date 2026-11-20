@@ -5,7 +5,15 @@
  * May import model, engine, render and player. See docs/PLAN.md P3.5 and P5.
  * Nothing here touches a disk: output goes through the caller's `write`.
  */
-export { courseDataScript, indexHtml, publishWeb, PublishCancelled } from './web';
+export {
+  courseDataScript,
+  graphicLibraries,
+  indexHtml,
+  noticesText,
+  publishWeb,
+  PublishCancelled,
+} from './web';
+export type { GraphicLibrary } from './web';
 export { checkPublishSettings, defaultIdentifier, publishCourse, settingsFields } from './course';
 export type { CoursePublishReport, SettingsProblems } from './course';
 export { isXmlName } from './xml';

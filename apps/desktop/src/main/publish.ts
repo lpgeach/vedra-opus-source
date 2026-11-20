@@ -4,6 +4,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'nod
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { publishCourse, PublishCancelled } from '@vedraopus/publish';
+import type { GraphicLibrary } from '@vedraopus/publish';
 import type { Project, PublishSettings } from '@vedraopus/model';
 import { ZipFile } from 'yazl';
 import { assetPath } from './project/paths';
@@ -38,6 +39,8 @@ export interface PublishProjectOptions {
   parentFolder: string;
   settings: PublishSettings;
   playerDir: string;
+  /** The library's licence notices (P9.8), for a course that uses its sets. */
+  notices?: Partial<Record<GraphicLibrary, string>>;
   signal?: { readonly aborted: boolean };
   onProgress?: (done: number, total: number) => void;
 }
@@ -125,6 +128,7 @@ export async function publishProject(
         await mkdir(dirname(file), { recursive: true });
         await writeFile(file, data);
       },
+      ...(options.notices ? { notices: options.notices } : {}),
       ...(options.onProgress ? { onProgress: options.onProgress } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     });
