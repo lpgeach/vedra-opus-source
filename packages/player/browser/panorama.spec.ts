@@ -1,5 +1,6 @@
 import {
   createEmptyProject,
+  createGroupObject,
   createId,
   createPanoramaObject,
   createPanoramaSpot,
@@ -206,4 +207,21 @@ test('without WebGL the picture pans flat, and the spots still work', async ({
   ]);
   await stage(browserPage).getByRole('button', { name: 'Door' }).click();
   await expect(note(browserPage, text.id)).toHaveText('door');
+});
+
+test('inside a group, a 360° image is drawn and its spots work (the Phase 9 review)', async ({
+  page: browserPage,
+}) => {
+  const { project, image, note: text } = course('free');
+  const slide = project.scenes[0]!.slides[0]!;
+  const others = slide.baseLayer.objects.filter((each) => each.id !== image.id);
+  slide.baseLayer.objects = [createGroupObject([image, others[0]!], 'Room'), ...others.slice(1)];
+  await mount(browserPage, project);
+  await expect(view(browserPage)).toHaveAttribute('data-painter', /sphere|flat/);
+  await stage(browserPage).getByRole('button', { name: 'Door' }).click();
+  await expect(note(browserPage, text.id)).toHaveText('door');
+  await expect(stage(browserPage).getByRole('button', { name: 'Door' })).toHaveAttribute(
+    'data-visited',
+    'true',
+  );
 });

@@ -21,6 +21,7 @@ export type {
   LayerView,
   MediaView,
   ObjectInput,
+  ObjectPart,
   ObjectView,
   PointerKind,
   KeyModifiers,

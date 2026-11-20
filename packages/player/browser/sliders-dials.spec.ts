@@ -1,6 +1,7 @@
 import {
   createDialObject,
   createEmptyProject,
+  createGroupObject,
   createId,
   createScene,
   createSlide,
@@ -145,4 +146,33 @@ test('a dial turns by keys and by dragging, saying its value, and its moves trig
   await expect(dial).toHaveAttribute('aria-valuenow', '85');
   await expect(browserPage.locator(`[data-object-id="${words.id}"]`)).toContainText('heat 85');
   await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 1 of 2');
+});
+
+test('inside a group, a slider and a dial follow their variables and still turn (the Phase 9 review)', async ({
+  page: browserPage,
+}) => {
+  const { project } = course();
+  const slide = project.scenes[0]!.slides[0]!;
+  // The slider and the dial grouped together.
+  const [slider, dial, ...rest] = slide.baseLayer.objects;
+  slide.baseLayer.objects = [createGroupObject([slider!, dial!], 'Controls'), ...rest];
+  await mount(browserPage, project);
+  const stage = browserPage.locator('.vo-player-stage');
+  const volume = stage.getByRole('slider', { name: 'Volume', exact: true });
+  const heat = stage.getByRole('slider', { name: 'Heat', exact: true });
+  await expect(volume).toHaveValue('2');
+  await expect(heat).toHaveAttribute('aria-valuenow', '50');
+  await browserPage.evaluate(() => {
+    const player = (
+      window as unknown as { player: { engine: { setVariable(n: string, v: number): void } } }
+    ).player;
+    player.engine.setVariable('Volume', 7);
+    player.engine.setVariable('Heat', 25);
+  });
+  await expect(volume).toHaveValue('7');
+  await expect(heat).toHaveAttribute('aria-valuenow', '25');
+  await heat.focus();
+  await browserPage.keyboard.press('ArrowUp');
+  await expect(heat).toHaveAttribute('aria-valuenow', '30');
+  await expect.poll(() => variable(browserPage, 'Heat')).toBe(30);
 });
