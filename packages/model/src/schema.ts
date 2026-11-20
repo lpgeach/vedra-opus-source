@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 30;
+export const FORMAT_VERSION = 31;
 
 // ---------------------------------------------------------------- primitives
 
@@ -310,6 +310,11 @@ const objectBase = {
   buttonSet: z.string().min(1).nullable(),
   /** Only top-level objects of a layer may have any (docs/briefs/P6.5-animations.md). */
   animations: animationsSchema,
+  /**
+   * The learner may drag it (docs/briefs/P9.7-drag-intersections.md), top-level
+   * objects only; `returnToStart` puts it back after each drop.
+   */
+  drag: z.strictObject({ returnToStart: z.boolean() }).nullable(),
 };
 
 export const textObjectSchema = z.strictObject({
@@ -708,6 +713,18 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('controlLosesFocus'), object: idSchema }),
   /** A slider or dial moved to a new value, after any variable it is bound to was written (P9.4). */
   z.strictObject({ type: z.literal('controlMoves'), object: idSchema }),
+  /** A dragged object's middle came over, or was let go on, another object (P9.7). */
+  z.strictObject({
+    type: z.enum(['draggedOver', 'droppedOn']),
+    object: idSchema,
+    target: idSchema,
+  }),
+  /** Two objects' boxes began, or stopped, overlapping (P9.7). */
+  z.strictObject({
+    type: z.enum(['intersects', 'stopsIntersecting']),
+    object: idSchema,
+    other: idSchema,
+  }),
   /** An object's entrance, exit or a run of one of its motion paths finished. */
   z.strictObject({
     type: z.literal('animationCompletes'),

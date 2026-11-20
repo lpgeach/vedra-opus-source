@@ -84,6 +84,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
     animations: { entrance: null, exit: null, motionPaths: [] },
+    drag: null,
     props: {
       geometry: { kind: 'rect' },
       appearance: {
@@ -1571,6 +1572,7 @@ const stepArbitrary = fc.record({
     'controlBind',
     'scrollSet',
     'webAdd',
+    'dragSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1949,6 +1951,33 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'dragSet': {
+      // An object made draggable (or not), with "dropped on" and "intersects" triggers (P9.7).
+      const objects = slide?.baseLayer.objects.filter((each) => each.type !== 'zoomRegion') ?? [];
+      if (!slide || objects.length < 2) return;
+      const dragged = objects[a % objects.length]!;
+      const other = objects[(a + 1) % objects.length]!;
+      const drag = step.number % 4 === 0 ? null : { returnToStart: step.number % 2 === 0 };
+      history.execute('object.update', { objectId: dragged.id, changes: { drag } });
+      for (const event of [
+        { type: 'droppedOn' as const, object: dragged.id, target: other.id },
+        { type: 'intersects' as const, object: dragged.id, other: other.id },
+      ]) {
+        history.execute('trigger.add', {
+          slideId: slide.id,
+          trigger: {
+            id: createId('trigger'),
+            owner: { kind: 'slide', id: slide.id },
+            event,
+            action: { type: 'jumpToSlide', target: { kind: 'next' } },
+            conditions: null,
+            otherwise: null,
+            enabled: true,
+          },
+        });
+      }
       return;
     }
     case 'scrollSet': {

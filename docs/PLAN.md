@@ -424,7 +424,7 @@ AICC is deliberately omitted unless a customer needs it.
 - [x] **P9.4 Sliders and dials** bound to number variables, with range, step and their move events.
 - [x] **P9.5 Scrolling panels.**
 - [x] **P9.6 Web objects** (URL or local folder embedded in a sandboxed iframe; in-slide or new window).
-- [ ] **P9.7 Intersection events** (`objects intersect` / `stop intersecting`) and drag-and-drop outside quiz slides.
+- [x] **P9.7 Intersection events** (`objects intersect` / `stop intersecting`) and drag-and-drop outside quiz slides.
 - [ ] **P9.8 Icons and illustrations library** using an openly licensed icon set; searchable insert dialog.
 - [ ] **P9.9 Tables.**
 - [ ] **P9.10 360° images** with hotspots and markers (guided or free exploration).

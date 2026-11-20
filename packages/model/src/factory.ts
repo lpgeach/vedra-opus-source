@@ -214,6 +214,7 @@ function objectBase(name: string, frame: FrameInput) {
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
     animations: noAnimations(),
+    drag: null,
   };
 }
 

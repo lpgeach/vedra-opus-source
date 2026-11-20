@@ -63,6 +63,24 @@ export function listensFor(event: TriggerEvent, happened: EngineEvent): boolean 
       return happened.type === 'controlMoves' && happened.objectId === event.object;
     case 'controlLosesFocus':
       return happened.type === 'controlLosesFocus' && happened.objectId === event.object;
+    case 'draggedOver':
+    case 'droppedOn':
+      return (
+        (happened.type === 'draggedOver' || happened.type === 'droppedOn') &&
+        happened.type === event.type &&
+        happened.objectId === event.object &&
+        happened.targetId === event.target
+      );
+    case 'intersects':
+    case 'stopsIntersecting': {
+      const wanted = event.type === 'intersects' ? 'objectsIntersect' : 'objectsSeparate';
+      if (happened.type !== wanted) return false;
+      const { objectId, otherId } = happened;
+      return (
+        (objectId === event.object && otherId === event.other) ||
+        (objectId === event.other && otherId === event.object)
+      );
+    }
     case 'animationCompletes':
       return (
         happened.type === 'animationComplete' &&

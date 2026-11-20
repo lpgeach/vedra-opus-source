@@ -194,6 +194,14 @@ export function describeEvent(event: TriggerEvent, names: Names): string {
       return `when ${names.object(event.object)} loses focus`;
     case 'controlMoves':
       return `when ${names.object(event.object)} moves`;
+    case 'draggedOver':
+      return `when the learner drags ${names.object(event.object)} over ${names.object(event.target)}`;
+    case 'droppedOn':
+      return `when the learner drops ${names.object(event.object)} on ${names.object(event.target)}`;
+    case 'intersects':
+      return `when ${names.object(event.object)} intersects ${names.object(event.other)}`;
+    case 'stopsIntersecting':
+      return `when ${names.object(event.object)} stops intersecting ${names.object(event.other)}`;
     case 'animationCompletes': {
       const { animation } = event;
       const which =

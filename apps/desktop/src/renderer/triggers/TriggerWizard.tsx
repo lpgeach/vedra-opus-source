@@ -65,6 +65,10 @@ const EVENTS: [EventType, string][] = [
   ['mediaCompletes', 'media completes:'],
   ['controlLosesFocus', 'a control loses focus:'],
   ['controlMoves', 'a slider or dial moves:'],
+  ['draggedOver', 'the learner drags an object over another:'],
+  ['droppedOn', 'the learner drops an object on another:'],
+  ['intersects', 'two objects intersect:'],
+  ['stopsIntersecting', 'two objects stop intersecting:'],
   ['animationCompletes', 'an animation completes:'],
 ];
 /** What a new script starts as: a reminder of what it can reach. */
@@ -112,6 +116,8 @@ function choices(open: OpenProject, slide: Slide) {
     fields: objects.filter((o) => o.type === 'textEntry' || o.type === 'dropdown'),
     /** Sliders and dials, for "a slider or dial moves" (P9.4). */
     movers: objects.filter((o) => o.type === 'slider' || o.type === 'dial'),
+    /** Objects the learner can drag, for "dragged over" and "dropped on" (P9.7). */
+    draggables: objects.filter((o) => o.drag !== null),
     withPaths,
     animated,
     layers,
@@ -293,6 +299,18 @@ function blankEvent(
     case 'controlMoves': {
       const control = c.movers.find((o) => o.id === objectId) ?? c.movers[0];
       return control ? { type, object: control.id } : null;
+    }
+    case 'draggedOver':
+    case 'droppedOn': {
+      const dragged = c.draggables.find((o) => o.id === objectId) ?? c.draggables[0];
+      const target = c.objects.find((o) => o.id !== dragged?.id);
+      return dragged && target ? { type, object: dragged.id, target: target.id } : null;
+    }
+    case 'intersects':
+    case 'stopsIntersecting': {
+      const first = c.objects.find((o) => o.id === objectId) ?? c.objects[0];
+      const other = c.objects.find((o) => o.id !== first?.id);
+      return first && other ? { type, object: first.id, other: other.id } : null;
     }
     case 'animationCompletes': {
       const animated = c.animated.find((o) => o.id === objectId) ?? c.animated[0];
@@ -842,6 +860,44 @@ function EventFields({
           options={c.movers.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...event, object })}
         />
+      );
+    case 'draggedOver':
+    case 'droppedOn':
+      return (
+        <>
+          <Pick
+            label="Event dragged object"
+            value={event.object}
+            options={c.draggables.map((o) => [o.id, o.name] as const)}
+            onChange={(object) => onChange({ ...event, object })}
+          />
+          <span>{event.type === 'draggedOver' ? 'over' : 'on'}</span>
+          <Pick
+            label="Event target"
+            value={event.target}
+            options={objectOptions.filter(([id]) => id !== event.object)}
+            onChange={(target) => onChange({ ...event, target })}
+          />
+        </>
+      );
+    case 'intersects':
+    case 'stopsIntersecting':
+      return (
+        <>
+          <Pick
+            label="Event object"
+            value={event.object}
+            options={objectOptions}
+            onChange={(object) => onChange({ ...event, object })}
+          />
+          <span>and</span>
+          <Pick
+            label="Event other object"
+            value={event.other}
+            options={objectOptions.filter(([id]) => id !== event.object)}
+            onChange={(other) => onChange({ ...event, other })}
+          />
+        </>
       );
     case 'controlLosesFocus':
       return (

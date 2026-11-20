@@ -51,6 +51,8 @@ export interface ObjectChanges {
   initialState?: string;
   /** Groups only: make it a scrolling panel, or an ordinary group (P9.5). */
   scroll?: { height: number } | null;
+  /** Top-level objects only: the learner may drag it (P9.7), or null. */
+  drag?: { returnToStart: boolean } | null;
   frame?: Partial<Frame>;
   timing?: Partial<Timing>;
   a11y?: Partial<SceneObject['a11y']>;

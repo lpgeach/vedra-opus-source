@@ -210,6 +210,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (flushing) return;
     flushing = true;
     try {
+      // Every change the engine is told of ends here: see which named pairs now overlap (P9.7).
+      checkIntersections();
       runTriggers();
       while (pending.length > 0) {
         const event = pending.shift()!;
@@ -977,6 +979,178 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     return changeStates(rt, () => {
       carriedOver = next;
     });
+  };
+
+  // ------------------------------------------------- free dragging (P9.7)
+
+  /** Where the learner is carrying a free-draggable object now: its middle, in stage units. */
+  let carrying: { slideId: string; id: string; x: number; y: number } | null = null;
+
+  /**
+   * An object the learner may drag outside a question's rules (P9.7): one at the
+   * top of a layer with `drag` set, that is not a question's tile and takes input now.
+   */
+  const freeDraggable = (rt: SlideRuntime, object: SceneObject): boolean =>
+    object.drag !== null &&
+    rt.layerOfObject.has(object.id) &&
+    !(rt.slide.question && dragTiles(rt.slide.question).includes(object.id)) &&
+    acceptsInput(rt, object);
+
+  /** The slide's free-draggable object with this id, if it can be dragged now. */
+  const freeObject = (objectId: string): SceneObject | null => {
+    const rt = current;
+    const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+    return rt && object && freeDraggable(rt, object) ? object : null;
+  };
+
+  /** Whether an object is drawn now: its layer shown, on stage, and it and its groups not hidden. */
+  const shownNow = (rt: SlideRuntime, object: SceneObject): boolean => {
+    const chain = chainOf(rt, object);
+    const top = chain[chain.length - 1]!;
+    const layer = treeOf(rt).layer.get(object.id);
+    if (!layer?.shown || !layer.onStage.has(top.id) || hasExited(layer, top)) return false;
+    if (layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.hideBaseObjects)) {
+      return false;
+    }
+    return chain.every(
+      (each) => explicitOf(rt, each) !== 'hidden' && !rt.scriptHidden.has(each.id),
+    );
+  };
+
+  /**
+   * An object's box where it is drawn now: moved by a motion path, an earlier
+   * drop, a question's placing, or the learner carrying it (it, or the group it is in).
+   */
+  const boxOf = (rt: SlideRuntime, object: SceneObject) => {
+    const chain = chainOf(rt, object);
+    const top = chain[chain.length - 1]!;
+    let dx: number;
+    let dy: number;
+    if (carrying && carrying.slideId === rt.slide.id && carrying.id === top.id) {
+      const middle = middleOf(top);
+      dx = carrying.x - middle.x;
+      dy = carrying.y - middle.y;
+    } else {
+      const moved = offsetOf(rt, top.id);
+      const placed = shuffleOffset(rt, top.id) ?? placeOffset(rt, top.id);
+      dx = (moved?.x ?? 0) + (placed?.x ?? 0);
+      dy = (moved?.y ?? 0) + (placed?.y ?? 0);
+    }
+    const { x, y, width, height } = object.frame;
+    return { x: x + dx, y: y + dy, width, height };
+  };
+
+  /**
+   * The object under a point: the topmost one at the top of a shown layer whose
+   * box contains it, other than `except` (P9.7). A group counts as a whole.
+   */
+  const objectUnder = (rt: SlideRuntime, except: string, x: number, y: number): string | null => {
+    const layers = layersOf(rt);
+    for (let l = layers.length - 1; l >= 0; l--) {
+      const objects = layers[l]!.layer.objects;
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const object = objects[i]!;
+        if (object.id === except || !shownNow(rt, object)) continue;
+        const box = boxOf(rt, object);
+        if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) {
+          return object.id;
+        }
+      }
+    }
+    return null;
+  };
+
+  /** See `Engine.carry`, for a free-draggable object: the one under its middle shows Drag Over. */
+  const carryFree = (rt: SlideRuntime, object: SceneObject, x: number, y: number): boolean => {
+    carrying = { slideId: rt.slide.id, id: object.id, x, y };
+    const target = objectUnder(rt, object.id, x, y);
+    if (target === carriedOver?.target && carriedOver.slideId === rt.slide.id) return false;
+    if (target === null && carriedOver === null) return false;
+    const changed = changeStates(rt, () => {
+      carriedOver = target === null ? null : { slideId: rt.slide.id, target };
+    });
+    if (target !== null) {
+      emit({ type: 'draggedOver', slideId: rt.slide.id, objectId: object.id, targetId: target });
+    }
+    return changed || target !== null;
+  };
+
+  /**
+   * See `Engine.drop`, for a free-draggable object: it stays where it was let go,
+   * or with `returnToStart` goes back, and the object under its middle is told.
+   */
+  const dropFree = (rt: SlideRuntime, object: SceneObject, x: number, y: number) => {
+    carrying = null;
+    const target = objectUnder(rt, object.id, x, y);
+    if (!object.drag?.returnToStart) {
+      const middle = middleOf(object);
+      rt.runs.delete(object.id);
+      rt.offsets.set(object.id, { x: x - middle.x, y: y - middle.y });
+    }
+    if (target !== null) {
+      emit({ type: 'droppedOn', slideId: rt.slide.id, objectId: object.id, targetId: target });
+    }
+  };
+
+  /** The pairs of objects a slide's intersection triggers name, each once (P9.7). */
+  const pairsCache = new WeakMap<Slide, [string, string][]>();
+  const intersectionPairs = (slide: Slide): [string, string][] => {
+    const known = pairsCache.get(slide);
+    if (known) return known;
+    const keys = new Map<string, [string, string]>();
+    for (const { event } of slide.triggers) {
+      if (event.type !== 'intersects' && event.type !== 'stopsIntersecting') continue;
+      if (event.object === event.other) continue;
+      const pair: [string, string] =
+        event.object < event.other ? [event.object, event.other] : [event.other, event.object];
+      keys.set(pair.join('|'), pair);
+    }
+    const pairs = [...keys.values()];
+    pairsCache.set(slide, pairs);
+    return pairs;
+  };
+
+  /** The named pairs that overlap on the current slide, as last checked. */
+  let overlapping: { rt: SlideRuntime; pairs: Set<string> } | null = null;
+
+  /**
+   * Compare the named pairs' boxes with the last check and announce the pairs
+   * that began or stopped overlapping. On a slide's first check nothing is
+   * announced: objects that already overlap did not come to (P9.7).
+   */
+  const checkIntersections = () => {
+    const rt = current;
+    if (!rt) {
+      overlapping = null;
+      return;
+    }
+    const pairs = intersectionPairs(rt.slide);
+    if (pairs.length === 0) return;
+    const objects = new Map(objectsOf(rt).map((object) => [object.id, object]));
+    const now = new Set<string>();
+    for (const [a, b] of pairs) {
+      const first = objects.get(a);
+      const second = objects.get(b);
+      if (!first || !second || !shownNow(rt, first) || !shownNow(rt, second)) continue;
+      const p = boxOf(rt, first);
+      const q = boxOf(rt, second);
+      if (p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height) {
+        if (q.y < p.y + p.height) now.add(`${a}|${b}`);
+      }
+    }
+    const before = overlapping?.rt === rt ? overlapping.pairs : null;
+    overlapping = { rt, pairs: now };
+    if (!before) return;
+    for (const [a, b] of pairs) {
+      const key = `${a}|${b}`;
+      if (now.has(key) === before.has(key)) continue;
+      emit({
+        type: now.has(key) ? 'objectsIntersect' : 'objectsSeparate',
+        slideId: rt.slide.id,
+        objectId: a,
+        otherId: b,
+      });
+    }
   };
 
   /** A freeform drag item's drop state from where it is (P7.4), or null. */
@@ -2702,6 +2876,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         ) {
           input.draggable = true;
         }
+        // Any object at the top of a layer the author made draggable (P9.7).
+        if (object.drag !== null && freeDraggable(rt, object)) input.draggable = true;
         if (question?.kind === 'hotspot' && question.picture === object.id) {
           const [spot, x, y] = hotspotValues(rt, question);
           if (spot !== undefined && x !== undefined && y !== undefined) {
@@ -2944,8 +3120,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     drop(objectId, x, y) {
+      const free = freeObject(objectId);
       carryTile(null);
-      const taken = dropTile(objectId, x, y);
+      carrying = null;
+      if (free) dropFree(current!, free, x, y);
+      const taken = free !== null || dropTile(objectId, x, y);
       flush();
       return taken;
     },
@@ -2958,7 +3137,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
 
     carry(objectId, x, y) {
-      const changed = carryTile(objectId, x, y);
+      const free = objectId === null ? null : freeObject(objectId);
+      let changed: boolean;
+      if (free) {
+        changed = carryFree(current!, free, x ?? 0, y ?? 0);
+      } else {
+        carrying = null;
+        changed = carryTile(objectId, x, y);
+      }
       flush();
       return changed;
     },

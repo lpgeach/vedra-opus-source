@@ -1,5 +1,5 @@
 {
-  "formatVersion": 30,
+  "formatVersion": 31,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -69,6 +69,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -114,6 +115,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -247,6 +249,7 @@
               "exit": null,
               "motionPaths": []
             },
+            "drag": null,
             "type": "shape",
             "props": {
               "geometry": {
@@ -323,6 +326,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -378,6 +382,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -457,6 +462,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -584,6 +590,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -644,6 +651,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -699,6 +707,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -744,6 +753,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -832,6 +842,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -892,6 +903,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -947,6 +959,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -992,6 +1005,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -1080,6 +1094,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -1140,6 +1155,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1195,6 +1211,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1240,6 +1257,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {
@@ -1328,6 +1346,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "shape",
                 "props": {
                   "geometry": {
@@ -1388,6 +1407,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1443,6 +1463,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "text",
                 "props": {
                   "text": {
@@ -1488,6 +1509,7 @@
                   "exit": null,
                   "motionPaths": []
                 },
+                "drag": null,
                 "type": "button",
                 "props": {
                   "appearance": {

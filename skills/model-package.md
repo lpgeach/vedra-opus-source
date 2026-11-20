@@ -36,6 +36,7 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **The player's words are only what the author changed**, by language tag; anything else is `DEFAULT_LABELS`. Presets never carry course content (menu entries, tabs, the logo).
 - **A slide moved from a scene into a bank leaves the course:** whatever named it as a course slide (other slides' jumps and lightboxes, branches, results, menu entries, tabs) is cleared, as for removal.
 - **A bound data-entry field's variable exists and is of its type** (text, or number for a numeric field). Removing a variable or changing its type unbinds fields that no longer match.
+- **Only an object at the top of a layer can be dragged** (`drag`, P9.7). `object.update` refuses `drag` inside a group, and grouping clears it, as for animations. The drag and intersection events name objects on the slide; removing an object removes the triggers that name it as a target or other.
 - **A lightbox is a scene slide that is not a draw.** A slide that opens as a lightbox cannot become a draw; removing it removes the triggers that open it and frees a tab that opened it.
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
 
