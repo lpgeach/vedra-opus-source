@@ -19,10 +19,14 @@ import type {
   TextObject,
   VideoObject,
   ZoomRegionObject,
+  HotspotObject,
+  MarkerIcon,
+  MarkerObject,
   ChoiceObject,
   DropdownObject,
   TextEntryObject,
 } from '@eloquent/model';
+import { textOnAccent } from '@eloquent/model';
 import { resolveColor } from './context';
 import type { RenderContext } from './context';
 import {
@@ -600,6 +604,105 @@ function renderZoomRegion(object: ZoomRegionObject, context: RenderContext): Ren
   );
 }
 
+/**
+ * A hotspot (docs/briefs/P9.1-hotspots-markers.md): nothing to see in a course,
+ * where an ellipse is clickable only inside itself; a dashed outline and its
+ * word in the editor.
+ */
+function renderHotspot(object: HotspotObject, context: RenderContext): RenderNode {
+  const ellipse = object.props.shape === 'ellipse';
+  if (!context.mediaMarkers) {
+    return wrapper(object, { 'clip-path': ellipse && 'ellipse(50% 50% at 50% 50%)' }, []);
+  }
+  return wrapper(
+    object,
+    {
+      border: `2px dashed ${MARKER.line}`,
+      'border-radius': ellipse && '50%',
+      'box-sizing': 'border-box',
+      background: 'rgba(86, 99, 122, 0.08)',
+    },
+    [
+      h(
+        'span',
+        {
+          attrs: { class: 'elo-hotspot-label' },
+          style: {
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            transform: 'translate(-50%, -50%)',
+            font: '600 13px sans-serif',
+            color: MARKER.line,
+          },
+        },
+        ['Hotspot'],
+      ),
+    ],
+  );
+}
+
+/** Each marker icon's glyph, on a 24 × 24 grid, drawn as strokes and fills in the text colour. */
+const MARKER_GLYPHS: Record<MarkerIcon, { stroke?: string; fill?: string }> = {
+  plus: { stroke: 'M12 7V17M7 12H17' },
+  info: { stroke: 'M12 11V17', fill: 'M10.6 7.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0Z' },
+  question: {
+    stroke: 'M9.5 9.5a2.5 2.5 0 1 1 3.6 2.25c-.7.35-1.1.9-1.1 1.6v.6',
+    fill: 'M10.8 16.8a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0Z',
+  },
+  pin: {
+    stroke: 'M12 18.5s-4.5-5-4.5-8.25a4.5 4.5 0 0 1 9 0C16.5 13.5 12 18.5 12 18.5Z',
+    fill: 'M10.6 10.25a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0Z',
+  },
+  star: {
+    fill: 'M12 6.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9L12 15l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5Z',
+  },
+};
+
+/**
+ * A marker (P9.1): a round icon in its colour, its glyph black or white for
+ * contrast. `data-pulse` asks the player to draw the pulse ring.
+ */
+function renderMarker(object: MarkerObject, context: RenderContext): RenderNode {
+  const color = resolveColor(object.props.color, context);
+  const ink = /^#[0-9a-f]{6}/i.test(color) ? textOnAccent(color.slice(0, 7)) : '#ffffff';
+  const glyph = MARKER_GLYPHS[object.props.icon];
+  const { width, height } = object.frame;
+  const node = wrapper(object, { 'border-radius': '50%' }, [
+    h(
+      'svg',
+      {
+        attrs: {
+          width: num(Math.max(width, 1)),
+          height: num(Math.max(height, 1)),
+          viewBox: '0 0 24 24',
+          preserveAspectRatio: 'xMidYMid meet',
+          'aria-hidden': 'true',
+        },
+        style: { position: 'absolute', left: '0', top: '0', display: 'block' },
+      },
+      [
+        h('circle', { attrs: { cx: 12, cy: 12, r: 11, fill: color } }),
+        glyph.stroke
+          ? h('path', {
+              attrs: {
+                d: glyph.stroke,
+                fill: 'none',
+                stroke: ink,
+                'stroke-width': 2,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round',
+              },
+            })
+          : null,
+        glyph.fill ? h('path', { attrs: { d: glyph.fill, fill: ink } }) : null,
+      ],
+    ),
+  ]);
+  if (object.props.pulse) node.attrs = { ...node.attrs, 'data-pulse': 'true' };
+  return node;
+}
+
 function renderGroup(object: GroupObject, context: RenderContext): RenderNode {
   return h(
     'div',
@@ -644,6 +747,10 @@ export function renderObject(
       return renderVideo(object, context);
     case 'zoomRegion':
       return renderZoomRegion(object, context);
+    case 'hotspot':
+      return renderHotspot(object, context);
+    case 'marker':
+      return renderMarker(object, context);
     case 'group':
       return renderGroup(object, context);
   }

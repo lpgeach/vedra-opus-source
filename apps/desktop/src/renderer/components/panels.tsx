@@ -3,6 +3,7 @@ import {
   createSlideLayout,
   createSlideMaster,
   findSlide,
+  markerIcons,
 } from '@eloquent/model';
 import { createRenderContext } from '@eloquent/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
@@ -10,6 +11,7 @@ import type {
   Appearance,
   ButtonObject,
   Color,
+  MarkerObject,
   SceneObject,
   Shadow,
   ShapeObject,
@@ -37,6 +39,7 @@ import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
 import { StatesPanel } from './StatesPanel';
 import { NumericInput } from './NumericInput';
+import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
@@ -686,6 +689,12 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
   const setAppearance = (patch: Partial<Appearance>) => {
     updateSelected((o) => ({ props: { appearance: { ...appearanceOf(o), ...patch } } }));
   };
+  const mediaAssets = Object.entries(open.project.assets).filter(
+    ([, meta]) => meta.kind === 'image' || meta.kind === 'video',
+  );
+  const soundAssets = Object.entries(open.project.assets).filter(
+    ([, meta]) => meta.kind === 'audio',
+  );
 
   return (
     <div className="format-panel" data-testid="format-panel">
@@ -881,6 +890,126 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             In the course, the view zooms in to this region while it is on the timeline. It draws
             nothing itself.
           </p>
+        </section>
+      )}
+      {sameType && first.type === 'hotspot' && (
+        <section>
+          <h3 className="panel-subtitle">Hotspot</h3>
+          <label className="field">
+            <span>Shape</span>
+            <select
+              aria-label="Hotspot shape"
+              value={first.props.shape}
+              onChange={(e) =>
+                updateSelected(() => ({
+                  props: { shape: e.target.value as 'rect' | 'ellipse' },
+                }))
+              }
+            >
+              <option value="rect">Rectangle</option>
+              <option value="ellipse">Oval</option>
+            </select>
+          </label>
+          <p className="muted">
+            In the course this is an invisible click target for triggers. Here it has a dashed
+            outline so it can be selected.
+          </p>
+        </section>
+      )}
+      {sameType && first.type === 'marker' && (
+        <section>
+          <h3 className="panel-subtitle">Marker</h3>
+          <label className="field">
+            <span>Icon</span>
+            <select
+              aria-label="Marker icon"
+              value={first.props.icon}
+              onChange={(e) =>
+                updateSelected(() => ({
+                  props: { icon: e.target.value as MarkerObject['props']['icon'] },
+                }))
+              }
+            >
+              {markerIcons.map((icon) => (
+                <option key={icon} value={icon}>
+                  {icon.charAt(0).toUpperCase() + icon.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ColorField
+            label="Marker colour"
+            color={first.props.color}
+            themeSlots={themeSlots}
+            onChange={(color) => updateSelected(() => ({ props: { color } }))}
+          />
+          <CommitField
+            label="Marker title"
+            value={first.props.title}
+            maxLength={200}
+            required
+            onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+          />
+          <CommitField
+            label="Marker text"
+            value={first.props.body}
+            maxLength={5000}
+            multiline
+            onCommit={(body) => updateSelected(() => ({ props: { body } }))}
+          />
+          <label className="field">
+            <span>Picture or video</span>
+            <select
+              aria-label="Marker media"
+              value={first.props.media ?? ''}
+              onChange={(e) => updateSelected(() => ({ props: { media: e.target.value || null } }))}
+            >
+              <option value="">None</option>
+              {mediaAssets.map(([hash, meta]) => (
+                <option key={hash} value={hash}>
+                  {meta.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Sound</span>
+            <select
+              aria-label="Marker sound"
+              value={first.props.audio ?? ''}
+              onChange={(e) => updateSelected(() => ({ props: { audio: e.target.value || null } }))}
+            >
+              <option value="">None</option>
+              {soundAssets.map(([hash, meta]) => (
+                <option key={hash} value={hash}>
+                  {meta.fileName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Opens on</span>
+            <select
+              aria-label="Marker opens on"
+              value={first.props.opensOn}
+              onChange={(e) =>
+                updateSelected(() => ({
+                  props: { opensOn: e.target.value as 'click' | 'hover' },
+                }))
+              }
+            >
+              <option value="click">Click</option>
+              <option value="hover">Hover</option>
+            </select>
+          </label>
+          <label className="field-check">
+            <input
+              type="checkbox"
+              checked={first.props.pulse}
+              onChange={(e) => updateSelected(() => ({ props: { pulse: e.target.checked } }))}
+            />
+            Pulse marker
+          </label>
         </section>
       )}
       {sameType && first.type === 'audio' && (

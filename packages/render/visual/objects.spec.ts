@@ -2,6 +2,8 @@ import {
   createAudioObject,
   createChoiceObject,
   createZoomRegion,
+  createHotspotObject,
+  createMarkerObject,
   createButtonObject,
   createEmptyProject,
   createGroupObject,
@@ -296,4 +298,41 @@ test('two renderings in one page with different id prefixes both paint', async (
       `<div style="display:none">${copy('hidden-')}</div>${copy('shown-')}</body></html>`,
   );
   await expect(page).toHaveScreenshot('fill-gradient-0.png');
+});
+
+test('markers', async ({ page }) => {
+  // The five marker icons (P9.1), in a dark and a light colour, so both glyph inks show.
+  const icons = ['plus', 'info', 'question', 'pin', 'star'] as const;
+  const markers = icons.flatMap((icon, index) =>
+    ['#2f6fed', '#ffd23f'].map((color, row) => {
+      const marker = createMarkerObject({
+        x: 20 + index * 60,
+        y: 60 + row * 70,
+        width: 40,
+        height: 40,
+      });
+      marker.props.icon = icon;
+      marker.props.color = color;
+      return marker;
+    }),
+  );
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${markers
+      .map((marker) => toMarkup(renderObject(marker, context)))
+      .join('')}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('markers.png');
+});
+
+test('hotspot-marked', async ({ page }) => {
+  // The editor's stage shows where hotspots are (P9.1): a rectangle and an ellipse. Their
+  // word is hidden here (no text in these cases); render.test.ts checks it.
+  const marked = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
+  const rect = createHotspotObject({ x: 20, y: 40, width: 130, height: 160 });
+  const ellipse = createHotspotObject({ x: 170, y: 40, width: 130, height: 160 }, 'ellipse');
+  await page.setContent(
+    `<!doctype html><html><head><style>.elo-hotspot-label{visibility:hidden}</style></head>` +
+      `<body style="margin:0;background:#ffffff">${toMarkup(renderObject(rect, marked))}${toMarkup(renderObject(ellipse, marked))}</body></html>`,
+  );
+  await expect(page).toHaveScreenshot('hotspot-marked.png');
 });

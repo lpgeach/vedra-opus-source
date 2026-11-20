@@ -14,6 +14,8 @@ import {
   createTextObject,
   createVideoObject,
   createZoomRegion,
+  createHotspotObject,
+  createMarkerObject,
   shapePreset,
 } from '@eloquent/model';
 import type { Appearance, Project, SceneObject } from '@eloquent/model';
@@ -775,5 +777,44 @@ describe('text entries and dropdowns (P7.2)', () => {
     // The font is a one-line (44-unit) field's, not grown with the box's height:
     // 44 × 0.45 = 19.8, inside the 12…20 clamp (200 × 0.45 = 90 would clamp to 20).
     expect(box).toContain('font:19.8px');
+  });
+});
+
+describe('hotspots and markers (P9.1)', () => {
+  it('a hotspot draws nothing in a course, an ellipse clipped to itself, and a dashed frame in the editor', () => {
+    const project = createEmptyProject();
+    const course = createRenderContext(project, { assetUrl: () => undefined });
+    const editor = createRenderContext(project, { assetUrl: () => undefined, mediaMarkers: true });
+    const rect = createHotspotObject();
+    const ellipse = createHotspotObject({}, 'ellipse');
+    expect(renderObject(rect, course).children).toEqual([]);
+    expect(renderObject(rect, course).style['clip-path']).toBeUndefined();
+    expect(renderObject(ellipse, course).style['clip-path']).toBe('ellipse(50% 50% at 50% 50%)');
+    const drawn = renderObject(ellipse, editor);
+    expect(drawn.style['border']).toContain('dashed');
+    expect(drawn.style['border-radius']).toBe('50%');
+    expect(JSON.stringify(drawn.children)).toContain('Hotspot');
+  });
+
+  it('a marker draws its round icon in its colour, with a glyph that reads on it, in a course too', () => {
+    const project = createEmptyProject();
+    const course = createRenderContext(project, { assetUrl: () => undefined });
+    const marker = createMarkerObject({ x: 10, y: 20 });
+    marker.props.color = '#ffd23f';
+    for (const icon of ['plus', 'info', 'question', 'pin', 'star'] as const) {
+      marker.props.icon = icon;
+      const nodes = all(renderObject(marker, course));
+      expect(nodes.find((node) => node.tag === 'circle')?.attrs['fill'], icon).toBe('#ffd23f');
+      const ink = nodes.filter((node) => node.tag === 'path');
+      expect(ink.length, icon).toBeGreaterThan(0);
+      // Yellow is light: the glyph is black.
+      for (const path of ink) {
+        expect(path.attrs['stroke'] ?? path.attrs['fill'], icon).toBe('#000000');
+      }
+    }
+    expect(renderObject(marker, course).attrs['data-pulse']).toBeUndefined();
+    marker.props.pulse = true;
+    expect(renderObject(marker, course).attrs['data-pulse']).toBe('true');
+    expect(renderObject(marker, course).attrs['data-object-type']).toBe('marker');
   });
 });

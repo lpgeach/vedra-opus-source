@@ -418,7 +418,7 @@ AICC is deliberately omitted unless a customer needs it.
 
 ### Phase 9 — Advanced objects and interactions
 
-- [ ] **P9.1 Hotspots and markers** (markers with title, text, media, audio; pulse animation).
+- [x] **P9.1 Hotspots and markers** (markers with title, text, media, audio; pulse animation).
 - [ ] **P9.2 Data-entry fields** (text and numeric entry bound to variables; `control loses focus` event).
 - [ ] **P9.3 Checkboxes and radio buttons** as stock stateful objects.
 - [ ] **P9.4 Sliders and dials** bound to number variables, with range, step and their move events.

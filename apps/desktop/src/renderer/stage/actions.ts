@@ -7,7 +7,9 @@ import {
   createAudioObject,
   createButtonObject,
   createGroupObject,
+  createHotspotObject,
   createImageObject,
+  createMarkerObject,
   createShapeObject,
   createTextObject,
   createVideoObject,
@@ -111,7 +113,7 @@ function pasteObjects(copied: readonly SceneObject[], label: string, offset: num
     objects = kept.objects;
     if (kept.changed) {
       editor.showError(
-        'Animations and zoom regions play only on slides, so they were left out of the paste.',
+        'Animations, zoom regions, hotspots and markers play only on slides, so they were left out of the paste.',
       );
     }
   }
@@ -210,6 +212,28 @@ export const stage = {
     );
     region.timing = { start, duration: Math.max(0.5, Math.min(3, duration - start)) };
     stage.insert(region);
+  },
+
+  /** An invisible click target (docs/briefs/P9.1-hotspots-markers.md). */
+  insertHotspot(): void {
+    const context = editing();
+    if (!context) return;
+    if (context.isMaster) {
+      editor.showError('Hotspots and markers work on slides, not on masters and layouts.');
+      return;
+    }
+    stage.insert(createHotspotObject({ width: 200, height: 120 }));
+  },
+
+  /** A small icon that opens its own label in the course (P9.1). */
+  insertMarker(): void {
+    const context = editing();
+    if (!context) return;
+    if (context.isMaster) {
+      editor.showError('Hotspots and markers work on slides, not on masters and layouts.');
+      return;
+    }
+    stage.insert(createMarkerObject());
   },
 
   /** Put a picture from the project's media on the slide at its natural size, if it fits. */

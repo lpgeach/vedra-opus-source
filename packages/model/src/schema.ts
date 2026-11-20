@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 25;
+export const FORMAT_VERSION = 26;
 
 // ---------------------------------------------------------------- primitives
 
@@ -505,6 +505,37 @@ export const zoomRegionObjectSchema = z.strictObject({
 });
 export type ZoomRegionObject = z.infer<typeof zoomRegionObjectSchema>;
 
+/** An invisible area to click (docs/briefs/P9.1-hotspots-markers.md). */
+export const hotspotObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('hotspot'),
+  props: z.strictObject({ shape: z.enum(['rect', 'ellipse']) }),
+});
+export type HotspotObject = z.infer<typeof hotspotObjectSchema>;
+
+export const markerIcons = ['plus', 'info', 'question', 'pin', 'star'] as const;
+export type MarkerIcon = (typeof markerIcons)[number];
+
+/** A small icon that opens a label of its own: title, text, a picture or video, a sound (P9.1). */
+export const markerObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('marker'),
+  props: z.strictObject({
+    icon: z.enum(markerIcons),
+    color: colorSchema,
+    title: z.string().max(200),
+    /** Plain text, a line a paragraph. (Not `text`: elsewhere that is always rich text.) */
+    body: z.string().max(5000),
+    /** A picture or a video in the label. */
+    media: assetHashSchema.nullable(),
+    /** A sound that plays while the label is open. */
+    audio: assetHashSchema.nullable(),
+    opensOn: z.enum(['click', 'hover']),
+    pulse: z.boolean(),
+  }),
+});
+export type MarkerObject = z.infer<typeof markerObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -519,6 +550,8 @@ export type SceneObject =
   | AudioObject
   | VideoObject
   | ZoomRegionObject
+  | HotspotObject
+  | MarkerObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -542,6 +575,8 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     audioObjectSchema,
     videoObjectSchema,
     zoomRegionObjectSchema,
+    hotspotObjectSchema,
+    markerObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,

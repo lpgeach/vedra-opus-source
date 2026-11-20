@@ -21,6 +21,8 @@ import type {
   Question,
   Trigger,
   ZoomRegionObject,
+  HotspotObject,
+  MarkerObject,
   Transition,
   TransitionKind,
   Effect,
@@ -322,6 +324,41 @@ export function createZoomRegion(
     ...objectBase(name, { x: width / 2, y: height / 2, width, height, ...frame }),
     type: 'zoomRegion',
     props: { speed: 0.5 },
+  };
+}
+
+/** An invisible area to click (docs/briefs/P9.1-hotspots-markers.md). */
+export function createHotspotObject(
+  frame: FrameInput = {},
+  shape: HotspotObject['props']['shape'] = 'rect',
+  name = 'Hotspot',
+): HotspotObject {
+  return {
+    ...objectBase(name, { width: 160, height: 120, ...frame }),
+    type: 'hotspot',
+    props: { shape },
+  };
+}
+
+/** A marker: a 36 × 36 icon whose label opens on a click (P9.1). */
+export function createMarkerObject(
+  frame: FrameInput = {},
+  title = 'Marker',
+  name = 'Marker',
+): MarkerObject {
+  return {
+    ...objectBase(name, { width: 36, height: 36, ...frame }),
+    type: 'marker',
+    props: {
+      icon: 'plus',
+      color: { theme: 'accent1' },
+      title,
+      body: '',
+      media: null,
+      audio: null,
+      opensOn: 'click',
+      pulse: false,
+    },
   };
 }
 

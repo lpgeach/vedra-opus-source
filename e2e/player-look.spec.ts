@@ -52,6 +52,8 @@ test('a look made in the Player dialog, saved as a preset, applies to another pr
     await look.getByLabel('New preset name', { exact: true }).fill('House style');
     await look.getByRole('button', { name: 'Save as preset', exact: true }).click();
     await expect(look.getByLabel('Preset', { exact: true })).toHaveValue(/.+/);
+    // The look and preset name are unsaved; closing asks what to do with them.
+    await answerDialogs(first.app, { message: [1] });
   } finally {
     await first.app.close();
   }
@@ -82,6 +84,8 @@ test('a look made in the Player dialog, saved as a preset, applies to another pr
     await publish.getByRole('button', { name: 'Choose folder…' }).click();
     await publish.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByTestId('publish-result')).toBeVisible();
+    // Publishing writes settings into the project, so closing asks again.
+    await answerDialogs(second.app, { message: [1] });
   } finally {
     await second.app.close();
   }
