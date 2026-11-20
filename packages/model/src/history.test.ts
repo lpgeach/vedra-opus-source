@@ -7,6 +7,8 @@ import {
   createButtonObject,
   createGraphicObject,
   createTableObject,
+  createPanoramaObject,
+  createPanoramaSpot,
   plainRichText,
   withCell,
   withColumnAdded,
@@ -1583,6 +1585,7 @@ const stepArbitrary = fc.record({
     'dragSet',
     'graphicAdd',
     'tableEdit',
+    'panoramaAdd',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1961,6 +1964,55 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'panoramaAdd': {
+      // A 360° image of a picture with two spots and a trigger on one, then a spot removed (P9.10).
+      if (!slide) return;
+      const hash = '9'.repeat(64);
+      if (!project.assets[hash]) {
+        history.execute('asset.add', {
+          hash,
+          meta: {
+            kind: 'image',
+            fileName: 'room.jpg',
+            ext: 'jpg',
+            mimeType: 'image/jpeg',
+            byteLength: 1,
+          },
+        });
+      }
+      const panorama = createPanoramaObject(hash);
+      panorama.props.mode = step.number % 2 === 0 ? 'free' : 'guided';
+      const first = createPanoramaSpot(
+        'First',
+        (step.number % 361) - 180,
+        (step.number % 181) - 90,
+      );
+      const second = createPanoramaSpot('Second', 0, 0, 'hotspot');
+      panorama.props.spots = [first, second];
+      history.execute('object.add', { layerId: slide.baseLayer.id, object: panorama });
+      history.execute('trigger.add', {
+        slideId: slide.id,
+        trigger: {
+          id: createId('trigger'),
+          owner: { kind: 'slide', id: slide.id },
+          event:
+            step.number % 3 === 0
+              ? { type: 'panoramaVisited', object: panorama.id }
+              : { type: 'spotClicked', object: panorama.id, spot: first.id },
+          action: { type: 'jumpToSlide', target: { kind: 'next' } },
+          conditions: null,
+          otherwise: null,
+          enabled: true,
+        },
+      });
+      if (step.number % 2 === 1) {
+        history.execute('object.update', {
+          objectId: panorama.id,
+          changes: { props: { spots: [second] } },
+        });
+      }
       return;
     }
     case 'tableEdit': {

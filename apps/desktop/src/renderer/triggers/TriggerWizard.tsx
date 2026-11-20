@@ -1,5 +1,6 @@
 import { BUILT_IN_STATE_NAMES, createId } from '@vedraopus/model';
 import type {
+  PanoramaObject,
   Condition,
   Operand,
   Slide,
@@ -65,6 +66,8 @@ const EVENTS: [EventType, string][] = [
   ['mediaCompletes', 'media completes:'],
   ['controlLosesFocus', 'a control loses focus:'],
   ['controlMoves', 'a slider or dial moves:'],
+  ['spotClicked', 'the learner opens a spot in a 360° image:'],
+  ['panoramaVisited', 'every spot in a 360° image is opened:'],
   ['draggedOver', 'the learner drags an object over another:'],
   ['droppedOn', 'the learner drops an object on another:'],
   ['intersects', 'two objects intersect:'],
@@ -116,6 +119,8 @@ function choices(open: OpenProject, slide: Slide) {
     fields: objects.filter((o) => o.type === 'textEntry' || o.type === 'dropdown'),
     /** Sliders and dials, for "a slider or dial moves" (P9.4). */
     movers: objects.filter((o) => o.type === 'slider' || o.type === 'dial'),
+    /** 360° images, for their spot events (P9.10). */
+    panoramas: objects.filter((o): o is PanoramaObject => o.type === 'panorama'),
     /** Objects the learner can drag, for "dragged over" and "dropped on" (P9.7). */
     draggables: objects.filter((o) => o.drag !== null),
     withPaths,
@@ -299,6 +304,16 @@ function blankEvent(
     case 'controlMoves': {
       const control = c.movers.find((o) => o.id === objectId) ?? c.movers[0];
       return control ? { type, object: control.id } : null;
+    }
+    case 'spotClicked': {
+      const panorama =
+        c.panoramas.find((o) => o.id === objectId && o.props.spots.length > 0) ??
+        c.panoramas.find((o) => o.props.spots.length > 0);
+      return panorama ? { type, object: panorama.id, spot: panorama.props.spots[0]!.id } : null;
+    }
+    case 'panoramaVisited': {
+      const panorama = c.panoramas.find((o) => o.id === objectId) ?? c.panoramas[0];
+      return panorama ? { type, object: panorama.id } : null;
     }
     case 'draggedOver':
     case 'droppedOn': {
@@ -858,6 +873,40 @@ function EventFields({
           label="Event slider or dial"
           value={event.object}
           options={c.movers.map((o) => [o.id, o.name] as const)}
+          onChange={(object) => onChange({ ...event, object })}
+        />
+      );
+    case 'spotClicked': {
+      const panorama = c.panoramas.find((o) => o.id === event.object);
+      return (
+        <>
+          <Pick
+            label="Event 360° image"
+            value={event.object}
+            options={c.panoramas
+              .filter((o) => o.props.spots.length > 0)
+              .map((o) => [o.id, o.name] as const)}
+            onChange={(object) => {
+              const first = c.panoramas.find((o) => o.id === object)?.props.spots[0];
+              if (first) onChange({ ...event, object, spot: first.id });
+            }}
+          />
+          <span>spot</span>
+          <Pick
+            label="Event spot"
+            value={event.spot}
+            options={(panorama?.props.spots ?? []).map((spot) => [spot.id, spot.name] as const)}
+            onChange={(spot) => onChange({ ...event, spot })}
+          />
+        </>
+      );
+    }
+    case 'panoramaVisited':
+      return (
+        <Pick
+          label="Event 360° image"
+          value={event.object}
+          options={c.panoramas.map((o) => [o.id, o.name] as const)}
           onChange={(object) => onChange({ ...event, object })}
         />
       );

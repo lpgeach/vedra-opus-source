@@ -63,6 +63,14 @@ export function listensFor(event: TriggerEvent, happened: EngineEvent): boolean 
       return happened.type === 'controlMoves' && happened.objectId === event.object;
     case 'controlLosesFocus':
       return happened.type === 'controlLosesFocus' && happened.objectId === event.object;
+    case 'spotClicked':
+      return (
+        happened.type === 'spotClicked' &&
+        happened.objectId === event.object &&
+        happened.spotId === event.spot
+      );
+    case 'panoramaVisited':
+      return happened.type === 'panoramaVisited' && happened.objectId === event.object;
     case 'draggedOver':
     case 'droppedOn':
       return (

@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 33;
+export const FORMAT_VERSION = 34;
 
 // ---------------------------------------------------------------- primitives
 
@@ -757,6 +757,41 @@ export const tableObjectSchema = z.strictObject({
 });
 export type TableObject = z.infer<typeof tableObjectSchema>;
 
+// ------------------------------------------------- 360° images (P9.10)
+
+export const MAX_PANORAMA_SPOTS = 50;
+const yaw = finite.min(-180).max(180);
+const pitch = finite.min(-90).max(90);
+
+/** A point on a 360° picture the learner can open: a hotspot, or a marker with a label. */
+export const panoramaSpotSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1).max(100),
+  kind: z.enum(['hotspot', 'marker']),
+  /** Its direction: degrees round from the picture's middle, and up from the horizon. */
+  yaw,
+  pitch,
+  /** A marker's label; a hotspot has none. */
+  title: z.string().max(200),
+  body: z.string().max(5000),
+});
+export type PanoramaSpot = z.infer<typeof panoramaSpotSchema>;
+
+/** An equirectangular picture seen through the frame (docs/briefs/P9.10-panoramas.md). */
+export const panoramaObjectSchema = z.strictObject({
+  ...objectBase,
+  type: z.literal('panorama'),
+  props: z.strictObject({
+    asset: assetHashSchema,
+    /** Free: look anywhere. Guided: Previous and Next turn to each spot in order. */
+    mode: z.enum(['free', 'guided']),
+    /** Where the view starts; `fov` is how wide it sees, in degrees. */
+    start: z.strictObject({ yaw, pitch, fov: finite.min(30).max(100) }),
+    spots: z.array(panoramaSpotSchema).max(MAX_PANORAMA_SPOTS),
+  }),
+});
+export type PanoramaObject = z.infer<typeof panoramaObjectSchema>;
+
 type ObjectBase = Omit<TextObject, 'type' | 'props'>;
 export interface GroupObject extends ObjectBase {
   type: 'group';
@@ -783,6 +818,7 @@ export type SceneObject =
   | WebObject
   | GraphicObject
   | TableObject
+  | PanoramaObject
   | ChoiceObject
   | TextEntryObject
   | DropdownObject
@@ -814,6 +850,7 @@ export const sceneObjectSchema: z.ZodType<SceneObject> = z.lazy(() =>
     webObjectSchema,
     graphicObjectSchema,
     tableObjectSchema,
+    panoramaObjectSchema,
     choiceObjectSchema,
     textEntryObjectSchema,
     dropdownObjectSchema,
@@ -872,6 +909,10 @@ export const triggerEventSchema = z.discriminatedUnion('type', [
     object: idSchema,
     target: idSchema,
   }),
+  /** The learner opened a spot of a 360° image (P9.10). */
+  z.strictObject({ type: z.literal('spotClicked'), object: idSchema, spot: idSchema }),
+  /** Every spot of a 360° image has been opened (P9.10). */
+  z.strictObject({ type: z.literal('panoramaVisited'), object: idSchema }),
   /** Two objects' boxes began, or stopped, overlapping (P9.7). */
   z.strictObject({
     type: z.enum(['intersects', 'stopsIntersecting']),

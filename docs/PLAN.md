@@ -427,7 +427,7 @@ AICC is deliberately omitted unless a customer needs it.
 - [x] **P9.7 Intersection events** (`objects intersect` / `stop intersecting`) and drag-and-drop outside quiz slides.
 - [x] **P9.8 Icons and illustrations library** using an openly licensed icon set; searchable insert dialog.
 - [x] **P9.9 Tables.**
-- [ ] **P9.10 360° images** with hotspots and markers (guided or free exploration).
+- [x] **P9.10 360° images** with hotspots and markers (guided or free exploration).
 - [ ] **P9.11 Screen recording** inserted as video (step-by-step "try/test" modes are a later stretch).
 
 ### Phase 10 — Accessibility and localisation

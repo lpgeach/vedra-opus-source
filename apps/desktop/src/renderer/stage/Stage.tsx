@@ -1,9 +1,16 @@
-import { findObject, forEachObject, tableLayout, withCell } from '@vedraopus/model';
+import {
+  createPanoramaSpot,
+  findObject,
+  forEachObject,
+  tableLayout,
+  withCell,
+} from '@vedraopus/model';
 import type { Frame, RichText, SceneObject, TableObject } from '@vedraopus/model';
 import {
   applyTextAutofit,
   createAnimator,
   createRenderContext,
+  panoramaDirection,
   renderInheritedLayers,
   renderLayer,
 } from '@vedraopus/render';
@@ -438,6 +445,25 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     const point = toStage(event);
     const hit = objectAt(point);
     if (!hit) return;
+    if (hit.type === 'panorama') {
+      // A spot where the flat picture was double-clicked (P9.10).
+      const openState = getEditorState().open;
+      if (!openState || hit.props.spots.length >= 50) return;
+      const at = panoramaDirection(
+        (point.x - hit.frame.x) / hit.frame.width,
+        (point.y - hit.frame.y) / hit.frame.height,
+      );
+      const spot = createPanoramaSpot(
+        `Spot ${hit.props.spots.length + 1}`,
+        Math.round(at.yaw),
+        Math.round(at.pitch),
+      );
+      openState.history.execute('object.update', {
+        objectId: hit.id,
+        changes: { props: { spots: [...hit.props.spots, spot] } },
+      });
+      return;
+    }
     if (hit.type === 'table') {
       const cell = cellAt(hit, point);
       if (cell) editor.startEditingText(hit.id, cell);

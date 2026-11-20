@@ -36,6 +36,10 @@ export type EngineEvent =
   | { type: 'controlLosesFocus'; slideId: string; objectId: string }
   /** A slider or dial moved to a new value, after a bound variable was written (P9.4). */
   | { type: 'controlMoves'; slideId: string; objectId: string }
+  /** The learner opened a spot of a 360° image (P9.10). */
+  | { type: 'spotClicked'; slideId: string; objectId: string; spotId: string }
+  /** The learner has now opened every spot of a 360° image (P9.10). */
+  | { type: 'panoramaVisited'; slideId: string; objectId: string }
   /**
    * A free-draggable object's middle came over another object (`draggedOver`),
    * or was let go on it (`droppedOn`). The target is at the top of its layer (P9.7).
@@ -136,6 +140,8 @@ export interface ObjectView {
   value?: string;
   /** A slider's or dial's value (P9.4). */
   controlValue?: number;
+  /** A 360° image's spots the learner has opened (P9.10). */
+  visitedSpots?: string[];
   /** A question's dropdown: its options, in the order to show them (shuffled). */
   options?: string[];
   /** Part of a finished question: it shows its answer and takes no more. */
@@ -241,6 +247,8 @@ export interface SavedSlide {
   t?: Record<string, number>;
   /** Where motion paths had moved objects, in whole stage units. */
   m?: Record<string, [number, number]>;
+  /** The spots opened in each 360° image (P9.10). */
+  p?: Record<string, string[]>;
 }
 
 /**
@@ -353,6 +361,12 @@ export interface Engine {
    * nearest step in range. True when that is a new value.
    */
   moveControl(objectId: string, value: number): boolean;
+  /**
+   * The learner opened a spot of a 360° image (P9.10): it is marked visited and
+   * its triggers run; opening the last unvisited one also says all are visited.
+   * False when there is no such spot that takes input now.
+   */
+  openSpot(objectId: string, spotId: string): boolean;
   /**
    * The learner let go of a drag question's tile with its middle at (x, y), in
    * stage units (P7.2). On a place that takes it, it goes there: a word into

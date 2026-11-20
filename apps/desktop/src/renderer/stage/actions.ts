@@ -16,6 +16,7 @@ import {
   createWebObject,
   createGraphicObject,
   createTableObject,
+  createPanoramaObject,
   createDialObject,
   createRadioObject,
   createShapeObject,
@@ -360,6 +361,23 @@ export const stage = {
   },
 
   /** Ask for picture files, add them to the project's media, and put them on the slide. */
+  /**
+   * Ask for a picture and put it on the slide as a 360° image (P9.10): one undo
+   * step. Spots and triggers belong to slides, so not on masters.
+   */
+  async insertPanoramaFromFile(): Promise<void> {
+    const context = editing();
+    if (!context) return;
+    if (context.isMaster) {
+      editor.showError('360° images work on slides, not on masters and layouts.');
+      return;
+    }
+    const imported = await editor.importAssets();
+    const picture = imported.find((asset) => asset.meta.kind === 'image');
+    if (!picture) return;
+    asOneStep('Insert 360° image', () => stage.insert(createPanoramaObject(picture.hash)));
+  },
+
   async insertPictureFromFile(): Promise<void> {
     const imported = await editor.importAssets();
     const pictures = imported.filter((asset) => asset.meta.kind === 'image');

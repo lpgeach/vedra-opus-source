@@ -133,6 +133,21 @@ export const objectCommands: ObjectCommands = {
     if (frame) Object.assign(object.frame, frame);
     if (timing) Object.assign(object.timing, timing);
     if (a11y) Object.assign(object.a11y, a11y);
+    if (props && object.type === 'panorama' && Array.isArray(props['spots'])) {
+      // A 360° image's spots (P9.10): new ones need new ids; triggers waiting for a removed one go.
+      const before = new Set(object.props.spots.map((spot) => spot.id));
+      const after = (props['spots'] as { id: string }[]).map((spot) => spot.id);
+      assertIdsAreNew(
+        draft,
+        after.filter((id) => !before.has(id)),
+      );
+      const removed = new Set([...before].filter((id) => !after.includes(id)));
+      if (slide && removed.size > 0) {
+        slide.triggers = slide.triggers.filter(
+          (trigger) => !triggerReferencesAny(trigger, removed),
+        );
+      }
+    }
     if (props) {
       if (object.type === 'group') throw new CommandError('A group has no props to update');
       Object.assign(object.props, props);

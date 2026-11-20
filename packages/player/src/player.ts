@@ -36,6 +36,7 @@ import { createTabs } from './tabs';
 import { applyLook } from './look';
 import { attachResponsive } from './responsive';
 import { createControls } from './controls';
+import { createPanoramas } from './panorama';
 import { createFrame, speedClock } from './frame';
 import './player.css';
 
@@ -338,6 +339,14 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     move: (objectId, value) => {
       if (engine.moveControl(objectId, value)) draw();
     },
+  });
+  // 360° images (P9.10).
+  const panoramas = createPanoramas(document, project, stage, {
+    open: (objectId, spotId) => {
+      if (engine.openSpot(objectId, spotId)) draw();
+    },
+    say: (key) => say(key),
+    reducedMotion: () => reducedMotion,
   });
   const footer = el(document, 'div', 'vo-player-footer');
   const previous = el(document, 'button', 'vo-player-previous', say('previous'));
@@ -908,6 +917,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     lightboxPrevious.disabled = !view.canPrevious;
     lightboxNext.disabled = !view.canNext;
     if (!dom || dom.slideId !== slide.id || dirty) {
+      if (dom?.slideId !== slide.id) panoramas.reset();
       // Arriving with a transition: the slide left stays drawn, still, until it ends.
       const old = dom && view.transition?.fromSlideId === dom.slideId ? dom.root : null;
       endTransition();
@@ -930,6 +940,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     drawCamera(view, dom);
     drawFields(view, dom);
     sliders.sync(
+      view.layers.flatMap((layer) => layer.objects),
+      dom.objects,
+    );
+    panoramas.sync(
       view.layers.flatMap((layer) => layer.objects),
       dom.objects,
     );
@@ -1493,6 +1507,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     // A focused dial takes the arrow, page, Home and End keys (P9.4).
     if (sliders.key(event)) return;
+    // A focused 360° image takes the arrows and + and − (P9.10).
+    if (panoramas.key(event)) return;
     // The arrow keys move between a group's radio buttons and select the one
     // moved to, as a native radio group does, not between slides (P9.3).
     if (event.key.startsWith('Arrow') && event.target instanceof window.HTMLElement) {
@@ -1632,6 +1648,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       for (const remove of listeners) remove();
       markers.destroy();
       sliders.destroy();
+      panoramas.destroy();
       sound.destroy();
       root.remove();
     },

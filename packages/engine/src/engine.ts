@@ -122,6 +122,8 @@ interface SlideRuntime {
   inputs: Map<string, string>;
   /** Unbound sliders' and dials' values (P9.4), by object id; bound ones follow their variable. */
   controls: Map<string, number>;
+  /** The spots opened in each 360° image (P9.10), by object id. */
+  spots: Map<string, Set<string>>;
 }
 
 /** One run of a motion path. */
@@ -561,6 +563,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
     }
     if (Object.keys(m).length > 0) result.m = m;
+    const p: Record<string, string[]> = {};
+    for (const [id, opened] of rt.spots) if (opened.size > 0) p[id] = [...opened];
+    if (Object.keys(p).length > 0) result.p = p;
     return result;
   };
 
@@ -617,6 +622,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       scriptHidden: new Set(),
       inputs: new Map(),
       controls: new Map(),
+      spots: new Map(),
       media: new Map(),
       runs: new Map(),
       offsets: new Map(),
@@ -655,6 +661,12 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       for (const id of memory.h ?? []) if (known.has(id)) rt.scriptHidden.add(id);
       for (const [id, [x, y]] of Object.entries(memory.m ?? {})) {
         if (rt.layerOfObject.has(id)) rt.offsets.set(id, { x, y });
+      }
+      for (const [id, opened] of Object.entries(memory.p ?? {})) {
+        const panorama = objectsOf(rt).find((each) => each.id === id);
+        if (panorama?.type !== 'panorama') continue;
+        const spots = new Set(panorama.props.spots.map((spot) => spot.id));
+        rt.spots.set(id, new Set(opened.filter((spot) => spots.has(spot))));
       }
       for (const layer of layersOf(rt)) {
         const at = memory.t?.[layer.layer.id];
@@ -2886,6 +2898,17 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
             if (Number.isFinite(px) && Number.isFinite(py)) input.mark = { x: px, y: py };
           }
         }
+        // A 360° image's opened spots (P9.10).
+        if (object.type === 'panorama') {
+          return {
+            id: object.id,
+            onStage,
+            state,
+            visible,
+            ...motion,
+            visitedSpots: [...(rt.spots.get(object.id) ?? [])],
+          };
+        }
         // A slider's or dial's value (P9.4).
         if (object.type === 'slider' || object.type === 'dial') {
           return {
@@ -3105,6 +3128,23 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       const taken = takeInput(objectId, value);
       flush();
       return taken;
+    },
+
+    openSpot(objectId, spotId) {
+      const rt = current;
+      const object = rt && objectsOf(rt).find((each) => each.id === objectId);
+      if (!rt || object?.type !== 'panorama' || !acceptsInput(rt, object)) return false;
+      if (!object.props.spots.some((spot) => spot.id === spotId)) return false;
+      const opened = rt.spots.get(objectId) ?? new Set<string>();
+      const wasNew = !opened.has(spotId);
+      opened.add(spotId);
+      rt.spots.set(objectId, opened);
+      emit({ type: 'spotClicked', slideId: rt.slide.id, objectId, spotId });
+      if (wasNew && opened.size === object.props.spots.length) {
+        emit({ type: 'panoramaVisited', slideId: rt.slide.id, objectId });
+      }
+      flush();
+      return true;
     },
 
     moveControl(objectId, value) {

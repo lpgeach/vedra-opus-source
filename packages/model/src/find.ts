@@ -111,6 +111,7 @@ export function idsInObject(object: SceneObject): string[] {
       for (const cue of each.props.captions) ids.push(cue.id);
     }
     for (const motion of each.animations.motionPaths) ids.push(motion.id);
+    if (each.type === 'panorama') for (const spot of each.props.spots) ids.push(spot.id);
   });
   return ids;
 }
@@ -161,6 +162,7 @@ export function triggerReferences(trigger: Trigger): Set<string> {
   if ('object' in event) ids.add(event.object);
   if ('target' in event) ids.add(event.target);
   if ('other' in event) ids.add(event.other);
+  if ('spot' in event) ids.add(event.spot);
   if ('layer' in event) ids.add(event.layer);
   if ('cuePoint' in event) ids.add(event.cuePoint);
   if ('variable' in event) ids.add(event.variable);
