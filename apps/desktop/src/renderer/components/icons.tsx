@@ -90,6 +90,13 @@ const paths = {
       <path d="m8.25 7.75 2.5 1.5-2.5 1.5z" />
     </>
   ),
+  scroll: (
+    <>
+      <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.25" />
+      <path d="M11 4.75v6.5" />
+      <path d="M4.75 5.5h4M4.75 8h4M4.75 10.5h4" />
+    </>
+  ),
   field: (
     <>
       <rect x="2.25" y="4.75" width="11.5" height="6.5" rx="1.25" />

@@ -805,7 +805,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     // A playing video keeps its element: replacing it would start it again.
     if (object.type === 'video' && element.querySelector('video')) return;
+    // A scrolling panel (P9.5) stays where the learner scrolled it.
+    const scrolled = element.scrollTop;
     element.replaceChildren(...fresh.childNodes);
+    if (scrolled) element.scrollTop = scrolled;
     // Hidden parts of a group hide only themselves.
     for (const [id, part] of Object.entries(parts ?? {})) {
       const inner = element.querySelector<HTMLElement>(`[data-object-id="${id}"]`);
@@ -1448,6 +1451,28 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       if (id) {
         event.preventDefault();
         press('click', id);
+        return;
+      }
+    }
+    // A focused scrolling panel scrolls with these keys (P9.5), the same in every
+    // browser: WebKit's own Home stopped a few pixels short of the top.
+    if (
+      event.target instanceof window.HTMLElement &&
+      event.target.classList.contains('vo-scroll-panel')
+    ) {
+      const panel = event.target;
+      const page = Math.max(20, panel.clientHeight - 20);
+      const to = {
+        ArrowUp: panel.scrollTop - 40,
+        ArrowDown: panel.scrollTop + 40,
+        PageUp: panel.scrollTop - page,
+        PageDown: panel.scrollTop + page,
+        Home: 0,
+        End: panel.scrollHeight,
+      }[event.key];
+      if (to !== undefined) {
+        event.preventDefault();
+        panel.scrollTop = to;
         return;
       }
     }

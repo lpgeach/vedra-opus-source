@@ -196,7 +196,7 @@ describe('reference validation', () => {
     const layer = project.scenes[0]!.slides[0]!.baseLayer;
     const child = layer.objects.pop()!;
     const { props: _props, ...common } = shape(createId('obj'));
-    layer.objects.push({ ...common, type: 'group', children: [child] });
+    layer.objects.push({ ...common, type: 'group', children: [child], scroll: null });
     project.scenes[0]!.slides[0]!.triggers.push(
       clickTrigger(objectId, { type: 'changeState', object: objectId, state: 'normal' }),
     );

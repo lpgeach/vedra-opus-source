@@ -936,6 +936,41 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             </p>
           </section>
         )}
+      {sameType && first.type === 'group' && (
+        <section data-testid="group-format">
+          <h3 className="panel-subtitle">{first.scroll ? 'Scrolling panel' : 'Group'}</h3>
+          <label className="field-check">
+            <input
+              type="checkbox"
+              aria-label="Group scrolls"
+              checked={first.scroll !== null}
+              onChange={(e) =>
+                updateSelected(() => ({
+                  scroll: e.target.checked
+                    ? { height: Math.max(40, Math.round(first.frame.height / 2)) }
+                    : null,
+                }))
+              }
+            />
+            Scrolls: shows a window of its top part, and scrolls the rest into view
+          </label>
+          {first.scroll && (
+            <label className="field">
+              <span>Window height</span>
+              <NumericInput
+                aria-label="Scroll window height"
+                value={String(first.scroll.height)}
+                min={1}
+                undoLabel="Change the scroll window"
+                onValue={(n) => {
+                  if (n !== null && n > 0)
+                    updateSelected(() => ({ scroll: { height: Math.round(n) } }));
+                }}
+              />
+            </label>
+          )}
+        </section>
+      )}
       {sameType && (first.type === 'slider' || first.type === 'dial') && (
         <section data-testid="control-format">
           <h3 className="panel-subtitle">{first.type === 'slider' ? 'Slider' : 'Dial'}</h3>

@@ -942,6 +942,7 @@ function InsertTab() {
         <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
         <Command icon="hotspot" label="Hotspot" onClick={stage.insertHotspot} />
         <Command icon="marker" label="Marker" onClick={stage.insertMarker} />
+        <Command icon="scroll" label="Scrolling Panel" onClick={stage.scrollingPanel} />
         <CommandMenu
           icon="field"
           label="Data Entry"
