@@ -1,6 +1,7 @@
 import { Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { IpcEvents } from '../shared/ipc';
+import { t } from '../shared/strings';
 
 const isMac = process.platform === 'darwin';
 
@@ -16,33 +17,33 @@ export function buildApplicationMenu(
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
     {
-      label: '&File',
+      label: t('menu.file'),
       submenu: [
-        { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => onCommand('new') },
-        { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => onCommand('open') },
+        { label: t('menu.file.new'), accelerator: 'CmdOrCtrl+N', click: () => onCommand('new') },
+        { label: t('menu.file.open'), accelerator: 'CmdOrCtrl+O', click: () => onCommand('open') },
         { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
+        { label: t('menu.file.save'), accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
         {
           id: 'file.saveAs',
-          label: 'Save As…',
+          label: t('menu.file.saveAs'),
           accelerator: 'CmdOrCtrl+Shift+S',
           click: () => onCommand('saveAs'),
         },
         { type: 'separator' },
         {
           id: 'file.translation',
-          label: 'Translation…',
+          label: t('menu.file.translation'),
           click: () => onCommand('translation'),
         },
         {
           id: 'file.publish',
-          label: 'Publish…',
+          label: t('menu.file.publish'),
           accelerator: 'F10',
           click: () => onCommand('publish'),
         },
         {
           id: 'file.preview',
-          label: 'Preview Project',
+          label: t('menu.file.preview'),
           accelerator: 'F12',
           click: () => onCommand('preview'),
         },
@@ -51,19 +52,19 @@ export function buildApplicationMenu(
       ],
     },
     {
-      label: '&Edit',
+      label: t('menu.edit'),
       submenu: [
         // Not the built-in roles: those only undo typing in a text field. The
         // renderer decides between that and the document's own history.
         {
           id: 'edit.undo',
-          label: 'Undo',
+          label: t('menu.edit.undo'),
           accelerator: 'CmdOrCtrl+Z',
           click: () => onCommand('undo'),
         },
         {
           id: 'edit.redo',
-          label: 'Redo',
+          label: t('menu.edit.redo'),
           accelerator: isMac ? 'Shift+Cmd+Z' : 'Ctrl+Y',
           click: () => onCommand('redo'),
         },
@@ -72,50 +73,50 @@ export function buildApplicationMenu(
         // and hands the work to the browser when a text field has focus.
         {
           id: 'edit.cut',
-          label: 'Cut',
+          label: t('menu.edit.cut'),
           accelerator: 'CmdOrCtrl+X',
           click: () => onCommand('cut'),
         },
         {
           id: 'edit.copy',
-          label: 'Copy',
+          label: t('menu.edit.copy'),
           accelerator: 'CmdOrCtrl+C',
           click: () => onCommand('copy'),
         },
         {
           id: 'edit.paste',
-          label: 'Paste',
+          label: t('menu.edit.paste'),
           accelerator: 'CmdOrCtrl+V',
           click: () => onCommand('paste'),
         },
         {
           id: 'edit.duplicate',
-          label: 'Duplicate',
+          label: t('menu.edit.duplicate'),
           accelerator: 'CmdOrCtrl+D',
           click: () => onCommand('duplicate'),
         },
-        { id: 'edit.delete', label: 'Delete', click: () => onCommand('delete') },
+        { id: 'edit.delete', label: t('menu.edit.delete'), click: () => onCommand('delete') },
         { type: 'separator' },
         {
           id: 'edit.selectAll',
-          label: 'Select All',
+          label: t('menu.edit.selectAll'),
           accelerator: 'CmdOrCtrl+A',
           click: () => onCommand('selectAll'),
         },
       ],
     },
     {
-      label: '&View',
+      label: t('menu.view'),
       submenu: [
         {
           id: 'view.overview',
-          label: 'Overview',
+          label: t('menu.view.overview'),
           accelerator: 'CmdOrCtrl+1',
           click: () => onCommand('overview'),
         },
         {
           id: 'view.slide',
-          label: 'Slide View',
+          label: t('menu.view.slide'),
           accelerator: 'CmdOrCtrl+2',
           click: () => onCommand('slideView'),
         },
@@ -127,26 +128,42 @@ export function buildApplicationMenu(
       ],
     },
     {
-      label: '&Insert',
+      label: t('menu.insert'),
       submenu: [
         {
           id: 'insert.newSlide',
-          label: 'New Slide',
+          label: t('menu.insert.newSlide'),
           accelerator: 'CmdOrCtrl+M',
           click: () => onCommand('newSlide'),
         },
         { type: 'separator' },
-        { id: 'insert.textBox', label: 'Text Box', click: () => onCommand('insertTextBox') },
-        { id: 'insert.shape', label: 'Rectangle', click: () => onCommand('insertShape') },
-        { id: 'insert.picture', label: 'Picture…', click: () => onCommand('insertPicture') },
-        { id: 'insert.button', label: 'Button', click: () => onCommand('insertButton') },
+        {
+          id: 'insert.textBox',
+          label: t('menu.insert.textBox'),
+          click: () => onCommand('insertTextBox'),
+        },
+        {
+          id: 'insert.shape',
+          label: t('menu.insert.shape'),
+          click: () => onCommand('insertShape'),
+        },
+        {
+          id: 'insert.picture',
+          label: t('menu.insert.picture'),
+          click: () => onCommand('insertPicture'),
+        },
+        {
+          id: 'insert.button',
+          label: t('menu.insert.button'),
+          click: () => onCommand('insertButton'),
+        },
       ],
     },
     {
       role: 'help',
       submenu: [
         {
-          label: 'Project Repository',
+          label: t('menu.help.repository'),
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
         },
       ],

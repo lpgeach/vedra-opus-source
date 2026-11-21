@@ -436,7 +436,7 @@ AICC is deliberately omitted unless a customer needs it.
       _Done when:_ axe-core runs clean on every fixture in CI and a manual screen-reader pass (NVDA, VoiceOver) is logged.
 - [x] **P10.2 Authoring-side accessibility checker** listing missing alt text, focus-order problems, low contrast, missing captions.
 - [x] **P10.3 Translation.** Export all text (slides, states, layers, notes, player labels, quiz content) to XLIFF and to a two-column document; re-import; right-to-left support; per-language player label sets.
-- [ ] **P10.4 Editor UI localisation** scaffolding (string catalogue; English only at first).
+- [x] **P10.4 Editor UI localisation** scaffolding (string catalogue; English only at first).
 
 ### Phase 11 — Import, templates, distribution
 

@@ -52,6 +52,7 @@ import { PanoramaFormat } from './PanoramaFormat';
 import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
+import { t } from '../../shared/strings';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -1607,12 +1608,12 @@ export function RightPanel({ open, current, size }: WithProject) {
     <Panel name="right" label={label} size={size}>
       <header className="panel-header">
         <Tabs
-          label="Right panel"
+          label={t('rightPanel.tabs')}
           tabs={[
-            { id: 'format' as const, label: 'Format' },
-            { id: 'triggers' as const, label: 'Triggers' },
-            { id: 'layers' as const, label: 'Layers' },
-            { id: 'check' as const, label: 'Check' },
+            { id: 'format' as const, label: t('rightPanel.format') },
+            { id: 'triggers' as const, label: t('rightPanel.triggers') },
+            { id: 'layers' as const, label: t('rightPanel.layers') },
+            { id: 'check' as const, label: t('rightPanel.check') },
           ]}
           active={tab}
           onSelect={setTab}

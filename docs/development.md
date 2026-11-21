@@ -99,6 +99,18 @@ The theme is applied twice from the same setting: main sets `nativeTheme.themeSo
 
 To add a panel tab, ribbon command or menu command that the renderer carries out: menu items send `event:menuCommand` (add the name to the union in `shared/ipc.ts` and handle it in `App.tsx`); give the menu item an `id` so an e2e test can choose it.
 
+### Adding words to the editor
+
+The editor's own words come from the string catalogue (`src/shared/strings/`, `docs/briefs/P10.4-ui-strings.md`), so the editor can be translated later.
+
+- **New or changed editor text goes through `t()`:** add the English to `en.ts` under a dotted key named by place (`menu.file.save`, `ribbon.textBox`), and write `t('ribbon.textBox')` where it is shown. `{name}` placeholders are filled by `t('welcome.version', { version, platform })`.
+- **Call `t()` where the words are drawn,** never in a module-level constant: the language is set at start-up, after modules load.
+- **A key made from a template** (``t(`ribbon.tab.${id}`)``) is typed by TypeScript, and the catalogue test counts its keys as used by their fixed start.
+- `strings.test.ts` fails on a key used but missing, and on a key nothing uses.
+- **To see what is not yet in the catalogue,** start the app with `VEDRAOPUS_UI_LOCALE=qps-ploc`. Catalogue words show as `⟦Pséüdö · ·⟧`, a third longer; anything else is still written in its component.
+- So far the menu, the Welcome screen, the top bar, the ribbon's tabs, the Home and Insert tabs and the right panel's tabs are in the catalogue. The rest moves as those surfaces are touched.
+- The course's own words are not here: they are the player's (`labelText` in the model).
+
 ## Packages
 
 `packages/*` are consumed as TypeScript source (each `package.json` exports `./src/index.ts`); there is no per-package build step.

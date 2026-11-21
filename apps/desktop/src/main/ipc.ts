@@ -3,6 +3,7 @@ import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
 import { readNotices } from './notices';
+import { locale } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
 
 /** Captions files are text; anything bigger than this is not one. */
@@ -56,6 +57,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       name: app.getName(),
       version: app.getVersion(),
       platform: process.platform,
+      uiLocale: locale(),
     }),
     'app:getLaunchPath': () => context.launchPath,
 
