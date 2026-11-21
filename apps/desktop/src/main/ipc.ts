@@ -3,6 +3,7 @@ import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
 import { readNotices } from './notices';
+import { readTranslationDocument, writeTranslationDocument } from './translation-document';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
@@ -87,7 +88,11 @@ export function registerIpcHandlers(context: IpcContext): void {
       const options = {
         title: 'Import translation',
         properties: ['openFile' as const],
-        filters: [{ name: 'XLIFF', extensions: ['xlf', 'xliff'] }],
+        filters: [
+          { name: 'Translations', extensions: ['xlf', 'xliff', 'docx'] },
+          { name: 'XLIFF', extensions: ['xlf', 'xliff'] },
+          { name: 'Word document', extensions: ['docx'] },
+        ],
       };
       const result = window
         ? await dialog.showOpenDialog(window, options)
@@ -98,7 +103,27 @@ export function registerIpcHandlers(context: IpcContext): void {
       if (size > MAX_TRANSLATION_FILE) {
         throw new Error('That translation file is too large (over 50 MB).');
       }
-      return { fileName: basename(path), text: await readFile(path, 'utf8') };
+      const fileName = basename(path);
+      if (extname(path).toLowerCase() === '.docx') {
+        return { kind: 'document' as const, fileName, ...(await readTranslationDocument(path)) };
+      }
+      return { kind: 'xliff' as const, fileName, text: await readFile(path, 'utf8') };
+    },
+    'project:saveTranslationDocument': async ({ defaultName, ...document }) => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Export a document for translation',
+        defaultPath: defaultName,
+        filters: [{ name: 'Word document', extensions: ['docx'] }],
+      };
+      const result = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      const chosen = result.filePath;
+      const path = extname(chosen).toLowerCase() === '.docx' ? chosen : `${chosen}.docx`;
+      await writeTranslationDocument(path, document);
+      return path;
     },
     'project:saveTranslation': async ({ defaultName, text }) => {
       const window = context.getWindow();

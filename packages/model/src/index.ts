@@ -11,6 +11,7 @@ export * from './tab-order';
 export * from './a11y-check';
 export * from './translation';
 export * from './xliff';
+export * from './translation-text';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';

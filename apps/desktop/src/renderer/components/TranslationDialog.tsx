@@ -1,21 +1,48 @@
 import {
   applyTranslation,
+  fromTaggedText,
   LANGUAGE_TAG,
   readXliff,
+  taggedText,
   TranslationFileError,
   translationUnits,
   writeXliff,
 } from '@vedraopus/model';
-import type { Project, TranslationResult } from '@vedraopus/model';
+import type { Project, TranslatedUnit, TranslationResult } from '@vedraopus/model';
 import { useState } from 'react';
+import type { OpenedTranslation } from '../../shared/ipc';
 import type { OpenProject } from '../project-store';
 import { takeFocus } from './dialog-focus';
 
 /**
  * File → Translation… (docs/briefs/P10.3-translation.md): send the course's
- * words out as XLIFF, and bring a translation back into this project, as one
- * undo step. The author keeps one project per language.
+ * words out as XLIFF or as a two-column Word document, and bring a translation
+ * back into this project, as one undo step. The author keeps one project per
+ * language.
  */
+
+/** A message from main without Electron's "Error invoking remote method" in front. */
+const messageOf = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).replace(
+    /^Error invoking remote method '[^']+': (?:\w*Error: )?/,
+    '',
+  );
+
+/** What an opened file holds, as units and the language it is in. */
+function unitsOf(file: OpenedTranslation): { units: TranslatedUnit[]; language: string } {
+  if (file.kind === 'xliff') {
+    const document = readXliff(file.text);
+    return { units: document.units, language: document.targetLanguage };
+  }
+  return {
+    language: file.targetLanguage,
+    units: file.rows.map((row) => ({
+      id: row.id,
+      source: fromTaggedText(row.source),
+      target: row.target.trim() ? fromTaggedText(row.target) : null,
+    })),
+  };
+}
 
 type Outcome =
   | { kind: 'none' }
@@ -26,13 +53,13 @@ type Outcome =
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** A file name from the course title and the language: `safety-at-work-fr.xlf`. */
-function fileName(project: Project, language: string): string {
+function fileName(project: Project, language: string, extension: 'xlf' | 'docx'): string {
   const slug =
     project.title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'course';
-  return `${slug}-${language}.xlf`;
+  return `${slug}-${language}.${extension}`;
 }
 
 export function resultWords(result: TranslationResult): string {
@@ -64,26 +91,35 @@ export function TranslationDialog({ open, onClose }: { open: OpenProject; onClos
   const [busy, setBusy] = useState(false);
   const targetValid = LANGUAGE_TAG.test(target) && target.toLowerCase() !== source.toLowerCase();
 
-  const exportXliff = async () => {
+  const exportAs = async (format: 'xliff' | 'document') => {
     if (!targetValid) return;
     setBusy(true);
     try {
       const units = translationUnits(project);
-      const text = writeXliff(units, {
-        sourceLanguage: source,
-        targetLanguage: target,
-        original: project.title,
-      });
-      const path = await window.vedraopus.project.saveTranslation({
-        defaultName: fileName(project, target),
-        text,
-      });
+      const path =
+        format === 'xliff'
+          ? await window.vedraopus.project.saveTranslation({
+              defaultName: fileName(project, target, 'xlf'),
+              text: writeXliff(units, {
+                sourceLanguage: source,
+                targetLanguage: target,
+                original: project.title,
+              }),
+            })
+          : await window.vedraopus.project.saveTranslationDocument({
+              defaultName: fileName(project, target, 'docx'),
+              title: project.title.trim() || 'Course',
+              sourceLanguage: source,
+              targetLanguage: target,
+              rows: units.map((unit) => ({
+                id: unit.id,
+                source: taggedText(unit.source),
+                note: unit.note,
+              })),
+            });
       if (path) setOutcome({ kind: 'exported', path, units: units.length });
     } catch (error) {
-      setOutcome({
-        kind: 'failed',
-        message: error instanceof Error ? error.message : String(error),
-      });
+      setOutcome({ kind: 'failed', message: messageOf(error) });
     } finally {
       setBusy(false);
     }
@@ -94,35 +130,23 @@ export function TranslationDialog({ open, onClose }: { open: OpenProject; onClos
     try {
       const file = await window.vedraopus.project.openTranslation();
       if (!file) return;
-      const document = readXliff(file.text);
-      if (!LANGUAGE_TAG.test(document.targetLanguage)) {
+      const { units, language } = unitsOf(file);
+      if (!LANGUAGE_TAG.test(language)) {
         throw new TranslationFileError(
-          `The file’s target language, “${document.targetLanguage}”, is not a language tag.`,
+          `The file’s target language, “${language}”, is not a language tag.`,
         );
       }
       // What it will do, worked out on a copy; then done as one undo step.
-      const result = applyTranslation(
-        structuredClone(project),
-        document.units,
-        document.targetLanguage,
-      );
-      history.execute('project.translate', {
-        units: document.units,
-        language: document.targetLanguage,
-      });
-      setOutcome({
-        kind: 'imported',
-        fileName: file.fileName,
-        language: document.targetLanguage,
-        result,
-      });
+      const result = applyTranslation(structuredClone(project), units, language);
+      history.execute('project.translate', { units, language });
+      setOutcome({ kind: 'imported', fileName: file.fileName, language, result });
     } catch (error) {
       setOutcome({
         kind: 'failed',
         message:
           error instanceof TranslationFileError
             ? error.message
-            : `The translation could not be read: ${error instanceof Error ? error.message : String(error)}`,
+            : `The translation could not be read: ${messageOf(error)}`,
       });
     } finally {
       setBusy(false);
@@ -144,9 +168,10 @@ export function TranslationDialog({ open, onClose }: { open: OpenProject; onClos
       >
         <h2>Translation</h2>
         <p className="muted">
-          Export the course’s words as XLIFF for a translator or a translation tool, then import the
-          translated file. Importing replaces this project’s words, as one step you can undo: save
-          the translated course under a new name to keep both.
+          Export the course’s words as XLIFF for a translation tool, or as a Word document with a
+          column for the translation, then import the translated file. Importing replaces this
+          project’s words, as one step you can undo: save the translated course under a new name to
+          keep both.
         </p>
         <p>
           Course language: <strong>{source}</strong>
@@ -168,8 +193,19 @@ export function TranslationDialog({ open, onClose }: { open: OpenProject; onClos
           </p>
         )}
         <div className="dialog-actions">
-          <button type="button" disabled={!targetValid || busy} onClick={() => void exportXliff()}>
+          <button
+            type="button"
+            disabled={!targetValid || busy}
+            onClick={() => void exportAs('xliff')}
+          >
             Export XLIFF…
+          </button>
+          <button
+            type="button"
+            disabled={!targetValid || busy}
+            onClick={() => void exportAs('document')}
+          >
+            Export Word document…
           </button>
           <button type="button" disabled={busy} onClick={() => void importTranslation()}>
             Import translation…

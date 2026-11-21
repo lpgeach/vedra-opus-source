@@ -37,6 +37,7 @@ const api: VedraOpusApi = {
     storeScreenRecording: (bytes) => invoke('project:storeScreenRecording', bytes),
     openTranslation: () => invoke('project:openTranslation'),
     saveTranslation: (file) => invoke('project:saveTranslation', file),
+    saveTranslationDocument: (file) => invoke('project:saveTranslationDocument', file),
     openCaptions: () => invoke('project:openCaptions'),
     saveCaptions: (files) => invoke('project:saveCaptions', files),
     listRecent: () => invoke('project:listRecent'),

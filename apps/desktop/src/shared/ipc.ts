@@ -31,6 +31,18 @@ export interface SessionInfo {
   dirty: boolean;
 }
 
+/** A translation file as main read it (P10.3): XLIFF as text, a document as its rows. */
+export type OpenedTranslation =
+  | { kind: 'xliff'; fileName: string; text: string }
+  | {
+      kind: 'document';
+      fileName: string;
+      sourceLanguage: string;
+      targetLanguage: string;
+      /** Each row's words with bracket tags (`[1]…[/1]`, `[br]`). */
+      rows: { id: string; source: string; target: string }[];
+    };
+
 export type OpenResult =
   | { status: 'opened'; session: SessionInfo; project: Project }
   /** The author backed out of a dialog, or chose to keep the project that was already open. */
@@ -131,8 +143,31 @@ export const ipcChannels = {
   'project:importFiles': { args: none },
   /** Shows the folder dialog and copies a folder of web pages into the project (P9.6). */
   'project:importWebFolder': { args: none },
-  /** Ask for a translation file (XLIFF) and return its text (P10.3); null when cancelled. */
+  /**
+   * Ask for a translation file (P10.3): an XLIFF file's text, or what a
+   * translation document (.docx) holds; null when cancelled.
+   */
   'project:openTranslation': { args: none },
+  /** Ask where to save a translation document (.docx), adding the extension; the path, or null. */
+  'project:saveTranslationDocument': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        title: z.string().max(1000),
+        sourceLanguage: z.string().min(1).max(40),
+        targetLanguage: z.string().min(1).max(40),
+        rows: z
+          .array(
+            z.strictObject({
+              id: z.string().min(1).max(500),
+              source: z.string().max(200_000),
+              note: z.string().max(1000),
+            }),
+          )
+          .max(200_000),
+      }),
+    ]),
+  },
   /** Ask where to save a translation file (XLIFF), adding .xlf; returns the path, or null when cancelled. */
   'project:saveTranslation': {
     args: z.tuple([
@@ -270,7 +305,8 @@ export interface IpcResults {
   'screen:choose': boolean;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
-  'project:openTranslation': { fileName: string; text: string } | null;
+  'project:openTranslation': OpenedTranslation | null;
+  'project:saveTranslationDocument': string | null;
   'project:saveTranslation': string | null;
   'project:openCaptions': { fileName: string; text: string } | null;
   'project:saveCaptions': string | null;
@@ -350,7 +386,14 @@ export interface VedraOpusApi {
     importWebFolder(): Promise<WebFolderResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
-    openTranslation(): Promise<{ fileName: string; text: string } | null>;
+    openTranslation(): Promise<OpenedTranslation | null>;
+    saveTranslationDocument(file: {
+      defaultName: string;
+      title: string;
+      sourceLanguage: string;
+      targetLanguage: string;
+      rows: { id: string; source: string; note: string }[];
+    }): Promise<string | null>;
     saveTranslation(file: { defaultName: string; text: string }): Promise<string | null>;
     openCaptions(): Promise<{ fileName: string; text: string } | null>;
     saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;
