@@ -152,6 +152,66 @@ test('freeform drag and drop: Drag Over while carried, then snapped with its dro
   expect(Math.abs(left.y - spot.y)).toBeLessThan(2);
 });
 
+test('freeform drag and drop by keyboard: the arrows go bin to bin, with Drag Over and the drop states, marked right (P10.1)', async ({
+  page: browserPage,
+}) => {
+  const project: Project = createEmptyProject('Sorting');
+  const slide = quizSlide('freeDrag', project.stage);
+  const question = slide.question as Of<'freeDrag'>;
+  const [fruit] = question.targets;
+  const [apple, carrot] = question.items.map((item) => item.object);
+  const states = (id: string, ...ids: string[]) =>
+    slide.baseLayer.objects
+      .find((each) => each.id === id)!
+      .states.push(...ids.map((state) => ({ id: state, name: state, overrides: {} })));
+  states(fruit!, 'dragOver');
+  states(apple!, 'dropCorrect', 'dropIncorrect');
+  project.scenes = [{ ...createScene(), slides: [slide, createSlide('End')] }];
+  await mount(browserPage, project);
+  await browserPage.evaluate(() => {
+    const w = window as unknown as {
+      results: string[];
+      player: {
+        engine: { on(listener: (event: { type: string; result?: string }) => void): void };
+      };
+    };
+    w.results = [];
+    w.player.engine.on((event) => {
+      if (event.type === 'questionSubmit') w.results.push(event.result ?? '');
+    });
+  });
+  const announcer = browserPage.locator('.vo-player-announcer');
+
+  await object(browserPage, apple!).focus();
+  await browserPage.keyboard.press('Enter');
+  await expect(announcer).toHaveText('Apple picked up.');
+  await browserPage.keyboard.press('ArrowRight');
+  await expect(announcer).toHaveText('Over Fruit.');
+  await expect(object(browserPage, fruit!)).toHaveAttribute('data-state', 'dragOver');
+  await browserPage.keyboard.press('Enter');
+  await expect(announcer).toHaveText('Apple dropped.');
+  await expect(object(browserPage, fruit!)).toHaveAttribute('data-state', 'normal');
+  await expect(object(browserPage, apple!)).toHaveAttribute('data-state', 'dropCorrect');
+  // Snapped to the bin's middle, as by the pointer.
+  const bin = await middleOf(browserPage, fruit!);
+  const snapped = await middleOf(browserPage, apple!);
+  expect(Math.abs(snapped.x - bin.x)).toBeLessThan(2);
+  expect(Math.abs(snapped.y - bin.y)).toBeLessThan(2);
+
+  // The carrot two stops on: past Fruit to Vegetables. The stone stays out.
+  await object(browserPage, carrot!).focus();
+  await browserPage.keyboard.press('Space');
+  await browserPage.keyboard.press('ArrowRight');
+  await browserPage.keyboard.press('ArrowRight');
+  await expect(announcer).toHaveText('Over Vegetables.');
+  await browserPage.keyboard.press('Space');
+  await object(browserPage, question.submit!).click();
+  await expect(position(browserPage)).toHaveText('Slide 2 of 2');
+  expect(
+    await browserPage.evaluate(() => (window as unknown as { results: string[] }).results),
+  ).toEqual(['correct']);
+});
+
 test('freeform hotspot: a mark on empty slide is wrong, on the right region is right; Submit does not move it', async ({
   page: browserPage,
 }) => {

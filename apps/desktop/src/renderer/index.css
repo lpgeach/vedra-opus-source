@@ -2742,3 +2742,24 @@ fieldset p.muted {
   max-height: 50vh;
   background: #000000;
 }
+
+/* The Slide panel's Tab order (P10.1) */
+.tab-order-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.tab-order-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
+.tab-order-moves {
+  display: flex;
+  gap: 2px;
+}
+.tab-order-moves button {
+  min-width: 26px;
+  padding: 0 4px;
+}

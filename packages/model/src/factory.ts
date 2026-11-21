@@ -123,6 +123,7 @@ export function createSlide(title = 'Untitled Slide'): Slide {
       onRevisit: 'auto',
       controls: { previous: true, next: true },
       transition: null,
+      focusOrder: null,
     },
     triggers: [],
     question: null,

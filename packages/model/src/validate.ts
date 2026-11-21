@@ -411,6 +411,20 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         );
       }
     }
+    // The Tab order names the slide's own objects, each once (P10.1).
+    if (slide.properties.focusOrder) {
+      const here = new Set<string>();
+      for (const { layer } of slideLayers(slide)) {
+        forEachObject(layer.objects, (object) => here.add(object.id));
+      }
+      const seen = new Set<string>();
+      slide.properties.focusOrder.forEach((id, index) => {
+        const at: Path = [...path, 'properties', 'focusOrder', index];
+        if (!here.has(id)) report(at, `no object with id "${id}" on this slide`);
+        else if (seen.has(id)) report(at, `"${id}" is in the Tab order twice`);
+        seen.add(id);
+      });
+    }
     slide.triggers.forEach((trigger, index) => {
       const triggerPath: Path = [...path, 'triggers', index];
       claimId(trigger.id, triggerPath);

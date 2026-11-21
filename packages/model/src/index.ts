@@ -7,6 +7,7 @@
 export * from './schema';
 export * from './factory';
 export * from './table';
+export * from './tab-order';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';

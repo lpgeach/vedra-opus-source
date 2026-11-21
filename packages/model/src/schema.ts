@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 34;
+export const FORMAT_VERSION = 35;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1540,6 +1540,11 @@ export const slideSchema = z.strictObject({
     controls: z.strictObject({ previous: z.boolean(), next: z.boolean() }),
     /** Played when the learner arrives from another slide (docs/briefs/P6.6-transitions.md). */
     transition: transitionSchema.nullable(),
+    /**
+     * The order Tab reaches the slide's objects in a course (P10.1): the
+     * author's, by object id; null follows the layout, top to bottom, then left to right.
+     */
+    focusOrder: z.array(idSchema).max(500).nullable(),
   }),
   /** Every trigger on this slide, in evaluation order within each owner. */
   triggers: z.array(triggerSchema),

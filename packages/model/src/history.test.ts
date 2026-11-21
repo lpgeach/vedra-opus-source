@@ -946,6 +946,7 @@ describe('slide properties and links', () => {
       onRevisit: 'resume',
       controls: { previous: true, next: false },
       transition: null,
+      focusOrder: null,
     });
     history.undo();
     expect(stored().controls.next).toBe(true);
@@ -1586,6 +1587,7 @@ const stepArbitrary = fc.record({
     'graphicAdd',
     'tableEdit',
     'panoramaAdd',
+    'focusOrderSet',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1964,6 +1966,18 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'focusOrderSet': {
+      // A Tab order of some of the slide's objects, reversed, or back to the layout's (P10.1).
+      if (!slide) return;
+      const ids = slide.baseLayer.objects
+        .map((each) => each.id)
+        .filter((_, i) => (i + a) % 2 === 0);
+      history.execute('slide.setProperties', {
+        slideId: slide.id,
+        properties: { focusOrder: step.number % 3 === 0 ? null : ids.reverse() },
+      });
       return;
     }
     case 'panoramaAdd': {

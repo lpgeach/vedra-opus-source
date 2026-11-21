@@ -175,8 +175,9 @@
   outline-offset: 2px;
 }
 
-/* What the live region says is for screen readers only (P10.1). */
-.vo-player-announcer {
+/* What the live region says, and the drag hint, are for screen readers only (P10.1). */
+.vo-player-announcer,
+.vo-player-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;

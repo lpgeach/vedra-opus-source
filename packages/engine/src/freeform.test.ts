@@ -174,6 +174,11 @@ describe('freeform drag and drop', () => {
     };
   };
 
+  it('offers the keyboard the question’s targets for each item (P10.1, part B)', () => {
+    const { start, fruit, veg, apple } = setup();
+    expect(start().engine.dropTargets(apple)).toEqual([fruit, veg]);
+  });
+
   it('snaps a dropped item to the target’s middle, and sends one dropped elsewhere home', () => {
     const { quiz, fruit, apple, start } = setup();
     const { engine, view } = start();

@@ -139,6 +139,31 @@ describe('dragging the drag kinds', () => {
     expect(view(right!)!.offset).toBeDefined();
   });
 
+  it('offers the keyboard each drag kind’s targets until the question is finished', () => {
+    // docs/briefs/P10.1-accessibility.md, part B: the arrow keys go from target to target.
+    const words = course('wordBank');
+    const bank = words.quiz.question as Extract<Question, { kind: 'wordBank' }>;
+    const [word] = bank.words.map((each) => each.object);
+    const answering = words.start();
+    expect(answering.engine.dropTargets(word!)).toEqual([bank.blank]);
+    expect(answering.engine.dropTargets(bank.blank!)).toEqual([]);
+    answering.engine.drop(word!, ...middleIn(words.quiz, bank.blank!));
+    answering.engine.pointer('click', bank.submit!);
+    answering.engine.previous();
+    expect(answering.engine.dropTargets(word!)).toEqual([]);
+
+    const matching = course('matchingDrag');
+    const pairs = (matching.quiz.question as Extract<Question, { kind: 'matchingDrag' }>).pairs;
+    expect(matching.start().engine.dropTargets(pairs[0]!.item)).toEqual(
+      pairs.map((pair) => pair.target),
+    );
+
+    const sequence = course('sequenceDrag');
+    const steps = (sequence.quiz.question as Extract<Question, { kind: 'sequenceDrag' }>).steps;
+    const [s0, s1, s2] = steps.map((step) => step.object);
+    expect(sequence.start().engine.dropTargets(s1!)).toEqual([s0, s2]);
+  });
+
   it('matches items to targets one each, from shuffled homes, and keeps them on resume', () => {
     // With random always 0 the order of three is [1, 2, 0] (see quiz.test.ts): item i
     // starts in the home of item order.indexOf(i), so item 0 starts in item 2's.

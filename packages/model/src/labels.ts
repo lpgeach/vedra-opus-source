@@ -69,6 +69,12 @@ export const DEFAULT_LABELS = {
   // Accessibility (P10.1).
   skipToSlide: 'Skip to slide',
   courseControls: 'Course controls',
+  dragHint: 'Space to pick up; then the arrow keys to move, Space to drop, Escape to cancel.',
+  dragPickedUp: '{name} picked up.',
+  dragOver: 'Over {name}.',
+  dragStart: 'Back where it started.',
+  dragDropped: '{name} dropped.',
+  dragCancelled: 'Cancelled.',
   // 360° images (P9.10).
   panorama: '360° view',
   spotPrevious: 'Previous spot',

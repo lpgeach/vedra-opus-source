@@ -49,6 +49,7 @@ import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
 import { PanoramaFormat } from './PanoramaFormat';
+import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
 
 const TAB_LABELS = {
@@ -656,6 +657,7 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
           Next
         </label>
       </fieldset>
+      <TabOrder slide={slide} set={(focusOrder) => set({ focusOrder })} />
     </section>
   );
 }

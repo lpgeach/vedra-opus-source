@@ -176,6 +176,22 @@ describe('dragging an object outside a question', () => {
     expect(kinds()).toEqual([]);
   });
 
+  it('offers the keyboard the shown targets its triggers name, once each, in trigger order', () => {
+    // docs/briefs/P10.1-accessibility.md, part B: the arrow keys go from target to target.
+    const { card, bin, wall, make } = setup([
+      { type: 'droppedOn', object: 'card', target: 'wall' },
+      { type: 'draggedOver', object: 'card', target: 'bin' },
+      { type: 'droppedOn', object: 'card', target: 'bin' },
+    ]);
+    const { engine } = make();
+    expect(engine.dropTargets(card.id)).toEqual([wall.id, bin.id]);
+    // A hidden target is not offered; an object that is not draggable has none.
+    engine.setObjectState(bin.id, 'hidden');
+    expect(engine.dropTargets(card.id)).toEqual([wall.id]);
+    expect(engine.dropTargets(wall.id)).toEqual([]);
+    expect(setup([]).make().engine.dropTargets(card.id)).toEqual([]);
+  });
+
   it('cannot be dragged while hidden, or when its layer is not shown', () => {
     const { card, make } = setup([]);
     const { engine, view } = make();
