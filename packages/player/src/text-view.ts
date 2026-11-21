@@ -207,7 +207,12 @@ export function drawTextBlocks(
 ): HTMLElement[] {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) => {
     const element = document.createElement(tag);
-    if (text !== undefined) element.textContent = text;
+    if (text !== undefined) {
+      element.textContent = text;
+      // Words run their own way, as on the slide (P10.3): English in an Arabic course too
+      // (the Phase 10 review).
+      element.dir = 'auto';
+    }
     return element;
   };
   return blocks.map((block) => {
