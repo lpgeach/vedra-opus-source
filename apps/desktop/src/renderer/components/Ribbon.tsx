@@ -10,6 +10,7 @@ import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { PANELS, THEMES } from '../../shared/settings';
+import { t } from '../../shared/strings';
 import type { PanelName, ThemeChoice } from '../../shared/settings';
 import {
   cancelFormatPainter,
@@ -39,15 +40,16 @@ import { TransitionsTab } from './TransitionsTab';
 import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 
+/** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
-  { id: 'home', label: 'Home' },
-  { id: 'insert', label: 'Insert' },
-  { id: 'design', label: 'Design' },
-  { id: 'transitions', label: 'Transitions' },
-  { id: 'animations', label: 'Animations' },
-  { id: 'view', label: 'View' },
-] as const satisfies readonly { id: RibbonTab; label: string }[];
-const TEXT_TAB = { id: 'text', label: 'Text Format' } as const;
+  'home',
+  'insert',
+  'design',
+  'transitions',
+  'animations',
+  'view',
+] as const satisfies readonly RibbonTab[];
+const tabWords = (id: RibbonTab) => ({ id, label: t(`ribbon.tab.${id}`) });
 
 const PANEL_BUTTONS: Record<PanelName, { label: string; icon: IconName }> = {
   left: { label: 'Left Panel', icon: 'panelLeft' },
@@ -68,7 +70,7 @@ export function Ribbon() {
   // edited; when that ends, the ribbon goes back to the tab it came from.
   const hasText = currentTextObject() !== null;
   const tab = ribbonTab === 'text' && !hasText ? ribbonReturnTab : ribbonTab;
-  const tabs = hasText ? [...RIBBON_TABS, TEXT_TAB] : RIBBON_TABS;
+  const tabs = [...RIBBON_TABS, ...(hasText ? (['text'] as const) : [])].map(tabWords);
   return (
     <div className="ribbon" data-testid="ribbon">
       <Tabs
@@ -735,22 +737,30 @@ function HomeTab() {
   };
   return (
     <>
-      <Group label="Preview">
-        <Command icon="slide" label="This Slide" onClick={() => void editor.preview('slide')} />
-        <Command icon="overview" label="This Scene" onClick={() => void editor.preview('scene')} />
+      <Group label={t('ribbon.preview')}>
+        <Command
+          icon="slide"
+          label={t('ribbon.thisSlide')}
+          onClick={() => void editor.preview('slide')}
+        />
         <Command
           icon="overview"
-          label="Entire Project"
+          label={t('ribbon.thisScene')}
+          onClick={() => void editor.preview('scene')}
+        />
+        <Command
+          icon="overview"
+          label={t('ribbon.entireProject')}
           onClick={() => void editor.preview('project')}
         />
       </Group>
-      <Group label="Slides">
-        <Command icon="slidePlus" label="New Slide" onClick={editor.addSlide} />
+      <Group label={t('ribbon.slides')}>
+        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
       </Group>
-      <Group label="Clipboard">
-        <Command icon="clipboard" label="Paste" />
-        <Command icon="cut" label="Cut" />
-        <Command icon="copy" label="Copy" />
+      <Group label={t('ribbon.clipboard')}>
+        <Command icon="clipboard" label={t('ribbon.paste')} />
+        <Command icon="cut" label={t('ribbon.cut')} />
+        <Command icon="copy" label={t('ribbon.copy')} />
         <Command
           icon="copy"
           label={painter.armed ? 'Cancel Painter' : 'Format Painter'}
@@ -766,14 +776,14 @@ function HomeTab() {
         />
       </Group>
       <LayoutGroup />
-      <Group label="Arrange">
-        <Command icon="group" label="Group" onClick={stage.group} />
-        <Command icon="ungroup" label="Ungroup" onClick={stage.ungroup} />
-        <Command icon="lock" label="Lock" onClick={stage.lockSelection} />
-        <Command icon="unlock" label="Unlock All" onClick={stage.unlockAll} />
+      <Group label={t('ribbon.arrange')}>
+        <Command icon="group" label={t('ribbon.group')} onClick={stage.group} />
+        <Command icon="ungroup" label={t('ribbon.ungroup')} onClick={stage.ungroup} />
+        <Command icon="lock" label={t('ribbon.lock')} onClick={stage.lockSelection} />
+        <Command icon="unlock" label={t('ribbon.unlockAll')} onClick={stage.unlockAll} />
         <CommandMenu
           icon="align"
-          label="Align"
+          label={t('ribbon.align')}
           items={[
             { label: 'Align Left', onClick: () => stage.align('left') },
             { label: 'Align Centre', onClick: () => stage.align('centre') },
@@ -787,7 +797,7 @@ function HomeTab() {
         />
         <CommandMenu
           icon="order"
-          label="Order"
+          label={t('ribbon.order')}
           items={[
             { label: 'Bring to Front', onClick: () => stage.reorder('front') },
             { label: 'Bring Forward', onClick: () => stage.reorder('forward') },
@@ -954,14 +964,18 @@ function useDismiss(
 function InsertTab() {
   return (
     <>
-      <Group label="Slides">
-        <Command icon="slidePlus" label="New Slide" onClick={editor.addSlide} />
+      <Group label={t('ribbon.slides')}>
+        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
       </Group>
-      <Group label="Media">
-        <Command icon="image" label="Picture…" onClick={() => void stage.insertPictureFromFile()} />
+      <Group label={t('ribbon.media')}>
+        <Command
+          icon="image"
+          label={t('ribbon.picture')}
+          onClick={() => void stage.insertPictureFromFile()}
+        />
         <Command
           icon="audio"
-          label="Audio…"
+          label={t('ribbon.audio')}
           onClick={() =>
             void stage
               .insertAudioFromFile()
@@ -972,7 +986,7 @@ function InsertTab() {
         />
         <Command
           icon="video"
-          label="Video…"
+          label={t('ribbon.video')}
           onClick={() =>
             void stage
               .insertVideoFromFile()
@@ -983,35 +997,51 @@ function InsertTab() {
         />
         <Command
           icon="microphone"
-          label="Record Audio…"
+          label={t('ribbon.recordAudio')}
           onClick={() => editor.setRecordingOpen(true)}
         />
         <Command
           icon="screen"
-          label="Screen Recording…"
+          label={t('ribbon.screenRecording')}
           onClick={() => editor.setScreenRecordingOpen(true)}
         />
-        <Command icon="speech" label="Text to Speech…" onClick={() => editor.openSpeech(null)} />
-        <Command icon="image" label="Import Media…" onClick={() => void editor.importAssets()} />
+        <Command
+          icon="speech"
+          label={t('ribbon.textToSpeech')}
+          onClick={() => editor.openSpeech(null)}
+        />
+        <Command
+          icon="image"
+          label={t('ribbon.importMedia')}
+          onClick={() => void editor.importAssets()}
+        />
       </Group>
-      <Group label="Objects">
-        <Command icon="text" label="Text Box" onClick={stage.insertTextBox} />
+      <Group label={t('ribbon.objects')}>
+        <Command icon="text" label={t('ribbon.textBox')} onClick={stage.insertTextBox} />
         <ShapeGallery />
-        <Command icon="icons" label="Icons…" onClick={() => editor.setLibraryOpen(true)} />
-        <Command icon="table" label="Table" onClick={stage.insertTable} />
+        <Command
+          icon="icons"
+          label={t('ribbon.icons')}
+          onClick={() => editor.setLibraryOpen(true)}
+        />
+        <Command icon="table" label={t('ribbon.table')} onClick={stage.insertTable} />
         <Command
           icon="panorama"
-          label="360° Image…"
+          label={t('ribbon.360Image')}
           onClick={() => void stage.insertPanoramaFromFile()}
         />
-        <Command icon="button" label="Button" onClick={stage.insertButton} />
-        <Command icon="zoomRegion" label="Zoom Region" onClick={stage.insertZoomRegion} />
-        <Command icon="hotspot" label="Hotspot" onClick={stage.insertHotspot} />
-        <Command icon="marker" label="Marker" onClick={stage.insertMarker} />
-        <Command icon="scroll" label="Scrolling Panel" onClick={stage.scrollingPanel} />
+        <Command icon="button" label={t('ribbon.button')} onClick={stage.insertButton} />
+        <Command
+          icon="zoomRegion"
+          label={t('ribbon.zoomRegion')}
+          onClick={stage.insertZoomRegion}
+        />
+        <Command icon="hotspot" label={t('ribbon.hotspot')} onClick={stage.insertHotspot} />
+        <Command icon="marker" label={t('ribbon.marker')} onClick={stage.insertMarker} />
+        <Command icon="scroll" label={t('ribbon.scrollingPanel')} onClick={stage.scrollingPanel} />
         <CommandMenu
           icon="web"
-          label="Web Object"
+          label={t('ribbon.webObject')}
           items={[
             { label: 'From a Web Address', onClick: stage.insertWebAddress },
             { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
@@ -1019,7 +1049,7 @@ function InsertTab() {
         />
         <CommandMenu
           icon="field"
-          label="Data Entry"
+          label={t('ribbon.dataEntry')}
           items={[
             { label: 'Text Entry', onClick: () => stage.insertField(false) },
             { label: 'Numeric Entry', onClick: () => stage.insertField(true) },
@@ -1030,10 +1060,10 @@ function InsertTab() {
           ]}
         />
       </Group>
-      <Group label="Questions">
+      <Group label={t('ribbon.questions')}>
         <CommandMenu
           icon="question"
-          label="Question"
+          label={t('ribbon.question')}
           items={[
             ...QUESTION_KINDS.map(([kind, label]) => ({
               label,
@@ -1047,7 +1077,7 @@ function InsertTab() {
         />
         <CommandMenu
           icon="convert"
-          label="Convert Slide"
+          label={t('ribbon.convertSlide')}
           items={FREEFORM_KINDS.map(([kind, label]) => ({
             label,
             onClick: () => editor.convertSlide(kind),
@@ -1055,15 +1085,19 @@ function InsertTab() {
         />
         <CommandMenu
           icon="survey"
-          label="Survey"
+          label={t('ribbon.survey')}
           items={SURVEY_KINDS.map(([kind, label]) => ({
             label,
             onClick: () => editor.addQuestionSlide(kind),
           }))}
         />
       </Group>
-      <Group label="Interactivity">
-        <Command icon="variable" label="Variables" onClick={() => editor.setVariablesOpen(true)} />
+      <Group label={t('ribbon.interactivity')}>
+        <Command
+          icon="variable"
+          label={t('ribbon.variables')}
+          onClick={() => editor.setVariablesOpen(true)}
+        />
       </Group>
     </>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo, RecentFile, RecoverableProject } from '../../shared/ipc';
 import { editor } from '../project-store';
+import { t } from '../../shared/strings';
 
 /** What the window shows with no project open: start one, open one, or pick up where a crash left off. */
 export function Welcome() {
@@ -23,20 +24,18 @@ export function Welcome() {
   return (
     <main className="welcome">
       <h1>Vedra Opus</h1>
-      <p>eLearning authoring for Linux, macOS and Windows.</p>
+      <p>{t('welcome.tagline')}</p>
       <div className="actions">
         <button className="primary" onClick={() => void editor.newProject()}>
-          New Project
+          {t('welcome.new')}
         </button>
-        <button onClick={() => void editor.openProject()}>Open…</button>
+        <button onClick={() => void editor.openProject()}>{t('welcome.open')}</button>
       </div>
 
       {recoverable.length > 0 && (
         <section className="card" data-testid="recovery">
-          <h2>Recovered projects</h2>
-          <p className="muted">
-            Vedra Opus did not close properly. These projects had unsaved changes.
-          </p>
+          <h2>{t('welcome.recovered')}</h2>
+          <p className="muted">{t('welcome.recoveredHint')}</p>
           <ul>
             {recoverable.map((each) => (
               <li key={each.workspaceId}>
@@ -45,8 +44,12 @@ export function Welcome() {
                   <span className="muted"> · {new Date(each.modifiedAt).toLocaleString()}</span>
                 </span>
                 <span className="actions">
-                  <button onClick={() => void editor.recover(each.workspaceId)}>Recover</button>
-                  <button onClick={() => void discard(each.workspaceId)}>Discard</button>
+                  <button onClick={() => void editor.recover(each.workspaceId)}>
+                    {t('welcome.recover')}
+                  </button>
+                  <button onClick={() => void discard(each.workspaceId)}>
+                    {t('welcome.discard')}
+                  </button>
                 </span>
               </li>
             ))}
@@ -56,7 +59,7 @@ export function Welcome() {
 
       {recent.length > 0 && (
         <section className="card" data-testid="recent">
-          <h2>Recent</h2>
+          <h2>{t('welcome.recent')}</h2>
           <ul>
             {recent.map((file) => (
               <li key={file.path}>
@@ -74,7 +77,9 @@ export function Welcome() {
       )}
 
       <p className="muted" data-testid="app-info">
-        {info ? `Version ${info.version} · ${info.platform}` : 'Starting…'}
+        {info
+          ? t('welcome.version', { version: info.version, platform: info.platform })
+          : t('welcome.starting')}
       </p>
     </main>
   );

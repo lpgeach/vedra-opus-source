@@ -12,6 +12,7 @@ import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
+import { t } from '../../shared/strings';
 import { TranslationDialog } from './TranslationDialog';
 import { RecordDialog } from './RecordDialog';
 import { LibraryDialog } from './LibraryDialog';
@@ -119,16 +120,16 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
       <div className="top-bar-group">
         <button
           className="icon-button"
-          aria-label="Save"
-          title="Save"
+          aria-label={t('topBar.save')}
+          title={t('topBar.save')}
           onClick={() => void editor.save()}
         >
           <Icon name="save" />
         </button>
         <button
           className="icon-button"
-          aria-label="Undo"
-          title="Undo"
+          aria-label={t('topBar.undo')}
+          title={t('topBar.undo')}
           disabled={!history.canUndo}
           onClick={() => history.undo()}
         >
@@ -136,8 +137,8 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
         </button>
         <button
           className="icon-button"
-          aria-label="Redo"
-          title="Redo"
+          aria-label={t('topBar.redo')}
+          title={t('topBar.redo')}
           disabled={!history.canRedo}
           onClick={() => history.redo()}
         >
@@ -147,27 +148,27 @@ function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
       <input
         className="project-title"
         data-testid="project-title"
-        aria-label="Project title"
+        aria-label={t('topBar.projectTitle')}
         spellCheck={false}
         value={project.title}
         onChange={(event) => history.execute('project.rename', { title: event.target.value })}
       />
       <div className="top-bar-right">
         <button className="top-bar-button" onClick={() => editor.setPublishOpen(true)}>
-          Publish
+          {t('topBar.publish')}
         </button>
-        <div className="segmented" role="group" aria-label="View">
+        <div className="segmented" role="group" aria-label={t('topBar.views')}>
           <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
             <Icon name="overview" />
-            <span>Overview</span>
+            <span>{t('topBar.overview')}</span>
           </button>
           <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
             <Icon name="slide" />
-            <span>Slide View</span>
+            <span>{t('topBar.slideView')}</span>
           </button>
           <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
             <Icon name="slide" />
-            <span>Master View</span>
+            <span>{t('topBar.masterView')}</span>
           </button>
         </div>
       </div>

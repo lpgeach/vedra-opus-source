@@ -18,8 +18,13 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P10.3, translation,** in three parts (`docs/briefs/P10.3-translation.md`):
   - part A (units and XLIFF, PR #87): `logs/2026-11-21-session-82.md`;
   - part B (the two-column Word document, PR #88): `logs/2026-11-21-session-83.md`;
-  - part C (right to left, the player's words by language) on `wp/p10.3c-rtl`, once its PR is merged: `logs/2026-11-21-session-84.md`. P10.3 is ticked.
-- **Next:** P10.4 (the editor's string catalogue), then the Phase 10 review.
+  - part C (right to left, the player's words by language, PR #89): `logs/2026-11-21-session-84.md`. P10.3 is ticked.
+- **P10.4, the editor's string catalogue,** on `wp/p10.4-ui-strings`, once its PR is merged: `logs/2026-11-21-session-85.md`. Phase 10 is then built.
+- **Next:** the Phase 10 review, on `check/phase-10`.
+- **Questions waiting for Luke:**
+  - the default text colour on fills (session 81);
+  - the arrow keys in right-to-left courses (session 84);
+  - logging in the macOS VM's hidden desktop session, so Electron and WebKit tests can run there.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

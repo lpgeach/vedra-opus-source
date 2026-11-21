@@ -19,6 +19,8 @@ export interface AppInfo {
   name: string;
   version: string;
   platform: string;
+  /** The language of the editor's words (P10.4): `en`, or `qps-ploc` for the pseudo-locale. */
+  uiLocale: string;
 }
 
 /** The project currently open in the window, as main sees it. */

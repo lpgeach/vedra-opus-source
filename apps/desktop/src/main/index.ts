@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { buildApplicationMenu } from './menu';
+import { setLocale } from '../shared/strings';
 import { restrictPermissions } from './permissions';
 import { createScreenCapture } from './screen-capture';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './project/paths';
@@ -14,6 +15,9 @@ import { PREVIEW_PARTITION, Previews } from './preview';
 import { PublishFolders } from './publish-folders';
 import { SettingsStore } from './settings';
 import { loadWindowState, trackWindowState } from './window-state';
+
+// The editor's words (P10.4): English, or the pseudo-locale for finding words not yet in the catalogue.
+setLocale(process.env['VEDRAOPUS_UI_LOCALE']?.trim() || 'en');
 
 // Tests point this at a throwaway directory so they never touch real settings.
 const userDataOverride = process.env['VEDRAOPUS_USER_DATA'];
