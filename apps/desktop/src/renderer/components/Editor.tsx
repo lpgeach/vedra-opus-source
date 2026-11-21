@@ -12,6 +12,7 @@ import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
+import { TranslationDialog } from './TranslationDialog';
 import { RecordDialog } from './RecordDialog';
 import { LibraryDialog } from './LibraryDialog';
 import { ScreenRecordDialog } from './ScreenRecordDialog';
@@ -36,6 +37,7 @@ export function Editor({ open }: { open: OpenProject }) {
     masterTargetId,
     selection,
     publishOpen,
+    translationOpen,
     variablesOpen,
     recordingOpen,
     libraryOpen,
@@ -56,6 +58,9 @@ export function Editor({ open }: { open: OpenProject }) {
         <Overview open={open} current={current} />
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
+      {translationOpen && (
+        <TranslationDialog open={open} onClose={() => editor.setTranslationOpen(false)} />
+      )}
       {recordingOpen && <RecordDialog open={open} onClose={() => editor.setRecordingOpen(false)} />}
       {screenRecordingOpen && (
         <ScreenRecordDialog open={open} onClose={() => editor.setScreenRecordingOpen(false)} />

@@ -87,6 +87,8 @@ export interface EditorState {
   timelinePreview: boolean;
   /** Whether the Publish dialog is showing. */
   publishOpen: boolean;
+  /** The Translation dialog (P10.3). */
+  translationOpen: boolean;
   /** Whether the Variables dialog is showing. */
   variablesOpen: boolean;
   /** The Record Audio dialog. */
@@ -135,6 +137,7 @@ let state: EditorState = {
   playhead: 0,
   timelinePreview: false,
   publishOpen: false,
+  translationOpen: false,
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
@@ -322,6 +325,7 @@ export const editor = {
   },
 
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
+  setTranslationOpen: (translationOpen: boolean) => setState({ translationOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
   setRecordingOpen: (recordingOpen: boolean) => setState({ recordingOpen }),
   setLibraryOpen: (libraryOpen: boolean) => setState({ libraryOpen }),

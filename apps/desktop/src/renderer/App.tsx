@@ -69,6 +69,8 @@ export function App() {
           return editor.addSlide();
         case 'publish':
           return editor.setPublishOpen(true);
+        case 'translation':
+          return editor.setTranslationOpen(true);
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':

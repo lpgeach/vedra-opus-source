@@ -131,6 +131,14 @@ export const ipcChannels = {
   'project:importFiles': { args: none },
   /** Shows the folder dialog and copies a folder of web pages into the project (P9.6). */
   'project:importWebFolder': { args: none },
+  /** Ask for a translation file (XLIFF) and return its text (P10.3); null when cancelled. */
+  'project:openTranslation': { args: none },
+  /** Ask where to save a translation file (XLIFF), adding .xlf; returns the path, or null when cancelled. */
+  'project:saveTranslation': {
+    args: z.tuple([
+      z.strictObject({ defaultName: z.string().min(1).max(200), text: z.string().max(50_000_000) }),
+    ]),
+  },
   /** Ask for a VTT or SRT file and return its text (P6.4); null when cancelled. */
   'project:openCaptions': { args: none },
   /**
@@ -262,6 +270,8 @@ export interface IpcResults {
   'screen:choose': boolean;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
+  'project:openTranslation': { fileName: string; text: string } | null;
+  'project:saveTranslation': string | null;
   'project:openCaptions': { fileName: string; text: string } | null;
   'project:saveCaptions': string | null;
   'project:listRecent': RecentFile[];
@@ -291,6 +301,7 @@ export interface IpcEvents {
     | 'open'
     | 'save'
     | 'saveAs'
+    | 'translation'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -339,6 +350,8 @@ export interface VedraOpusApi {
     importWebFolder(): Promise<WebFolderResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
+    openTranslation(): Promise<{ fileName: string; text: string } | null>;
+    saveTranslation(file: { defaultName: string; text: string }): Promise<string | null>;
     openCaptions(): Promise<{ fileName: string; text: string } | null>;
     saveCaptions(files: { defaultName: string; vtt: string; srt: string }): Promise<string | null>;
     listRecent(): Promise<RecentFile[]>;

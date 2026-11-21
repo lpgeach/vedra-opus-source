@@ -30,6 +30,11 @@ export function buildApplicationMenu(
         },
         { type: 'separator' },
         {
+          id: 'file.translation',
+          label: 'Translation…',
+          click: () => onCommand('translation'),
+        },
+        {
           id: 'file.publish',
           label: 'Publish…',
           accelerator: 'F10',
