@@ -1,4 +1,5 @@
 import { chromium, expect, test } from '@playwright/test';
+import { accentFor } from '@vedraopus/model';
 import type { Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,14 @@ test('a look made in the Player dialog, saved as a preset, applies to another pr
     const look = playerDialog(page).getByTestId('player-look');
     await look.getByLabel('Colour scheme', { exact: true }).selectOption('light');
     await look.getByLabel('Accent colour', { exact: true }).fill('#ffd23f');
+    // Yellow is too faint on the light scheme: the dialog names the shade courses show
+    // (docs/briefs/P10.1-accessibility.md, part C). Dark does not need it.
+    await expect(look.getByTestId('accent-note')).toContainText(
+      `${accentFor('#ffd23f', 'light')} on the light scheme`,
+    );
+    await look.getByLabel('Colour scheme', { exact: true }).selectOption('dark');
+    await expect(look.getByTestId('accent-note')).toHaveCount(0);
+    await look.getByLabel('Colour scheme', { exact: true }).selectOption('light');
     await look.getByLabel('Controls position', { exact: true }).selectOption('top');
     const words = playerDialog(page).getByTestId('player-words');
     await words.getByText(/^Every word/).click();
@@ -104,7 +113,10 @@ test('a look made in the Player dialog, saved as a preset, applies to another pr
     await expect(page.locator('.vo-player-position')).toHaveText('Slide 2 of 2');
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     const current = page.locator('.vo-player-menu-item[aria-current="page"]');
-    await expect(current).toHaveCSS('background-color', 'rgb(255, 210, 63)');
+    // The accent as the light scheme shows it: the author's yellow, made strong enough.
+    const shade = accentFor('#ffd23f', 'light');
+    const rgb = [1, 3, 5].map((at) => parseInt(shade.slice(at, at + 2), 16)).join(', ');
+    await expect(current).toHaveCSS('background-color', `rgb(${rgb})`);
   } finally {
     await browser.close();
   }

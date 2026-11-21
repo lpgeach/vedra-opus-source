@@ -13,7 +13,18 @@ export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
 export { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, labelText } from './labels';
 export type { LabelKey, LabelSettings } from './labels';
-export { defaultLabels, defaultLook, presetOf, textOnAccent, withPreset } from './player-look';
+export {
+  accentFor,
+  contrastRatio,
+  defaultLabels,
+  defaultLook,
+  PLAYER_SCHEMES,
+  presetOf,
+  textOnAccent,
+  UI_CONTRAST,
+  withPreset,
+} from './player-look';
+export type { PlayerSchemeColours } from './player-look';
 export {
   formatSrt,
   formatTimestamp,

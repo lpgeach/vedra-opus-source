@@ -1,6 +1,8 @@
 import { labelText } from '@vedraopus/model';
 import type { LabelKey, PlayerSettings, Project } from '@vedraopus/model';
 import type { EngineView } from '@vedraopus/engine';
+import { CAPTION_SIZES, TEXT_SIZES } from './settings';
+import type { CaptionSize, LearnerSettings } from './settings';
 
 /**
  * The course player's frame (docs/briefs/P8.1-player-frame.md): the menu and
@@ -101,6 +103,8 @@ export interface FrameEvents {
   submit(): void;
   volume(level: number): void;
   speed(rate: number): void;
+  /** The learner changed a setting in the accessibility panel (P10.1, part C). */
+  settings(settings: LearnerSettings): void;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -126,6 +130,7 @@ export function createFrame(
   root: HTMLElement,
   logoUrl: string | null,
   events: FrameEvents,
+  initial: LearnerSettings,
 ) {
   const { player } = project;
   const { controls } = player;
@@ -197,29 +202,62 @@ export function createFrame(
     fullscreen.setAttribute('aria-pressed', String(on));
   });
 
-  // Accessibility: caption size and the keyboard shortcuts.
+  // Accessibility: caption size, the text view and its size (remembered, P10.1),
+  // and the keyboard shortcuts.
   const a11yButton = button('vo-player-a11y-button', say('accessibility'));
   a11yButton.setAttribute('aria-expanded', 'false');
   const a11y = make(document, 'div', 'vo-player-a11y');
   a11y.setAttribute('role', 'dialog');
   a11y.setAttribute('aria-label', say('accessibility'));
   a11y.hidden = true;
+  const settings: LearnerSettings = { ...initial };
+  const changed = () => events.settings({ ...settings });
   const sizeLabel = make(document, 'label', 'vo-player-a11y-row', `${say('captionSize')} `);
   const size = make(document, 'select', '');
   size.setAttribute('aria-label', say('captionSize'));
-  for (const [value, text] of [
-    ['normal', say('sizeNormal')],
-    ['large', say('sizeLarge')],
-    ['larger', say('sizeLarger')],
-  ] as const) {
-    const option = make(document, 'option', '', text);
+  const sizeWords: Record<CaptionSize, string> = {
+    normal: say('sizeNormal'),
+    large: say('sizeLarge'),
+    larger: say('sizeLarger'),
+  };
+  for (const value of CAPTION_SIZES) {
+    const option = make(document, 'option', '', sizeWords[value]);
     option.value = value;
     size.append(option);
   }
+  size.value = settings.captionSize;
+  root.dataset['captionSize'] = settings.captionSize;
   size.addEventListener('change', () => {
+    settings.captionSize = size.value as CaptionSize;
     root.dataset['captionSize'] = size.value;
+    changed();
   });
   sizeLabel.append(size);
+  const textViewLabel = make(document, 'label', 'vo-player-a11y-row');
+  const textView = make(document, 'input', '');
+  textView.type = 'checkbox';
+  textView.checked = settings.textView;
+  textViewLabel.append(textView, ` ${say('textView')}`);
+  const textSizeLabel = make(document, 'label', 'vo-player-a11y-row', `${say('textSize')} `);
+  const textSize = make(document, 'select', '');
+  textSize.setAttribute('aria-label', say('textSize'));
+  for (const value of TEXT_SIZES) {
+    const option = make(document, 'option', '', `${value}%`);
+    option.value = String(value);
+    textSize.append(option);
+  }
+  textSize.value = String(settings.textSize);
+  textSize.disabled = !settings.textView;
+  textSizeLabel.append(textSize);
+  textView.addEventListener('change', () => {
+    settings.textView = textView.checked;
+    textSize.disabled = !textView.checked;
+    changed();
+  });
+  textSize.addEventListener('change', () => {
+    settings.textSize = Number(textSize.value);
+    changed();
+  });
   const keys = make(document, 'ul', 'vo-player-shortcuts');
   keys.setAttribute('aria-label', say('shortcuts'));
   for (const line of [
@@ -231,7 +269,7 @@ export function createFrame(
     keys.append(make(document, 'li', '', line));
   }
   const close = button('vo-player-a11y-close', say('close'));
-  a11y.append(sizeLabel, keys, close);
+  a11y.append(sizeLabel, textViewLabel, textSizeLabel, keys, close);
   const setA11y = (open: boolean) => {
     a11y.hidden = !open;
     a11yButton.setAttribute('aria-expanded', String(open));

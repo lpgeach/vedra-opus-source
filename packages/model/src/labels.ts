@@ -75,6 +75,13 @@ export const DEFAULT_LABELS = {
   dragStart: 'Back where it started.',
   dragDropped: '{name} dropped.',
   dragCancelled: 'Cancelled.',
+  textView: 'Text view',
+  textSize: 'Text size',
+  slideText: 'Slide text',
+  textPicture: 'Picture: {text}',
+  textField: '{label}: {value}',
+  textEmpty: '(empty)',
+  textChosen: '{text} (chosen)',
   // 360° images (P9.10).
   panorama: '360° view',
   spotPrevious: 'Previous spot',
