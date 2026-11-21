@@ -2763,3 +2763,37 @@ fieldset p.muted {
   min-width: 26px;
   padding: 0 4px;
 }
+
+/* The right panel's Check tab (P10.2): accessibility problems, slide by slide. */
+.a11y-check-summary {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.a11y-check-slide h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.a11y-check-slide ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.a11y-check-slide li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.a11y-check-kind {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.a11y-check-message {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
