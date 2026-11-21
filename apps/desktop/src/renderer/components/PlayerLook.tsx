@@ -1,9 +1,38 @@
-import { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, presetOf, withPreset } from '@vedraopus/model';
+import {
+  accentFor,
+  DEFAULT_LABELS,
+  LABEL_KEYS,
+  LANGUAGE_TAG,
+  presetOf,
+  withPreset,
+} from '@vedraopus/model';
 import type { LabelKey, PlayerLook as Look, PlayerSettings } from '@vedraopus/model';
 import { useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { CommitField } from './PlayerTabs';
+
+/**
+ * Says when courses will show a stronger shade of the accent than the author's,
+ * because it is too faint against a scheme the course can use (`accentFor`,
+ * docs/briefs/P10.1-accessibility.md, part C).
+ */
+function AccentNote({ look }: { look: Look }) {
+  const schemes = look.scheme === 'auto' ? (['dark', 'light'] as const) : [look.scheme];
+  const changed = schemes
+    .map((scheme) => ({ scheme, shade: accentFor(look.accent, scheme) }))
+    .filter(({ shade }) => shade !== look.accent.toLowerCase());
+  if (changed.length === 0) return null;
+  const where = changed
+    .map(({ scheme, shade }) => `${shade} on the ${scheme} scheme`)
+    .join(', and ');
+  return (
+    <p className="field-problem" data-testid="accent-note" role="status">
+      This accent is too faint to see focus and pressed controls against the player. Courses show a
+      stronger shade: {where}.
+    </p>
+  );
+}
 
 /**
  * The Player dialog's Look and Words sections (docs/briefs/P8.3-player-appearance.md),
@@ -44,6 +73,7 @@ export function PlayerLook({ open }: { open: OpenProject }) {
           onChange={(e) => setLook({ accent: e.target.value })}
         />
       </label>
+      <AccentNote look={look} />
       <label className="field">
         <span>Font</span>
         <select

@@ -1,17 +1,22 @@
 /*
  * The frame's colours (docs/briefs/P8.3-player-appearance.md): a dark set and
  * a light set; "auto" follows the learner's system. The accent, its text
- * colour and the font come from the course, set on the element.
+ * colour and the font come from the course, set on the element: the accent
+ * once for each scheme, made strong enough for it (`accentFor`), and picked
+ * here. These colours are the model's `PLAYER_SCHEMES`, whose contrast is
+ * tested (docs/briefs/P10.1-accessibility.md, part C); change both together.
  */
 .vo-player {
   --vo-bg: #1c2024;
   --vo-fg: #f0f0f3;
   --vo-chrome: #11181c;
   --vo-control: #2b3138;
-  --vo-border: #5c6670;
+  --vo-border: #6e7780;
   --vo-sheet-bg: #262c33;
   --vo-sheet-fg: #f0f0f3;
   --vo-link: #8ab4ff;
+  --vo-accent: var(--vo-accent-dark, #2f6fed);
+  --vo-accent-text: var(--vo-accent-text-dark, #fff);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -29,10 +34,12 @@
   --vo-fg: #1c2024;
   --vo-chrome: #ffffff;
   --vo-control: #e4e8ec;
-  --vo-border: #8a949e;
+  --vo-border: #808a93;
   --vo-sheet-bg: #ffffff;
   --vo-sheet-fg: #1c2024;
   --vo-link: #1d4ed8;
+  --vo-accent: var(--vo-accent-light, #2f6fed);
+  --vo-accent-text: var(--vo-accent-text-light, #fff);
 }
 @media (prefers-color-scheme: light) {
   .vo-player[data-scheme='auto'] {
@@ -40,10 +47,12 @@
     --vo-fg: #1c2024;
     --vo-chrome: #ffffff;
     --vo-control: #e4e8ec;
-    --vo-border: #8a949e;
+    --vo-border: #808a93;
     --vo-sheet-bg: #ffffff;
     --vo-sheet-fg: #1c2024;
     --vo-link: #1d4ed8;
+    --vo-accent: var(--vo-accent-light, #2f6fed);
+    --vo-accent-text: var(--vo-accent-text-light, #fff);
   }
 }
 /* Controls above the course: bar, then controls, then the course. */
@@ -55,6 +64,9 @@
 }
 .vo-player[data-controls='top'] > .vo-player-viewport {
   order: 2;
+}
+.vo-player[data-controls='top'] > .vo-player-text-view {
+  order: 3;
 }
 .vo-player-bar button {
   padding: 4px 12px;
@@ -831,4 +843,79 @@
   .vo-player[data-scheme='auto'] .vo-player-footer {
     border-top: 1px solid #d2d8de;
   }
+}
+
+/*
+ * The text view (P10.1, part C; WCAG 1.4.4, 1.4.10, 1.4.12): the slide's text
+ * beside the slide, or below it when the player is narrow, at the learner's
+ * size. It wraps at any width, and leaves line and letter spacing to the
+ * learner's own style sheet.
+ */
+.vo-player-text-view {
+  flex: none;
+  box-sizing: border-box;
+  max-height: 40%;
+  overflow: auto;
+  padding: 12px 16px;
+  background: var(--vo-sheet-bg);
+  color: var(--vo-sheet-fg);
+  font-size: calc(16px * var(--vo-text-scale, 1));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vo-player-text-view[hidden] {
+  display: none;
+}
+.vo-player-text-view:focus-visible {
+  outline: 2px solid var(--vo-link);
+  outline-offset: -2px;
+}
+.vo-player-text-view h2 {
+  margin: 0 0 0.5em;
+  font-size: 1.25em;
+}
+.vo-player-text-view p,
+.vo-player-text-view ul,
+.vo-player-text-view ol,
+.vo-player-text-view table {
+  margin: 0 0 0.75em;
+}
+.vo-player-text-view table {
+  border-collapse: collapse;
+}
+.vo-player-text-view th,
+.vo-player-text-view td {
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--vo-border);
+  text-align: start;
+}
+/* Beside the slide, when there is room: the course and the text side by side. */
+.vo-player[data-text-view='on']:not([data-compact='true']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 34%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'bar bar'
+    'viewport text'
+    'footer footer';
+}
+.vo-player[data-text-view='on'][data-controls='top']:not([data-compact='true']) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'bar bar'
+    'footer footer'
+    'viewport text';
+}
+.vo-player[data-text-view='on']:not([data-compact='true']) > .vo-player-bar {
+  grid-area: bar;
+}
+.vo-player[data-text-view='on']:not([data-compact='true']) > .vo-player-viewport {
+  grid-area: viewport;
+}
+.vo-player[data-text-view='on']:not([data-compact='true']) > .vo-player-text-view {
+  grid-area: text;
+  max-height: none;
+}
+.vo-player[data-text-view='on']:not([data-compact='true']) > .vo-player-footer {
+  grid-area: footer;
 }

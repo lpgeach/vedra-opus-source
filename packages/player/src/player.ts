@@ -16,6 +16,7 @@ import {
   forEachObject,
   labelText,
   plainRichText,
+  questionObjects,
   resolveObjectState,
   variableValueText,
 } from '@vedraopus/model';
@@ -40,6 +41,8 @@ import { createControls } from './controls';
 import { createPanoramas } from './panorama';
 import { applySemantics, richTextWords } from './semantics';
 import { createFrame, speedClock } from './frame';
+import { browserStore, loadSettings, saveSettings } from './settings';
+import { drawTextBlocks, slideTextBlocks } from './text-view';
 import './player.css';
 
 /** What the learner did, in terms triggers will understand (P4.3). */
@@ -282,6 +285,53 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }, 50);
   };
   const bar = el(document, 'div', 'vo-player-bar');
+  // The learner's own settings, remembered in this browser (P10.1, part C).
+  const settingsStore = browserStore(window);
+  let learner = loadSettings(settingsStore, project.id);
+  // The text view: the slide's text beside it, to read at the learner's size.
+  const textPanel = el(document, 'aside', 'vo-player-text-view');
+  textPanel.setAttribute('aria-label', say('slideText'));
+  // It scrolls, so the keyboard must reach it (WCAG 2.1.1).
+  textPanel.tabIndex = 0;
+  let textKey = '';
+  /** Objects read even when marked decorative: a question's answers and drag tiles. */
+  const alwaysReadOf = (slide: Slide) => {
+    const read = new Set(
+      (slide.question ? questionObjects(slide.question) : [])
+        .filter((part) => part.role !== 'prompt' && part.role !== 'submit button')
+        .map((part) => part.id),
+    );
+    for (const layer of [slide.baseLayer, ...slide.layers]) {
+      for (const object of layer.objects) if (object.drag !== null) read.add(object.id);
+    }
+    return read;
+  };
+  const drawTextView = (slide: Slide | undefined, view: EngineView) => {
+    if (!learner.textView) return;
+    const blocks = slide
+      ? slideTextBlocks(slide, view, slide.title.trim() || say('untitledSlide'), {
+          variable: (name) => context.variables?.(name),
+          alwaysRead: alwaysReadOf(slide),
+        })
+      : [];
+    const key = JSON.stringify(blocks);
+    if (key === textKey) return;
+    textKey = key;
+    textPanel.replaceChildren(
+      ...drawTextBlocks(document, blocks, (key, values) => say(key, values)),
+    );
+  };
+  const applyTextView = () => {
+    textPanel.hidden = !learner.textView;
+    if (learner.textView) root.dataset['textView'] = 'on';
+    else delete root.dataset['textView'];
+    textPanel.style.setProperty('--vo-text-scale', String(learner.textSize / 100));
+    textKey = '';
+    if (learner.textView) {
+      const view = engine.getView();
+      drawTextView(view.slideId ? slideById.get(view.slideId) : undefined, view);
+    }
+  };
   // The frame the author set up (docs/briefs/P8.1-player-frame.md).
   const logo = project.player.logo;
   const chrome = createFrame(
@@ -314,7 +364,13 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         sound.setRate(rate);
         sound.sync(engine.getView());
       },
+      settings: (settings) => {
+        learner = settings;
+        saveSettings(settingsStore, project.id, settings);
+        applyTextView();
+      },
     },
+    learner,
   );
   bar.append(...chrome.barStart);
   if (project.player.title) bar.append(el(document, 'span', 'vo-player-title', project.title));
@@ -430,7 +486,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
   lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
   viewport.append(lightboxBar, rotateHint);
-  root.append(skip, announcer, dragHint, bar, viewport, footer);
+  root.append(skip, announcer, dragHint, bar, viewport, textPanel, footer);
   footer.setAttribute('role', 'group');
   footer.setAttribute('aria-label', say('courseControls'));
   stage.setAttribute('role', 'region');
@@ -1081,6 +1137,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     if (slide) markChoices(slide, view, dom);
     markObjects(slide, view, dom);
+    // Before the signature, which leaves out what is typed in fields.
+    drawTextView(slide, view);
     const sig = signature(view);
     if (sig === lastSignature) return;
     lastSignature = sig;
@@ -1207,6 +1265,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     element.focus();
   };
 
+  // The learner's text view, as they left it (P10.1, part C).
+  applyTextView();
   // The first slide was entered as the engine was made, before this listened.
   refreshSeen();
   const stopEngineEvents = engine.on((event) => {

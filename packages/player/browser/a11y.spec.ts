@@ -1,4 +1,6 @@
 import {
+  accentFor,
+  contrastRatio,
   createButtonObject,
   createCheckboxObject,
   createDialObject,
@@ -23,6 +25,7 @@ import {
   createTextObject,
   createWebObject,
   parseProject,
+  PLAYER_SCHEMES,
   plainRichText,
   withCell,
 } from '@vedraopus/model';
@@ -357,5 +360,72 @@ test('Tab follows the layout, or the author’s order, and leaves the slide at t
     // And Shift+Tab comes back to the last.
     await browserPage.keyboard.press('Shift+Tab');
     expect(await focusedName()).toBe(expected[2]);
+  }
+});
+
+test('the player draws the model’s colours in each scheme, and a faint accent made strong enough (P10.1)', async ({
+  page: browserPage,
+}) => {
+  /** `rgb(r, g, b)` as `#rrggbb`. */
+  const hex = (rgb: string) =>
+    `#${(rgb.match(/\d+/g) ?? [])
+      .slice(0, 3)
+      .map((value) => Number(value).toString(16).padStart(2, '0'))
+      .join('')}`;
+  // Pale yellow: strong enough on the dark scheme, too faint on the light.
+  const accent = '#ffee88';
+  for (const [scheme, system, drawn] of [
+    ['dark', 'light', 'dark'],
+    ['light', 'dark', 'light'],
+    ['auto', 'dark', 'dark'],
+    ['auto', 'light', 'light'],
+  ] as const) {
+    await browserPage.emulateMedia({ colorScheme: system });
+    const project = createEmptyProject('Colours');
+    project.player.look.scheme = scheme;
+    project.player.look.accent = accent;
+    await mount(browserPage, project, null);
+    const root = browserPage.locator('.vo-player');
+    const colours = await root.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // The built stylesheet is minified: #ffffff may come back as #fff.
+      const read = (name: string) =>
+        style
+          .getPropertyValue(name)
+          .trim()
+          .toLowerCase()
+          .replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/, '#$1$1$2$2$3$3');
+      return {
+        bg: read('--vo-bg'),
+        fg: read('--vo-fg'),
+        chrome: read('--vo-chrome'),
+        control: read('--vo-control'),
+        border: read('--vo-border'),
+        sheetBg: read('--vo-sheet-bg'),
+        sheetFg: read('--vo-sheet-fg'),
+        link: read('--vo-link'),
+        accent: read('--vo-accent'),
+      };
+    });
+    const { accent: shown, ...rest } = colours;
+    expect(rest, `${scheme} on a ${system} system`).toEqual(PLAYER_SCHEMES[drawn]);
+    expect(shown).toBe(accentFor(accent, drawn));
+    // The focus ring on the player's own buttons is that shade, and stands out from the chrome.
+    const a11yButton = browserPage.getByRole('button', { name: 'Accessibility', exact: true });
+    // Reached by keyboard, so the ring shows (`:focus-visible`).
+    await root.focus();
+    for (
+      let i = 0;
+      i < 20 && !(await a11yButton.evaluate((e) => e === document.activeElement));
+      i++
+    ) {
+      await browserPage.keyboard.press('Tab');
+    }
+    await expect(a11yButton).toBeFocused();
+    const ring = hex(
+      await a11yButton.evaluate((element) => getComputedStyle(element).outlineColor),
+    );
+    expect(ring).toBe(accentFor(accent, drawn));
+    expect(contrastRatio(ring, PLAYER_SCHEMES[drawn].chrome)).toBeGreaterThanOrEqual(3);
   }
 });

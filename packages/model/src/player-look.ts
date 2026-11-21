@@ -58,6 +58,82 @@ function luminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
+/** WCAG 2's contrast ratio of two `#rrggbb` colours, from 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** The colours of a player scheme: `player.css` defines the same (a test checks). */
+export interface PlayerSchemeColours {
+  /** Behind the course. */
+  bg: string;
+  /** The frame's text. */
+  fg: string;
+  /** The bar and the footer. */
+  chrome: string;
+  /** A button or field in the frame. */
+  control: string;
+  /** A control's edge. */
+  border: string;
+  /** The menu, the tabs' panels and the accessibility panel. */
+  sheetBg: string;
+  sheetFg: string;
+  /** Links, and the focus ring in sheets. */
+  link: string;
+}
+
+/** The player's two schemes (P8.3); `auto` uses one or the other (docs/briefs/P10.1-accessibility.md, part C). */
+export const PLAYER_SCHEMES: Readonly<Record<'dark' | 'light', Readonly<PlayerSchemeColours>>> = {
+  dark: {
+    bg: '#1c2024',
+    fg: '#f0f0f3',
+    chrome: '#11181c',
+    control: '#2b3138',
+    border: '#6e7780',
+    sheetBg: '#262c33',
+    sheetFg: '#f0f0f3',
+    link: '#8ab4ff',
+  },
+  light: {
+    bg: '#eef1f4',
+    fg: '#1c2024',
+    chrome: '#ffffff',
+    control: '#e4e8ec',
+    border: '#808a93',
+    sheetBg: '#ffffff',
+    sheetFg: '#1c2024',
+    link: '#1d4ed8',
+  },
+};
+
+/** The contrast a focus ring, a pressed control or the current menu entry needs (WCAG 1.4.11). */
+export const UI_CONTRAST = 3;
+
+/**
+ * The accent as a course shows it in `scheme`: the author's own when it
+ * reaches 3:1 against the scheme's background, chrome and sheets; otherwise
+ * mixed toward the scheme's text colour, a twentieth at a time, until it does.
+ */
+export function accentFor(accent: string, scheme: 'dark' | 'light'): string {
+  const colours = PLAYER_SCHEMES[scheme];
+  const around = [colours.bg, colours.chrome, colours.sheetBg];
+  const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const [from, to] = [channels(accent.toLowerCase()), channels(colours.fg)];
+  for (let step = 0; step <= 20; step++) {
+    const t = step / 20;
+    const shade = `#${from
+      .map((value, i) =>
+        Math.round(value + (to[i]! - value) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+    if (around.every((colour) => contrastRatio(shade, colour) >= UI_CONTRAST)) return shade;
+  }
+  return colours.fg;
+}
+
 /**
  * The text colour on `accent` (`#rrggbb`): white when it reaches WCAG AA's
  * 4.5:1 there, else whichever of black and white has more contrast.
