@@ -14,8 +14,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part B (keyboard dragging, the Tab order, format 35, PR #84): `logs/2026-11-21-session-79.md`;
   - part C (the text view, remembered settings, contrast, PR #85): `logs/2026-11-21-session-80.md`.
   - P10.1 is ticked. Outstanding: the NVDA and VoiceOver pass (Luke's), and axe-core in CI from December.
-- **P10.2, the accessibility checker,** on `wp/p10.2-a11y-checker`, once its PR is merged: `logs/2026-11-21-session-81.md`. It has a question for Luke about default text colours on fills.
-- **Next:** P10.3, translation.
+- **P10.2, the accessibility checker** (PR #86): `logs/2026-11-21-session-81.md`. It has a question for Luke about default text colours on fills.
+- **P10.3, translation,** in three parts (`docs/briefs/P10.3-translation.md`):
+  - part A (units and XLIFF) on `wp/p10.3a-xliff`, once its PR is merged: `logs/2026-11-21-session-82.md`;
+  - part B (the two-column Word document) next, on `wp/p10.3b-document`;
+  - then part C (right to left, per-language player words).
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

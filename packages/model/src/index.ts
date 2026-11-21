@@ -9,6 +9,8 @@ export * from './factory';
 export * from './table';
 export * from './tab-order';
 export * from './a11y-check';
+export * from './translation';
+export * from './xliff';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';

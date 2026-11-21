@@ -9,6 +9,8 @@ import {
 } from '../schema';
 import type { Project, SceneObject } from '../schema';
 import { triggerReferencesAny } from '../find';
+import { LANGUAGE_TAG } from '../labels';
+import { applyTranslation } from '../translation';
 import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -54,6 +56,7 @@ export const projectCommands: Pick<
   | 'project.updateTheme'
   | 'project.setTracking'
   | 'project.setPlayer'
+  | 'project.translate'
   | 'project.setPublishSettings'
   | 'asset.add'
 > = {
@@ -113,6 +116,14 @@ export const projectCommands: Pick<
         );
       }
     }
+  },
+
+  'project.translate': (draft, { units, language }) => {
+    if (!LANGUAGE_TAG.test(language)) {
+      throw new CommandError(`${language} is not a language tag such as fr or pt-BR`);
+    }
+    applyTranslation(draft as Project, units, language);
+    assertValid(playerSettingsSchema, draft.player, 'player');
   },
 
   'project.setTracking': (draft, { tracking }) => {

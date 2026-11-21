@@ -6,6 +6,7 @@ import { readNotices } from './notices';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
+const MAX_TRANSLATION_FILE = 50 * 1024 * 1024;
 import { parseProject } from '@vedraopus/model';
 import { pathToFileURL } from 'node:url';
 import type { BrowserWindow } from 'electron';
@@ -81,6 +82,41 @@ export function registerIpcHandlers(context: IpcContext): void {
       };
     },
     'speech:make': (request) => sessions.makeSpeech(request),
+    'project:openTranslation': async () => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Import translation',
+        properties: ['openFile' as const],
+        filters: [{ name: 'XLIFF', extensions: ['xlf', 'xliff'] }],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      const path = result.canceled ? undefined : result.filePaths[0];
+      if (!path) return null;
+      const { size } = await stat(path);
+      if (size > MAX_TRANSLATION_FILE) {
+        throw new Error('That translation file is too large (over 50 MB).');
+      }
+      return { fileName: basename(path), text: await readFile(path, 'utf8') };
+    },
+    'project:saveTranslation': async ({ defaultName, text }) => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Export for translation',
+        defaultPath: defaultName,
+        filters: [{ name: 'XLIFF', extensions: ['xlf', 'xliff'] }],
+      };
+      const result = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return null;
+      const chosen = result.filePath;
+      const ext = extname(chosen).toLowerCase();
+      const path = ext === '.xlf' || ext === '.xliff' ? chosen : `${chosen}.xlf`;
+      await writeFile(path, text, 'utf8');
+      return path;
+    },
     'project:openCaptions': async () => {
       const window = context.getWindow();
       const options = {

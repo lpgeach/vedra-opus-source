@@ -1,4 +1,5 @@
 import type { Draft } from 'immer';
+import type { TranslatedUnit } from '../translation';
 import type {
   Draw,
   PlayerSettings,
@@ -90,6 +91,8 @@ export interface CommandMap {
   'project.setTracking': { tracking: Partial<Tracking> };
   /** The player frame (P8.1); parts left out stay as they are. */
   'project.setPlayer': { player: Partial<PlayerSettings> };
+  /** Translated words put in, and `language` made the course's (docs/briefs/P10.3-translation.md). */
+  'project.translate': { units: TranslatedUnit[]; language: string };
   /** How the course is published; parts left out stay as they are. */
   'project.setPublishSettings': { settings: Partial<PublishSettings> };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */

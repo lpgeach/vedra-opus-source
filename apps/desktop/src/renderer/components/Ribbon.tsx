@@ -1103,6 +1103,11 @@ function DesignTab() {
           label="Player…"
           onClick={open ? () => setShowPlayer(true) : undefined}
         />
+        <Command
+          icon="translate"
+          label="Translation…"
+          onClick={open ? () => editor.setTranslationOpen(true) : undefined}
+        />
       </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}

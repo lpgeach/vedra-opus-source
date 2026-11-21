@@ -168,6 +168,13 @@ const paths = {
       <path d="M5.25 6.5h5.5M5.25 8.25h3.5" />
     </>
   ),
+  // A globe: the course's words in another language (P10.3).
+  translate: (
+    <>
+      <circle cx="8" cy="8" r="5.75" />
+      <path d="M2.25 8h11.5M8 2.25c1.75 1.6 2.6 3.5 2.6 5.75S9.75 12.15 8 13.75M8 2.25C6.25 3.85 5.4 5.75 5.4 8s.85 4.15 2.6 5.75" />
+    </>
+  ),
   zoomRegion: (
     <>
       <rect x="2.25" y="3.25" width="11.5" height="9.5" rx="1" strokeDasharray="2 1.5" />
