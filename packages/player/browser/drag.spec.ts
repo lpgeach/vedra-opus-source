@@ -155,3 +155,57 @@ test('"intersects" runs while the object is still being dragged, once, and "stop
   await browserPage.mouse.up();
   await expect(object(browserPage, note.id)).toHaveText('met parted');
 });
+
+// ---------------------------------------------------------- by keyboard (P10.1)
+
+test('by keyboard: Space picks the object up, an arrow moves it over its target, Space drops it', async ({
+  page: browserPage,
+}) => {
+  const { project, card, bin, note } = course(false, [['droppedOn', 'dropped']]);
+  await mount(browserPage, project);
+  const stage = browserPage.locator('.vo-player-stage');
+  const cardButton = stage.getByRole('button', { name: 'Card' });
+  await expect(cardButton).toHaveAttribute('tabindex', '0');
+  await cardButton.focus();
+  await browserPage.keyboard.press('Space');
+  const announcer = browserPage.locator('.vo-player-announcer');
+  await expect(announcer).toHaveText('Card picked up.');
+  await browserPage.keyboard.press('ArrowRight');
+  await expect(announcer).toHaveText('Over Bin.');
+  await expect(object(browserPage, bin.id)).toHaveAttribute('data-state', 'dragOver');
+  await browserPage.keyboard.press('Space');
+  await expect(object(browserPage, note.id)).toContainText('dropped');
+  await expect(announcer).toHaveText('Card dropped.');
+  // It stays where it was dropped, on the Bin's middle, and keeps the focus.
+  const now = await middleOf(browserPage, card.id);
+  const target = await middleOf(browserPage, bin.id);
+  expect(Math.abs(now.x - target.x)).toBeLessThan(3);
+  await expect(cardButton).toBeFocused();
+});
+
+test('by keyboard: with no targets the arrows move it in steps, and Escape puts it back', async ({
+  page: browserPage,
+}) => {
+  const { project, card } = course(false, []);
+  await mount(browserPage, project);
+  const cardButton = browserPage.locator('.vo-player-stage').getByRole('button', { name: 'Card' });
+  const start = await middleOf(browserPage, card.id);
+  await cardButton.focus();
+  await browserPage.keyboard.press('Enter');
+  for (let i = 0; i < 5; i++) await browserPage.keyboard.press('ArrowRight');
+  await browserPage.keyboard.press('Shift+ArrowDown');
+  await browserPage.keyboard.press('Escape');
+  const back = await middleOf(browserPage, card.id);
+  expect(Math.abs(back.x - start.x)).toBeLessThan(2);
+  // Again, and dropped: 50 across and 1 down, in stage pixels.
+  await browserPage.keyboard.press('Enter');
+  for (let i = 0; i < 5; i++) await browserPage.keyboard.press('ArrowRight');
+  await browserPage.keyboard.press('Shift+ArrowDown');
+  await browserPage.keyboard.press('Space');
+  const moved = await middleOf(browserPage, card.id);
+  const scale = (await object(browserPage, card.id).boundingBox())!.width / 200;
+  expect((moved.x - start.x) / scale).toBeCloseTo(50, 0);
+  expect((moved.y - start.y) / scale).toBeCloseTo(1, 0);
+  // The keys did not change slides.
+  await expect(browserPage.locator('.vo-player-position')).toHaveText('Slide 1 of 1');
+});

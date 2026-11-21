@@ -1,4 +1,4 @@
-import { findLayer, findObject, idsInObject, triggerReferencesAny } from '../find';
+import { findLayer, findObject, idsInObject, pruneFocusOrder, triggerReferencesAny } from '../find';
 import { noAnimations } from '../factory';
 import { withoutObjects } from '../questions';
 import { objectStateSchema, sceneObjectSchema } from '../schema';
@@ -46,6 +46,8 @@ export const objectCommands: ObjectCommands = {
         );
         // A removed object leaves its question: a part that names it goes, a prompt or Submit is unset.
         if (slide.question) slide.question = withoutObjects(slide.question, removedIds);
+        // And the Tab order (P10.1).
+        pruneFocusOrder(slide);
       }
     }
   },
@@ -268,6 +270,7 @@ export const objectCommands: ObjectCommands = {
     if (slide) {
       const gone = new Set([groupId]);
       slide.triggers = slide.triggers.filter((trigger) => !triggerReferencesAny(trigger, gone));
+      pruneFocusOrder(slide);
     }
   },
 };

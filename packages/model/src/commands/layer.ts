@@ -1,5 +1,5 @@
 import { withoutLayer, withoutObjects } from '../questions';
-import { allLayers, idsInLayer, triggerReferencesAny } from '../find';
+import { allLayers, idsInLayer, pruneFocusOrder, triggerReferencesAny } from '../find';
 import { cuePointSchema, layerSchema, triggerSchema } from '../schema';
 import type { Project } from '../schema';
 import { CommandError } from './types';
@@ -74,6 +74,8 @@ export const layerCommands: Pick<
     slide.triggers = slide.triggers.filter(
       (trigger) => !gone.has(trigger.owner.id) && !triggerReferencesAny(trigger, gone),
     );
+    // Its objects leave the Tab order (P10.1).
+    pruneFocusOrder(slide);
   },
 
   'layer.rename': (draft, { layerId, name }) => {

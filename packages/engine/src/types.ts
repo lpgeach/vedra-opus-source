@@ -405,6 +405,12 @@ export interface Engine {
    */
   carry(objectId: string | null, x?: number, y?: number): boolean;
   /**
+   * Where a draggable object can be dropped now, for dragging by keyboard
+   * (P10.1): a drag question's blank, targets or other tiles, or the targets a
+   * draggable object's triggers name. Empty when it is not draggable now.
+   */
+  dropTargets(objectId: string): string[];
+  /**
    * The learner marked a hotspot question's picture at (x, y), in stage units
    * (P7.2). The spot under the mark, if any, is remembered for Submit, and the
    * mark itself is shown. Returns false unless it is an unfinished hotspot's

@@ -318,3 +318,44 @@ test('a question’s result and a layer shown are announced', async ({ page: bro
     .click();
   await expect(announcer).toHaveText(/Correct|Incorrect/);
 });
+
+test('Tab follows the layout, or the author’s order, and leaves the slide at the end (P10.1)', async ({
+  page: browserPage,
+}) => {
+  const build = (order: 'layout' | 'own') => {
+    const project = createEmptyProject('Order');
+    const slide = createSlide('Buttons');
+    // Drawn bottom-right first, so the drawing order is not the layout's.
+    const c = createButtonObject('C', { x: 800, y: 500 });
+    const a = createButtonObject('A', { x: 40, y: 40 });
+    const b = createButtonObject('B', { x: 600, y: 42 });
+    slide.baseLayer.objects.push(c, a, b);
+    if (order === 'own') slide.properties.focusOrder = [c.id, a.id];
+    project.scenes = [{ ...createScene(), slides: [slide] }];
+    return project;
+  };
+  const focusedName = () =>
+    browserPage.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  for (const [order, expected] of [
+    ['layout', ['A', 'B', 'C']],
+    ['own', ['C', 'A', 'B']],
+  ] as const) {
+    await mount(browserPage, build(order), null);
+    const stage = browserPage.locator('.vo-player-stage');
+    await stage.getByRole('button', { name: expected[0], exact: true }).focus();
+    const seen = [await focusedName()];
+    await browserPage.keyboard.press('Tab');
+    seen.push(await focusedName());
+    await browserPage.keyboard.press('Tab');
+    seen.push(await focusedName());
+    expect(seen, order).toEqual([...expected]);
+    // Past the last, Tab leaves the slide for the player's controls.
+    await browserPage.keyboard.press('Tab');
+    expect(
+      await browserPage.evaluate(() => !!document.activeElement?.closest('.vo-player-stage')),
+    ).toBe(false);
+    // And Shift+Tab comes back to the last.
+    await browserPage.keyboard.press('Shift+Tab');
+    expect(await focusedName()).toBe(expected[2]);
+  }
+});

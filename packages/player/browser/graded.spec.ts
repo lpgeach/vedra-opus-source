@@ -291,3 +291,64 @@ test('drag questions: a word into the blank, items onto targets, steps into orde
   await dragTo(browserPage, right!, home);
   expect(await middleShown(browserPage, right!)).toEqual(answered);
 });
+
+test('the drag kinds answered by keyboard, marked as by the pointer: word bank, matching, sequence (P10.1)', async ({
+  page: browserPage,
+}) => {
+  const { project, bank, matching, sequence, middle } = dragCourse();
+  await mount(browserPage, project);
+  await browserPage.evaluate(() => {
+    const w = window as unknown as {
+      results: string[];
+      player: {
+        engine: { on(listener: (event: { type: string; result?: string }) => void): void };
+      };
+    };
+    w.results = [];
+    w.player.engine.on((event) => {
+      if (event.type === 'questionSubmit') w.results.push(event.result ?? '');
+    });
+  });
+  const results = () =>
+    browserPage.evaluate(() => (window as unknown as { results: string[] }).results);
+  const announcer = browserPage.locator('.vo-player-announcer');
+  /** Focus a tile, pick it up, take it `steps` stops on with the arrow key, and drop it. */
+  const keyDrop = async (id: string, steps: number) => {
+    await browserPage.locator(`.vo-player-stage [data-object-id="${id}"]`).focus();
+    await browserPage.keyboard.press('Space');
+    await expect(announcer).toHaveText(/picked up\.$/);
+    for (let i = 0; i < steps; i++) await browserPage.keyboard.press('ArrowRight');
+    await browserPage.keyboard.press('Space');
+    await expect(announcer).toHaveText(/dropped\.$/);
+  };
+
+  // Word bank: the right word's only target is the blank.
+  const [right] = bank.question.words.map((word) => word.object);
+  await keyDrop(right!, 1);
+  await submit(browserPage, bank.question);
+  await expect(position(browserPage)).toHaveText('Slide 2 of 4');
+
+  // Matching: item i's targets are the pairs' targets in order, so its own is i + 1 stops on.
+  for (const [i, pair] of matching.question.pairs.entries()) await keyDrop(pair.item, i + 1);
+  await submit(browserPage, matching.question);
+  await expect(position(browserPage)).toHaveText('Slide 3 of 4');
+
+  // Sequence: each step goes onto whichever tile stands in its own place now (where its
+  // tile is in the slide; its targets are the other tiles, in order), which swaps the two.
+  const tiles = sequence.question.steps.map((step) => step.object);
+  for (const id of tiles) {
+    const place = await onScreen(browserPage, middle(sequence.slide, id));
+    const distances = await Promise.all(
+      tiles.map(async (each) => {
+        const at = await middleShown(browserPage, each);
+        return Math.hypot(at.x - place.x, at.y - place.y);
+      }),
+    );
+    const there = tiles[distances.indexOf(Math.min(...distances))]!;
+    if (there === id) continue;
+    await keyDrop(id, tiles.filter((each) => each !== id).indexOf(there) + 1);
+  }
+  await submit(browserPage, sequence.question);
+  await expect(position(browserPage)).toHaveText('Slide 4 of 4');
+  expect(await results()).toEqual(['correct', 'correct', 'correct']);
+});

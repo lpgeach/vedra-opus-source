@@ -1,5 +1,5 @@
 {
-  "formatVersion": 34,
+  "formatVersion": 35,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -311,7 +311,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [
             {
@@ -608,7 +609,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [
             {

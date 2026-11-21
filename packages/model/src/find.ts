@@ -124,6 +124,18 @@ export function assetsOfObject(object: SceneObject): string[] {
   }
 }
 
+/** Take objects no longer on the slide out of its Tab order (P10.1). */
+export function pruneFocusOrder(slide: Slide): void {
+  const order = slide.properties.focusOrder;
+  if (!order) return;
+  const here = new Set<string>();
+  for (const layer of [slide.baseLayer, ...slide.layers]) {
+    forEachObject(layer.objects, (object) => here.add(object.id));
+  }
+  const kept = order.filter((id) => here.has(id));
+  if (kept.length !== order.length) slide.properties.focusOrder = kept;
+}
+
 export function idsInObject(object: SceneObject): string[] {
   const ids: string[] = [];
   forEachObject([object], (each) => {

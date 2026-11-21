@@ -1,5 +1,5 @@
 {
-  "formatVersion": 34,
+  "formatVersion": 35,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -777,7 +777,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [
             {
@@ -1161,7 +1162,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [],
           "question": null,

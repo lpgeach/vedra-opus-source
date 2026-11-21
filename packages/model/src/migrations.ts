@@ -54,6 +54,23 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  34: (doc) => {
+    // v35 (docs/briefs/P10.1-accessibility.md): slides may set a Tab order; none do yet.
+    const copy = structuredCloneJson(doc);
+    for (const key of ['scenes', 'banks']) {
+      const groups = copy[key];
+      if (!Array.isArray(groups)) continue;
+      for (const group of groups) {
+        const slides = isRecord(group) && Array.isArray(group['slides']) ? group['slides'] : [];
+        for (const slide of slides) {
+          if (isRecord(slide) && isRecord(slide['properties'])) {
+            slide['properties']['focusOrder'] ??= null;
+          }
+        }
+      }
+    }
+    return copy;
+  },
   // v34 (docs/briefs/P9.10-panoramas.md) added 360° images and their spot events: a v33 file is valid as it is.
   33: (doc) => structuredCloneJson(doc),
   // v33 (docs/briefs/P9.9-tables.md) added table objects: a v32 file is valid as it is.

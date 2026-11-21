@@ -3199,6 +3199,45 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return moved;
     },
 
+    dropTargets(objectId) {
+      const rt = current;
+      if (!rt) return [];
+      const question = rt.slide.question;
+      if (question && dragTiles(question).includes(objectId)) {
+        if (questionClosed(rt)) return [];
+        switch (question.kind) {
+          case 'wordBank':
+          case 'whichWord':
+            return question.blank ? [question.blank] : [];
+          case 'matchingDrag':
+            return question.pairs.map((pair) => pair.target);
+          case 'sequenceDrag':
+          case 'ranking':
+            return dragTiles(question).filter((id) => id !== objectId);
+          case 'freeDrag':
+            return [...question.targets];
+          default:
+            return [];
+        }
+      }
+      const object = freeObject(objectId);
+      if (!object) return [];
+      const named: string[] = [];
+      for (const { event } of rt.slide.triggers) {
+        if (
+          (event.type === 'draggedOver' || event.type === 'droppedOn') &&
+          event.object === objectId
+        ) {
+          if (!named.includes(event.target)) named.push(event.target);
+        }
+      }
+      const objects = new Map(objectsOf(rt).map((each) => [each.id, each]));
+      return named.filter((id) => {
+        const target = objects.get(id);
+        return !!target && shownNow(rt, target);
+      });
+    },
+
     carry(objectId, x, y) {
       const free = objectId === null ? null : freeObject(objectId);
       let changed: boolean;

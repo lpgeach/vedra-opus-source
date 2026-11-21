@@ -1,5 +1,5 @@
 {
-  "formatVersion": 34,
+  "formatVersion": 35,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -154,7 +154,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [],
           "question": null,
@@ -195,7 +196,8 @@
               "previous": true,
               "next": true
             },
-            "transition": null
+            "transition": null,
+            "focusOrder": null
           },
           "triggers": [],
           "question": null,

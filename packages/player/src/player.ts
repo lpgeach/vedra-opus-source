@@ -265,6 +265,9 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   const skip = el(document, 'a', 'vo-skip-link', say('skipToSlide'));
   skip.href = '#';
   // Polite announcements of what changed (P10.1): a new slide, a layer, a result.
+  // How to drag by keyboard, which draggable objects point to (P10.1).
+  const dragHint = el(document, 'div', 'vo-player-sr-only', say('dragHint'));
+  dragHint.id = `vo-drag-hint-${Math.random().toString(36).slice(2, 10)}`;
   const announcer = el(document, 'div', 'vo-player-announcer');
   announcer.setAttribute('role', 'status');
   announcer.setAttribute('aria-live', 'polite');
@@ -427,7 +430,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   for (const button of [lightboxPrevious, lightboxNext, lightboxClose]) button.type = 'button';
   lightboxBar.append(lightboxPrevious, lightboxNext, lightboxClose);
   viewport.append(lightboxBar, rotateHint);
-  root.append(skip, announcer, bar, viewport, footer);
+  root.append(skip, announcer, dragHint, bar, viewport, footer);
   footer.setAttribute('role', 'group');
   footer.setAttribute('aria-label', say('courseControls'));
   stage.setAttribute('role', 'region');
@@ -435,10 +438,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // On the player's own element: it goes when the player does.
   skip.addEventListener('click', (event) => {
     event.preventDefault();
-    const first = stage.querySelector<HTMLElement>(
-      '[tabindex="0"], button, input, select, textarea, a[href], iframe',
-    );
-    (first ?? stage).focus();
+    // The first stop in the slide's Tab order (P10.1, part B), or the slide itself.
+    (tabStops()[0] ?? stage).focus();
   });
   container.append(root);
 
@@ -763,6 +764,22 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       }
     }
     markers.mark(slideDom.objects, (id) => shown.get(id)?.visible ?? false);
+    // Draggable objects are buttons that keyboard dragging picks up (P10.1).
+    for (const [id, element] of slideDom.objects) {
+      if (element.dataset['draggable'] === 'true') {
+        element.tabIndex = shown.get(id)?.visible ? 0 : -1;
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-label', nameOf(id));
+        element.setAttribute('aria-describedby', dragHint.id);
+        element.dataset['keyDrag'] = 'true';
+      } else if (element.dataset['keyDrag'] === 'true') {
+        // No longer draggable (the question was answered): not a button any more.
+        delete element.dataset['keyDrag'];
+        element.removeAttribute('role');
+        element.removeAttribute('aria-describedby');
+        element.removeAttribute('tabindex');
+      }
+    }
     if (!slide) return;
     applySemantics(
       slide,
@@ -1409,8 +1426,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // A drag question's tile, or an object the author made draggable (P9.7),
   // follows the pointer once it has moved a few pixels,
   // and is dropped where it is let go (`engine.drop`); a press that does not move
-  // is still a click. Pointer events, so that touch can drag too. There is no
-  // keyboard dragging: the dropdown kinds are the accessible way for now (P10.1).
+  // is still a click. Pointer events, so that touch can drag too. Dragging by
+  // keyboard is `dragKey`, below (P10.1).
   const DRAG_FROM_PX = 4;
   let carried: {
     id: string;
@@ -1499,6 +1516,247 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     }
     draw();
   };
+  // ------------------------------------------------- the Tab order (P10.1)
+  /**
+   * The slide's focusable elements in the order Tab reaches them: the author's
+   * order of objects first (`slide.properties.focusOrder`), then the rest by
+   * where they are, top to bottom and left to right. An object's own controls
+   * (a 360° image's spots) stay together, in their own order.
+   */
+  const tabStops = (): HTMLElement[] => {
+    if (!dom) return [];
+    const slide = slideById.get(dom.slideId);
+    const focusable = [
+      ...dom.root.querySelectorAll<HTMLElement>(
+        '[tabindex="0"], button:not([tabindex="-1"]), input, select, textarea, a[href], iframe',
+      ),
+    ].filter(
+      (element) => !element.closest('[aria-hidden="true"]') && element.getClientRects().length > 0,
+    );
+    // Each element by the outermost object it is in.
+    const owner = (element: HTMLElement) => {
+      let found: HTMLElement | null = null;
+      for (let at = element.closest<HTMLElement>('[data-object-id]'); at;) {
+        found = at;
+        at = at.parentElement?.closest<HTMLElement>('[data-object-id]') ?? null;
+      }
+      return found;
+    };
+    const groups = new Map<HTMLElement, HTMLElement[]>();
+    for (const element of focusable) {
+      const top = owner(element) ?? element;
+      groups.set(top, [...(groups.get(top) ?? []), element]);
+    }
+    const order = slide?.properties.focusOrder ?? [];
+    const rank = (top: HTMLElement) => {
+      // The first listed object inside this one, the object itself included.
+      const ids = [
+        top.dataset['objectId'],
+        ...[...groups.get(top)!].map(
+          (each) => each.closest<HTMLElement>('[data-object-id]')?.dataset['objectId'],
+        ),
+      ];
+      const listed = ids.map((id) => (id ? order.indexOf(id) : -1)).filter((index) => index >= 0);
+      return listed.length > 0 ? Math.min(...listed) : Infinity;
+    };
+    const tops = [...groups.keys()].map((top) => ({
+      top,
+      rank: rank(top),
+      box: top.getBoundingClientRect(),
+    }));
+    tops.sort((a, b) => {
+      // The author's listed objects first, in their order (unlisted rank Infinity).
+      if (a.rank !== b.rank) return a.rank < b.rank ? -1 : 1;
+      // Then by place: tops within a few pixels are one row, then left to right.
+      if (Math.abs(a.box.top - b.box.top) > 4) return a.box.top - b.box.top;
+      return a.box.left - b.box.left;
+    });
+    return tops.flatMap(({ top }) => groups.get(top)!);
+  };
+
+  /** A Tab from outside the slide, until focus lands: it enters at the first or last stop. */
+  let tabbingIn: { backward: boolean } | null = null;
+  stage.addEventListener('focusin', (event) => {
+    const from = event.relatedTarget;
+    const entering = tabbingIn;
+    tabbingIn = null;
+    if (!entering || (from instanceof window.Node && stage.contains(from))) return;
+    const stops = tabStops();
+    const target = entering.backward ? stops.at(-1) : stops[0];
+    if (target && event.target !== target) target.focus();
+  });
+
+  /** Tab and Shift+Tab inside the slide follow `tabStops`; at either end they leave it. */
+  const tabKey = (event: KeyboardEvent): boolean => {
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return false;
+    const active = document.activeElement;
+    if (!(active instanceof window.HTMLElement) || !stage.contains(active)) {
+      // The browser moves focus; if it lands in the slide, `focusin` places it.
+      tabbingIn = { backward: event.shiftKey };
+      window.setTimeout(() => (tabbingIn = null), 0);
+      return false;
+    }
+    const stops = tabStops();
+    if (stops.length === 0) return false;
+    const at = active === stage ? -1 : stops.indexOf(active);
+    if (at < 0 && active !== stage) return false;
+    const next = event.shiftKey ? at - 1 : at + 1;
+    event.preventDefault();
+    if (next >= 0 && next < stops.length) {
+      stops[next]!.focus();
+      return true;
+    }
+    // Past either end: out of the slide, to what comes after or before it in
+    // the player, not to whatever the drawing order puts next.
+    const outside = [
+      ...root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex="0"]',
+      ),
+    ].filter((element) => !stage.contains(element) && element.getClientRects().length > 0);
+    const after = (element: HTMLElement) =>
+      (stage.compareDocumentPosition(element) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const target = event.shiftKey
+      ? outside.filter((element) => !after(element)).at(-1)
+      : outside.find(after);
+    (target ?? root).focus();
+    return true;
+  };
+
+  // ------------------------------------------------- dragging by keyboard (P10.1)
+  // A draggable object is a button: Space or Enter picks it up; the arrow keys
+  // move it from one drop target to the next (the place it started is one of
+  // them), or, for an object with no targets, 10 stage pixels at a time (Shift:
+  // 1); Space or Enter drops it, Escape puts it back. The same engine calls as a
+  // pointer's drag, so triggers and states behave the same.
+  let keyCarried: {
+    id: string;
+    /** Where it can go, in stage units: its start first, then each target. */
+    stops: { x: number; y: number; name: string }[];
+    at: number;
+    /** Where its middle is now, in stage units. */
+    x: number;
+    y: number;
+    free: boolean;
+  } | null = null;
+
+  /** An object's middle where it is drawn now, in stage units. */
+  const middleNow = (id: string) => {
+    const object = dom?.drawn.get(id)?.object;
+    if (!object) return null;
+    const offset = objectView(id)?.offset ?? { x: 0, y: 0 };
+    return {
+      x: object.frame.x + object.frame.width / 2 + offset.x,
+      y: object.frame.y + object.frame.height / 2 + offset.y,
+    };
+  };
+  const nameOf = (id: string) => {
+    const object = dom?.drawn.get(id)?.object;
+    if (!object) return '';
+    const words =
+      object.type !== 'group' && 'text' in object.props && object.props.text
+        ? richTextWords(object.props.text)
+        : '';
+    return object.a11y.altText.trim() || words || object.name;
+  };
+  /** Draw the carried object where the keys have taken it. */
+  const placeKeyCarried = () => {
+    if (!keyCarried) return;
+    const element = dom?.objects.get(keyCarried.id);
+    const object = dom?.drawn.get(keyCarried.id)?.object;
+    if (!element || !object) return;
+    element.dataset['dragging'] = 'true';
+    const x = keyCarried.x - (object.frame.x + object.frame.width / 2);
+    const y = keyCarried.y - (object.frame.y + object.frame.height / 2);
+    element.style.translate = `${x}px ${y}px`;
+  };
+  const endKeyDrag = () => {
+    if (!keyCarried) return;
+    const element = dom?.objects.get(keyCarried.id);
+    if (element) {
+      delete element.dataset['dragging'];
+      element.style.translate = '';
+    }
+    keyCarried = null;
+  };
+  /** A key for a focused draggable object: true when it was used. */
+  const dragKey = (event: KeyboardEvent): boolean => {
+    const element = event.target instanceof window.HTMLElement ? event.target : null;
+    const id = element?.dataset['draggable'] === 'true' ? element.dataset['objectId'] : undefined;
+    if (!keyCarried) {
+      if (!id || (event.key !== ' ' && event.key !== 'Enter')) return false;
+      const start = middleNow(id);
+      if (!start) return false;
+      const targets = engine.dropTargets(id);
+      const stops = [{ ...start, name: '' }];
+      for (const target of targets) {
+        const at = middleNow(target);
+        if (at) stops.push({ ...at, name: nameOf(target) });
+      }
+      keyCarried = { id, stops, at: 0, x: start.x, y: start.y, free: stops.length === 1 };
+      event.preventDefault();
+      placeKeyCarried();
+      announce(say('dragPickedUp', { name: nameOf(id) }));
+      return true;
+    }
+    const carriedNow = keyCarried;
+    const move = (x: number, y: number, words: string) => {
+      carriedNow.x = Math.min(size.width, Math.max(0, x));
+      carriedNow.y = Math.min(size.height, Math.max(0, y));
+      if (engine.carry(carriedNow.id, carriedNow.x, carriedNow.y)) draw();
+      placeKeyCarried();
+      if (words) announce(words);
+    };
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+      case 'ArrowLeft':
+      case 'ArrowUp': {
+        event.preventDefault();
+        if (carriedNow.free) {
+          const step = event.shiftKey ? 1 : 10;
+          const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+          const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+          move(carriedNow.x + dx, carriedNow.y + dy, '');
+        } else {
+          const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+          const count = carriedNow.stops.length;
+          carriedNow.at = (carriedNow.at + (forward ? 1 : count - 1)) % count;
+          const stop = carriedNow.stops[carriedNow.at]!;
+          move(stop.x, stop.y, stop.name ? say('dragOver', { name: stop.name }) : say('dragStart'));
+        }
+        return true;
+      }
+      case ' ':
+      case 'Enter': {
+        event.preventDefault();
+        const { id: dropped, x, y } = carriedNow;
+        endKeyDrag();
+        engine.carry(null);
+        engine.drop(dropped, x, y);
+        draw();
+        dom?.objects.get(dropped)?.focus();
+        announce(say('dragDropped', { name: nameOf(dropped) }));
+        return true;
+      }
+      case 'Escape': {
+        event.preventDefault();
+        const { id: back } = carriedNow;
+        endKeyDrag();
+        if (engine.carry(null)) draw();
+        dom?.objects.get(back)?.focus();
+        announce(say('dragCancelled'));
+        return true;
+      }
+      case 'Tab':
+        // Leaving puts it back, as Escape does.
+        endKeyDrag();
+        if (engine.carry(null)) draw();
+        return false;
+      default:
+        return true;
+    }
+  };
+
   // The browser's own drag of a tile's words or picture would take the pointer away.
   listen<DragEvent>(stage, 'dragstart', (event) => {
     if (chainOf(event.target).some((id) => objectView(id)?.draggable)) event.preventDefault();
@@ -1605,6 +1863,10 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         return;
       }
     }
+    // A draggable object picked up by keyboard takes the keys while carried (P10.1).
+    if (dragKey(event)) return;
+    // Tab within the slide, in the author's order or the layout's (P10.1).
+    if (tabKey(event)) return;
     // A focused dial takes the arrow, page, Home and End keys (P9.4).
     if (sliders.key(event)) return;
     // A focused 360° image takes the arrows and + and − (P9.10).
