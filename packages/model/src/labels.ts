@@ -94,6 +94,38 @@ export const LABEL_KEYS = Object.keys(DEFAULT_LABELS) as LabelKey[];
 /** A BCP 47 language tag, as far as a course needs one: `en`, `fr-CA`, `zh-Hant`. */
 export const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
+/** Languages written right to left, by primary subtag (P10.3, part C). */
+const RIGHT_TO_LEFT = new Set([
+  'ar', // Arabic
+  'arc', // Aramaic
+  'ckb', // Central Kurdish
+  'dv', // Divehi
+  'fa', // Persian
+  'he', // Hebrew
+  'iw', // Hebrew, the old tag
+  'khw', // Khowar
+  'ks', // Kashmiri
+  'ps', // Pashto
+  'sd', // Sindhi
+  'syr', // Syriac
+  'ug', // Uyghur
+  'ur', // Urdu
+  'yi', // Yiddish
+]);
+/** Scripts written right to left, for tags that name one (`az-Arab`, `pa-Arab`). */
+const RIGHT_TO_LEFT_SCRIPTS = new Set(['arab', 'hebr', 'syrc', 'thaa', 'nkoo', 'adlm', 'rohg']);
+/** Scripts written left to right, which override the language (`ur-Latn`, `ug-Cyrl`). */
+const LEFT_TO_RIGHT_SCRIPTS = new Set(['latn', 'cyrl']);
+
+/** Whether a language tag is written right to left: `ar`, `he-IL`, `az-Arab`; not `en`, `ur-Latn`. */
+export function isRightToLeft(tag: string): boolean {
+  const [primary = '', ...rest] = tag.toLowerCase().split('-');
+  const script = rest.find((part) => part.length === 4);
+  if (script && RIGHT_TO_LEFT_SCRIPTS.has(script)) return true;
+  if (script && LEFT_TO_RIGHT_SCRIPTS.has(script)) return false;
+  return RIGHT_TO_LEFT.has(primary);
+}
+
 /** What `labelText` reads: the course's language and the words written for each. */
 export interface LabelSettings {
   language: string;

@@ -33,6 +33,11 @@ describe('the player look', () => {
       textOnAccent(accentFor('#ffd23f', 'light')),
     );
     expect(element.lang).toBe('fr-CA');
+    expect(element.dir).toBe('ltr');
+    // A right-to-left language runs the frame right to left (P10.3).
+    project.player.labels.language = 'ar';
+    applyLook(element, project);
+    expect(element.dir).toBe('rtl');
     // The theme's font first, its quotes taken out so the CSS stays whole.
     expect(fontStack(project)).toBe('"Brand Sans", system-ui, sans-serif');
     project.player.look.font = 'system';

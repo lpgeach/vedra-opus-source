@@ -1176,6 +1176,11 @@ button.link {
   width: 100%;
   height: 100%;
 }
+/* Each paragraph runs the way its own words do while it is edited, as render's dir="auto" does (P10.3). */
+.text-editor-overlay .ProseMirror p,
+.text-editor-overlay .ProseMirror li {
+  unicode-bidi: plaintext;
+}
 
 /* ---------- Text formatting (ribbon) ---------- */
 .ribbon-field {

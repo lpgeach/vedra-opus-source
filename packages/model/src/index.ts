@@ -15,7 +15,7 @@ export * from './translation-text';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
 export type { ShapePresetName } from './shapes';
 export { createId } from './ids';
-export { DEFAULT_LABELS, LABEL_KEYS, LANGUAGE_TAG, labelText } from './labels';
+export { DEFAULT_LABELS, isRightToLeft, LABEL_KEYS, LANGUAGE_TAG, labelText } from './labels';
 export type { LabelKey, LabelSettings } from './labels';
 export {
   accentFor,
