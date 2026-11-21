@@ -434,7 +434,7 @@ AICC is deliberately omitted unless a customer needs it.
 
 - [x] **P10.1 Published-output accessibility to WCAG 2.2 AA.** Semantic roles for every object type, alt text, a focus-order editor, visible focus, full keyboard operation including a keyboard alternative for drag-and-drop, skip navigation, live-region announcements for layer and feedback changes, reduced-motion support, learner-adjustable text (accessible text mode), contrast checks.
       _Done when:_ axe-core runs clean on every fixture in CI and a manual screen-reader pass (NVDA, VoiceOver) is logged.
-- [ ] **P10.2 Authoring-side accessibility checker** listing missing alt text, focus-order problems, low contrast, missing captions.
+- [x] **P10.2 Authoring-side accessibility checker** listing missing alt text, focus-order problems, low contrast, missing captions.
 - [ ] **P10.3 Translation.** Export all text (slides, states, layers, notes, player labels, quiz content) to XLIFF and to a two-column document; re-import; right-to-left support; per-language player label sets.
 - [ ] **P10.4 Editor UI localisation** scaffolding (string catalogue; English only at first).
 

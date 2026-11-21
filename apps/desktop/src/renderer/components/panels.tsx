@@ -51,6 +51,7 @@ import { Timeline } from './Timeline';
 import { PanoramaFormat } from './PanoramaFormat';
 import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
+import { AccessibilityCheck } from './AccessibilityCheck';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -527,7 +528,7 @@ export function BottomPanel({ open, current, size }: WithProject) {
   );
 }
 
-type RightTab = 'format' | 'triggers' | 'layers';
+type RightTab = 'format' | 'triggers' | 'layers' | 'check';
 
 function readColorValue(color: unknown): { kind: 'theme' | 'literal'; value: string } {
   if (typeof color === 'string') return { kind: 'literal', value: color };
@@ -750,6 +751,32 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           />
         </div>
       </section>
+      {selected.length === 1 && (
+        // What a screen reader says (P10.2): the alt text, or nothing for decoration.
+        <section data-testid="format-a11y">
+          <h3 className="panel-subtitle">Accessibility</h3>
+          <label className="field">
+            <span>Alt text</span>
+            <CommitField
+              label="Alt text"
+              value={first.a11y.altText}
+              maxLength={1000}
+              multiline
+              onCommit={(altText) => updateSelected(() => ({ a11y: { altText } }))}
+            />
+          </label>
+          <label className="field-check">
+            <input
+              type="checkbox"
+              checked={!first.a11y.visibleToAssistiveTech}
+              onChange={(e) =>
+                updateSelected(() => ({ a11y: { visibleToAssistiveTech: !e.target.checked } }))
+              }
+            />{' '}
+            Decorative: screen readers skip it
+          </label>
+        </section>
+      )}
       {appearance && (
         <section>
           <h3 className="panel-subtitle">Appearance</h3>
@@ -1585,6 +1612,7 @@ export function RightPanel({ open, current, size }: WithProject) {
             { id: 'format' as const, label: 'Format' },
             { id: 'triggers' as const, label: 'Triggers' },
             { id: 'layers' as const, label: 'Layers' },
+            { id: 'check' as const, label: 'Check' },
           ]}
           active={tab}
           onSelect={setTab}
@@ -1600,6 +1628,9 @@ export function RightPanel({ open, current, size }: WithProject) {
         </section>
         <section data-testid="slide-layers" hidden={tab !== 'layers'}>
           <LayersPanel open={open} current={current} />
+        </section>
+        <section hidden={tab !== 'check'}>
+          {tab === 'check' && <AccessibilityCheck open={open} />}
         </section>
       </div>
     </Panel>
