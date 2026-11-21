@@ -133,7 +133,9 @@ function renderBlock(node: RichTextNode, context: RenderContext): RenderNode | n
       const children = (node.content ?? []).flatMap((child) => renderInline(child, context));
       // Keep empty paragraphs heightful (blank lines).
       const content: RenderChild[] = children.length > 0 ? children : ['\u00a0'];
-      return h('p', { style: cleanStyle(paragraphStyle(node)) }, content);
+      // Each paragraph takes the direction of its own words (P10.3, part C): Arabic in an
+      // English course runs right to left, English in an Arabic one left to right.
+      return h('p', { attrs: { dir: 'auto' }, style: cleanStyle(paragraphStyle(node)) }, content);
     }
     case 'bulletList':
       return h(
@@ -159,7 +161,7 @@ function renderBlock(node: RichTextNode, context: RenderContext): RenderNode | n
     case 'listItem':
       return h(
         'li',
-        { style: { margin: '0' } },
+        { attrs: { dir: 'auto' }, style: { margin: '0' } },
         (node.content ?? [])
           .map((child) => renderBlock(child, context))
           .filter(Boolean) as RenderNode[],

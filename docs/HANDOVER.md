@@ -17,8 +17,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P10.2, the accessibility checker** (PR #86): `logs/2026-11-21-session-81.md`. It has a question for Luke about default text colours on fills.
 - **P10.3, translation,** in three parts (`docs/briefs/P10.3-translation.md`):
   - part A (units and XLIFF, PR #87): `logs/2026-11-21-session-82.md`;
-  - part B (the two-column Word document) on `wp/p10.3b-document`, once its PR is merged: `logs/2026-11-21-session-83.md`;
-  - then part C (right to left, per-language player words).
+  - part B (the two-column Word document, PR #88): `logs/2026-11-21-session-83.md`;
+  - part C (right to left, the player's words by language) on `wp/p10.3c-rtl`, once its PR is merged: `logs/2026-11-21-session-84.md`. P10.3 is ticked.
+- **Next:** P10.4 (the editor's string catalogue), then the Phase 10 review.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

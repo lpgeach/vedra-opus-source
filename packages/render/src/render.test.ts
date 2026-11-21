@@ -413,6 +413,28 @@ describe('buttons, text and groups', () => {
     expect(find(node, 'p').map((p) => p.children[0])).toEqual(['One', ' ', 'Three']);
   });
 
+  it('lets each paragraph and list item take the direction of its own words (P10.3)', () => {
+    const text = createTextObject('', { x: 0, y: 0 });
+    text.props.text = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'مرحبا' }] },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'One' }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const node = renderObject(text, context());
+    expect(find(node, 'p').map((p) => p.attrs['dir'])).toEqual(['auto', 'auto']);
+    expect(find(node, 'li').map((li) => li.attrs['dir'])).toEqual(['auto']);
+  });
+
   it('draws a group as a container of its children, in order', () => {
     const children = [shape(), createButtonObject()];
     const group = createGroupObject(children);

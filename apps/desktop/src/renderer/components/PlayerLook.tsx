@@ -173,14 +173,21 @@ export function PlayerLook({ open }: { open: OpenProject }) {
 /** The frame's words for the course's language; blank uses the English. */
 export function PlayerWords({ open }: { open: OpenProject }) {
   const { labels } = open.project.player;
-  const words = labels.words[labels.language] ?? {};
+  // The words kept for each language (P10.3, part C): the course's, and any other
+  // that has some, from a translation or typed in before the language changed.
+  const languages = [labels.language, ...Object.keys(labels.words)].filter(
+    (tag, index, all) => all.indexOf(tag) === index,
+  );
+  const [chosen, setChosen] = useState(labels.language);
+  const editing = languages.includes(chosen) ? chosen : labels.language;
+  const words = labels.words[editing] ?? {};
   const setLabels = (change: Partial<PlayerSettings['labels']>) =>
     open.history.execute('project.setPlayer', { player: { labels: { ...labels, ...change } } });
   const setWord = (key: LabelKey, text: string) => {
     const next = { ...words };
     if (text.trim() === '') delete next[key];
     else next[key] = text;
-    setLabels({ words: { ...labels.words, [labels.language]: next } });
+    setLabels({ words: { ...labels.words, [editing]: next } });
   };
   const [language, setLanguage] = useState(labels.language);
   const [shownLanguage, setShownLanguage] = useState(labels.language);
@@ -217,11 +224,27 @@ export function PlayerWords({ open }: { open: OpenProject }) {
         The player’s own words, in this language. Blank uses the English shown; the words for each
         language are kept when you change it.
       </p>
+      {languages.length > 1 && (
+        <label className="field">
+          <span>Words for</span>
+          <select
+            aria-label="Words for"
+            value={editing}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {languages.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag === labels.language ? `${tag} (the course’s)` : tag}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <details>
         <summary>Every word ({LABEL_KEYS.length})</summary>
         {LABEL_KEYS.map((key) => (
           <WordField
-            key={`${labels.language}:${key}`}
+            key={`${editing}:${key}`}
             label={`Word for ${DEFAULT_LABELS[key]}`}
             english={DEFAULT_LABELS[key]}
             value={words[key] ?? ''}

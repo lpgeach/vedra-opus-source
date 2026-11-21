@@ -1,4 +1,4 @@
-import { accentFor, textOnAccent } from '@vedraopus/model';
+import { accentFor, isRightToLeft, textOnAccent } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 
 /**
@@ -22,6 +22,8 @@ export function applyLook(element: HTMLElement, project: Project): void {
   }
   element.style.setProperty('--vo-font', fontStack(project));
   element.lang = labels.language;
+  // A right-to-left language runs the frame right to left (P10.3, part C); the slide is not mirrored.
+  element.dir = isRightToLeft(labels.language) ? 'rtl' : 'ltr';
 }
 
 /** The CSS font list for the frame: the theme's font first, if chosen, then the system's. */
