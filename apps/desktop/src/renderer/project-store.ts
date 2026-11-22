@@ -21,6 +21,7 @@ import {
   createDrawSlide,
   createResultSlide,
   feedbackMasterOf,
+  prepareSlideImport,
 } from '@vedraopus/model';
 import type {
   History,
@@ -35,6 +36,16 @@ import type {
 } from '@vedraopus/model';
 import { useSyncExternalStore } from 'react';
 import type { ImportedAsset, OpenResult, PowerPointReport, SessionInfo } from '../shared/ipc';
+
+/** What an import of slides brought in and left behind (P11.2 part B), for the author. */
+export interface SlideImportSummary {
+  slides: number;
+  masters: number;
+  variables: number;
+  banks: number;
+  media: number;
+  dropped: string[];
+}
 import { heightToGrowTo } from './stage/grow-box';
 import { forgetPendingTextFormat } from './stage/text-editor-state';
 import { ui } from './ui-store';
@@ -95,6 +106,8 @@ export interface EditorState {
   templatesOpen: boolean;
   /** File → Save as Template… (P11.2). */
   saveTemplateOpen: boolean;
+  /** File → Import Slides… (P11.2): the project chosen to take slides from, while choosing. */
+  slideSource: { fileName: string; project: Project } | null;
   /** Whether the Variables dialog is showing. */
   variablesOpen: boolean;
   /** The Record Audio dialog. */
@@ -147,6 +160,7 @@ let state: EditorState = {
   importReport: null,
   templatesOpen: false,
   saveTemplateOpen: false,
+  slideSource: null,
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
@@ -272,6 +286,49 @@ export const editor = {
     const result = await window.vedraopus.template.open(path);
     if (result.status !== 'cancelled') setState({ templatesOpen: false });
     settle(result);
+  },
+  /** File → Import Slides… (P11.2): choose a project, then its slides in the dialog. */
+  openSlideSource: async () => {
+    if (!state.open) return;
+    const result = await window.vedraopus.project.openSlideSource();
+    if (result.status === 'opened') {
+      setState({ slideSource: { fileName: result.fileName, project: result.project } });
+    } else if (result.status === 'failed') {
+      setState({ error: result.message });
+    }
+  },
+  closeSlideSource: () => setState({ slideSource: null }),
+  /**
+   * Copy the chosen slides in after the current one, with what they need, as
+   * one step: their media first (main copies the files), then the command.
+   */
+  importSlides: async (slideIds: readonly string[]): Promise<SlideImportSummary | null> => {
+    const open = state.open;
+    const source = state.slideSource;
+    if (!open || !source || slideIds.length === 0) return null;
+    const prepared = prepareSlideImport(open.project, source.project, slideIds);
+    await window.vedraopus.project.copySlideMedia(Object.keys(prepared.assets));
+    const current = currentSlide(open.project, state.selectedSlideId);
+    const inScene = current && open.project.scenes.some((scene) => scene.id === current.scene.id);
+    const sceneId = inScene ? current.scene.id : open.project.scenes[0]!.id;
+    open.history.execute('slides.import', {
+      sceneId,
+      index: inScene ? current.index + 1 : open.project.scenes[0]!.slides.length,
+      slides: prepared.slides,
+      banks: prepared.banks,
+      masters: prepared.masters,
+      variables: prepared.variables,
+      assets: prepared.assets,
+    });
+    if (prepared.slides[0]) setState({ selectedSlideId: prepared.slides[0].id, selection: [] });
+    return {
+      slides: prepared.slides.length,
+      masters: prepared.masters.length,
+      variables: prepared.variables.length,
+      banks: prepared.banks.length,
+      media: Object.keys(prepared.assets).length,
+      dropped: prepared.dropped,
+    };
   },
   /** Save a copy of the open project as a template; the name it was saved as, or null. */
   saveAsTemplate: async (name: string): Promise<string | null> => {

@@ -2887,3 +2887,30 @@ fieldset p.muted {
   flex-direction: column;
   gap: 4px;
 }
+
+/* Import Slides (P11.2 part B): another project's scenes and slides, to tick. */
+.import-slides {
+  width: min(560px, 92vw);
+  max-width: 560px;
+}
+.import-slides-list {
+  max-height: 45vh;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.import-slides-list fieldset {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+}
+.import-slides-list label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+.import-slides-quick {
+  justify-content: flex-start;
+  align-items: center;
+}

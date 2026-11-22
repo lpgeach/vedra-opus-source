@@ -4,7 +4,10 @@ import {
   cloneSlide,
   createEmptyProject,
   createId,
+  createResultSlide,
   createShapeObject,
+  createSlide,
+  createTextObject,
   createHistory,
   forEachObject,
   findReferenceIssues,
@@ -67,5 +70,31 @@ describe('cloning slides and scenes', () => {
     expect(history.project.scenes).toHaveLength(2);
     expect(history.project.scenes[1]!.title).toContain('copy');
     expect(findReferenceIssues(history.project)).toEqual([]);
+  });
+});
+
+describe('what a copy names inside itself (found in P11.2)', () => {
+  it('a duplicated result slide’s Passed and Failed layers are its own, and the project stays valid', () => {
+    const project = createEmptyProject('Results');
+    const result = createResultSlide(project.stage);
+    project.scenes[0]!.slides.push(result);
+    const copy = cloneSlide(result);
+    project.scenes[0]!.slides.push(copy);
+    const layerIds = copy.layers.map((layer) => layer.id);
+    expect(layerIds).toContain(copy.result!.layers.passed);
+    expect(layerIds).toContain(copy.result!.layers.failed);
+    expect(copy.result!.layers.passed).not.toBe(result.result!.layers.passed);
+    expect(findReferenceIssues(project)).toEqual([]);
+  });
+
+  it('a copy’s Tab order lists the copy’s objects', () => {
+    const slide = createSlide('Ordered');
+    const first = createTextObject('One');
+    const second = createTextObject('Two');
+    slide.baseLayer.objects.push(first, second);
+    slide.properties.focusOrder = [second.id, first.id];
+    const copy = cloneSlide(slide);
+    const [copyFirst, copySecond] = copy.baseLayer.objects;
+    expect(copy.properties.focusOrder).toEqual([copySecond!.id, copyFirst!.id]);
   });
 });

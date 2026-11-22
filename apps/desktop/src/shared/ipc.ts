@@ -65,6 +65,12 @@ export interface TemplateInfo {
   problem: string | null;
 }
 
+/** A project or template chosen to import slides from (P11.2 part B). */
+export type SlideSourceResult =
+  | { status: 'opened'; fileName: string; project: Project }
+  | { status: 'cancelled' }
+  | { status: 'failed'; message: string };
+
 export type TemplateSaveResult = { status: 'saved'; name: string } | { status: 'cancelled' };
 
 export type OpenResult =
@@ -255,6 +261,12 @@ export const ipcChannels = {
   'project:listRecoverable': { args: none },
   'project:recover': { args: workspaceId },
   'project:discardRecovery': { args: workspaceId },
+  /** Ask for a project or template file to import slides from, and read its project (P11.2). */
+  'project:openSlideSource': { args: none },
+  /** Copy media, by hash, from the file chosen last into the open project. */
+  'project:copySlideMedia': {
+    args: z.tuple([z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10_000)]),
+  },
   /** The built-in templates and the author's own (P11.2). */
   'template:list': { args: none },
   /** Save a copy of the project as a template of this name; the open project is not changed. */
@@ -349,6 +361,8 @@ export interface IpcResults {
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
   'project:discardRecovery': void;
+  'project:openSlideSource': SlideSourceResult;
+  'project:copySlideMedia': void;
   'template:list': TemplateInfo[];
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
@@ -380,6 +394,7 @@ export interface IpcEvents {
     | 'importPowerPoint'
     | 'saveAsTemplate'
     | 'newFromTemplate'
+    | 'importSlides'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -444,6 +459,8 @@ export interface VedraOpusApi {
     listRecoverable(): Promise<RecoverableProject[]>;
     recover(workspaceId: string): Promise<OpenResult>;
     discardRecovery(workspaceId: string): Promise<void>;
+    openSlideSource(): Promise<SlideSourceResult>;
+    copySlideMedia(hashes: string[]): Promise<void>;
   };
   template: {
     list(): Promise<TemplateInfo[]>;

@@ -6,7 +6,7 @@ import { parseProject, serializeProject } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
@@ -158,6 +158,57 @@ export async function readContainerProject(filePath: string): Promise<Project> {
     throw new ContainerError('The project data in this file is damaged.');
   }
   return parseProject(raw);
+}
+
+/**
+ * Copy the media files named by `hashes` out of a `.vedraopus` file into a
+ * workspace (P11.2: importing slides). Files already there are left as they
+ * are; names are checked as when opening, so an entry cannot choose its path.
+ */
+export async function extractAssets(
+  filePath: string,
+  workspaceDir: string,
+  hashes: ReadonlySet<string>,
+): Promise<string[]> {
+  await mkdir(join(workspaceDir, ASSETS_DIR), { recursive: true });
+  const zip = await openZip(filePath);
+  const copied: string[] = [];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      zip.on('error', reject);
+      zip.on('end', resolve);
+      zip.on('entry', (entry: Entry) => {
+        const name = entry.fileName.startsWith(`${ASSETS_DIR}/`)
+          ? entry.fileName.slice(ASSETS_DIR.length + 1)
+          : '';
+        const hash = name.split('.')[0] ?? '';
+        if (!ASSET_FILE.test(name) || !hashes.has(hash)) {
+          zip.readEntry();
+          return;
+        }
+        if (entry.uncompressedSize > MAX_ASSET_BYTES) {
+          reject(new ContainerError('A media file in that project is too large to copy.'));
+          return;
+        }
+        const target = join(workspaceDir, ASSETS_DIR, name);
+        stat(target).then(
+          () => zip.readEntry(),
+          () =>
+            extractEntry(zip, entry, target).then(() => {
+              copied.push(hash);
+              zip.readEntry();
+            }, reject),
+        );
+      });
+      zip.readEntry();
+    });
+  } catch (error) {
+    if (error instanceof ContainerError) throw error;
+    throw new ContainerError('That project is damaged and its media could not be copied.');
+  } finally {
+    zip.close();
+  }
+  return copied;
 }
 
 /** Read a container's meta.json from an unpacked workspace, if it has a usable one. */

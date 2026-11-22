@@ -1,7 +1,16 @@
-import { idsInScene, idsInSlide, opensAsLightbox, triggerReferencesAny } from '../find';
+import { idsInLayer, idsInScene, idsInSlide, opensAsLightbox, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
 import { branchTargets, questionPartIds, withoutBranchesTo } from '../questions';
-import { drawSchema, resultSchema, richTextSchema, sceneSchema, slideSchema } from '../schema';
+import {
+  assetMetaSchema,
+  drawSchema,
+  resultSchema,
+  richTextSchema,
+  sceneSchema,
+  slideMasterSchema,
+  slideSchema,
+  variableSchema,
+} from '../schema';
 import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -33,6 +42,7 @@ type SceneCommands = Pick<
   | 'scene.rename'
   | 'scene.move'
   | 'slide.add'
+  | 'slides.import'
   | 'slide.remove'
   | 'slide.rename'
   | 'slide.setQuestion'
@@ -127,6 +137,43 @@ export const sceneCommands: SceneCommands = {
     assertFitsIn(bank, slide);
     assertIdsAreNew(draft, idsInSlide(slide));
     scene.slides.splice(insertionIndex(index, scene.slides.length), 0, slide);
+  },
+
+  'slides.import': (draft, { sceneId, index, slides, banks, masters, variables, assets }) => {
+    const { scene, bank } = requireScene(draft, sceneId);
+    if (bank) throw new CommandError('Slides are imported into a scene, not a question bank');
+    for (const slide of slides) assertValid(slideSchema, slide, 'slide');
+    for (const each of banks) assertValid(sceneSchema, each, 'bank');
+    for (const master of masters) {
+      assertValid(slideMasterSchema, master, 'master');
+      if (master.kind !== 'slide') throw new CommandError('Only slide masters are imported');
+    }
+    for (const variable of variables) assertValid(variableSchema, variable, 'variable');
+    for (const meta of Object.values(assets)) assertValid(assetMetaSchema, meta, 'asset');
+    assertIdsAreNew(draft, [
+      ...slides.flatMap(idsInSlide),
+      ...banks.flatMap(idsInScene),
+      ...masters.flatMap((master) => [
+        master.id,
+        ...idsInLayer(master.layer),
+        ...master.layouts.flatMap((layout) => [layout.id, ...idsInLayer(layout.layer)]),
+      ]),
+      ...variables.map((variable) => variable.id),
+    ]);
+    const names = new Set(draft.variables.map((variable) => variable.name.toLowerCase()));
+    for (const variable of variables) {
+      if (names.has(variable.name.toLowerCase())) {
+        throw new CommandError(`A variable called "${variable.name}" already exists`);
+      }
+      names.add(variable.name.toLowerCase());
+    }
+    for (const [hash, meta] of Object.entries(assets)) draft.assets[hash] ??= meta;
+    draft.variables.push(...variables);
+    // Slide masters go before the feedback master, which stays last.
+    const feedback = draft.masters.findIndex((master) => master.kind === 'feedback');
+    draft.masters.splice(feedback < 0 ? draft.masters.length : feedback, 0, ...masters);
+    draft.banks.push(...banks);
+    scene.slides.splice(insertionIndex(index, scene.slides.length), 0, ...slides);
   },
 
   'slide.remove': (draft, { slideId }) => {

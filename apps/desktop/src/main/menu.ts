@@ -41,6 +41,11 @@ export function buildApplicationMenu(
         },
         { type: 'separator' },
         {
+          id: 'file.importSlides',
+          label: t('menu.file.importSlides'),
+          click: () => onCommand('importSlides'),
+        },
+        {
           id: 'file.importPowerPoint',
           label: t('menu.file.importPowerPoint'),
           click: () => onCommand('importPowerPoint'),
