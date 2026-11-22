@@ -53,6 +53,7 @@ import {
 } from './container';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
+import { starterTemplate } from './starter-templates';
 import { isOwnTemplate, listTemplates, templateFileName } from './templates';
 import type { TemplateFolders } from './templates';
 import {
@@ -258,6 +259,13 @@ export class ProjectSessions {
    * id and nothing linking it to the template.
    */
   async newFromTemplate(path: string | null): Promise<OpenResult> {
+    // A starter template (part C) is made by code, not read from a file.
+    const starter = path === null ? undefined : starterTemplate(path);
+    if (starter) {
+      if (!(await this.confirmLeavingCurrent())) return { status: 'cancelled' };
+      const workspace = await createWorkspace(this.workspacesRoot);
+      return this.adopt({ workspace, sourcePath: null, dirty: true, project: starter.make() });
+    }
     let filePath = path;
     if (filePath === null) {
       const window = this.getWindow();

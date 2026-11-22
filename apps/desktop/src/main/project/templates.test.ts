@@ -39,7 +39,15 @@ describe('the template list', () => {
     writeFileSync(join(own, 'notes.txt'), 'not a template');
     writeFileSync(join(own, 'Broken.vedraopus'), 'not a zip');
 
-    const list = await listTemplates({ own, builtIn });
+    // The starter templates (part C) come first; then the files.
+    const all = await listTemplates({ own, builtIn });
+    expect(all.slice(0, 4).map((each) => each.path)).toEqual([
+      'builtin:blank',
+      'builtin:short-course',
+      'builtin:branching',
+      'builtin:quiz',
+    ]);
+    const list = all.filter((each) => !each.path.startsWith('builtin:'));
     expect(list.map((each) => [each.name, each.builtIn, each.slides, each.stage])).toEqual([
       ['Blank', true, 1, { width: 1280, height: 720 }],
       ['Quiz', true, 3, { width: 1280, height: 720 }],
@@ -52,8 +60,9 @@ describe('the template list', () => {
     expect(list.filter((each) => each.problem === null)).toHaveLength(3);
   });
 
-  it('is empty, not an error, where a folder is not there yet', async () => {
-    expect(await listTemplates({ own: join(temp, 'none'), builtIn: null })).toEqual([]);
+  it('has none of the author’s own, not an error, where the folder is not there yet', async () => {
+    const list = await listTemplates({ own: join(temp, 'none'), builtIn: null });
+    expect(list.filter((each) => !each.builtIn)).toEqual([]);
   });
 });
 
