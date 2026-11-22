@@ -22,8 +22,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P10.4, the editor's string catalogue** (PR #90): `logs/2026-11-21-session-85.md`. Phase 10 is built.
 - **The Phase 10 review** (PR #91): `logs/2026-11-22-session-86.md`. It also covers the machine crash of 21 November and the logging since (pitfall #139).
 - **P11.1, PowerPoint import,** in four parts (`docs/briefs/P11.1-pptx-import.md`). Luke chose to bundle only the part of LibreOffice the import needs.
-  - part A (the reader) on `wp/p11.1a-pptx-reader`, once its PR is merged: `logs/2026-11-22-session-87.md`;
-  - then part B (masters, layouts, backgrounds), part C (animations, transitions, media) and part D (LibreOffice, trimmed, for pictures).
+  - part A (the reader, PR #92): `logs/2026-11-22-session-87.md`;
+  - part B (masters, layouts, backgrounds) on `wp/p11.1b-pptx-masters`, once its PR is merged: `logs/2026-11-22-session-88.md`;
+  - then part C (animations, transitions, media) and part D (LibreOffice, trimmed, for pictures).
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
