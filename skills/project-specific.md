@@ -517,11 +517,13 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 141. LibreOffice draws what the PowerPoint reader cannot, from a deck of its own
 **How**: `npm run fetch:libreoffice` (`scripts/fetch-libreoffice.mjs`) puts a trimmed LibreOffice 26.8.3 in `vendor/libreoffice/<os>-<arch>` (Linux and Windows; not macOS yet). It checks the download's SHA-256 and unpacks it without installing (Windows `msiexec /a`; on Linux it reads each `.deb` itself). It copies all but the drop list, checks that no kept library loads a dropped one (PE imports, ELF `DT_NEEDED`), and draws `fixtures/libreoffice/smoke.pptx`.
 
-The converter leaves a stand-in and a `PendingDrawing` for each chart, SmartArt, embedded object and picture in another format (on slides only). `importPowerPointFile` gives each a deck of its own (`drawingDeck`). It draws them all in one run (`drawDecks`, a transparent PNG at twice the size) and swaps the stand-ins.
+The converter leaves a stand-in and a `PendingDrawing` for each chart, SmartArt, embedded object and picture in another format (on slides only). `importPowerPointFile` gives each a deck of its own (`drawingDeck`). It draws them in one run per group of about the same width (`widthGroups`, `drawDecks`: a transparent PNG two to three times the frame's width) and swaps the stand-ins.
 **Watch**:
 - A graphic frame's transform is `p:xfrm`, but its `off` and `ext` are DrawingML (`a:`). With `p:off`, LibreOffice draws an empty chart and says nothing.
 - SmartArt's data names its drawing through the slide's relationships (`dsp:dataModelExt relId`), so keeping only the frame's own relationships loses the drawing.
 - LibreOffice draws content it cannot read as nothing on a clear background: `isBlankPng` decides it was not drawn.
+- Without `PixelWidth`, the PNG follows the screen's density: 2× on a Windows machine scaled 200 %, 1× on headless Linux. A test that passed on Windows failed in WSL for that reason.
+- A LibreOffice run takes about 7 s to start in WSL, warm profile or not; group the work into few runs.
 - `soffice.com` on Windows, `soffice` on Linux. Always pass `-env:UserInstallation=<file URL>` to a throwaway profile, so the author's own LibreOffice is neither used nor changed.
 - The trimmed Windows build has the Visual C++ runtime in `program/`; Windows' own fonts are used, not LibreOffice's.
 - An e2e that imports a deck must answer the close prompt (`message: [1]`): the new project is unsaved, and the app waits on the question.
