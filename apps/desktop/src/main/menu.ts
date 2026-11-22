@@ -51,6 +51,11 @@ export function buildApplicationMenu(
           click: () => onCommand('importPowerPoint'),
         },
         {
+          id: 'file.exportHandout',
+          label: t('menu.file.exportHandout'),
+          click: () => onCommand('exportHandout'),
+        },
+        {
           id: 'file.translation',
           label: t('menu.file.translation'),
           click: () => onCommand('translation'),

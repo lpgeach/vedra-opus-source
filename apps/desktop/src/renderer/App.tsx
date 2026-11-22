@@ -80,6 +80,8 @@ export function App() {
           return editor.setSaveTemplateOpen(true);
         case 'importSlides':
           return void editor.openSlideSource();
+        case 'exportHandout':
+          return editor.setHandoutOpen(true);
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':

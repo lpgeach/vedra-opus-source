@@ -47,6 +47,7 @@ const api: VedraOpusApi = {
     discardRecovery: (workspaceId) => invoke('project:discardRecovery', workspaceId),
     openSlideSource: () => invoke('project:openSlideSource'),
     copySlideMedia: (hashes) => invoke('project:copySlideMedia', hashes),
+    exportHandout: (request) => invoke('project:exportHandout', request),
   },
   template: {
     list: () => invoke('template:list'),
