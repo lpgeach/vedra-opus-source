@@ -17,7 +17,7 @@ export interface TestSlide {
   /** Notes words, one paragraph. */
   notes?: string;
   /** More relationships: id → target (relative to `ppt/slides/`). */
-  rels?: Record<string, string>;
+  rels?: Record<string, string | { target: string; type: string }>;
   hidden?: boolean;
   /** Its own background (`p:bg`), as XML. */
   background?: string;
@@ -46,7 +46,8 @@ export interface TestDeck {
 const rels = (entries: [string, string, string][]) =>
   `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries
     .map(
-      ([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${target}"/>`,
+      ([id, type, target]) =>
+        `<Relationship Id="${id}" Type="${type.includes(':') ? type : `${REL}/${type}`}" Target="${target}"/>`,
     )
     .join('')}</Relationships>`;
 
@@ -167,12 +168,39 @@ export function buildDeck(deck: TestDeck): Map<string, Uint8Array> {
         )}</p:notes>`,
       );
     }
-    for (const [id, target] of Object.entries(slide.rels ?? {})) {
-      entries.push([id, target.includes('media') ? 'image' : 'chart', target]);
+    for (const [id, rel] of Object.entries(slide.rels ?? {})) {
+      if (typeof rel === 'string')
+        entries.push([id, rel.includes('media') ? 'image' : 'chart', rel]);
+      else entries.push([id, rel.type, rel.target]);
     }
     put(`ppt/slides/_rels/slide${n}.xml.rels`, rels(entries));
   });
   for (const [name, bytes] of Object.entries(deck.media ?? {})) parts.set(name, bytes);
+  // Every part's content type, as PowerPoint declares them: other readers (LibreOffice) need them.
+  const TYPES: [RegExp, string][] = [
+    [/^ppt\/presentation\.xml$/, 'presentationml.presentation.main+xml'],
+    [/^ppt\/slides\/slide\d+\.xml$/, 'presentationml.slide+xml'],
+    [/^ppt\/slideLayouts\/slideLayout\d+\.xml$/, 'presentationml.slideLayout+xml'],
+    [/^ppt\/slideMasters\/slideMaster\d+\.xml$/, 'presentationml.slideMaster+xml'],
+    [/^ppt\/notesSlides\/notesSlide\d+\.xml$/, 'presentationml.notesSlide+xml'],
+    [/^ppt\/theme\/theme\d+\.xml$/, 'theme+xml'],
+    [/^ppt\/charts\/chart\d+\.xml$/, 'drawingml.chart+xml'],
+  ];
+  const overrides = [...parts.keys()]
+    .map((name) => {
+      const found = TYPES.find(([pattern]) => pattern.test(name));
+      if (name === 'docProps/core.xml') {
+        return `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>`;
+      }
+      return found
+        ? `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${found[1]}"/>`
+        : '';
+    })
+    .join('');
+  put(
+    '[Content_Types].xml',
+    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="webm" ContentType="video/webm"/><Default Extension="wav" ContentType="audio/wav"/>${overrides}</Types>`,
+  );
   return parts;
 }
 
@@ -210,3 +238,45 @@ export const PIXEL_PNG = new Uint8Array([
   0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
   0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
+
+const MS_REL = 'http://schemas.microsoft.com/office/2007/relationships';
+
+/**
+ * A bar chart as PowerPoint writes one: a graphic frame naming a chart part,
+ * whose values are cached in the part itself (part D's smoke test draws it).
+ */
+export function chartContent(id: number, box: { x: number; y: number; cx: number; cy: number }) {
+  const point = (idx: number, value: string) => `<c:pt idx="${idx}"><c:v>${value}</c:v></c:pt>`;
+  const chart = `${HEAD}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}"><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>Minutes</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="C00000"/></a:solidFill></c:spPr><c:cat><c:strRef><c:f>Sheet1!$A$2:$A$4</c:f><c:strCache><c:ptCount val="3"/>${point(0, 'March')}${point(1, 'June')}${point(2, 'September')}</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$B$2:$B$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="3"/>${point(0, '6')}${point(1, '4')}${point(2, '3')}</c:numCache></c:numRef></c:val></c:ser><c:gapWidth val="80"/><c:axId val="111"/><c:axId val="222"/></c:barChart><c:catAx><c:axId val="111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="222"/></c:catAx><c:valAx><c:axId val="222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="111"/></c:valAx></c:plotArea><c:plotVisOnly val="1"/></c:chart></c:chartSpace>`;
+  return {
+    shapes: `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Chart ${id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${box.x}" y="${box.y}"/><a:ext cx="${box.cx}" cy="${box.cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdChart${id}"/></a:graphicData></a:graphic></p:graphicFrame>`,
+    rels: { [`rIdChart${id}`]: { target: `../charts/chart${id}.xml`, type: 'chart' } },
+    parts: { [`ppt/charts/chart${id}.xml`]: new TextEncoder().encode(chart) },
+  };
+}
+
+/**
+ * SmartArt as PowerPoint writes it: the diagram's data, and beside it the
+ * drawing PowerPoint keeps of how it looked, which other readers draw from.
+ */
+export function smartArtContent(id: number, box: { x: number; y: number; cx: number; cy: number }) {
+  const dgm = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
+  const step = (n: number, words: string) =>
+    `<dsp:sp modelId="{0000000${n}-0000-0000-0000-000000000000}"><dsp:nvSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr><a:xfrm><a:off x="${(n - 1) * 2000000}" y="0"/><a:ext cx="1800000" cy="1000000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="2E75B6"/></a:solidFill></dsp:spPr><dsp:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-GB" sz="2000"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>${words}</a:t></a:r></a:p></dsp:txBody></dsp:sp>`;
+  const drawing = `${HEAD}<dsp:drawing xmlns:dgm="${dgm}" xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dsp:spTree><dsp:nvGrpSpPr><dsp:cNvPr id="0" name=""/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr><dsp:grpSpPr/>${step(1, 'Stop')}${step(2, 'Leave')}${step(3, 'Gather')}</dsp:spTree></dsp:drawing>`;
+  const data = `${HEAD}<dgm:dataModel xmlns:dgm="${dgm}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst><dgm:pt modelId="{00000000-0000-0000-0000-000000000000}" type="doc"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p/></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/><dgm:extLst><a:ext uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" relId="rIdDraw${id}" minVer="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:ext></dgm:extLst></dgm:dataModel>`;
+  return {
+    shapes: `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Diagram ${id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${box.x}" y="${box.y}"/><a:ext cx="${box.cx}" cy="${box.cy}"/></p:xfrm><a:graphic><a:graphicData uri="${dgm}"><dgm:relIds xmlns:dgm="${dgm}" r:dm="rIdData${id}" r:lo="rIdData${id}" r:qs="rIdData${id}" r:cs="rIdData${id}"/></a:graphicData></a:graphic></p:graphicFrame>`,
+    rels: {
+      [`rIdData${id}`]: { target: `../diagrams/data${id}.xml`, type: 'diagramData' },
+      [`rIdDraw${id}`]: {
+        target: `../diagrams/drawing${id}.xml`,
+        type: `${MS_REL}/diagramDrawing`,
+      },
+    },
+    parts: {
+      [`ppt/diagrams/data${id}.xml`]: new TextEncoder().encode(data),
+      [`ppt/diagrams/drawing${id}.xml`]: new TextEncoder().encode(drawing),
+    },
+  };
+}
