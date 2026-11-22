@@ -33,8 +33,13 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part C (built-in starter templates, PR #98): `logs/2026-11-22-session-93.md`. P11.2 is ticked.
 - **P11.3, handout and video,** in three parts (`docs/briefs/P11.3-video-and-handout.md`):
   - part A (the handout as PDF, PR #99): `logs/2026-11-22-session-94.md`;
-  - part B (the handout as Word) on `wp/p11.3b-handout-word`, once its PR is merged: `logs/2026-11-22-session-95.md`;
+  - part B (the handout as Word, PR #100): `logs/2026-11-22-session-95.md`;
   - part C (the video) **waits for Luke**: WebM only, MP4 with H.264/AAC, or MP4 only through the system's own encoders (the brief sets out the three).
+- **P11.4 (signing and auto-update)** waits for Luke: certificates and accounts.
+- **P11.5, hardening,** in three parts (`docs/briefs/P11.5-hardening.md`):
+  - part A (the performance budget as a test) on `wp/p11.5a-performance`, once its PR is merged: `logs/2026-11-22-session-96.md`;
+  - then part B (large media) and part C (local crash reports; proof of no telemetry). Sending crash reports anywhere is Luke's decision.
+- **LibreOffice for macOS** (Luke asked, session 95): The Document Foundation publishes macOS builds. Making and checking the trim needs a Mac (the headless VM), and shipped copies need re-signing (P11.4). It is to come after the current path.
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
