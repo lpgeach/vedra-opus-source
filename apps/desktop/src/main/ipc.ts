@@ -1,5 +1,6 @@
 import { app, clipboard, dialog, ipcMain, shell } from 'electron';
 import { exportHandout, exportHandoutDocument } from './handout';
+import { exportVideo, VideoCancelled } from './video/export';
 import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
@@ -39,9 +40,21 @@ export interface IpcContext {
   launchPath: string | null;
 }
 
+/** A course title made safe to suggest as a file name on any system. */
+function safeFileTitle(title: string): string {
+  const forbidden = '<>:"/\\|?*';
+  const cleaned = [...title]
+    .map((char) => (forbidden.includes(char) || char.charCodeAt(0) < 32 ? ' ' : char))
+    .join('')
+    .trim()
+    .slice(0, 100);
+  return cleaned || 'Course';
+}
+
 export function registerIpcHandlers(context: IpcContext): void {
   const { sessions, settings } = context;
   let publishing: { aborted: boolean } | null = null;
+  let video: { cancelled: boolean } | null = null;
   const locatePlayer = () =>
     findPlayerDir([
       join(import.meta.dirname, '../player'),
@@ -232,6 +245,54 @@ export function registerIpcHandlers(context: IpcContext): void {
       } finally {
         publishing = null;
       }
+    },
+    'project:exportVideo': async ({ workspaceId, projectJson }) => {
+      if (video) throw new Error('A video is already being made.');
+      const ffmpeg = sessions.media?.tools.ffmpeg;
+      if (!ffmpeg)
+        throw new Error('Videos cannot be made here: the media tools are not installed.');
+      const project = parseProject(JSON.parse(projectJson));
+      const window = context.getWindow();
+      const options = {
+        title: 'Export Video',
+        defaultPath: `${safeFileTitle(project.title)}.webm`,
+        filters: [{ name: 'WebM video', extensions: ['webm'] }],
+      };
+      const chosen = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options);
+      if (chosen.canceled || !chosen.filePath) return null;
+      const output = /\.webm$/i.test(chosen.filePath) ? chosen.filePath : `${chosen.filePath}.webm`;
+      const playerDir = locatePlayer();
+      const [js, css] = await Promise.all([
+        readFile(join(playerDir, 'player.js'), 'utf8'),
+        readFile(join(playerDir, 'player.css'), 'utf8'),
+      ]);
+      const signal = { cancelled: false };
+      video = signal;
+      try {
+        await exportVideo({
+          project,
+          workspaceDir: workspaceDir(sessions.workspacesRoot, workspaceId),
+          output,
+          ffmpeg,
+          player: { js, css },
+          notices: await notices(),
+          previews: context.previews,
+          cancelled: () => signal.cancelled,
+          onProgress: (fraction) =>
+            sendToRenderer(context.getWindow(), 'event:videoProgress', { fraction }),
+        });
+        return output;
+      } catch (error) {
+        if (error instanceof VideoCancelled) return null;
+        throw error;
+      } finally {
+        video = null;
+      }
+    },
+    'project:cancelVideo': () => {
+      if (video) video.cancelled = true;
     },
     'preview:open': async ({ workspaceId, projectJson, scope }) => {
       const playerDir = locatePlayer();

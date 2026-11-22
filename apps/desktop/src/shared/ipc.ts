@@ -298,6 +298,20 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /**
+   * The course as a WebM video (P11.3 part C): asks where to save, then plays
+   * it through frame by frame. The path saved to, or null when cancelled.
+   */
+  'project:exportVideo': {
+    args: z.tuple([
+      z.strictObject({
+        workspaceId: z.string().regex(/^[0-9a-f]{32}$/),
+        projectJson: z.string().min(2),
+      }),
+    ]),
+  },
+  /** Stop a video export under way. */
+  'project:cancelVideo': { args: none },
   /** The built-in templates and the author's own (P11.2). */
   'template:list': { args: none },
   /** Save a copy of the project as a template of this name; the open project is not changed. */
@@ -395,6 +409,8 @@ export interface IpcResults {
   'project:openSlideSource': SlideSourceResult;
   'project:copySlideMedia': void;
   'project:exportHandout': string | null;
+  'project:exportVideo': string | null;
+  'project:cancelVideo': void;
   'project:exportHandoutDocument': string | null;
   'template:list': TemplateInfo[];
   'template:saveCurrent': TemplateSaveResult;
@@ -429,6 +445,7 @@ export interface IpcEvents {
     | 'newFromTemplate'
     | 'importSlides'
     | 'exportHandout'
+    | 'exportVideo'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -454,6 +471,8 @@ export interface IpcEvents {
   'event:publishProgress': { done: number; total: number };
   /** A sound or video being converted by the media pipeline, from 0 to 1. */
   'event:mediaProgress': { fileName: string; fraction: number };
+  /** A video export under way (P11.3), from 0 to 1. */
+  'event:videoProgress': { fraction: number };
 }
 export type IpcEvent = keyof IpcEvents;
 
@@ -496,6 +515,8 @@ export interface VedraOpusApi {
     openSlideSource(): Promise<SlideSourceResult>;
     copySlideMedia(hashes: string[]): Promise<void>;
     exportHandout(request: { defaultName: string }): Promise<string | null>;
+    exportVideo(request: { workspaceId: string; projectJson: string }): Promise<string | null>;
+    cancelVideo(): Promise<void>;
     exportHandoutDocument(request: {
       defaultName: string;
       title: string;
@@ -556,5 +577,6 @@ export interface VedraOpusApi {
       listener: (progress: IpcEvents['event:publishProgress']) => void,
     ): Unsubscribe;
     onMediaProgress(listener: (progress: IpcEvents['event:mediaProgress']) => void): Unsubscribe;
+    onVideoProgress(listener: (progress: IpcEvents['event:videoProgress']) => void): Unsubscribe;
   };
 }

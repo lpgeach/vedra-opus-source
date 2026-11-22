@@ -34,7 +34,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P11.3, handout and video,** in three parts (`docs/briefs/P11.3-video-and-handout.md`):
   - part A (the handout as PDF, PR #99): `logs/2026-11-22-session-94.md`;
   - part B (the handout as Word, PR #100): `logs/2026-11-22-session-95.md`;
-  - part C (the video): Luke chose **WebM only** (session 98).
+  - part C (the video, **WebM only** as Luke chose) on `wp/p11.3c-video`, once its PR is merged: `logs/2026-11-22-session-99.md`. P11.3 is ticked.
 - **P11.4 (signing and auto-update):** Luke chose to build it signing-ready (session 98); real certificates come later.
 - **P11.5, hardening,** in three parts (`docs/briefs/P11.5-hardening.md`):
   - part A (the performance budget as a test, PR #101): `logs/2026-11-22-session-96.md`;

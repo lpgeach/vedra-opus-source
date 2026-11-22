@@ -82,6 +82,8 @@ export function App() {
           return void editor.openSlideSource();
         case 'exportHandout':
           return editor.setHandoutOpen(true);
+        case 'exportVideo':
+          return editor.setVideoOpen(true);
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':

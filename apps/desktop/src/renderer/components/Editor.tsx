@@ -16,6 +16,7 @@ import { t } from '../../shared/strings';
 import { TranslationDialog } from './TranslationDialog';
 import { ImportReport } from './ImportReport';
 import { HandoutDialog } from './HandoutDialog';
+import { VideoDialog } from './VideoDialog';
 import { ImportSlidesDialog } from './ImportSlidesDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { RecordDialog } from './RecordDialog';
@@ -47,6 +48,7 @@ export function Editor({ open }: { open: OpenProject }) {
     saveTemplateOpen,
     slideSource,
     handoutOpen,
+    videoOpen,
     variablesOpen,
     recordingOpen,
     libraryOpen,
@@ -68,6 +70,13 @@ export function Editor({ open }: { open: OpenProject }) {
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
       {importReport && <ImportReport report={importReport} onClose={editor.closeImportReport} />}
+      {videoOpen && (
+        <VideoDialog
+          project={open.project}
+          session={open.session}
+          onClose={() => editor.setVideoOpen(false)}
+        />
+      )}
       {handoutOpen && (
         <HandoutDialog
           project={open.project}

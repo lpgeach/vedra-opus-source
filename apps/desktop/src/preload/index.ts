@@ -48,6 +48,8 @@ const api: VedraOpusApi = {
     openSlideSource: () => invoke('project:openSlideSource'),
     copySlideMedia: (hashes) => invoke('project:copySlideMedia', hashes),
     exportHandout: (request) => invoke('project:exportHandout', request),
+    exportVideo: (request) => invoke('project:exportVideo', request),
+    cancelVideo: () => invoke('project:cancelVideo'),
     exportHandoutDocument: (request) => invoke('project:exportHandoutDocument', request),
   },
   template: {
@@ -88,6 +90,7 @@ const api: VedraOpusApi = {
     onPreviewEdit: (listener) => on('event:previewEdit', listener),
     onPublishProgress: (listener) => on('event:publishProgress', listener),
     onMediaProgress: (listener) => on('event:mediaProgress', listener),
+    onVideoProgress: (listener) => on('event:videoProgress', listener),
   },
 };
 

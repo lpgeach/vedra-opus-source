@@ -3003,3 +3003,12 @@ fieldset p.muted {
   align-items: center;
   padding: 2px 0;
 }
+
+/* Export Video (P11.3 part C). */
+.video-dialog {
+  width: min(520px, 92vw);
+  max-width: 520px;
+}
+.video-dialog progress {
+  width: 100%;
+}

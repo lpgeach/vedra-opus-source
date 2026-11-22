@@ -99,6 +99,8 @@ export interface PreviewRequest {
 export class Previews {
   private files = new Map<string, string | Uint8Array>();
   private token = '';
+  /** Other courses served the same way, such as one being made into a video (P11.3), by token. */
+  private sites = new Map<string, Map<string, string | Uint8Array>>();
   /** The open project's working copy, where a course file the preview opens is kept. */
   private workspaceDir = '';
   private window: BrowserWindow | undefined;
@@ -115,7 +117,8 @@ export class Previews {
     session.fromPartition(PARTITION).protocol.handle(PREVIEW_SCHEME, (request) => {
       const url = new URL(request.url);
       const path = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-      const data = url.hostname === this.token ? this.files.get(path) : undefined;
+      const site = url.hostname === this.token ? this.files : this.sites.get(url.hostname);
+      const data = site?.get(path);
       if (data === undefined) return new Response('Not found', { status: 404 });
       const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
       const type = TEXT_TYPES[ext] ?? mimeTypeForExtension(ext) ?? 'application/octet-stream';
@@ -156,6 +159,17 @@ export class Previews {
 
   close(): void {
     if (this.window && !this.window.isDestroyed()) this.window.close();
+  }
+
+  /** Serve `files` under a token of their own, in the preview's session, until `unhost`. */
+  host(files: Map<string, string | Uint8Array>): string {
+    const token = randomBytes(16).toString('hex');
+    this.sites.set(token, files);
+    return token;
+  }
+
+  unhost(token: string): void {
+    this.sites.delete(token);
   }
 
   private createWindow(): BrowserWindow {

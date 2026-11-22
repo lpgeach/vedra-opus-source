@@ -64,6 +64,11 @@ export function buildApplicationMenu(
           click: () => onCommand('exportHandout'),
         },
         {
+          id: 'file.exportVideo',
+          label: t('menu.file.exportVideo'),
+          click: () => onCommand('exportVideo'),
+        },
+        {
           id: 'file.translation',
           label: t('menu.file.translation'),
           click: () => onCommand('translation'),
