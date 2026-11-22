@@ -98,8 +98,9 @@ export async function pictureSlides(
     webPreferences: { offscreen: true, javascript: false, sandbox: true },
   });
   try {
-    // Held to the screen where there is one. With no screen (headless Linux) the window
-    // reports no size, and nothing holds the drawing back.
+    // Held to the screen where there is one. With no screen (headless Linux) a window
+    // never shown stays 1 × 1 until it is given a size, so it is given one here.
+    window.setContentSize(stage.width * scale, stage.height * scale);
     const [givenWidth, givenHeight] = window.getContentSize() as [number, number];
     const [width, height] =
       givenWidth < 16 || givenHeight < 16
