@@ -11,8 +11,16 @@ const isMac = process.platform === 'darwin';
  * later work packages (editing commands in P2.2, insert in P2.3+, publish in
  * P3.5). `CmdOrCtrl` gives each platform its own modifier.
  */
+/** The Help menu's crash report items (P11.5 part C), carried out by main. */
+export interface CrashReportMenu {
+  keepCrashReports: boolean;
+  setKeepCrashReports(keep: boolean): void;
+  showCrashReports(): void;
+}
+
 export function buildApplicationMenu(
   onCommand: (command: IpcEvents['event:menuCommand']) => void,
+  crashReports?: CrashReportMenu,
 ): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
@@ -191,6 +199,24 @@ export function buildApplicationMenu(
           label: t('menu.help.repository'),
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
         },
+        ...(crashReports
+          ? [
+              { type: 'separator' as const },
+              {
+                id: 'help.keepCrashReports',
+                label: t('menu.help.keepCrashReports'),
+                type: 'checkbox' as const,
+                checked: crashReports.keepCrashReports,
+                click: (item: { checked: boolean }) =>
+                  crashReports.setKeepCrashReports(item.checked),
+              },
+              {
+                id: 'help.showCrashReports',
+                label: t('menu.help.showCrashReports'),
+                click: () => crashReports.showCrashReports(),
+              },
+            ]
+          : []),
       ],
     },
   ];

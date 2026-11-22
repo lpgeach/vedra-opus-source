@@ -63,6 +63,12 @@ Packages depend on each other in one direction only: `model ← engine ← rende
 - [docs/development.md](docs/development.md) — day-to-day development guide
 - [skills/project-specific.md](skills/project-specific.md) — known issues and conventions
 
+## Privacy
+
+Vedra Opus has no telemetry and sends nothing about you or your work anywhere. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
+
+Crash reports are off unless you turn on Help → Keep Crash Reports. They are then kept on this computer, never sent; Help → Show Crash Reports opens their folder, so you can choose to share one.
+
 ## License
 
 MIT
