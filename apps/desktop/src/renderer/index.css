@@ -317,6 +317,7 @@ button.link {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   padding: 3px 10px;
   border: none;
   border-radius: 6px;
@@ -1520,6 +1521,17 @@ button.link {
 .publish-dialog {
   width: min(480px, 92vw);
 }
+/* Four buttons in a row, each on one line (the Phase 10 review). */
+.translation-dialog {
+  width: min(640px, 92vw);
+  max-width: 640px;
+}
+.translation-dialog .dialog-actions {
+  flex-wrap: wrap;
+}
+.translation-dialog .dialog-actions button {
+  white-space: nowrap;
+}
 /* The fields can outgrow a small window; Publish and Cancel stay in view. */
 .publish-dialog .dialog-actions {
   position: sticky;
@@ -1597,6 +1609,8 @@ button.link {
   border: 1px solid var(--border);
   border-radius: 4px;
   font-size: 12px;
+  /* Longer words (another language, or the pseudo-locale) keep to one line (the Phase 10 review). */
+  white-space: nowrap;
 }
 
 /* ---------- Timeline ---------- */

@@ -576,7 +576,8 @@
 }
 .vo-player-viewport > .vo-player-a11y {
   position: absolute;
-  right: 12px;
+  /* At the end of the line: the right, or the left in a right-to-left course (P10.3). */
+  inset-inline-end: 12px;
   bottom: 12px;
   max-width: 360px;
   padding: 12px 16px;
@@ -587,7 +588,14 @@
   z-index: 2000;
 }
 .vo-player-shortcuts {
-  padding-left: 18px;
+  padding-inline-start: 18px;
+}
+/* One setting a line, its words beside it (the Phase 10 review). */
+.vo-player-a11y-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
 }
 .vo-player[data-caption-size='large'] .vo-player-captions {
   font-size: 150%;
