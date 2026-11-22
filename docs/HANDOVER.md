@@ -28,8 +28,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part D (LibreOffice, trimmed, draws charts and SmartArt as pictures, PR #95): `logs/2026-11-22-session-90.md`. P11.1 is ticked.
   - Still to do: LibreOffice for macOS (a trim made and checked on a Mac).
 - **P11.2, templates,** in three parts (`docs/briefs/P11.2-templates.md`):
-  - part A (Save as Template, New from Template) on `wp/p11.2a-templates`, once its PR is merged: `logs/2026-11-22-session-91.md`;
-  - then part B (import slides) and part C (built-in starter templates).
+  - part A (Save as Template, New from Template, PR #96): `logs/2026-11-22-session-91.md`;
+  - part B (File → Import Slides) on `wp/p11.2b-import-slides`, once its PR is merged: `logs/2026-11-22-session-92.md`;
+  - then part C (built-in starter templates).
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
