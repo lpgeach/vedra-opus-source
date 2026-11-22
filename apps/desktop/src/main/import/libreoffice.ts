@@ -35,24 +35,63 @@ export function libreOfficeVendorFolder(repositoryRoot: string): string {
 }
 
 /**
- * The PNG export, with a transparent background: what the content does not
- * cover shows the slide beneath. LibreOffice draws at twice the slide's size.
+ * The PNG export, `pixelWidth` wide (its height follows the slide's shape),
+ * with a transparent background: what the content does not cover shows the
+ * slide beneath. Without a width, LibreOffice would draw at the screen's
+ * density, which differs from machine to machine.
  */
-export const PNG_EXPORT = 'png:impress_png_Export:{"Translucent":{"type":"long","value":"1"}}';
+export const pngExport = (pixelWidth: number) =>
+  `png:impress_png_Export:${JSON.stringify({
+    Translucent: { type: 'long', value: '1' },
+    PixelWidth: { type: 'long', value: String(Math.round(pixelWidth)) },
+  })}`;
+
+/** The longest side a drawn picture may have, in pixels. */
+export const MAX_PICTURE_SIDE = 4096;
+
+/**
+ * Drawings grouped so that each group is drawn in one run, at one width, at
+ * least twice the widest drawing's and at most about 2.8 times the narrowest's:
+ * each group spans widths within a factor of √2. A run costs seconds to start,
+ * so a deck's drawings are not drawn one run each.
+ */
+export function widthGroups(
+  sizes: readonly { width: number; height: number }[],
+): { indexes: number[]; pixelWidth: number }[] {
+  const groups = new Map<number, number[]>();
+  sizes.forEach((size, index) => {
+    const band = Math.floor(2 * Math.log2(Math.max(1, size.width)));
+    groups.set(band, [...(groups.get(band) ?? []), index]);
+  });
+  return [...groups.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([band, indexes]) => {
+      const top = 2 ** ((band + 1) / 2);
+      // No side longer than the cap, for the tallest drawing in the group too.
+      const tallest = Math.max(...indexes.map((i) => sizes[i]!.height / sizes[i]!.width));
+      const pixelWidth = Math.max(
+        1,
+        Math.floor(Math.min(2 * top, MAX_PICTURE_SIDE, MAX_PICTURE_SIDE / tallest)),
+      );
+      return { indexes, pixelWidth };
+    });
+}
 
 export class LibreOfficeError extends Error {}
 
 /**
- * Draw each deck's first slide as `<name>.png` in `outDir`, in one run of
- * LibreOffice with a profile of its own in `profileDir` (so it neither uses
- * nor changes a LibreOffice the author has). Rejects if it fails to run or
- * takes longer than `timeoutMs`; a deck it could not draw just has no picture.
+ * Draw each deck's first slide as `<name>.png`, `pixelWidth` wide, in
+ * `outDir`, in one run of LibreOffice with a profile of its own in
+ * `profileDir` (so it neither uses nor changes a LibreOffice the author has).
+ * Rejects if it fails to run or takes longer than `timeoutMs`; a deck it
+ * could not draw just has no picture.
  */
 export function drawDecks(
   soffice: string,
   decks: readonly string[],
   outDir: string,
   profileDir: string,
+  pixelWidth: number,
   timeoutMs = 60_000 + decks.length * 10_000,
 ): Promise<void> {
   const args = [
@@ -61,7 +100,7 @@ export function drawDecks(
     '--norestore',
     '--nolockcheck',
     '--convert-to',
-    PNG_EXPORT,
+    pngExport(pixelWidth),
     '--outdir',
     outDir,
     ...decks,

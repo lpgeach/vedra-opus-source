@@ -94,8 +94,9 @@ test('a PowerPoint deck imported through the File menu opens as a new project, w
 
     // The report: the chart could not come across, and stays as a labelled placeholder. Its
     // part is missing, so LibreOffice, where it is fetched, has nothing to draw either.
+    // Where LibreOffice is fetched, it runs first: a run takes seconds to start (about 7 on WSL).
     const report = page.getByTestId('import-report');
-    await expect(report).toBeVisible();
+    await expect(report).toBeVisible({ timeout: 60_000 });
     await expect(report.getByRole('status')).toHaveText(
       'One thing could not come across exactly as it was:',
     );
@@ -166,10 +167,10 @@ test('a deck’s chart and SmartArt come across as pictures, drawn by LibreOffic
     await answerDialogs(app, { open: [[deck]], message: [1] });
     await page.getByRole('button', { name: 'Import PowerPoint…', exact: true }).click();
     const report = page.getByTestId('import-report');
-    await expect(report.getByTestId('import-report-item')).toContainText([
-      '“Chart 7” is a chart, drawn as a picture.',
-      '“Diagram 8” is SmartArt, drawn as a picture.',
-    ]);
+    await expect(report.getByTestId('import-report-item')).toContainText(
+      ['“Chart 7” is a chart, drawn as a picture.', '“Diagram 8” is SmartArt, drawn as a picture.'],
+      { timeout: 60_000 },
+    );
     await report.getByRole('button', { name: 'Close', exact: true }).click();
     // Both are pictures on the slide now, and the pictures load.
     const pictures = page.getByTestId('stage-canvas').locator('[data-object-type="image"]');

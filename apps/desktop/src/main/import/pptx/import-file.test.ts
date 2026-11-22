@@ -184,8 +184,10 @@ describe('charts and SmartArt in a deck', () => {
       join(temp, 'no-such-folder', 'soffice'),
     );
     expect(report).toHaveLength(3);
-    expect(report[0]).toMatchObject({ slide: 1, outcome: 'placeholder' });
-    expect(report[0]!.what).toMatch(
+    expect(report.every((item) => item.slide === 1 && item.outcome === 'placeholder')).toBe(true);
+    // In the order they were drawn: one run for each group of about the same width.
+    const chartItem = report.find((item) => item.what.startsWith('“Chart 7”'))!;
+    expect(chartItem.what).toMatch(
       /^“Chart 7” is a chart; it could not be drawn: LibreOffice could not be started/,
     );
   });
@@ -211,15 +213,21 @@ describe('charts and SmartArt in a deck', () => {
       expect(chart.type).toBe('image');
       expect(chart.name).toBe('Chart 7');
       expect(chart.frame).toMatchObject({ x: 40, y: 40, width: 500, height: 360 });
-      // Drawn at twice the size, for sharp edges on high-density screens.
+      // Drawn at two to three times the size, for sharp edges on high-density screens,
+      // whatever this machine's screen is: 1024 wide for 500 (the group up to 512 wide).
       expect(project.assets[chart.props.asset]).toMatchObject({
         kind: 'image',
         ext: 'png',
-        width: 1000,
-        height: 720,
+        width: 1024,
       });
+      const drawnShape = (asset: string, frame: { width: number; height: number }) => {
+        const { width, height } = project.assets[asset] as { width: number; height: number };
+        return Math.abs(height / width - frame.height / frame.width) < 0.01;
+      };
+      expect(drawnShape(chart.props.asset, chart.frame)).toBe(true);
       expect(smartArt.type).toBe('image');
-      expect(project.assets[smartArt.props.asset]).toMatchObject({ width: 1200, height: 320 });
+      expect(project.assets[smartArt.props.asset]).toMatchObject({ width: 1448 });
+      expect(drawnShape(smartArt.props.asset, smartArt.frame)).toBe(true);
       expect(chart.props.asset).not.toBe(smartArt.props.asset);
       // The stand-in's place is kept, with its description.
       expect(lost.type).toBe('shape');

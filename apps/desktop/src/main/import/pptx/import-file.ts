@@ -30,7 +30,7 @@ import { importAsset, readImageSize } from '../../project/assets';
 import type { MediaOptions } from '../../project/assets';
 import { PatentedFormatError } from '../../media/normalise';
 import { assetPath } from '../../project/paths';
-import { drawDecks } from '../libreoffice';
+import { drawDecks, widthGroups } from '../libreoffice';
 import { isBlankPng } from '../png';
 import { convertPptx } from './convert';
 import type { ConvertResult } from './convert';
@@ -143,7 +143,7 @@ export async function importPowerPointFile(
 /**
  * Charts, SmartArt, embedded objects and pictures in other formats, each
  * drawn by LibreOffice from a deck of its own and put in its stand-in's place
- * (part D). All are drawn in one run. What cannot be drawn stays a
+ * (part D), at two to three times its size. What cannot be drawn stays a
  * placeholder, reported with why.
  */
 async function drawContent(
@@ -185,21 +185,28 @@ async function drawContent(
         );
       }
     }
-    try {
-      await drawDecks(
-        soffice,
-        files.filter((file): file is string => file !== null),
-        out,
-        join(work, 'profile'),
-      );
-    } catch (error) {
-      result.drawings.forEach((pending, index) => {
-        if (files[index]) fail(pending, `it could not be drawn: ${(error as Error).message}`);
-      });
-      return;
+    // One run for each group of drawings of about the same width (a run takes seconds to start).
+    const drawn = new Set<number>();
+    for (const group of widthGroups(result.drawings.map((pending) => pending.frame))) {
+      const indexes = group.indexes.filter((index) => files[index]);
+      if (indexes.length === 0) continue;
+      try {
+        await drawDecks(
+          soffice,
+          indexes.map((index) => files[index]!),
+          out,
+          join(work, 'profile'),
+          group.pixelWidth,
+        );
+        for (const index of indexes) drawn.add(index);
+      } catch (error) {
+        for (const index of indexes) {
+          fail(result.drawings[index]!, `it could not be drawn: ${(error as Error).message}`);
+        }
+      }
     }
     result.drawings.forEach((pending, index) => {
-      if (!files[index]) return;
+      if (!drawn.has(index)) return;
       const png = join(out, `drawing-${index + 1}.png`);
       const place = findObject(result.project, pending.objectId);
       if (!place) return;
