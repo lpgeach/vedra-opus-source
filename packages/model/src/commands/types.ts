@@ -120,6 +120,19 @@ export interface CommandMap {
   'scene.move': { sceneId: string; index: number };
 
   'slide.add': { sceneId: string; slide: Slide; index?: number };
+  /**
+   * Slides from another project (P11.2), with the banks, masters, variables
+   * and media details they need (`prepareSlideImport`), as one step.
+   */
+  'slides.import': {
+    sceneId: string;
+    index?: number;
+    slides: Slide[];
+    banks: Scene[];
+    masters: SlideMaster[];
+    variables: Variable[];
+    assets: Record<AssetHash, AssetMeta>;
+  };
   /** Also removes triggers on other slides that jump to this one. */
   'slide.remove': { slideId: string };
   'slide.rename': { slideId: string; title: string };

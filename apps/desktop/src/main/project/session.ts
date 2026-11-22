@@ -24,6 +24,7 @@ import type {
   RecoverableProject,
   SaveResult,
   SessionInfo,
+  SlideSourceResult,
   TemplateInfo,
   TemplateSaveResult,
 } from '../../shared/ipc';
@@ -42,7 +43,14 @@ import { PptxError } from '../import/pptx/xml';
 import { makeSpeech } from '../speech/make';
 import type { SpeechRequest } from '../speech/make';
 import type { SpeechProvider } from '../speech/providers';
-import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
+import {
+  ContainerError,
+  extractAssets,
+  packContainer,
+  readContainerProject,
+  readMeta,
+  unpackContainer,
+} from './container';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
 import { isOwnTemplate, listTemplates, templateFileName } from './templates';
@@ -303,6 +311,50 @@ export class ProjectSessions {
     if (answer !== 0) return false;
     await rm(path, { force: true });
     return true;
+  }
+
+  // ------------------------------------------------------ importing slides
+
+  /** The project file chosen to import slides from (P11.2 part B), whose media may be copied. */
+  private slideSource: string | null = null;
+
+  /**
+   * File → Import Slides…: ask for a project or template file and read its
+   * project, without unpacking it, for the author to choose slides from.
+   */
+  async openSlideSource(): Promise<SlideSourceResult> {
+    this.requireSession();
+    const window = this.getWindow();
+    const options = {
+      title: 'Import Slides',
+      properties: ['openFile' as const],
+      filters: [fileFilter],
+    };
+    const chosen = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const [filePath] = chosen.filePaths;
+    if (chosen.canceled || !filePath) return { status: 'cancelled' };
+    try {
+      const project = await readContainerProject(filePath);
+      this.slideSource = filePath;
+      return { status: 'opened', fileName: basename(filePath), project };
+    } catch (error) {
+      const message =
+        error instanceof ProjectValidationError
+          ? `"${basename(filePath)}" could not be read because its contents are not valid.`
+          : error instanceof ContainerError
+            ? error.message
+            : `"${basename(filePath)}" could not be read.`;
+      return { status: 'failed', message };
+    }
+  }
+
+  /** Copy the media the imported slides use from the file chosen last into the open project. */
+  async copySlideMedia(hashes: readonly string[]): Promise<void> {
+    const session = this.requireSession();
+    if (!this.slideSource) throw new Error('No project was chosen to import slides from');
+    await extractAssets(this.slideSource, session.workspace.dir, new Set(hashes));
   }
 
   /** A question for the author; the index of the button chosen. */

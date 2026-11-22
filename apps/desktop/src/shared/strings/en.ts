@@ -142,6 +142,21 @@ export const en = {
   'saveTemplate.cancel': 'Cancel',
   'saveTemplate.saved': 'Saved as the template “{name}”.',
   'saveTemplate.close': 'Close',
+  'menu.file.importSlides': 'Import Slides…',
+  'importSlides.title': 'Import Slides',
+  'importSlides.from': 'From “{file}”. The slides chosen are copied in after the current slide.',
+  'importSlides.scene': 'Scene: {title}',
+  'importSlides.all': 'All',
+  'importSlides.none': 'None',
+  'importSlides.import': 'Import',
+  'importSlides.cancel': 'Cancel',
+  'importSlides.close': 'Close',
+  'importSlides.chosen': '{count} chosen',
+  'importSlides.done': 'Imported {slides} slides.',
+  'importSlides.doneOne': 'Imported 1 slide.',
+  'importSlides.added':
+    'Also added: {masters} masters, {variables} variables, {banks} question banks, {media} media files.',
+  'importSlides.dropped': 'Left behind:',
 
   // Importing PowerPoint (P11.1).
   'menu.file.importPowerPoint': 'Import PowerPoint…',

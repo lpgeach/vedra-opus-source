@@ -65,17 +65,15 @@ export function cloneSlides(slides: readonly Slide[], titleSuffix = ''): Slide[]
       renewObjectIds(layer.objects, ids);
     }
   }
-  for (const slide of copies) {
+  return copies.map((copy) => {
+    // Everything inside a copy that named something copied names the copy: its
+    // triggers, its question, a result's Passed and Failed layers, the Tab order.
+    const slide = remap(copy, ids) as Slide;
     // The question names the copies of its objects, with new choice ids.
-    if (slide.question) {
-      slide.question = renewPartIds(remap(slide.question, ids) as NonNullable<Slide['question']>);
-    }
-    slide.triggers = slide.triggers.map((trigger) => {
-      const mapped = remap(trigger, ids) as Slide['triggers'][number];
-      return { ...mapped, id: createId('trigger') };
-    });
-  }
-  return copies;
+    if (slide.question) slide.question = renewPartIds(slide.question);
+    slide.triggers = slide.triggers.map((trigger) => ({ ...trigger, id: createId('trigger') }));
+    return slide;
+  });
 }
 
 export function cloneSlide(slide: Slide, titleSuffix = ' copy'): Slide {

@@ -86,6 +86,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     },
     'speech:make': (request) => sessions.makeSpeech(request),
     'project:importPowerPoint': () => sessions.importPowerPoint(),
+    'project:openSlideSource': () => sessions.openSlideSource(),
+    'project:copySlideMedia': (hashes) => sessions.copySlideMedia(hashes),
     'template:list': () => sessions.listTemplates(),
     'template:saveCurrent': (projectJson, name) => sessions.saveAsTemplate(projectJson, name),
     'template:open': (path) => sessions.newFromTemplate(path),
