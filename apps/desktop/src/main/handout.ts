@@ -80,7 +80,13 @@ export async function pictureSlides(
     webPreferences: { offscreen: true, javascript: false, sandbox: true },
   });
   try {
-    const [width, height] = window.getContentSize() as [number, number];
+    // Held to the screen where there is one. With no screen (headless Linux) the window
+    // reports no size, and nothing holds the drawing back.
+    const [givenWidth, givenHeight] = window.getContentSize() as [number, number];
+    const [width, height] =
+      givenWidth < 16 || givenHeight < 16
+        ? [stage.width * scale, stage.height * scale]
+        : [givenWidth, givenHeight];
     const zoom = Math.min(scale, width / stage.width, height / stage.height);
     const area = {
       x: 0,
