@@ -19,7 +19,14 @@ import type {
   SlideLayout,
   SlideMaster,
 } from '@vedraopus/model';
-import { placeholderKind, readBackground, readTree, withoutPlaceholders } from './shapes';
+import { applyAnimations, readTransition } from './motion';
+import {
+  placeholderBox,
+  placeholderKind,
+  readBackground,
+  readTree,
+  withoutPlaceholders,
+} from './shapes';
 import type { PlaceholderKey, ReportItem, ShapeContext } from './shapes';
 import { readTheme } from './style';
 import type { Palette } from './style';
@@ -51,9 +58,20 @@ export interface ConvertOptions {
   storePicture(picture: { name: string; ext: string; bytes: Uint8Array }): { hash: string };
 }
 
+/** A sound or video the importer runs through the media pipeline after converting (part C). */
+export interface PendingMedia {
+  /** The stand-in object to replace. */
+  objectId: string;
+  /** The deck part holding the file. */
+  partName: string;
+  video: boolean;
+  slide: number | null;
+}
+
 export interface ConvertResult {
   project: Project;
   report: ReportItem[];
+  media: PendingMedia[];
 }
 
 const TITLE_TYPES = new Set(['title', 'ctrTitle']);
@@ -112,6 +130,7 @@ interface Deck {
   report: ReportItem[];
   options: ConvertOptions;
   stage: { width: number; height: number };
+  media: PendingMedia[];
 }
 
 /**
@@ -167,6 +186,13 @@ function contextFor(
       return deck.options.storePicture({ name, ext: ext === 'jpeg' ? 'jpg' : ext, bytes });
     },
     report: (item) => deck.report.push({ ...item, slide }),
+    media: ({ relId, video, frame, name }) => {
+      const rel = rels.get(relId);
+      if (!rel || rel.external || !deck.parts.has(rel.target)) return undefined;
+      const standIn = placeholderBox(frame, video ? 'Video' : 'Sound', name);
+      deck.media.push({ objectId: standIn.id, partName: rel.target, video, slide });
+      return standIn;
+    },
   };
 }
 
@@ -211,6 +237,7 @@ export function convertPptx(
     report: [],
     options,
     stage: project.stage,
+    media: [],
   };
 
   // Masters and their layouts (part B), before the feedback master.
@@ -239,7 +266,7 @@ export function convertPptx(
   });
   if (slides.length === 0) throw new PptxError('This presentation has no slides.');
   project.scenes[0]!.slides = slides;
-  return { project, report: deck.report };
+  return { project, report: deck.report, media: deck.media };
 }
 
 /** A master: its background on its own layer; its shapes go into each layout that shows them. */
@@ -323,6 +350,8 @@ function readSlide(
       ? readPart(deck.parts, masterRel.target)
       : undefined;
   const ctx = contextFor(deck, partName, [layout, master], master, number);
+  const byShapeId = new Map<string, SceneObject>();
+  ctx.register = (shapeId, object) => byShapeId.set(shapeId, object);
 
   const tree = path(xml, 'cSld', 'spTree');
   const objects = readTree(tree, ctx);
@@ -333,6 +362,12 @@ function readSlide(
   const slide = createSlide(plainWords(one(titleShape, 'txBody')) || `Slide ${number}`);
   slide.baseLayer.objects = background ? [background, ...objects] : objects;
   slide.layoutId = (layoutRel && layoutIds.get(layoutRel.target)) ?? null;
+  // Its transition and animations (part C): the timeline lasts at least as long as they do.
+  slide.properties.transition = readTransition(xml, ctx.report);
+  const animated = applyAnimations(xml, byShapeId, deck.stage, ctx.report);
+  if (animated > slide.baseLayer.timeline.duration) {
+    slide.baseLayer.timeline.duration = Math.ceil(animated * 10) / 10;
+  }
   if (attr(xml, 'show') === '0') {
     deck.report.push({
       slide: number,

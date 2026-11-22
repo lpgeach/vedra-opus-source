@@ -52,6 +52,19 @@ export interface ShapeContext {
   /** Store the picture a relationship names, returning its asset hash, or null when it is not one we can use. */
   picture(relId: string): { hash: string } | { unsupported: string } | null;
   report(item: Omit<ReportItem, 'slide'>): void;
+  /**
+   * Sound or video (part C): the relationship its file is under, and whether it
+   * is a video. Returns the object to stand in until the importer has run the
+   * file through the media pipeline; undefined leaves it a reported placeholder.
+   */
+  media?(request: {
+    relId: string;
+    video: boolean;
+    frame: Frame;
+    name: string;
+  }): SceneObject | undefined;
+  /** Each top-level object with the deck's shape id, so animations can find it (part C). */
+  register?(shapeId: string, object: SceneObject): void;
 }
 
 /** Child space to stage space: a group's transform, or none at the top. */
@@ -312,7 +325,7 @@ function described<T extends SceneObject>(
 }
 
 /** A grey box with a label where something could not be read; part D draws a picture there. */
-function placeholderBox(frame: Frame, label: string, name: string): SceneObject {
+export function placeholderBox(frame: Frame, label: string, name: string): SceneObject {
   const box = createShapeObject({ kind: 'rect' }, frame, name || label);
   box.props.appearance = {
     fill: { kind: 'solid', color: '#e4e8ec' },
@@ -457,10 +470,28 @@ function readPic(pic: XmlElement, ctx: ShapeContext, transform: Transform): Scen
       ? ctx.inheritedFrame(key)
       : undefined;
   if (!frame) return null;
-  if (one(path(nv, 'nvPr'), 'videoFile') || one(path(nv, 'nvPr'), 'audioFile')) {
+  const nvPr = path(nv, 'nvPr');
+  const videoFile = one(nvPr, 'videoFile');
+  const audioFile = one(nvPr, 'audioFile');
+  if (videoFile || audioFile) {
+    // The file itself: PowerPoint 2010's `p14:media` embed, else the older link if it is in the deck.
+    const embedded = all(path(nvPr, 'extLst'), 'ext')
+      .flatMap((ext) => all(ext, 'media'))
+      .map((media) => attr(media, 'embed'))
+      .find((id) => id);
+    const relId = embedded ?? attr(videoFile ?? audioFile, 'link');
+    const made = relId
+      ? ctx.media?.({
+          relId,
+          video: !!videoFile,
+          frame,
+          name: own.name || (videoFile ? 'Video' : 'Audio'),
+        })
+      : undefined;
+    if (made) return described(made, own);
     ctx.report({
       outcome: 'placeholder',
-      what: `“${own.name || 'A video or sound'}” is media, which comes in a later part`,
+      what: `“${own.name || 'A video or sound'}” is ${videoFile ? 'a video' : 'a sound'} that could not be imported`,
     });
     return placeholderBox(frame, 'Media', own.name);
   }
@@ -665,7 +696,13 @@ export function readTree(
   const objects: SceneObject[] = [];
   for (const node of elements(tree)) {
     const made = readNode(node, ctx, transform);
-    if (made) objects.push(made);
+    if (!made) continue;
+    objects.push(made);
+    // Only the top of the tree: animations name top-level shapes, and only those may have them.
+    if (transform === IDENTITY) {
+      const id = attr(path(elements(node)[0], 'cNvPr'), 'id');
+      if (id) ctx.register?.(id, made);
+    }
   }
   return objects;
 }
