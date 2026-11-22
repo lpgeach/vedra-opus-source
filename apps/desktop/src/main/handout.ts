@@ -4,6 +4,7 @@
  * Word document (part B), with pictures of the slides drawn offscreen.
  */
 import { BrowserWindow, dialog } from 'electron';
+import type { NativeImage } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -60,6 +61,23 @@ const SLIDE_PAGE_STYLE = [
   '.vo-rich-text li{margin:0}',
 ].join('');
 
+/** The next frame an offscreen window paints, or null after a few seconds. */
+function nextPaint(window: BrowserWindow, timeoutMs = 5000): Promise<NativeImage | null> {
+  return new Promise((resolve) => {
+    const done = (image: NativeImage | null) => {
+      clearTimeout(timer);
+      window.webContents.off('paint', onPaint);
+      resolve(image);
+    };
+    const onPaint = (_event: unknown, _dirty: unknown, image: NativeImage) => {
+      // A frame painted before the page loaded is blank; the first after load counts.
+      if (!window.webContents.isLoading()) done(image);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    window.webContents.on('paint', onPaint);
+  });
+}
+
 /**
  * Pictures of slides (part B): each slide's markup drawn alone in a hidden,
  * offscreen window with scripts off, and captured. The window is never shown.
@@ -101,8 +119,15 @@ export async function pictureSlides(
         page,
         `<!doctype html><html><head><meta charset="utf-8"><style>${SLIDE_PAGE_STYLE}body{zoom:${zoom}}</style></head><body>${markup}</body></html>`,
       );
+      // An offscreen window hands over each frame it paints; the frame after the page
+      // has loaded is the slide. (Capturing the page instead gave an empty picture on
+      // headless Linux.) The capture stays as a fallback.
+      const painted = nextPaint(window);
       await window.loadFile(page);
-      const image = await window.webContents.capturePage(area);
+      window.webContents.invalidate();
+      const frame = await painted;
+      const image =
+        frame && !frame.isEmpty() ? frame.crop(area) : await window.webContents.capturePage(area);
       pictures.push({ png: image.toPNG(), ...image.getSize() });
     }
     return pictures;
