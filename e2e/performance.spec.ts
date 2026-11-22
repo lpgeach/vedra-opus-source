@@ -141,6 +141,9 @@ test('a 200-slide project opens in under 3 seconds, and editing it keeps 60 fram
     }
     await page.mouse.up();
     const drag = await stopFrames(page);
+    // The frames measured were a real drag: the panel moved.
+    const moved = (await panel.boundingBox())!;
+    expect(box.x - moved.x).toBeGreaterThan(100);
 
     // Typing into the body text.
     const body = page.getByTestId('stage-canvas').locator('[data-object-type="text"]').nth(1);
@@ -151,6 +154,8 @@ test('a 200-slide project opens in under 3 seconds, and editing it keeps 60 fram
     });
     const typing = await stopFrames(page);
     await page.keyboard.press('Escape');
+    // And real typing: the words are in the text.
+    await expect(body).toContainText('as an author writes them');
 
     console.log(
       `performance: open ${openMs} ms; drag median ${drag.median.toFixed(1)} ms, p95 ${drag.p95.toFixed(1)} ms over ${drag.frames} frames; typing median ${typing.median.toFixed(1)} ms, p95 ${typing.p95.toFixed(1)} ms over ${typing.frames} frames`,
