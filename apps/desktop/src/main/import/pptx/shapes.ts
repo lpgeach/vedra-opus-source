@@ -287,6 +287,13 @@ function propsOf(nv: XmlElement | undefined) {
   };
 }
 
+/** Which of our placeholders a PowerPoint one is: a title, content, or neither (dates, footers, numbers). */
+export function placeholderKind(key: PlaceholderKey): 'title' | 'content' | null {
+  if (key.type === 'title' || key.type === 'ctrTitle') return 'title';
+  if (['body', 'obj', 'subTitle'].includes(key.type)) return 'content';
+  return null;
+}
+
 function placeholderOf(nv: XmlElement | undefined): PlaceholderKey | null {
   const ph = path(nv, 'nvPr', 'ph');
   if (!ph) return null;
@@ -352,6 +359,9 @@ function readSp(sp: XmlElement, ctx: ShapeContext, transform: Transform): SceneO
     const box = createTextObject('', frame, own.name || 'Text Box');
     box.props.text = text;
     box.props.padding = Math.round(px(numberAttr(one(txBody, 'bodyPr'), 'lIns', 91440)));
+    // The slide's copy of its layout's title or content placeholder (part B).
+    const kind = key ? placeholderKind(key) : null;
+    if (kind) box.props.placeholder = kind;
     return described(box, own);
   }
 
@@ -589,6 +599,61 @@ function readGroup(group: XmlElement, ctx: ShapeContext, transform: Transform): 
   const children = readTree(group, ctx, inner);
   if (children.length === 0) return null;
   return described(createGroupObject(children, own.name || 'Group'), own);
+}
+
+/**
+ * A slide's, layout's or master's own background (`p:cSld/p:bg`) as a locked
+ * shape or picture the size of the stage, for the bottom of its layer (part B);
+ * null when it has none of its own.
+ */
+export function readBackground(
+  cSld: XmlElement | undefined,
+  ctx: ShapeContext,
+  stage: { width: number; height: number },
+): SceneObject | null {
+  const bg = one(cSld, 'bg');
+  if (!bg) return null;
+  const frame: Frame = { x: 0, y: 0, width: stage.width, height: stage.height, rotation: 0 };
+  const bgPr = one(bg, 'bgPr');
+  const blip = path(bgPr, 'blipFill', 'blip');
+  let made: SceneObject | null = null;
+  if (blip) {
+    const stored = ctx.picture(attr(blip, 'embed') ?? '');
+    if (stored && 'hash' in stored) made = createImageObject(stored.hash, frame, 'Background');
+    else
+      ctx.report({
+        outcome: 'skipped',
+        what: 'A background picture of a type a course cannot show',
+      });
+  } else {
+    // Its own fill, or the colour its theme reference names (`p:bgRef`).
+    const fill = bgPr ? readFill(bgPr, ctx.palette) : undefined;
+    const refColour = readColour(one(bg, 'bgRef'), ctx.palette);
+    const chosen: Fill | undefined =
+      fill ?? (refColour ? { kind: 'solid', color: refColour } : undefined);
+    if (chosen && chosen.kind !== 'none') {
+      const shape = createShapeObject({ kind: 'rect' }, frame, 'Background');
+      shape.props.appearance = { fill: chosen, stroke: null, shadow: null, opacity: 1 };
+      made = shape;
+    }
+  }
+  if (!made) return null;
+  made.locked = true;
+  made.a11y = { ...made.a11y, visibleToAssistiveTech: false };
+  return made;
+}
+
+/** A shape tree without its placeholders: what a layout or master draws of its own. */
+export function withoutPlaceholders(tree: XmlElement | undefined): XmlElement | undefined {
+  if (!tree) return undefined;
+  return {
+    ...tree,
+    children: tree.children.filter(
+      (child) =>
+        typeof child === 'string' ||
+        !path(child, localName(child.name) === 'sp' ? 'nvSpPr' : 'nvPicPr', 'nvPr', 'ph'),
+    ),
+  };
 }
 
 /** Every object of a shape tree (`p:spTree`, or a group), in drawing order. */

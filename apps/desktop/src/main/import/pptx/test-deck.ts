@@ -19,6 +19,8 @@ export interface TestSlide {
   /** More relationships: id → target (relative to `ppt/slides/`). */
   rels?: Record<string, string>;
   hidden?: boolean;
+  /** Its own background (`p:bg`), as XML. */
+  background?: string;
 }
 
 export interface TestDeck {
@@ -32,6 +34,13 @@ export interface TestDeck {
   layoutShapes?: string;
   /** The master's text styles (`p:txStyles` children). */
   masterStyles?: string;
+  /** The master's own (non-placeholder) shapes, and background, as XML. */
+  masterShapes?: string;
+  masterBackground?: string;
+  /** The layout's name, attributes (` showMasterSp="0"`) and background. */
+  layoutName?: string;
+  layoutAttrs?: string;
+  layoutBackground?: string;
 }
 
 const rels = (entries: [string, string, string][]) =>
@@ -41,8 +50,8 @@ const rels = (entries: [string, string, string][]) =>
     )
     .join('')}</Relationships>`;
 
-const tree = (inner: string) =>
-  `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${inner}</p:spTree></p:cSld>`;
+const tree = (inner: string, background = '', name = '') =>
+  `<p:cSld${name ? ` name="${name}"` : ''}>${background}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${inner}</p:spTree></p:cSld>`;
 
 let placeholderIds = 900;
 
@@ -120,7 +129,7 @@ export function buildDeck(deck: TestDeck): Map<string, Uint8Array> {
     );
   put(
     'ppt/slideMasters/slideMaster1.xml',
-    `${HEAD}<p:sldMaster ${NS}>${tree(masterShapes)}<p:txStyles>${
+    `${HEAD}<p:sldMaster ${NS}>${tree(masterShapes + (deck.masterShapes ?? ''), deck.masterBackground ?? '', 'Office Theme')}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles>${
       deck.masterStyles ??
       '<p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:buChar char="•"/><a:defRPr sz="2800"/></a:lvl1pPr><a:lvl2pPr><a:buChar char="–"/><a:defRPr sz="2400"/></a:lvl2pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle>'
     }</p:txStyles></p:sldMaster>`,
@@ -134,7 +143,7 @@ export function buildDeck(deck: TestDeck): Map<string, Uint8Array> {
   );
   put(
     'ppt/slideLayouts/slideLayout1.xml',
-    `${HEAD}<p:sldLayout ${NS}>${tree(deck.layoutShapes ?? '')}</p:sldLayout>`,
+    `${HEAD}<p:sldLayout ${NS}${deck.layoutAttrs ?? ''}>${tree(deck.layoutShapes ?? '', deck.layoutBackground ?? '', deck.layoutName ?? 'Title and Content')}</p:sldLayout>`,
   );
   put(
     'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
@@ -144,7 +153,7 @@ export function buildDeck(deck: TestDeck): Map<string, Uint8Array> {
     const n = i + 1;
     put(
       `ppt/slides/slide${n}.xml`,
-      `${HEAD}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}>${tree(slide.shapes)}</p:sld>`,
+      `${HEAD}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}>${tree(slide.shapes, slide.background ?? '')}</p:sld>`,
     );
     const entries: [string, string, string][] = [
       ['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'],
