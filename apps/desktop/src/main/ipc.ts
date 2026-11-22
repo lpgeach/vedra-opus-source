@@ -1,5 +1,5 @@
 import { app, clipboard, dialog, ipcMain, shell } from 'electron';
-import { exportHandout } from './handout';
+import { exportHandout, exportHandoutDocument } from './handout';
 import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
@@ -88,6 +88,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     'speech:make': (request) => sessions.makeSpeech(request),
     'project:importPowerPoint': () => sessions.importPowerPoint(),
     'project:exportHandout': ({ defaultName }) => exportHandout(context.getWindow(), defaultName),
+    'project:exportHandoutDocument': (request) =>
+      exportHandoutDocument(context.getWindow(), request),
     'project:openSlideSource': () => sessions.openSlideSource(),
     'project:copySlideMedia': (hashes) => sessions.copySlideMedia(hashes),
     'template:list': () => sessions.listTemplates(),

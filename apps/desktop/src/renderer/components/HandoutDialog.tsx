@@ -1,8 +1,11 @@
 import type { Project } from '@vedraopus/model';
+import { createRenderContext, renderSlide, toMarkup } from '@vedraopus/render';
 import { useState } from 'react';
 import type { SessionInfo } from '../../shared/ipc';
 import { t } from '../../shared/strings';
+import { handoutSlides, notesParagraphs } from '../handout';
 import type { HandoutOptions } from '../handout';
+import { assetUrl } from '../project-store';
 import { takeFocus } from './dialog-focus';
 import { Handout } from './Handout';
 
@@ -45,6 +48,33 @@ export function HandoutDialog({
     try {
       await picturesLoaded();
       setSaved(await window.vedraopus.project.exportHandout({ defaultName: project.title }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** The handout as a Word document: main draws each slide's markup and writes the file. */
+  const exportWord = async () => {
+    setBusy(true);
+    try {
+      const { theme, stage, assets, masters } = project;
+      const context = createRenderContext(
+        { theme, stage, assets, masters },
+        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'word-' },
+      );
+      setSaved(
+        await window.vedraopus.project.exportHandoutDocument({
+          defaultName: project.title,
+          title: project.title,
+          layout: options.layout,
+          stage: { width: stage.width, height: stage.height },
+          slides: handoutSlides(project, options.sceneId).map(({ slide, number }) => ({
+            number,
+            title: slide.title,
+            notes: notesParagraphs(slide.notes),
+            markup: toMarkup(renderSlide(slide, context)),
+          })),
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -120,6 +150,9 @@ export function HandoutDialog({
               onClick={() => void exportPdf()}
             >
               {t('handout.export')}
+            </button>
+            <button type="button" disabled={busy} onClick={() => void exportWord()}>
+              {t('handout.exportWord')}
             </button>
             <button type="button" onClick={onClose}>
               {t('handout.close')}

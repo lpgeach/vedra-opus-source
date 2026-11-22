@@ -274,6 +274,30 @@ export const ipcChannels = {
   'project:exportHandout': {
     args: z.tuple([z.strictObject({ defaultName: z.string().min(1).max(200) })]),
   },
+  /** The handout as a Word document (P11.3 part B): each slide's markup is drawn by main. */
+  'project:exportHandoutDocument': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        title: z.string().max(1000),
+        layout: z.enum(['notes', 'lines']),
+        stage: z.strictObject({
+          width: z.number().int().min(1).max(10_000),
+          height: z.number().int().min(1).max(10_000),
+        }),
+        slides: z
+          .array(
+            z.strictObject({
+              number: z.number().int().min(1),
+              title: z.string().max(1000),
+              notes: z.array(z.string().max(100_000)).max(1000),
+              markup: z.string().max(20_000_000),
+            }),
+          )
+          .max(2000),
+      }),
+    ]),
+  },
   /** The built-in templates and the author's own (P11.2). */
   'template:list': { args: none },
   /** Save a copy of the project as a template of this name; the open project is not changed. */
@@ -371,6 +395,7 @@ export interface IpcResults {
   'project:openSlideSource': SlideSourceResult;
   'project:copySlideMedia': void;
   'project:exportHandout': string | null;
+  'project:exportHandoutDocument': string | null;
   'template:list': TemplateInfo[];
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
@@ -471,6 +496,13 @@ export interface VedraOpusApi {
     openSlideSource(): Promise<SlideSourceResult>;
     copySlideMedia(hashes: string[]): Promise<void>;
     exportHandout(request: { defaultName: string }): Promise<string | null>;
+    exportHandoutDocument(request: {
+      defaultName: string;
+      title: string;
+      layout: 'notes' | 'lines';
+      stage: { width: number; height: number };
+      slides: { number: number; title: string; notes: string[]; markup: string }[];
+    }): Promise<string | null>;
   };
   template: {
     list(): Promise<TemplateInfo[]>;

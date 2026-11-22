@@ -152,6 +152,7 @@ export const en = {
   'handout.allSlides': 'All slides',
   'handout.thisScene': 'This scene only',
   'handout.export': 'Export PDF…',
+  'handout.exportWord': 'Export Word…',
   'handout.close': 'Close',
   'handout.saved': 'Saved to {path}',
   'handout.slideTitle': '{number}. {title}',
