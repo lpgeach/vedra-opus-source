@@ -1,0 +1,203 @@
+/**
+ * Decks for the importer's tests (docs/briefs/P11.1-pptx-import.md), made in the
+ * shape PowerPoint writes them: there is no copy of PowerPoint here, and
+ * nothing is taken from real decks. Not used by the app.
+ */
+
+const NS =
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+
+export interface TestSlide {
+  /** The children of `p:spTree`, after its required group properties. */
+  shapes: string;
+  /** Notes words, one paragraph. */
+  notes?: string;
+  /** More relationships: id → target (relative to `ppt/slides/`). */
+  rels?: Record<string, string>;
+  hidden?: boolean;
+}
+
+export interface TestDeck {
+  slides: TestSlide[];
+  /** Parts by name (`ppt/media/image1.png`) and their bytes. */
+  media?: Record<string, Uint8Array>;
+  title?: string;
+  /** Slide size in EMU; 16:9 by default. */
+  size?: { cx: number; cy: number };
+  /** The layout's shapes (placeholders the slides inherit from). */
+  layoutShapes?: string;
+  /** The master's text styles (`p:txStyles` children). */
+  masterStyles?: string;
+}
+
+const rels = (entries: [string, string, string][]) =>
+  `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries
+    .map(
+      ([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${target}"/>`,
+    )
+    .join('')}</Relationships>`;
+
+const tree = (inner: string) =>
+  `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${inner}</p:spTree></p:cSld>`;
+
+let placeholderIds = 900;
+
+/** A placeholder shape for a layout or master: its kind, index and place (EMU). */
+export function placeholderShape(
+  type: string,
+  idx: string | null,
+  box: { x: number; y: number; cx: number; cy: number },
+  name: string,
+): string {
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${(placeholderIds += 1)}" name="${name}"/><p:cNvSpPr/><p:nvPr><p:ph type="${type}"${idx ? ` idx="${idx}"` : ''}/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="${box.x}" y="${box.y}"/><a:ext cx="${box.cx}" cy="${box.cy}"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr/></a:p></p:txBody></p:sp>`;
+}
+
+const THEME = `${HEAD}<a:theme ${NS} name="Test"><a:themeElements><a:clrScheme name="Test">
+<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+<a:dk2><a:srgbClr val="1F2A44"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>
+<a:accent1><a:srgbClr val="2E75B6"/></a:accent1><a:accent2><a:srgbClr val="C55A11"/></a:accent2>
+<a:accent3><a:srgbClr val="7F7F7F"/></a:accent3><a:accent4><a:srgbClr val="BF9000"/></a:accent4>
+<a:accent5><a:srgbClr val="2F5597"/></a:accent5><a:accent6><a:srgbClr val="538135"/></a:accent6>
+<a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme>
+<a:fontScheme name="Test"><a:majorFont><a:latin typeface="Georgia"/></a:majorFont><a:minorFont><a:latin typeface="Verdana"/></a:minorFont></a:fontScheme>
+<a:fmtScheme name="Test"/></a:themeElements></a:theme>`;
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+/** The deck's parts, by name, as the importer reads them from the zip. */
+export function buildDeck(deck: TestDeck): Map<string, Uint8Array> {
+  const parts = new Map<string, Uint8Array>();
+  const put = (name: string, text: string) => parts.set(name, encode(text));
+  const size = deck.size ?? { cx: 12192000, cy: 6858000 };
+  put(
+    '[Content_Types].xml',
+    `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`,
+  );
+  put('_rels/.rels', rels([['rId1', 'officeDocument', 'ppt/presentation.xml']]));
+  if (deck.title !== undefined) {
+    put(
+      'docProps/core.xml',
+      `${HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${deck.title}</dc:title></cp:coreProperties>`,
+    );
+  }
+  put(
+    'ppt/presentation.xml',
+    `${HEAD}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${deck.slides
+      .map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 10}"/>`)
+      .join(
+        '',
+      )}</p:sldIdLst><p:sldSz cx="${size.cx}" cy="${size.cy}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:defaultTextStyle></p:presentation>`,
+  );
+  put(
+    'ppt/_rels/presentation.xml.rels',
+    rels([
+      ['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'],
+      ['rId2', 'theme', 'theme/theme1.xml'],
+      ...deck.slides.map((_, i): [string, string, string] => [
+        `rId${i + 10}`,
+        'slide',
+        `slides/slide${i + 1}.xml`,
+      ]),
+    ]),
+  );
+  put('ppt/theme/theme1.xml', THEME);
+  const masterShapes =
+    placeholderShape(
+      'title',
+      null,
+      { x: 838200, y: 365125, cx: 10515600, cy: 1325563 },
+      'Title Placeholder 1',
+    ) +
+    placeholderShape(
+      'body',
+      '1',
+      { x: 838200, y: 1825625, cx: 10515600, cy: 4351338 },
+      'Text Placeholder 2',
+    );
+  put(
+    'ppt/slideMasters/slideMaster1.xml',
+    `${HEAD}<p:sldMaster ${NS}>${tree(masterShapes)}<p:txStyles>${
+      deck.masterStyles ??
+      '<p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:buChar char="•"/><a:defRPr sz="2800"/></a:lvl1pPr><a:lvl2pPr><a:buChar char="–"/><a:defRPr sz="2400"/></a:lvl2pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle>'
+    }</p:txStyles></p:sldMaster>`,
+  );
+  put(
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+    rels([
+      ['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'],
+      ['rId2', 'theme', '../theme/theme1.xml'],
+    ]),
+  );
+  put(
+    'ppt/slideLayouts/slideLayout1.xml',
+    `${HEAD}<p:sldLayout ${NS}>${tree(deck.layoutShapes ?? '')}</p:sldLayout>`,
+  );
+  put(
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+    rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]),
+  );
+  deck.slides.forEach((slide, i) => {
+    const n = i + 1;
+    put(
+      `ppt/slides/slide${n}.xml`,
+      `${HEAD}<p:sld ${NS}${slide.hidden ? ' show="0"' : ''}>${tree(slide.shapes)}</p:sld>`,
+    );
+    const entries: [string, string, string][] = [
+      ['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'],
+    ];
+    if (slide.notes !== undefined) {
+      entries.push(['rId2', 'notesSlide', `../notesSlides/notesSlide${n}.xml`]);
+      put(
+        `ppt/notesSlides/notesSlide${n}.xml`,
+        `${HEAD}<p:notes ${NS}>${tree(
+          `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder 2"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-GB"/><a:t>${slide.notes}</a:t></a:r></a:p></p:txBody></p:sp>`,
+        )}</p:notes>`,
+      );
+    }
+    for (const [id, target] of Object.entries(slide.rels ?? {})) {
+      entries.push([id, target.includes('media') ? 'image' : 'chart', target]);
+    }
+    put(`ppt/slides/_rels/slide${n}.xml.rels`, rels(entries));
+  });
+  for (const [name, bytes] of Object.entries(deck.media ?? {})) parts.set(name, bytes);
+  return parts;
+}
+
+/** A shape with a preset geometry, fill and text (EMU). */
+export function spShape(options: {
+  id: number;
+  name: string;
+  box: { x: number; y: number; cx: number; cy: number };
+  prst?: string;
+  fill?: string;
+  line?: string;
+  textBox?: boolean;
+  paragraphs?: string;
+  xfrmAttrs?: string;
+  descr?: string;
+  ph?: string;
+}): string {
+  const fill = options.fill ?? '';
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${options.id}" name="${options.name}"${options.descr ? ` descr="${options.descr}"` : ''}/><p:cNvSpPr${options.textBox ? ' txBox="1"' : ''}/><p:nvPr>${options.ph ?? ''}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm${options.xfrmAttrs ?? ''}><a:off x="${options.box.x}" y="${options.box.y}"/><a:ext cx="${options.box.cx}" cy="${options.box.cy}"/></a:xfrm><a:prstGeom prst="${options.prst ?? 'rect'}"><a:avLst/></a:prstGeom>${fill}${options.line ?? ''}</p:spPr>${
+    options.paragraphs !== undefined
+      ? `<p:txBody><a:bodyPr/><a:lstStyle/>${options.paragraphs}</p:txBody>`
+      : ''
+  }</p:sp>`;
+}
+
+/** A one-run paragraph. */
+export const para = (words: string, rPr = '<a:rPr lang="en-GB"/>', pPr = '') =>
+  `<a:p>${pPr}<a:r>${rPr}<a:t>${words}</a:t></a:r></a:p>`;
+
+/** The smallest PNG there is: one pixel. */
+export const PIXEL_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+  0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+  0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
