@@ -10,6 +10,7 @@ import {
   createPanoramaObject,
   createPanoramaSpot,
   plainRichText,
+  translationUnits,
   withCell,
   withColumnAdded,
   withColumnRemoved,
@@ -1588,6 +1589,7 @@ const stepArbitrary = fc.record({
     'tableEdit',
     'panoramaAdd',
     'focusOrderSet',
+    'translate',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1966,6 +1968,23 @@ function runStep(history: History, step: Step): void {
       );
       web.props.display = step.number % 2 === 0 ? 'inline' : 'window';
       history.execute('object.add', { layerId: slide.baseLayer.id, object: web });
+      return;
+    }
+    case 'translate': {
+      // Every other piece of text translated, with its formatting tags, into one of three
+      // languages, Arabic among them (P10.3). A unit left blank stays as it was.
+      const language = ['fr', 'ar', 'de'][a % 3]!;
+      const units = translationUnits(history.project).map((unit, index) => ({
+        id: unit.id,
+        source: unit.source,
+        target:
+          (index + b) % 2 === 0
+            ? unit.source.map((each) =>
+                'text' in each ? { text: `${step.text || 'x'}${each.text}` } : each,
+              )
+            : null,
+      }));
+      history.execute('project.translate', { units, language });
       return;
     }
     case 'focusOrderSet': {

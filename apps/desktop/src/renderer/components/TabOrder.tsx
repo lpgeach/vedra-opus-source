@@ -1,4 +1,4 @@
-import { byLayout, tabbableObjects, tabOrder } from '@vedraopus/model';
+import { byLayout, courseName, tabbableObjects, tabOrder } from '@vedraopus/model';
 import type { Slide } from '@vedraopus/model';
 
 /**
@@ -41,31 +41,35 @@ export function TabOrder({
         </select>
       </label>
       <ol className="tab-order-list">
-        {order.map((object, index) => (
-          <li key={object.id} data-testid="tab-order-item" data-tab-object={object.id}>
-            <span>{object.name}</span>
-            {own && (
-              <span className="tab-order-moves">
-                <button
-                  type="button"
-                  aria-label={`Move ${object.name} earlier`}
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move ${object.name} later`}
-                  disabled={index === order.length - 1}
-                  onClick={() => move(index, 1)}
-                >
-                  ↓
-                </button>
-              </span>
-            )}
-          </li>
-        ))}
+        {order.map((object, index) => {
+          // As the learner hears it: its alt text, its words, or its name (the Phase 10 review).
+          const name = courseName(object);
+          return (
+            <li key={object.id} data-testid="tab-order-item" data-tab-object={object.id}>
+              <span>{name}</span>
+              {own && (
+                <span className="tab-order-moves">
+                  <button
+                    type="button"
+                    aria-label={`Move ${name} earlier`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${name} later`}
+                    disabled={index === order.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    ↓
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </fieldset>
   );

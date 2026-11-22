@@ -256,13 +256,14 @@ describe('drawing the text view', () => {
       say,
     );
     expect(nodes.map((node) => node.outerHTML)).toEqual([
-      '<h2>Title</h2>',
-      '<p>Words</p>',
-      '<ol><li>a</li><li>b</li></ol>',
-      '<p>Picture: A map</p>',
-      '<p>Name: (empty)</p>',
-      '<p>Yes (chosen)</p>',
-      '<table><tbody><tr><th scope="col">H</th></tr><tr><td>c</td></tr></tbody></table>',
+      // Each line runs the way its own words do (P10.3; the Phase 10 review).
+      '<h2 dir="auto">Title</h2>',
+      '<p dir="auto">Words</p>',
+      '<ol><li dir="auto">a</li><li dir="auto">b</li></ol>',
+      '<p dir="auto">Picture: A map</p>',
+      '<p dir="auto">Name: (empty)</p>',
+      '<p dir="auto">Yes (chosen)</p>',
+      '<table><tbody><tr><th dir="auto" scope="col">H</th></tr><tr><td dir="auto">c</td></tr></tbody></table>',
     ]);
   });
 });

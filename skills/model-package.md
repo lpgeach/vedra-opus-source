@@ -41,6 +41,7 @@ Everything about what a project *is*: the saved format, validation, migrations, 
 - **A 360° image's spots have project-unique ids** (P9.10), and `spotClicked` names one of the image's own. Removing a spot removes the triggers that wait for it.
 - **Every table row has one cell per column** (P9.9). Change a table's grid only through the helpers in `table.ts`, which keep it so.
 - **A slide's Tab order names only its own objects, each once** (`properties.focusOrder`, P10.1). Removing an object, ungrouping or removing a layer prunes it (`pruneFocusOrder`); `null` means the layout's order, and `tabOrder` puts anything unlisted after the list.
+- **Translating changes words only** (`project.translate`, P10.3): never ids, structure, marks or paragraph settings. A unit's id is a path to its text (`object/<id>/text/2.0.0`), so a translation file names the same place in any copy of the project; a unit whose source has changed since export is skipped.
 - **A lightbox is a scene slide that is not a draw.** A slide that opens as a lightbox cannot become a draw; removing it removes the triggers that open it and frees a tab that opened it.
 - `parseProject` is the only way untrusted data becomes a `Project`. Anything read from disk goes through it.
 
