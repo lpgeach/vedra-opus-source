@@ -5,7 +5,7 @@ import type { SessionInfo } from '../../shared/ipc';
 import { t } from '../../shared/strings';
 import { handoutSlides, notesParagraphs } from '../handout';
 import type { HandoutOptions } from '../handout';
-import { assetUrl } from '../project-store';
+import { editorAssetUrl } from '../project-store';
 import { takeFocus } from './dialog-focus';
 import { Handout } from './Handout';
 
@@ -59,7 +59,10 @@ export function HandoutDialog({
       const { theme, stage, assets, masters } = project;
       const context = createRenderContext(
         { theme, stage, assets, masters },
-        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'word-' },
+        {
+          assetUrl: (hash) => editorAssetUrl(session, { assets, stage }, hash),
+          idPrefix: 'word-',
+        },
       );
       setSaved(
         await window.vedraopus.project.exportHandoutDocument({

@@ -28,7 +28,7 @@ import { CaptionsPanel } from './CaptionsPanel';
 import { NotesPanel } from './NotesPanel';
 import type { PanelName } from '../../shared/settings';
 import {
-  assetUrl,
+  editorAssetUrl,
   editor,
   findMasterTarget,
   selectedObjects,
@@ -315,7 +315,10 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
     () =>
       createRenderContext(
         { theme, stage, assets, masters: open.project.masters },
-        { assetUrl: (hash) => assetUrl(open.session, hash), idPrefix: 'list-' },
+        {
+          assetUrl: (hash) => editorAssetUrl(open.session, { assets, stage }, hash),
+          idPrefix: 'list-',
+        },
       ),
     [theme, stage, assets, open.project.masters, open.session],
   );
@@ -436,7 +439,11 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
         {assets.map(([hash, meta]) => (
           <li key={hash}>
             {meta.kind === 'image' ? (
-              <img className="media-thumb" src={assetUrl(open.session, hash)} alt="" />
+              <img
+                className="media-thumb"
+                src={editorAssetUrl(open.session, open.project, hash)}
+                alt=""
+              />
             ) : (
               <span className="media-thumb" aria-hidden="true" />
             )}

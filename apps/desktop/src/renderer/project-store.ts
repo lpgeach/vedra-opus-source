@@ -349,8 +349,20 @@ export const editor = {
   async save(as = false): Promise<void> {
     if (!state.open) return;
     const { project } = window.vedraopus;
-    const result = await (as ? project.saveAs(current()) : project.save(current()));
-    if (result.status === 'saved') setSession(result.session);
+    try {
+      const result = await (as ? project.saveAs(current()) : project.save(current()));
+      if (result.status === 'saved') setSession(result.session);
+    } catch (error) {
+      // A full disk or a folder that is gone (P11.5 part B): the file on disk is as it was,
+      // because a save is written beside it and renamed over it only when complete.
+      const reason =
+        error instanceof Error
+          ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+          : String(error);
+      setState({
+        error: `The project could not be saved: ${reason}. Any file it was saved to before is unchanged.`,
+      });
+    }
   },
 
   /**
@@ -897,6 +909,24 @@ export function useEditor(): EditorState {
 /** URL the renderer can load an asset of the open project from. */
 export function assetUrl(session: SessionInfo, hash: string): string {
   return `vedraopus-asset://${session.workspaceId}/${hash}`;
+}
+
+/**
+ * An asset's URL for drawing in the editor (P11.5 part B): a picture far
+ * larger than the stage could need comes as a copy scaled to twice the
+ * stage, which main makes once. Other media, and the published course, use
+ * the file itself.
+ */
+export function editorAssetUrl(
+  session: SessionInfo,
+  project: Pick<Project, 'assets' | 'stage'>,
+  hash: string,
+): string {
+  const url = assetUrl(session, hash);
+  const meta = project.assets[hash];
+  const fit = 2 * Math.max(project.stage.width, project.stage.height);
+  if (meta?.kind !== 'image' || !meta.width || !meta.height) return url;
+  return Math.max(meta.width, meta.height) > fit ? `${url}?fit=${fit}` : url;
 }
 
 /** Each slide's number in the project, counting from 1 across scenes. */

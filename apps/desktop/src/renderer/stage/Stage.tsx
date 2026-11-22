@@ -22,7 +22,7 @@ import type {
 } from 'react';
 import { cancelFormatPainter, consumeFormatFor, getFormatPainterState } from '../format-painter';
 import {
-  assetUrl,
+  editorAssetUrl,
   editor,
   getEditorState,
   selectedObjects,
@@ -237,7 +237,12 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
           masters: project.masters,
         },
         // The stage marks where sound sits, so it can be selected and moved.
-        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'stage-', mediaMarkers: true },
+        {
+          assetUrl: (hash) =>
+            editorAssetUrl(session, { assets: project.assets, stage: project.stage }, hash),
+          idPrefix: 'stage-',
+          mediaMarkers: true,
+        },
       ),
     [project.theme, project.stage, project.assets, project.masters, session],
   );

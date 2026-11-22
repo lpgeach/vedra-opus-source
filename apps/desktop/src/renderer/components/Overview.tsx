@@ -1,7 +1,7 @@
 import { createRenderContext } from '@vedraopus/render';
 import { slideLinks, unreachableSlides } from '@vedraopus/model';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { assetUrl, editor, slideNumbers } from '../project-store';
+import { editor, editorAssetUrl, slideNumbers } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { overview } from '../overview-actions';
 import { SlideThumbnail } from './SlideThumbnail';
@@ -65,7 +65,10 @@ export function Overview({
     () =>
       createRenderContext(
         { theme, stage, assets, masters: open.project.masters },
-        { assetUrl: (hash) => assetUrl(open.session, hash), idPrefix: 'thumb-' },
+        {
+          assetUrl: (hash) => editorAssetUrl(open.session, { assets, stage }, hash),
+          idPrefix: 'thumb-',
+        },
       ),
     [theme, stage, assets, open.project.masters, open.session],
   );

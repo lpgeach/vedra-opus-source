@@ -5,7 +5,7 @@ import type { SessionInfo } from '../../shared/ipc';
 import { t } from '../../shared/strings';
 import { handoutPages, handoutSlides } from '../handout';
 import type { HandoutOptions } from '../handout';
-import { assetUrl } from '../project-store';
+import { editorAssetUrl } from '../project-store';
 import { toReact } from '../stage/RenderTree';
 
 /** The width a slide is drawn at on paper, in CSS pixels (A4 less its margins, or a third of a page). */
@@ -30,7 +30,10 @@ export function Handout({
     () =>
       createRenderContext(
         { theme, stage, assets, masters },
-        { assetUrl: (hash) => assetUrl(session, hash), idPrefix: 'handout-' },
+        {
+          assetUrl: (hash) => editorAssetUrl(session, { assets, stage }, hash),
+          idPrefix: 'handout-',
+        },
       ),
     [theme, stage, assets, masters, session],
   );
