@@ -36,7 +36,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part B (the handout as Word, PR #100): `logs/2026-11-22-session-95.md`;
   - part C (the video, **WebM only** as Luke chose, PR #104): `logs/2026-11-22-session-99.md`. P11.3 is ticked.
 - **P11.4, signing and updates,** in two parts (`docs/briefs/P11.4-signing-and-updates.md`), signing-ready as Luke chose:
-  - part A (signing) on `wp/p11.4a-signing`, once its PR is merged: `logs/2026-11-22-session-100.md`;
+  - part A (signing) on `wp/p11.4a-signing`, **not yet merged**: its full checks and PR are still to do; the session 100 log's "Where this stopped" has the steps;
   - part B (opt-in updates) next.
   - `docs/releasing.md` says what certificates and accounts a real release needs.
 - **P11.5, hardening,** in three parts (`docs/briefs/P11.5-hardening.md`):
