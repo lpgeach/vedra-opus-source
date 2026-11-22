@@ -15,6 +15,7 @@ import { PublishDialog } from './PublishDialog';
 import { t } from '../../shared/strings';
 import { TranslationDialog } from './TranslationDialog';
 import { ImportReport } from './ImportReport';
+import { HandoutDialog } from './HandoutDialog';
 import { ImportSlidesDialog } from './ImportSlidesDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { RecordDialog } from './RecordDialog';
@@ -45,6 +46,7 @@ export function Editor({ open }: { open: OpenProject }) {
     importReport,
     saveTemplateOpen,
     slideSource,
+    handoutOpen,
     variablesOpen,
     recordingOpen,
     libraryOpen,
@@ -66,6 +68,18 @@ export function Editor({ open }: { open: OpenProject }) {
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
       {importReport && <ImportReport report={importReport} onClose={editor.closeImportReport} />}
+      {handoutOpen && (
+        <HandoutDialog
+          project={open.project}
+          session={open.session}
+          currentSceneId={
+            open.project.scenes.find((scene) =>
+              scene.slides.some((slide) => slide.id === selectedSlideId),
+            )?.id ?? null
+          }
+          onClose={() => editor.setHandoutOpen(false)}
+        />
+      )}
       {slideSource && <ImportSlidesDialog source={slideSource} onClose={editor.closeSlideSource} />}
       {saveTemplateOpen && (
         <SaveTemplateDialog

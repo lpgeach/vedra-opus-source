@@ -267,6 +267,13 @@ export const ipcChannels = {
   'project:copySlideMedia': {
     args: z.tuple([z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(10_000)]),
   },
+  /**
+   * Print the window's handout (P11.3) to a PDF where the author says; the
+   * path saved to, or null when cancelled.
+   */
+  'project:exportHandout': {
+    args: z.tuple([z.strictObject({ defaultName: z.string().min(1).max(200) })]),
+  },
   /** The built-in templates and the author's own (P11.2). */
   'template:list': { args: none },
   /** Save a copy of the project as a template of this name; the open project is not changed. */
@@ -363,6 +370,7 @@ export interface IpcResults {
   'project:discardRecovery': void;
   'project:openSlideSource': SlideSourceResult;
   'project:copySlideMedia': void;
+  'project:exportHandout': string | null;
   'template:list': TemplateInfo[];
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
@@ -395,6 +403,7 @@ export interface IpcEvents {
     | 'saveAsTemplate'
     | 'newFromTemplate'
     | 'importSlides'
+    | 'exportHandout'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -461,6 +470,7 @@ export interface VedraOpusApi {
     discardRecovery(workspaceId: string): Promise<void>;
     openSlideSource(): Promise<SlideSourceResult>;
     copySlideMedia(hashes: string[]): Promise<void>;
+    exportHandout(request: { defaultName: string }): Promise<string | null>;
   };
   template: {
     list(): Promise<TemplateInfo[]>;

@@ -106,6 +106,8 @@ export interface EditorState {
   templatesOpen: boolean;
   /** File → Save as Template… (P11.2). */
   saveTemplateOpen: boolean;
+  /** File → Export Handout… (P11.3). */
+  handoutOpen: boolean;
   /** File → Import Slides… (P11.2): the project chosen to take slides from, while choosing. */
   slideSource: { fileName: string; project: Project } | null;
   /** Whether the Variables dialog is showing. */
@@ -161,6 +163,7 @@ let state: EditorState = {
   templatesOpen: false,
   saveTemplateOpen: false,
   slideSource: null,
+  handoutOpen: false,
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
@@ -298,6 +301,9 @@ export const editor = {
     }
   },
   closeSlideSource: () => setState({ slideSource: null }),
+  /** File → Export Handout… (P11.3): the dialog, and the handout drawn for printing while it is open. */
+  setHandoutOpen: (handoutOpen: boolean) =>
+    setState({ handoutOpen: handoutOpen && state.open !== null }),
   /**
    * Copy the chosen slides in after the current one, with what they need, as
    * one step: their media first (main copies the files), then the command.

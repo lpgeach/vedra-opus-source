@@ -2914,3 +2914,92 @@ fieldset p.muted {
   justify-content: flex-start;
   align-items: center;
 }
+
+/*
+ * The handout (P11.3): drawn in the page but shown only when the window is
+ * printed to PDF, when everything else is hidden.
+ */
+.print-handout {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-handout,
+  .print-handout * {
+    visibility: visible;
+  }
+  .print-handout {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff;
+    color: #111;
+    font-family: Inter, system-ui, sans-serif;
+  }
+  /* The editor's own background would show below the handout on its last page. */
+  .app,
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+}
+.handout-page {
+  break-after: page;
+}
+.handout-page:last-child {
+  break-after: auto;
+}
+.handout-course {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+.handout-slide {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 18px;
+  break-inside: avoid;
+}
+.print-handout[data-layout='notes'] .handout-slide {
+  flex-direction: column;
+}
+.handout-slide-title {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+.handout-picture {
+  overflow: hidden;
+  border: 1px solid #999;
+}
+.handout-notes {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.handout-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+}
+.handout-lines span {
+  display: block;
+  border-bottom: 1px solid #aaa;
+  height: 18px;
+}
+.handout-dialog fieldset {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+}
+.handout-dialog label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
