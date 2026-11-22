@@ -125,6 +125,12 @@ test('a PowerPoint deck imported through the File menu opens as a new project, w
     await slides.nth(1).click();
     await expect(canvas.locator('[data-object-type="table"]')).toContainText('North');
     await expect(canvas).toContainText('[Chart]');
+
+    // Part B: the deck's master and layout, in Master View.
+    await page.getByRole('button', { name: 'Master View', exact: true }).click();
+    const masters = page.getByTestId('master-list');
+    await expect(masters).toContainText('Office Theme');
+    await expect(masters).toContainText('Title and Content');
   } finally {
     await app.close();
   }

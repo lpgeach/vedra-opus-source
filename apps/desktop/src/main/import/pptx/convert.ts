@@ -1,12 +1,28 @@
 /**
- * A PowerPoint deck's parts as a new project (docs/briefs/P11.1-pptx-import.md,
- * part A). Pure: the caller reads the zip and stores the pictures.
+ * A PowerPoint deck's parts as a new project (docs/briefs/P11.1-pptx-import.md).
+ * Part A: slides, text, shapes, pictures, tables, groups and notes. Part B:
+ * masters, layouts and backgrounds. Pure: the caller reads the zip and stores
+ * the pictures.
  */
-import { createEmptyProject, createSlide } from '@vedraopus/model';
-import type { Frame, Project, Slide } from '@vedraopus/model';
-import { readTree } from './shapes';
+import {
+  createEmptyProject,
+  createId,
+  createLayer,
+  createPlaceholder,
+  createSlide,
+} from '@vedraopus/model';
+import type {
+  Frame,
+  Project,
+  SceneObject,
+  Slide,
+  SlideLayout,
+  SlideMaster,
+} from '@vedraopus/model';
+import { placeholderKind, readBackground, readTree, withoutPlaceholders } from './shapes';
 import type { PlaceholderKey, ReportItem, ShapeContext } from './shapes';
 import { readTheme } from './style';
+import type { Palette } from './style';
 import { defaultsFrom, PLAIN_TEXT, plainWords, readTextBody } from './text';
 import type { TextDefaults } from './text';
 import {
@@ -42,13 +58,15 @@ export interface ConvertResult {
 
 const TITLE_TYPES = new Set(['title', 'ctrTitle']);
 
+interface Placeholder {
+  key: PlaceholderKey;
+  xfrm: XmlElement | undefined;
+  lstStyle: XmlElement | undefined;
+}
+
 /** The placeholders of a layout or master, with their positions and list styles. */
-function placeholdersOf(root: XmlElement | undefined) {
-  const found: {
-    key: PlaceholderKey;
-    xfrm: XmlElement | undefined;
-    lstStyle: XmlElement | undefined;
-  }[] = [];
+function placeholdersOf(root: XmlElement | undefined): Placeholder[] {
+  const found: Placeholder[] = [];
   for (const sp of all(path(root, 'cSld', 'spTree'), 'sp')) {
     const ph = path(sp, 'nvSpPr', 'nvPr', 'ph');
     if (!ph) continue;
@@ -61,7 +79,7 @@ function placeholdersOf(root: XmlElement | undefined) {
   return found;
 }
 
-/** The placeholder a slide's placeholder takes after: by index, else by kind (titles match titles). */
+/** The placeholder a placeholder takes after: by index, else by kind (titles match titles). */
 function matching<T extends { key: PlaceholderKey }>(
   candidates: T[],
   key: PlaceholderKey,
@@ -71,6 +89,85 @@ function matching<T extends { key: PlaceholderKey }>(
     (key.idx !== null ? candidates.find((each) => each.key.idx === key.idx) : undefined) ??
     candidates.find((each) => sameKind(each.key.type, key.type))
   );
+}
+
+function frameOf(xfrm: XmlElement | undefined): Frame | undefined {
+  if (!xfrm) return undefined;
+  const off = one(xfrm, 'off');
+  const ext = one(xfrm, 'ext');
+  return {
+    x: px(numberAttr(off, 'x')),
+    y: px(numberAttr(off, 'y')),
+    width: px(numberAttr(ext, 'cx')),
+    height: px(numberAttr(ext, 'cy')),
+    rotation: numberAttr(xfrm, 'rot') / 60000,
+  };
+}
+
+/** What every part of the deck is read with. */
+interface Deck {
+  parts: ReadonlyMap<string, Uint8Array>;
+  palette: Palette;
+  deckDefaults: TextDefaults;
+  report: ReportItem[];
+  options: ConvertOptions;
+  stage: { width: number; height: number };
+}
+
+/**
+ * The context for reading one part's shapes: a slide, a layout or a master.
+ * `inherits` is the layout and master its placeholders take after, nearest
+ * first; `master` gives the text styles.
+ */
+function contextFor(
+  deck: Deck,
+  partName: string,
+  inherits: (XmlElement | undefined)[],
+  master: XmlElement | undefined,
+  slide: number | null,
+): ShapeContext {
+  const rels = relationships(deck.parts, partName);
+  const sources = inherits.map(placeholdersOf);
+  const styles = one(master, 'txStyles');
+  return {
+    palette: deck.palette,
+    slide,
+    inheritedFrame: (key) => {
+      for (const source of sources) {
+        const frame = frameOf(matching(source, key)?.xfrm);
+        if (frame) return frame;
+      }
+      return undefined;
+    },
+    textDefaults: (key) => {
+      if (!key) return defaultsFrom(one(styles, 'otherStyle'), deck.palette, deck.deckDefaults);
+      const style = TITLE_TYPES.has(key.type)
+        ? 'titleStyle'
+        : ['body', 'obj', 'subTitle'].includes(key.type) || key.idx
+          ? 'bodyStyle'
+          : 'otherStyle';
+      let defaults = defaultsFrom(one(styles, style), deck.palette, deck.deckDefaults);
+      // A subtitle or a title has no bullets, whatever the body style says.
+      if (key.type === 'subTitle' || TITLE_TYPES.has(key.type))
+        defaults = { ...defaults, bullets: [] };
+      // Furthest first, so the nearest list style wins.
+      for (const source of [...sources].reverse()) {
+        defaults = defaultsFrom(matching(source, key)?.lstStyle, deck.palette, defaults);
+      }
+      return defaults;
+    },
+    picture: (relId) => {
+      const rel = rels.get(relId);
+      if (!rel || rel.external) return null;
+      const bytes = deck.parts.get(rel.target);
+      if (!bytes) return null;
+      const name = rel.target.split('/').pop()!;
+      const ext = (name.split('.').pop() ?? '').toLowerCase();
+      if (!PICTURE_TYPES.has(ext)) return { unsupported: ext.toUpperCase() || 'unknown' };
+      return deck.options.storePicture({ name, ext: ext === 'jpeg' ? 'jpg' : ext, bytes });
+    },
+    report: (item) => deck.report.push({ ...item, slide }),
+  };
 }
 
 export function convertPptx(
@@ -90,7 +187,6 @@ export function convertPptx(
     );
   }
   const presRels = relationships(parts, main.target);
-  const report: ReportItem[] = [];
 
   // The course: its title, stage and theme.
   const project = createEmptyProject(options.fileName);
@@ -108,106 +204,135 @@ export function convertPptx(
     project.theme,
   );
   project.theme = theme;
-  const deckDefaults = defaultsFrom(one(presentation, 'defaultTextStyle'), palette, PLAIN_TEXT);
+  const deck: Deck = {
+    parts,
+    palette,
+    deckDefaults: defaultsFrom(one(presentation, 'defaultTextStyle'), palette, PLAIN_TEXT),
+    report: [],
+    options,
+    stage: project.stage,
+  };
+
+  // Masters and their layouts (part B), before the feedback master.
+  const layoutIds = new Map<string, string>();
+  const masters: SlideMaster[] = [];
+  all(one(presentation, 'sldMasterIdLst'), 'sldMasterId').forEach((entry, index) => {
+    const rel = presRels.get(relAttr(entry, 'id') ?? '');
+    if (!rel || !parts.has(rel.target)) return;
+    masters.push(readMaster(deck, rel.target, index + 1, layoutIds));
+  });
+  project.masters = [...masters, ...project.masters];
 
   const slides: Slide[] = [];
-  const slideIds = all(one(presentation, 'sldIdLst'), 'sldId');
-  slideIds.forEach((sldId, index) => {
+  all(one(presentation, 'sldIdLst'), 'sldId').forEach((sldId, index) => {
     const number = index + 1;
     const rel = presRels.get(relAttr(sldId, 'id') ?? '');
     if (!rel || !parts.has(rel.target)) {
-      report.push({
+      deck.report.push({
         slide: number,
         outcome: 'skipped',
         what: 'The slide is missing from the file',
       });
       return;
     }
-    slides.push(readSlide(parts, rel.target, number, { palette, deckDefaults, report, options }));
+    slides.push(readSlide(deck, rel.target, number, layoutIds));
   });
   if (slides.length === 0) throw new PptxError('This presentation has no slides.');
   project.scenes[0]!.slides = slides;
-  return { project, report };
+  return { project, report: deck.report };
+}
+
+/** A master: its background on its own layer; its shapes go into each layout that shows them. */
+function readMaster(
+  deck: Deck,
+  partName: string,
+  number: number,
+  layoutIds: Map<string, string>,
+): SlideMaster {
+  const xml = readPart(deck.parts, partName);
+  const name = attr(one(xml, 'cSld'), 'name') || `Master ${number}`;
+  const ctx = contextFor(deck, partName, [xml], xml, null);
+  const layer = createLayer(`${name} Layer`);
+  const background = readBackground(one(xml, 'cSld'), ctx, deck.stage);
+  if (background) layer.objects.push(background);
+  const masterRels = relationships(deck.parts, partName);
+  const layouts: SlideLayout[] = [];
+  all(one(xml, 'sldLayoutIdLst'), 'sldLayoutId').forEach((entry, index) => {
+    const rel = masterRels.get(relAttr(entry, 'id') ?? '');
+    if (!rel || !deck.parts.has(rel.target)) return;
+    const layout = readLayout(deck, rel.target, xml, partName, index + 1);
+    layoutIds.set(rel.target, layout.id);
+    layouts.push(layout);
+  });
+  return { id: createId('master'), name, kind: 'slide', layer, layouts };
+}
+
+function readLayout(
+  deck: Deck,
+  partName: string,
+  master: XmlElement,
+  masterPart: string,
+  number: number,
+): SlideLayout {
+  const xml = readPart(deck.parts, partName);
+  const name = attr(one(xml, 'cSld'), 'name') || `Layout ${number}`;
+  const ctx = contextFor(deck, partName, [xml, master], master, null);
+  const layer = createLayer(name);
+  const objects: SceneObject[] = [];
+  const background = readBackground(one(xml, 'cSld'), ctx, deck.stage);
+  if (background) objects.push(background);
+  // The master's own shapes, unless the layout hides them; read afresh, so each layout has its own copies.
+  if (attr(xml, 'showMasterSp') !== '0') {
+    const masterCtx = contextFor(deck, masterPart, [master], master, null);
+    objects.push(...readTree(withoutPlaceholders(path(master, 'cSld', 'spTree')), masterCtx));
+  }
+  objects.push(...readTree(withoutPlaceholders(path(xml, 'cSld', 'spTree')), ctx));
+  // Its title and content placeholders, where the layout (or the master) puts them.
+  const masterPlaceholders = placeholdersOf(master);
+  for (const placeholder of placeholdersOf(xml)) {
+    const kind = placeholderKind(placeholder.key);
+    if (!kind) continue;
+    const frame =
+      frameOf(placeholder.xfrm) ?? frameOf(matching(masterPlaceholders, placeholder.key)?.xfrm);
+    if (frame) objects.push(createPlaceholder(kind, frame));
+  }
+  layer.objects = objects;
+  return { id: createId('layout'), name, layer, role: null };
 }
 
 function readSlide(
-  parts: ReadonlyMap<string, Uint8Array>,
+  deck: Deck,
   partName: string,
   number: number,
-  deck: {
-    palette: Record<string, string>;
-    deckDefaults: TextDefaults;
-    report: ReportItem[];
-    options: ConvertOptions;
-  },
+  layoutIds: Map<string, string>,
 ): Slide {
-  const xml = readPart(parts, partName);
-  const rels = relationships(parts, partName);
+  const xml = readPart(deck.parts, partName);
+  const rels = relationships(deck.parts, partName);
   const layoutRel = [...rels.values()].find((rel) => rel.type === 'slideLayout');
   const layout =
-    layoutRel && parts.has(layoutRel.target) ? readPart(parts, layoutRel.target) : undefined;
+    layoutRel && deck.parts.has(layoutRel.target)
+      ? readPart(deck.parts, layoutRel.target)
+      : undefined;
   const masterRel = layoutRel
-    ? [...relationships(parts, layoutRel.target).values()].find((rel) => rel.type === 'slideMaster')
+    ? [...relationships(deck.parts, layoutRel.target).values()].find(
+        (rel) => rel.type === 'slideMaster',
+      )
     : undefined;
   const master =
-    masterRel && parts.has(masterRel.target) ? readPart(parts, masterRel.target) : undefined;
-  const layoutPlaceholders = placeholdersOf(layout);
-  const masterPlaceholders = placeholdersOf(master);
-  const styles = one(master, 'txStyles');
-
-  const frameOf = (xfrm: XmlElement | undefined): Frame | undefined => {
-    if (!xfrm) return undefined;
-    const off = one(xfrm, 'off');
-    const ext = one(xfrm, 'ext');
-    return {
-      x: px(numberAttr(off, 'x')),
-      y: px(numberAttr(off, 'y')),
-      width: px(numberAttr(ext, 'cx')),
-      height: px(numberAttr(ext, 'cy')),
-      rotation: numberAttr(xfrm, 'rot') / 60000,
-    };
-  };
-
-  const context: ShapeContext = {
-    palette: deck.palette,
-    slide: number,
-    inheritedFrame: (key) =>
-      frameOf(matching(layoutPlaceholders, key)?.xfrm) ??
-      frameOf(matching(masterPlaceholders, key)?.xfrm),
-    textDefaults: (key) => {
-      if (!key) return defaultsFrom(one(styles, 'otherStyle'), deck.palette, deck.deckDefaults);
-      const style = TITLE_TYPES.has(key.type)
-        ? 'titleStyle'
-        : ['body', 'obj', 'subTitle'].includes(key.type) || key.idx
-          ? 'bodyStyle'
-          : 'otherStyle';
-      let defaults = defaultsFrom(one(styles, style), deck.palette, deck.deckDefaults);
-      // A subtitle has no bullets, whatever the body style says.
-      if (key.type === 'subTitle' || TITLE_TYPES.has(key.type))
-        defaults = { ...defaults, bullets: [] };
-      defaults = defaultsFrom(matching(masterPlaceholders, key)?.lstStyle, deck.palette, defaults);
-      return defaultsFrom(matching(layoutPlaceholders, key)?.lstStyle, deck.palette, defaults);
-    },
-    picture: (relId) => {
-      const rel = rels.get(relId);
-      if (!rel || rel.external) return null;
-      const bytes = parts.get(rel.target);
-      if (!bytes) return null;
-      const name = rel.target.split('/').pop()!;
-      const ext = (name.split('.').pop() ?? '').toLowerCase();
-      if (!PICTURE_TYPES.has(ext)) return { unsupported: ext.toUpperCase() || 'unknown' };
-      return deck.options.storePicture({ name, ext: ext === 'jpeg' ? 'jpg' : ext, bytes });
-    },
-    report: (item) => deck.report.push({ ...item, slide: number }),
-  };
+    masterRel && deck.parts.has(masterRel.target)
+      ? readPart(deck.parts, masterRel.target)
+      : undefined;
+  const ctx = contextFor(deck, partName, [layout, master], master, number);
 
   const tree = path(xml, 'cSld', 'spTree');
-  const objects = readTree(tree, context);
+  const objects = readTree(tree, ctx);
+  const background = readBackground(one(xml, 'cSld'), ctx, deck.stage);
   const titleShape = all(tree, 'sp').find((sp) =>
     TITLE_TYPES.has(attr(path(sp, 'nvSpPr', 'nvPr', 'ph'), 'type') ?? ''),
   );
   const slide = createSlide(plainWords(one(titleShape, 'txBody')) || `Slide ${number}`);
-  slide.baseLayer.objects = objects;
+  slide.baseLayer.objects = background ? [background, ...objects] : objects;
+  slide.layoutId = (layoutRel && layoutIds.get(layoutRel.target)) ?? null;
   if (attr(xml, 'show') === '0') {
     deck.report.push({
       slide: number,
@@ -215,11 +340,18 @@ function readSlide(
       what: 'The slide is hidden in PowerPoint; it is shown here',
     });
   }
+  if (attr(xml, 'showMasterSp') === '0' && slide.layoutId) {
+    deck.report.push({
+      slide: number,
+      outcome: 'approximated',
+      what: 'The slide hides its master’s shapes; here they show, from its layout',
+    });
+  }
 
   // Its notes: the notes slide's body placeholder.
   const notesRel = [...rels.values()].find((rel) => rel.type === 'notesSlide');
-  if (notesRel && parts.has(notesRel.target)) {
-    const notes = readPart(parts, notesRel.target);
+  if (notesRel && deck.parts.has(notesRel.target)) {
+    const notes = readPart(deck.parts, notesRel.target);
     const body = all(path(notes, 'cSld', 'spTree'), 'sp').find(
       (sp) => attr(path(sp, 'nvSpPr', 'nvPr', 'ph'), 'type') === 'body',
     );
