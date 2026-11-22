@@ -275,7 +275,7 @@ describe('shapes, lines and pictures', () => {
   it('imports pictures with their crop, alt text and decoration; a picture we cannot show is a reported placeholder', () => {
     const pic = (id: number, relId: string, extra = '', descr = '') =>
       `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}"${descr ? ` descr="${descr}"` : ''}>${extra}</p:cNvPr><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relId}"/><a:srcRect l="10000" t="0" r="20000" b="50000"/><a:stretch/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${200 * EMU}" cy="${100 * EMU}"/></a:xfrm></p:spPr></p:pic>`;
-    const { objects, stored, report } = convert({
+    const { objects, stored, report, drawings } = convert({
       slides: [
         {
           shapes:
@@ -310,9 +310,11 @@ describe('shapes, lines and pictures', () => {
     ]);
     expect(emf!.type).toBe('shape');
     expect(textOf(emf!)).toContain('[Picture]');
-    expect(report).toEqual([
-      { slide: 1, outcome: 'placeholder', what: '“Picture 4” is a EMF picture' },
+    // Waiting for LibreOffice to draw it (part D); the importer reports how that went.
+    expect(drawings.map((d) => [d.slide, d.what, d.objectId])).toEqual([
+      [1, '“Picture 4” is a EMF picture', emf!.id],
     ]);
+    expect(report).toEqual([]);
   });
 });
 
@@ -332,7 +334,7 @@ describe('tables, groups, charts and notes', () => {
     expect(t.props.rows[1]!.cells[0]!.fill).toBe('#ffff00');
   });
 
-  it('places a group’s parts through its child space, and leaves a chart as a reported placeholder', () => {
+  it('places a group’s parts through its child space, and leaves a chart in a stand-in to be drawn', () => {
     const group = `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="5" name="Group 4"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="${100 * EMU}" y="${100 * EMU}"/><a:ext cx="${200 * EMU}" cy="${200 * EMU}"/><a:chOff x="0" y="0"/><a:chExt cx="${100 * EMU}" cy="${100 * EMU}"/></a:xfrm></p:grpSpPr>${spShape(
       {
         id: 6,
@@ -342,7 +344,7 @@ describe('tables, groups, charts and notes', () => {
       },
     )}</p:grpSp>`;
     const chart = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="8" name="Chart 7"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="${400 * EMU}"/><a:ext cx="${300 * EMU}" cy="${200 * EMU}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId9"/></a:graphicData></a:graphic></p:graphicFrame>`;
-    const { objects, report } = convert({ slides: [{ shapes: group + chart }] });
+    const { objects, report, drawings } = convert({ slides: [{ shapes: group + chart }] });
     const [made, chartBox] = objects();
     expect(made!.type).toBe('group');
     // Child (50, 50) in a 100-wide child space mapped onto 200 wide at (100, 100): (200, 200), 100 square.
@@ -354,7 +356,10 @@ describe('tables, groups, charts and notes', () => {
     });
     expect(chartBox!.frame).toMatchObject({ x: 0, y: 400, width: 300, height: 200 });
     expect(textOf(chartBox!)).toContain('[Chart]');
-    expect(report).toEqual([{ slide: 1, outcome: 'placeholder', what: '“Chart 7” is a chart' }]);
+    expect(drawings.map((d) => [d.what, d.objectId])).toEqual([
+      ['“Chart 7” is a chart', chartBox!.id],
+    ]);
+    expect(report).toEqual([]);
   });
 
   it('brings each slide’s notes, and says when a slide was hidden', () => {

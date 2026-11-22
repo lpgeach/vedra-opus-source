@@ -256,6 +256,37 @@ export function chartContent(id: number, box: { x: number; y: number; cx: number
 }
 
 /**
+ * The deck `npm run fetch:libreoffice` draws to prove its trim
+ * (`fixtures/libreoffice/smoke.pptx`): a title, a bar chart and SmartArt.
+ * The SVG drawn from it must hold "Smoke test", "March" and "Stop".
+ */
+export function smokeDeck(): Map<string, Uint8Array> {
+  const chart = chartContent(7, { x: 762000, y: 2857500, cx: 4762500, cy: 3429000 });
+  const smartArt = smartArtContent(8, { x: 6096000, y: 3238500, cx: 5715000, cy: 1524000 });
+  return buildDeck({
+    slides: [
+      {
+        shapes:
+          spShape({
+            id: 2,
+            name: 'Words',
+            box: { x: 762000, y: 571500, cx: 10477500, cy: 1143000 },
+            textBox: true,
+            paragraphs: para(
+              'Smoke test: text, a chart and SmartArt',
+              '<a:rPr lang="en-GB" sz="3600"/>',
+            ),
+          }) +
+          chart.shapes +
+          smartArt.shapes,
+        rels: { ...chart.rels, ...smartArt.rels },
+      },
+    ],
+    media: { ...chart.parts, ...smartArt.parts },
+  });
+}
+
+/**
  * SmartArt as PowerPoint writes it: the diagram's data, and beside it the
  * drawing PowerPoint keeps of how it looked, which other readers draw from.
  */

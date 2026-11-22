@@ -1,4 +1,4 @@
-import type { AudioObject, VideoObject } from '@vedraopus/model';
+import type { AudioObject, ImageObject, SceneObject, VideoObject } from '@vedraopus/model';
 import { spawnSync } from 'node:child_process';
 import { createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,8 +7,9 @@ import { pipeline } from 'node:stream/promises';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ZipFile } from 'yazl';
 import { findMediaTools, vendorFolder } from '../../media/ffmpeg';
+import { findLibreOffice, libreOfficeVendorFolder } from '../libreoffice';
 import { importPowerPointFile } from './import-file';
-import { buildDeck, PIXEL_PNG } from './test-deck';
+import { buildDeck, chartContent, PIXEL_PNG, smartArtContent } from './test-deck';
 
 /** Sound and video from a deck, through the media pipeline (docs/briefs/P11.1-pptx-import.md, part C). */
 
@@ -119,4 +120,123 @@ describe('sound and video in a deck', () => {
     expect(project.assets[audio.props.asset]).toMatchObject({ kind: 'audio', ext: 'mp3' });
     expect(report).toEqual([]);
   });
+});
+
+/** Charts and SmartArt, drawn by LibreOffice (part D). */
+const soffice = findLibreOffice([
+  process.env['VEDRAOPUS_LIBREOFFICE_DIR'],
+  libreOfficeVendorFolder(resolve(import.meta.dirname, '../../../../../..')),
+]);
+
+async function writeParts(path: string, parts: Map<string, Uint8Array>): Promise<void> {
+  const zip = new ZipFile();
+  for (const [name, bytes] of parts) zip.addBuffer(Buffer.from(bytes), name);
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream(path));
+}
+
+/** A chart, SmartArt, and a chart whose part is missing, which nothing can draw. */
+async function writeChartDeck(path: string): Promise<void> {
+  const box = (x: number, y: number, w: number, h: number) => ({
+    x: x * EMU,
+    y: y * EMU,
+    cx: w * EMU,
+    cy: h * EMU,
+  });
+  const chart = chartContent(7, box(40, 40, 500, 360));
+  const smartArt = smartArtContent(8, box(600, 40, 600, 160));
+  const empty = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="9" name="Lost chart" descr="Drill times by month"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${600 * EMU}" y="${400 * EMU}"/><a:ext cx="${300 * EMU}" cy="${200 * EMU}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></p:graphicFrame>`;
+  await writeParts(
+    path,
+    buildDeck({
+      slides: [
+        {
+          shapes: chart.shapes + smartArt.shapes + empty,
+          rels: { ...chart.rels, ...smartArt.rels },
+        },
+      ],
+      media: { ...chart.parts, ...smartArt.parts },
+    }),
+  );
+}
+
+describe('charts and SmartArt in a deck', () => {
+  it('stay as reported placeholders when LibreOffice is not there', async () => {
+    const deck = join(temp, 'charts-none.pptx');
+    await writeChartDeck(deck);
+    const { project, report } = await importPowerPointFile(deck, join(temp, 'ws-charts-none'));
+    const objects = project.scenes[0]!.slides[0]!.baseLayer.objects;
+    expect(objects.map((object) => object.type)).toEqual(['shape', 'shape', 'shape']);
+    expect(report.map((item) => item.what)).toEqual([
+      '“Chart 7” is a chart; it could not be drawn as a picture, as LibreOffice is not installed',
+      '“Diagram 8” is SmartArt; it could not be drawn as a picture, as LibreOffice is not installed',
+      '“Lost chart” is a chart; it could not be drawn as a picture, as LibreOffice is not installed',
+    ]);
+  });
+
+  it('stay as reported placeholders when LibreOffice cannot be started', async () => {
+    const deck = join(temp, 'charts-broken.pptx');
+    await writeChartDeck(deck);
+    const { report } = await importPowerPointFile(
+      deck,
+      join(temp, 'ws-charts-broken'),
+      undefined,
+      join(temp, 'no-such-folder', 'soffice'),
+    );
+    expect(report).toHaveLength(3);
+    expect(report[0]).toMatchObject({ slide: 1, outcome: 'placeholder' });
+    expect(report[0]!.what).toMatch(
+      /^“Chart 7” is a chart; it could not be drawn: LibreOffice could not be started/,
+    );
+  });
+
+  it.skipIf(!soffice)(
+    'become pictures in their places, drawn by LibreOffice; what it cannot draw stays',
+    async () => {
+      const deck = join(temp, 'charts.pptx');
+      await writeChartDeck(deck);
+      const plain = await importPowerPointFile(deck, join(temp, 'ws-charts-plain'));
+      const standIns = plain.project.scenes[0]!.slides[0]!.baseLayer.objects;
+      const { project, report } = await importPowerPointFile(
+        deck,
+        join(temp, 'ws-charts'),
+        undefined,
+        soffice,
+      );
+      const [chart, smartArt, lost] = project.scenes[0]!.slides[0]!.baseLayer.objects as [
+        ImageObject,
+        ImageObject,
+        SceneObject,
+      ];
+      expect(chart.type).toBe('image');
+      expect(chart.name).toBe('Chart 7');
+      expect(chart.frame).toMatchObject({ x: 40, y: 40, width: 500, height: 360 });
+      // Drawn at twice the size, for sharp edges on high-density screens.
+      expect(project.assets[chart.props.asset]).toMatchObject({
+        kind: 'image',
+        ext: 'png',
+        width: 1000,
+        height: 720,
+      });
+      expect(smartArt.type).toBe('image');
+      expect(project.assets[smartArt.props.asset]).toMatchObject({ width: 1200, height: 320 });
+      expect(chart.props.asset).not.toBe(smartArt.props.asset);
+      // The stand-in's place is kept, with its description.
+      expect(lost.type).toBe('shape');
+      expect(lost.a11y.altText).toBe('Drill times by month');
+      expect(standIns.map((object) => object.frame)).toEqual(
+        project.scenes[0]!.slides[0]!.baseLayer.objects.map((object) => object.frame),
+      );
+      expect(report).toEqual([
+        { slide: 1, outcome: 'approximated', what: '“Chart 7” is a chart, drawn as a picture' },
+        { slide: 1, outcome: 'approximated', what: '“Diagram 8” is SmartArt, drawn as a picture' },
+        {
+          slide: 1,
+          outcome: 'placeholder',
+          what: '“Lost chart” is a chart; LibreOffice could not draw it',
+        },
+      ]);
+    },
+    120_000,
+  );
 });

@@ -19,6 +19,7 @@ import type {
   SlideLayout,
   SlideMaster,
 } from '@vedraopus/model';
+import type { PendingDrawing } from './drawing';
 import { applyAnimations, readTransition } from './motion';
 import {
   placeholderBox,
@@ -48,7 +49,7 @@ import {
 } from './xml';
 import type { XmlElement } from './xml';
 
-/** Picture types a course shows; anything else is reported (part D draws it). */
+/** Picture types a course shows; anything else is drawn by LibreOffice (part D), or reported. */
 const PICTURE_TYPES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
 
 export interface ConvertOptions {
@@ -72,6 +73,10 @@ export interface ConvertResult {
   project: Project;
   report: ReportItem[];
   media: PendingMedia[];
+  /** Content for LibreOffice to draw as pictures (part D). */
+  drawings: PendingDrawing[];
+  /** The presentation's part name, which a drawing's one-slide deck starts from. */
+  presentationPart: string;
 }
 
 const TITLE_TYPES = new Set(['title', 'ctrTitle']);
@@ -131,6 +136,7 @@ interface Deck {
   options: ConvertOptions;
   stage: { width: number; height: number };
   media: PendingMedia[];
+  drawings: PendingDrawing[];
 }
 
 /**
@@ -193,6 +199,22 @@ function contextFor(
       deck.media.push({ objectId: standIn.id, partName: rel.target, video, slide });
       return standIn;
     },
+    // Only a slide's content is drawn: a master's or layout's stays a reported placeholder.
+    drawing:
+      slide === null
+        ? undefined
+        : ({ node, frame, label, name, what }) => {
+            const standIn = placeholderBox(frame, label, name);
+            deck.drawings.push({
+              objectId: standIn.id,
+              slide,
+              slidePart: partName,
+              node,
+              frame,
+              what,
+            });
+            return standIn;
+          },
   };
 }
 
@@ -238,6 +260,7 @@ export function convertPptx(
     options,
     stage: project.stage,
     media: [],
+    drawings: [],
   };
 
   // Masters and their layouts (part B), before the feedback master.
@@ -266,7 +289,13 @@ export function convertPptx(
   });
   if (slides.length === 0) throw new PptxError('This presentation has no slides.');
   project.scenes[0]!.slides = slides;
-  return { project, report: deck.report, media: deck.media };
+  return {
+    project,
+    report: deck.report,
+    media: deck.media,
+    drawings: deck.drawings,
+    presentationPart: main.target,
+  };
 }
 
 /** A master: its background on its own layer; its shapes go into each layout that shows them. */

@@ -63,6 +63,18 @@ export interface ShapeContext {
     frame: Frame;
     name: string;
   }): SceneObject | undefined;
+  /**
+   * Content only a picture can show (part D): its element, where it goes and
+   * what it is, for the report. Returns the object to stand in until the
+   * importer has had it drawn; undefined leaves it a reported placeholder.
+   */
+  drawing?(request: {
+    node: XmlElement;
+    frame: Frame;
+    label: string;
+    name: string;
+    what: string;
+  }): SceneObject | undefined;
   /** Each top-level object with the deck's shape id, so animations can find it (part C). */
   register?(shapeId: string, object: SceneObject): void;
 }
@@ -500,10 +512,13 @@ function readPic(pic: XmlElement, ctx: ShapeContext, transform: Transform): Scen
   const stored = relId ? ctx.picture(relId) : null;
   if (!stored || 'unsupported' in stored) {
     const kind = stored && 'unsupported' in stored ? stored.unsupported : 'linked';
-    ctx.report({
-      outcome: 'placeholder',
-      what: `“${own.name || 'A picture'}” is a ${kind} picture`,
-    });
+    const what = `“${own.name || 'A picture'}” is a ${kind} picture`;
+    // A picture in the deck, in a format courses do not show, can be drawn (part D).
+    const standIn = stored
+      ? ctx.drawing?.({ node: pic, frame, label: 'Picture', name: own.name || 'Picture', what })
+      : undefined;
+    if (standIn) return described(standIn, own);
+    ctx.report({ outcome: 'placeholder', what });
     return placeholderBox(frame, 'Picture', own.name);
   }
   const image = createImageObject(stored.hash, frame, own.name || 'Picture');
@@ -598,10 +613,10 @@ function readGraphicFrame(
       : uri.includes('ole')
         ? 'Embedded object'
         : 'Object';
-  ctx.report({
-    outcome: 'placeholder',
-    what: `“${own.name || label}” is ${label === 'SmartArt' ? 'SmartArt' : `a ${label.toLowerCase()}`}`,
-  });
+  const what = `“${own.name || label}” is ${label === 'SmartArt' ? 'SmartArt' : `a ${label.toLowerCase()}`}`;
+  const standIn = ctx.drawing?.({ node, frame, label, name: own.name || label, what });
+  if (standIn) return described(standIn, own);
+  ctx.report({ outcome: 'placeholder', what });
   return placeholderBox(frame, label, own.name);
 }
 
