@@ -14,6 +14,7 @@ import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
 import { t } from '../../shared/strings';
 import { TranslationDialog } from './TranslationDialog';
+import { ImportReport } from './ImportReport';
 import { RecordDialog } from './RecordDialog';
 import { LibraryDialog } from './LibraryDialog';
 import { ScreenRecordDialog } from './ScreenRecordDialog';
@@ -39,6 +40,7 @@ export function Editor({ open }: { open: OpenProject }) {
     selection,
     publishOpen,
     translationOpen,
+    importReport,
     variablesOpen,
     recordingOpen,
     libraryOpen,
@@ -59,6 +61,7 @@ export function Editor({ open }: { open: OpenProject }) {
         <Overview open={open} current={current} />
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
+      {importReport && <ImportReport report={importReport} onClose={editor.closeImportReport} />}
       {translationOpen && (
         <TranslationDialog open={open} onClose={() => editor.setTranslationOpen(false)} />
       )}

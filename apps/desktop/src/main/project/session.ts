@@ -13,6 +13,7 @@ import type {
   ImportResult,
   WebFolderResult,
   OpenResult,
+  PowerPointReport,
   RecentFile,
   RecoverableProject,
   SaveResult,
@@ -28,6 +29,8 @@ import {
 } from './assets';
 import type { MediaOptions } from './assets';
 import { importWebFolder, WebFolderError } from './web-folder';
+import { importPowerPointFile } from '../import/pptx/import-file';
+import { PptxError } from '../import/pptx/xml';
 import { makeSpeech } from '../speech/make';
 import type { SpeechRequest } from '../speech/make';
 import type { SpeechProvider } from '../speech/providers';
@@ -150,6 +153,38 @@ export class ProjectSessions {
       dirty: true,
       project,
     });
+  }
+
+  /**
+   * File → Import PowerPoint… (docs/briefs/P11.1-pptx-import.md): a new,
+   * unsaved project made from a deck, and the report of what came across.
+   */
+  async importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+    const window = this.getWindow();
+    const options = {
+      title: 'Import PowerPoint',
+      properties: ['openFile' as const],
+      filters: [{ name: 'PowerPoint', extensions: ['pptx'] }],
+    };
+    const chosen = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const [filePath] = chosen.filePaths;
+    if (chosen.canceled || !filePath) return { result: { status: 'cancelled' }, report: [] };
+    if (!(await this.confirmLeavingCurrent()))
+      return { result: { status: 'cancelled' }, report: [] };
+    const workspace = await createWorkspace(this.workspacesRoot);
+    try {
+      const { project, report } = await importPowerPointFile(filePath, workspace.dir);
+      const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
+      return { result, report };
+    } catch (error) {
+      await removeWorkspace(workspace.dir);
+      if (error instanceof PptxError) {
+        return { result: { status: 'failed', message: error.message, issues: [] }, report: [] };
+      }
+      throw error;
+    }
   }
 
   async discardRecovery(workspaceId: string): Promise<void> {

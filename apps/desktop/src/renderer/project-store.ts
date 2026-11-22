@@ -34,7 +34,7 @@ import type {
   FreeformKind,
 } from '@vedraopus/model';
 import { useSyncExternalStore } from 'react';
-import type { ImportedAsset, OpenResult, SessionInfo } from '../shared/ipc';
+import type { ImportedAsset, OpenResult, PowerPointReport, SessionInfo } from '../shared/ipc';
 import { heightToGrowTo } from './stage/grow-box';
 import { forgetPendingTextFormat } from './stage/text-editor-state';
 import { ui } from './ui-store';
@@ -89,6 +89,8 @@ export interface EditorState {
   publishOpen: boolean;
   /** The Translation dialog (P10.3). */
   translationOpen: boolean;
+  /** What the last PowerPoint import could not bring across as it was (P11.1); null when none is shown. */
+  importReport: PowerPointReport | null;
   /** Whether the Variables dialog is showing. */
   variablesOpen: boolean;
   /** The Record Audio dialog. */
@@ -138,6 +140,7 @@ let state: EditorState = {
   timelinePreview: false,
   publishOpen: false,
   translationOpen: false,
+  importReport: null,
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
@@ -247,6 +250,13 @@ const current = () => serializeProject(state.open!.history.project);
 export const editor = {
   newProject: async () => settle(await window.vedraopus.project.create()),
   openProject: async () => settle(await window.vedraopus.project.open()),
+  /** File → Import PowerPoint… (P11.1): a new project from a deck, then its report. */
+  importPowerPoint: async () => {
+    const { result, report } = await window.vedraopus.project.importPowerPoint();
+    settle(result);
+    if (result.status === 'opened') setState({ importReport: report });
+  },
+  closeImportReport: () => setState({ importReport: null }),
   openPath: async (path: string) => settle(await window.vedraopus.project.openPath(path)),
   recover: async (workspaceId: string) =>
     settle(await window.vedraopus.project.recover(workspaceId)),

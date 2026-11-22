@@ -31,6 +31,11 @@ export function buildApplicationMenu(
         },
         { type: 'separator' },
         {
+          id: 'file.importPowerPoint',
+          label: t('menu.file.importPowerPoint'),
+          click: () => onCommand('importPowerPoint'),
+        },
+        {
           id: 'file.translation',
           label: t('menu.file.translation'),
           click: () => onCommand('translation'),

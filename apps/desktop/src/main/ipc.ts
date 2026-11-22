@@ -85,6 +85,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       };
     },
     'speech:make': (request) => sessions.makeSpeech(request),
+    'project:importPowerPoint': () => sessions.importPowerPoint(),
     'project:openTranslation': async () => {
       const window = context.getWindow();
       const options = {

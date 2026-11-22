@@ -71,6 +71,8 @@ export function App() {
           return editor.setPublishOpen(true);
         case 'translation':
           return editor.setTranslationOpen(true);
+        case 'importPowerPoint':
+          return void editor.importPowerPoint();
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':
