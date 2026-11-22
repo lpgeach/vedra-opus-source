@@ -54,6 +54,19 @@ export interface PowerPointReportItem {
 }
 export type PowerPointReport = PowerPointReportItem[];
 
+/** A template in the chooser (P11.2): built in, or one of the author's own. */
+export interface TemplateInfo {
+  path: string;
+  name: string;
+  builtIn: boolean;
+  slides: number;
+  stage: { width: number; height: number } | null;
+  /** Why it cannot be used, or null. */
+  problem: string | null;
+}
+
+export type TemplateSaveResult = { status: 'saved'; name: string } | { status: 'cancelled' };
+
 export type OpenResult =
   | { status: 'opened'; session: SessionInfo; project: Project }
   /** The author backed out of a dialog, or chose to keep the project that was already open. */
@@ -242,6 +255,14 @@ export const ipcChannels = {
   'project:listRecoverable': { args: none },
   'project:recover': { args: workspaceId },
   'project:discardRecovery': { args: workspaceId },
+  /** The built-in templates and the author's own (P11.2). */
+  'template:list': { args: none },
+  /** Save a copy of the project as a template of this name; the open project is not changed. */
+  'template:saveCurrent': { args: z.tuple([z.string().min(2), z.string().min(1).max(200)]) },
+  /** A new, unsaved project from a template; null asks for any project file. */
+  'template:open': { args: z.tuple([z.string().min(1).max(4096).nullable()]) },
+  /** Delete one of the author's own templates, after asking; true when it was deleted. */
+  'template:remove': { args: z.tuple([z.string().min(1).max(4096)]) },
 
   /** Shows a folder dialog; the path chosen, or null when cancelled. */
   'publish:chooseFolder': { args: none },
@@ -328,6 +349,10 @@ export interface IpcResults {
   'project:listRecoverable': RecoverableProject[];
   'project:recover': OpenResult;
   'project:discardRecovery': void;
+  'template:list': TemplateInfo[];
+  'template:saveCurrent': TemplateSaveResult;
+  'template:open': OpenResult;
+  'template:remove': boolean;
   'publish:chooseFolder': string | null;
   'publish:run': PublishResult;
   'publish:lastFolder': string | null;
@@ -353,6 +378,8 @@ export interface IpcEvents {
     | 'saveAs'
     | 'translation'
     | 'importPowerPoint'
+    | 'saveAsTemplate'
+    | 'newFromTemplate'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -417,6 +444,12 @@ export interface VedraOpusApi {
     listRecoverable(): Promise<RecoverableProject[]>;
     recover(workspaceId: string): Promise<OpenResult>;
     discardRecovery(workspaceId: string): Promise<void>;
+  };
+  template: {
+    list(): Promise<TemplateInfo[]>;
+    saveCurrent(projectJson: string, name: string): Promise<TemplateSaveResult>;
+    open(path: string | null): Promise<OpenResult>;
+    remove(path: string): Promise<boolean>;
   };
   publish: {
     chooseFolder(): Promise<string | null>;

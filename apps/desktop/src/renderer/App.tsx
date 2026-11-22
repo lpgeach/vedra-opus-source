@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Editor } from './components/Editor';
+import { TemplateChooser } from './components/TemplateChooser';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
 import { stage } from './stage/actions';
@@ -28,7 +29,7 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
 
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
-  const { open, error } = useEditor();
+  const { open, error, templatesOpen } = useEditor();
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -73,6 +74,10 @@ export function App() {
           return editor.setTranslationOpen(true);
         case 'importPowerPoint':
           return void editor.importPowerPoint();
+        case 'newFromTemplate':
+          return editor.setTemplatesOpen(true);
+        case 'saveAsTemplate':
+          return editor.setSaveTemplateOpen(true);
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':
@@ -106,6 +111,7 @@ export function App() {
         </div>
       )}
       {open ? <Editor open={open} /> : <Welcome />}
+      {templatesOpen && <TemplateChooser onClose={() => editor.setTemplatesOpen(false)} />}
     </div>
   );
 }

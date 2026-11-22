@@ -86,6 +86,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     },
     'speech:make': (request) => sessions.makeSpeech(request),
     'project:importPowerPoint': () => sessions.importPowerPoint(),
+    'template:list': () => sessions.listTemplates(),
+    'template:saveCurrent': (projectJson, name) => sessions.saveAsTemplate(projectJson, name),
+    'template:open': (path) => sessions.newFromTemplate(path),
+    'template:remove': (path) => sessions.removeTemplate(path),
     'project:openTranslation': async () => {
       const window = context.getWindow();
       const options = {

@@ -2,11 +2,17 @@
  * The project open in the main window, and everything that happens to it on
  * disk. One window, one project: opening another replaces the current one.
  */
-import { createEmptyProject, parseProject, ProjectValidationError } from '@vedraopus/model';
+import {
+  createEmptyProject,
+  createId,
+  parseProject,
+  ProjectValidationError,
+} from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { app, dialog } from 'electron';
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type {
   ImportedAsset,
@@ -18,6 +24,8 @@ import type {
   RecoverableProject,
   SaveResult,
   SessionInfo,
+  TemplateInfo,
+  TemplateSaveResult,
 } from '../../shared/ipc';
 import {
   importAsset,
@@ -37,6 +45,8 @@ import type { SpeechProvider } from '../speech/providers';
 import { ContainerError, packContainer, readMeta, unpackContainer } from './container';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
+import { isOwnTemplate, listTemplates, templateFileName } from './templates';
+import type { TemplateFolders } from './templates';
 import {
   createWorkspace,
   findRecoverableWorkspaces,
@@ -190,6 +200,118 @@ export class ProjectSessions {
       }
       throw error;
     }
+  }
+
+  // ---------------------------------------------------------- templates
+
+  /** Where templates are (P11.2), once main has said; none until then. */
+  templates: TemplateFolders | null = null;
+
+  listTemplates(): Promise<TemplateInfo[]> {
+    return this.templates ? listTemplates(this.templates) : Promise.resolve([]);
+  }
+
+  /**
+   * File → Save as Template… (docs/briefs/P11.2-templates.md): a copy of the
+   * project, with its media, in the templates folder. The open project, its
+   * file and its unsaved state are not changed.
+   */
+  async saveAsTemplate(projectJson: string, name: string): Promise<TemplateSaveResult> {
+    const session = this.requireSession();
+    if (!this.templates) throw new Error('The templates folder is not known');
+    session.project = parseProject(JSON.parse(projectJson));
+    await this.flush();
+    const target = join(this.templates.own, templateFileName(name));
+    if (existsSync(target)) {
+      const replace = await this.ask({
+        type: 'question',
+        message: `A template called "${basename(target, extname(target))}" already exists. Replace it?`,
+        buttons: ['Replace', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (replace !== 0) return { status: 'cancelled' };
+    }
+    await mkdir(this.templates.own, { recursive: true });
+    const now = new Date().toISOString();
+    await packContainer(session.project, session.workspace.dir, target, {
+      formatVersion: session.project.formatVersion,
+      appVersion: app.getVersion(),
+      createdAt: now,
+      modifiedAt: now,
+    });
+    return { status: 'saved', name: basename(target, extname(target)) };
+  }
+
+  /**
+   * File → New from Template…: a new, unsaved project made from a template
+   * (or, with no path, from any project file the author chooses), with a new
+   * id and nothing linking it to the template.
+   */
+  async newFromTemplate(path: string | null): Promise<OpenResult> {
+    let filePath = path;
+    if (filePath === null) {
+      const window = this.getWindow();
+      const options = {
+        title: 'New from Template',
+        properties: ['openFile' as const],
+        filters: [fileFilter],
+      };
+      const chosen = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      if (chosen.canceled || !chosen.filePaths[0]) return { status: 'cancelled' };
+      filePath = chosen.filePaths[0];
+    }
+    if (!(await this.confirmLeavingCurrent())) return { status: 'cancelled' };
+    const workspace = await createWorkspace(this.workspacesRoot);
+    let project: Project;
+    try {
+      project = await unpackContainer(filePath, workspace.dir);
+    } catch (error) {
+      await removeWorkspace(workspace.dir);
+      if (error instanceof ProjectValidationError) {
+        return {
+          status: 'failed',
+          message: `"${basename(filePath)}" could not be used because its contents are not valid.`,
+          issues: [...error.issues],
+        };
+      }
+      const message =
+        error instanceof ContainerError
+          ? error.message
+          : `"${basename(filePath)}" could not be read.`;
+      return { status: 'failed', message, issues: [] };
+    }
+    project.id = createId('project');
+    return this.adopt({ workspace, sourcePath: null, dirty: true, project });
+  }
+
+  /** Delete one of the author's own templates, after asking. Built-in ones cannot be deleted. */
+  async removeTemplate(path: string): Promise<boolean> {
+    if (!this.templates || !isOwnTemplate(this.templates, path)) return false;
+    const answer = await this.ask({
+      type: 'question',
+      message: `Delete the template "${basename(path, extname(path))}"?`,
+      detail: 'Projects made from it are not changed.',
+      buttons: ['Delete', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (answer !== 0) return false;
+    await rm(path, { force: true });
+    return true;
+  }
+
+  /** A question for the author; the index of the button chosen. */
+  private async ask(options: MessageBoxOptions): Promise<number> {
+    const window = this.getWindow();
+    const { response } = window
+      ? await dialog.showMessageBox(window, options)
+      : await dialog.showMessageBox(options);
+    return response;
   }
 
   async discardRecovery(workspaceId: string): Promise<void> {

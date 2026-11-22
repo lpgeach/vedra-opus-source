@@ -2846,3 +2846,44 @@ fieldset p.muted {
   color: var(--fg-muted);
   white-space: nowrap;
 }
+
+/* Templates (P11.2): the chooser's lists, and the Save as Template dialog. */
+.template-chooser,
+.save-template {
+  width: min(560px, 92vw);
+  max-width: 560px;
+}
+.template-chooser h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.template-list {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.template-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.template-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.template-text .muted {
+  font-size: 12px;
+}
+.save-template label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
