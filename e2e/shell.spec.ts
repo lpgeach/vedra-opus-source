@@ -37,9 +37,11 @@ test('renderer is sandboxed from Node', async () => {
       process: 'undefined',
       // `speech` (P6.8): the system's voices, and making a sound from text.
       // `screen` (P9.11): the screens and windows that can be recorded, and the author's choice.
+      // `template` (P11.2): listing, saving, opening and deleting templates.
       bridgeKeys: [
         'app',
         'project',
+        'template',
         'publish',
         'screen',
         'speech',
