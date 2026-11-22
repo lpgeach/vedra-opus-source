@@ -1,4 +1,6 @@
-# Unsigned builds for now; signing, notarisation and auto-update are P11.4.
+# Signing-ready (P11.4, docs/releasing.md): builds are signed and notarised when the
+# certificate and account variables are set (CSC_LINK, CSC_KEY_PASSWORD, APPLE_API_KEY…),
+# and are unsigned otherwise. Nothing in this file is a secret.
 appId: app.vedraopus.desktop
 productName: Vedra Opus
 artifactName: ${productName}-${version}-${arch}.${ext}
@@ -40,6 +42,12 @@ linux:
       to: libreoffice
 mac:
   category: public.app-category.education
+  # Notarisation needs the hardened runtime; its exceptions are in the entitlements.
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: signing/entitlements.mac.plist
+  entitlementsInherit: signing/entitlements.mac.plist
+  # Notarised when APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are set; skipped otherwise.
   # Asked when the author records narration (Insert → Record Audio…).
   extendInfo:
     NSMicrophoneUsageDescription: Vedra Opus records narration for your slides when you choose Record Audio.
@@ -49,6 +57,13 @@ win:
   executableName: Vedra Opus
   target:
     - nsis
+  # Signed when CSC_LINK and CSC_KEY_PASSWORD are set: SHA-256 only, which current Windows
+  # requires. ELECTRON_BUILDER_OFFLINE=true leaves out the timestamp (a test build).
+  signtoolOptions:
+    publisherName: Vedra Opus contributors
+    signingHashAlgorithms:
+      - sha256
+    rfc3161TimeStampServer: http://timestamp.digicert.com
   extraResources:
     - from: ../../vendor/ffmpeg/win-${arch}
       to: ffmpeg

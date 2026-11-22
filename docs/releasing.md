@@ -1,0 +1,70 @@
+# Releasing: signing, notarisation and updates
+
+How a release of Vedra Opus is signed (P11.4; `docs/briefs/P11.4-signing-and-updates.md`). The wiring is in place; a release needs only the certificates and accounts below, given through environment variables when packaging. Nothing secret is kept in the repository.
+
+Until real certificates are added, builds are unsigned. Windows and macOS warn about such installers ("unknown publisher", "cannot be opened").
+
+## Windows: a code-signing certificate
+
+**What:** a code-signing certificate from a certificate authority, as a `.pfx` file with its password.
+
+- An OV certificate works.
+- An EV certificate (on a hardware token or a cloud signing service) earns SmartScreen's trust sooner.
+- Cloud signing services need electron-builder's `azureSignOptions` or a custom `sign` script instead of the two variables; see electron-builder's code-signing guide.
+
+**Set, when packaging on Windows:**
+
+| Variable           | Value                                                |
+| ------------------ | ---------------------------------------------------- |
+| `CSC_LINK`         | The path to the `.pfx` file (or its base64 content). |
+| `CSC_KEY_PASSWORD` | Its password.                                        |
+
+**Then:** `npm run package`.
+
+- electron-builder signs every executable in the package with SHA-256: the app's, and the bundled ffmpeg's and LibreOffice's.
+- It then signs the installer.
+- Each signature is timestamped by `timestamp.digicert.com`, so it stays valid after the certificate expires.
+
+**Check:** right-click the installer → Properties → Digital Signatures, or `Get-AuthenticodeSignature "Vedra Opus-<version>-x64.exe"` (Status `Valid`).
+
+**Without a real certificate:** `npm run check:signing` (`scripts/check-signing.mjs`) proves the wiring.
+
+- It makes a throwaway certificate, packages the app with it offline (`ELECTRON_BUILDER_OFFLINE=true`, so no timestamp server is contacted), and checks the app is signed by it.
+- The status is `UnknownError` because Windows does not trust a self-made certificate; the signer's name is what the check looks at.
+
+## macOS: Developer ID and notarisation
+
+**What:**
+
+- an Apple Developer Program membership;
+- a "Developer ID Application" certificate (exported from Keychain as a `.p12` with a password);
+- an App Store Connect API key for notarisation (a `.p8` file, its key id, and the issuer id).
+
+**Set, when packaging on a Mac:**
+
+| Variable           | Value                                                                      |
+| ------------------ | -------------------------------------------------------------------------- |
+| `CSC_LINK`         | The `.p12` file (or leave unset and have the certificate in the keychain). |
+| `CSC_KEY_PASSWORD` | Its password.                                                              |
+| `APPLE_API_KEY`    | The path to the `.p8` key.                                                 |
+| `APPLE_API_KEY_ID` | Its key id.                                                                |
+| `APPLE_API_ISSUER` | The issuer id.                                                             |
+
+**Then:**
+
+- `npm run package` signs the app with the hardened runtime and the entitlements in `apps/desktop/signing/entitlements.mac.plist`:
+  - JIT for the JavaScript engine;
+  - the microphone for narration;
+  - library validation off, for the bundled tools.
+- It sends the app to Apple to be notarised, and staples the ticket.
+- Without the `APPLE_API_*` variables, notarisation is skipped and the app is only signed.
+
+**Check:** `codesign --verify --deep --strict --verbose=2 "Vedra Opus.app"` and `spctl --assess --type execute --verbose "Vedra Opus.app"` ("accepted, source=Notarized Developer ID").
+
+## Linux
+
+AppImage and deb packages are not signed; this is usual for both. Updates to the AppImage come through the updater (P11.4 part B).
+
+## Updates
+
+See P11.4 part B: GitHub releases of this repository are the update feed. Update checks are off until the author turns them on.

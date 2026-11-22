@@ -26,6 +26,7 @@
     "test:lms": "npm run build:player && playwright test --config playwright.lms.config.ts",
     "fetch:ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "fetch:libreoffice": "node scripts/fetch-libreoffice.mjs",
+    "check:signing": "node scripts/check-signing.mjs",
     "package": "npm run fetch:ffmpeg && npm run fetch:libreoffice && npm run package --workspace=vedraopus-desktop"
   },
   "devDependencies": {
