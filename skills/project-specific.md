@@ -518,7 +518,7 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 
 ### 145. The handout prints the editor's own page
 **How**: File → Export Handout… draws `.print-handout` (the `Handout` component) in the editor's page while its dialog is open. Main prints the window to PDF (`webContents.printToPDF`). `@media print` hides everything else with `visibility` (the handout is deep in the tree, so `display: none` on its ancestors would hide it too) and makes the page white.
-**Word (part B):** main draws each slide's markup in one hidden offscreen window (`pictureSlides`, scripts off) and captures it. The window is held to the screen's size, so the slide is zoomed to fit, up to 2×. The trimmed LibreOffice cannot open `.docx` (it has no Writer); the full build in the study folder can, which is how the document was checked.
+**Word (part B):** main draws each slide's markup in one hidden offscreen window (`pictureSlides`, scripts off) and captures it. The window is held to the screen's size, so the slide is zoomed to fit, up to 2×. On headless Linux a window that is never shown stays 1 × 1 until `setContentSize` gives it a size, and every capture of it is 1 × 1. The trimmed LibreOffice cannot open `.docx` (it has no Writer); the full build in the study folder can, which is how the document was checked.
 **Watch**: the export waits for the handout's images to load. An e2e can count a PDF's pages with `/Type /Page` (not `/Pages`), since Chromium writes page objects uncompressed. The Read tool shows a PDF's pages, which is how the layout was checked.
 
 ### 144. Importing slides: the model prepares, main copies media, one command applies
