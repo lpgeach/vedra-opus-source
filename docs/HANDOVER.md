@@ -38,8 +38,10 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P11.4 (signing and auto-update)** waits for Luke: certificates and accounts.
 - **P11.5, hardening,** in three parts (`docs/briefs/P11.5-hardening.md`):
   - part A (the performance budget as a test, PR #101): `logs/2026-11-22-session-96.md`;
-  - part B (large media) on `wp/p11.5b-large-media`, once its PR is merged: `logs/2026-11-22-session-97.md`;
-  - then part C (local crash reports; proof of no telemetry). Sending crash reports anywhere is Luke's decision.
+  - part B (large media, PR #102): `logs/2026-11-22-session-97.md`;
+  - part C (local crash reports; proof of no telemetry) on `wp/p11.5c-crash-reports`, once its PR is merged: `logs/2026-11-22-session-98.md`. P11.5 is ticked.
+  - Sending crash reports anywhere is Luke's decision.
+- **Phase 11 is built** apart from what waits for Luke (P11.3 part C, P11.4). Its review (`check/phase-11`) can be done now or once those are in; see the session 98 log.
 - **LibreOffice for macOS** (Luke asked, session 95): The Document Foundation publishes macOS builds. Making and checking the trim needs a Mac (the headless VM), and shipped copies need re-signing (P11.4). It is to come after the current path.
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
