@@ -19,8 +19,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part A (units and XLIFF, PR #87): `logs/2026-11-21-session-82.md`;
   - part B (the two-column Word document, PR #88): `logs/2026-11-21-session-83.md`;
   - part C (right to left, the player's words by language, PR #89): `logs/2026-11-21-session-84.md`. P10.3 is ticked.
-- **P10.4, the editor's string catalogue,** on `wp/p10.4-ui-strings`, once its PR is merged: `logs/2026-11-21-session-85.md`. Phase 10 is then built.
-- **Next:** the Phase 10 review, on `check/phase-10`.
+- **P10.4, the editor's string catalogue** (PR #90): `logs/2026-11-21-session-85.md`. Phase 10 is built.
+- **The Phase 10 review** on `check/phase-10`, once its PR is merged: `logs/2026-11-22-session-86.md`. It also covers the machine crash of 21 November and the logging since (pitfall #139).
+- **Next:** Phase 11, from P11.1.
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
