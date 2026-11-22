@@ -45,6 +45,15 @@ export type OpenedTranslation =
       rows: { id: string; source: string; target: string }[];
     };
 
+/** One thing a PowerPoint import could not bring across as it was (P11.1). */
+export interface PowerPointReportItem {
+  /** From 1; null for the deck as a whole. */
+  slide: number | null;
+  outcome: 'approximated' | 'placeholder' | 'skipped';
+  what: string;
+}
+export type PowerPointReport = PowerPointReportItem[];
+
 export type OpenResult =
   | { status: 'opened'; session: SessionInfo; project: Project }
   /** The author backed out of a dialog, or chose to keep the project that was already open. */
@@ -149,6 +158,8 @@ export const ipcChannels = {
    * Ask for a translation file (P10.3): an XLIFF file's text, or what a
    * translation document (.docx) holds; null when cancelled.
    */
+  /** Ask for a .pptx and open a new, unsaved project made from it, with the import report (P11.1). */
+  'project:importPowerPoint': { args: none },
   'project:openTranslation': { args: none },
   /** Ask where to save a translation document (.docx), adding the extension; the path, or null. */
   'project:saveTranslationDocument': {
@@ -307,6 +318,7 @@ export interface IpcResults {
   'screen:choose': boolean;
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
+  'project:importPowerPoint': { result: OpenResult; report: PowerPointReport };
   'project:openTranslation': OpenedTranslation | null;
   'project:saveTranslationDocument': string | null;
   'project:saveTranslation': string | null;
@@ -340,6 +352,7 @@ export interface IpcEvents {
     | 'save'
     | 'saveAs'
     | 'translation'
+    | 'importPowerPoint'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -388,6 +401,7 @@ export interface VedraOpusApi {
     importWebFolder(): Promise<WebFolderResult>;
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
+    importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }>;
     openTranslation(): Promise<OpenedTranslation | null>;
     saveTranslationDocument(file: {
       defaultName: string;

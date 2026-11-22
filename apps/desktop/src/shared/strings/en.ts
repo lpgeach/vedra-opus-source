@@ -116,4 +116,20 @@ export const en = {
   'welcome.recent': 'Recent',
   'welcome.version': 'Version {version} · {platform}',
   'welcome.starting': 'Starting…',
+  'welcome.importPowerPoint': 'Import PowerPoint…',
+
+  // Importing PowerPoint (P11.1).
+  'menu.file.importPowerPoint': 'Import PowerPoint…',
+  'importReport.title': 'PowerPoint import',
+  'importReport.allCame': 'Everything in the presentation came across.',
+  'importReport.one': 'One thing could not come across exactly as it was:',
+  'importReport.many': '{count} things could not come across exactly as they were:',
+  'importReport.slide': 'Slide {n}',
+  'importReport.deck': 'The presentation',
+  'importReport.approximated': 'Approximated',
+  'importReport.placeholder': 'Placeholder',
+  'importReport.skipped': 'Left out',
+  'importReport.copy': 'Copy report',
+  'importReport.copied': 'Copied.',
+  'importReport.close': 'Close',
 } as const;

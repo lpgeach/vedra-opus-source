@@ -2816,3 +2816,33 @@ fieldset p.muted {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+/* The PowerPoint import report (P11.1): where, what was done, and what it was. */
+.import-report {
+  width: min(560px, 92vw);
+  max-width: 560px;
+}
+.import-report-list {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.import-report-list li {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.import-report-where {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.import-report-outcome {
+  color: var(--fg-muted);
+  white-space: nowrap;
+}

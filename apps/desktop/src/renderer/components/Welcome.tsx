@@ -30,6 +30,9 @@ export function Welcome() {
           {t('welcome.new')}
         </button>
         <button onClick={() => void editor.openProject()}>{t('welcome.open')}</button>
+        <button onClick={() => void editor.importPowerPoint()}>
+          {t('welcome.importPowerPoint')}
+        </button>
       </div>
 
       {recoverable.length > 0 && (

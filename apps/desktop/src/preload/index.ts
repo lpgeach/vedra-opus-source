@@ -35,6 +35,7 @@ const api: VedraOpusApi = {
     importWebFolder: () => invoke('project:importWebFolder'),
     storeRecording: (bytes) => invoke('project:storeRecording', bytes),
     storeScreenRecording: (bytes) => invoke('project:storeScreenRecording', bytes),
+    importPowerPoint: () => invoke('project:importPowerPoint'),
     openTranslation: () => invoke('project:openTranslation'),
     saveTranslation: (file) => invoke('project:saveTranslation', file),
     saveTranslationDocument: (file) => invoke('project:saveTranslationDocument', file),
