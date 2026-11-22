@@ -3,13 +3,17 @@
  * its parts read from the zip, within limits, and its pictures stored as the
  * project's media.
  */
+import { createAudioObject, createVideoObject, findObject } from '@vedraopus/model';
 import type { AssetMeta } from '@vedraopus/model';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join } from 'node:path';
 import yauzl from 'yauzl';
 import type { Entry } from 'yauzl';
-import { readImageSize } from '../../project/assets';
+import { importAsset, readImageSize } from '../../project/assets';
+import type { MediaOptions } from '../../project/assets';
+import { PatentedFormatError } from '../../media/normalise';
 import { assetPath } from '../../project/paths';
 import { convertPptx } from './convert';
 import type { ConvertResult } from './convert';
@@ -80,6 +84,8 @@ export function readZipParts(path: string): Promise<Map<string, Uint8Array>> {
 export async function importPowerPointFile(
   path: string,
   workspaceDir: string,
+  /** The media pipeline (P6.3); without it, sound and video stay as reported placeholders. */
+  media?: MediaOptions,
 ): Promise<ConvertResult> {
   const parts = await readZipParts(path);
   const assets: Record<string, AssetMeta> = {};
@@ -105,5 +111,60 @@ export async function importPowerPointFile(
     },
   });
   result.project.assets = { ...result.project.assets, ...assets };
+  await importMedia(result, parts, workspaceDir, media);
   return result;
+}
+
+/**
+ * Each sound and video through the media pipeline, into the stand-in's place
+ * (part C). One that cannot be imported stays a placeholder, reported with why.
+ */
+async function importMedia(
+  result: ConvertResult,
+  parts: ReadonlyMap<string, Uint8Array>,
+  workspaceDir: string,
+  media: MediaOptions | undefined,
+): Promise<void> {
+  if (result.media.length === 0) return;
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-pptx-media-'));
+  try {
+    for (const pending of result.media) {
+      const place = findObject(result.project, pending.objectId);
+      const bytes = parts.get(pending.partName);
+      if (!place || !bytes) continue;
+      const name = place.object.name;
+      const fail = (why: string) =>
+        result.report.push({
+          slide: pending.slide,
+          outcome: 'placeholder',
+          what: `“${name}” ${why}`,
+        });
+      if (!media) {
+        fail('could not be imported: the media tools are not installed');
+        continue;
+      }
+      const file = join(work, basename(pending.partName));
+      writeFileSync(file, bytes);
+      try {
+        const { hash, meta } = await importAsset(workspaceDir, file, media);
+        const length = Math.max(0.1, meta.duration ?? 1);
+        const made =
+          meta.kind === 'video'
+            ? createVideoObject(hash, length, place.object.frame, name)
+            : createAudioObject(hash, length, place.object.frame, name);
+        made.timing = { ...made.timing, start: place.object.timing.start };
+        made.a11y = place.object.a11y;
+        place.siblings[place.index] = made;
+        result.project.assets[hash] = meta;
+      } catch (error) {
+        fail(
+          error instanceof PatentedFormatError
+            ? `could not be imported: it ${error.message}, which courses do not use (convert it to WebM or MP3)`
+            : `could not be imported: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }

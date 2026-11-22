@@ -175,7 +175,7 @@ export class ProjectSessions {
       return { result: { status: 'cancelled' }, report: [] };
     const workspace = await createWorkspace(this.workspacesRoot);
     try {
-      const { project, report } = await importPowerPointFile(filePath, workspace.dir);
+      const { project, report } = await importPowerPointFile(filePath, workspace.dir, this.media);
       const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
       return { result, report };
     } catch (error) {
