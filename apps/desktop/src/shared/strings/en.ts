@@ -145,6 +145,17 @@ export const en = {
   'menu.file.importSlides': 'Import Slides…',
   'menu.file.exportHandout': 'Export Handout…',
   'menu.help.keepCrashReports': 'Keep Crash Reports',
+  'menu.file.exportVideo': 'Export Video…',
+  'video.title': 'Export Video',
+  'video.summary':
+    'The course played straight through: {length}, at {width} × {height}, as a WebM video.',
+  'video.hint':
+    'Each slide plays its timeline in order, with its sound. Branches, questions and clicks are not taken.',
+  'video.progress': 'Making the video',
+  'video.export': 'Export WebM…',
+  'video.cancel': 'Cancel',
+  'video.close': 'Close',
+  'video.saved': 'Saved to {path}',
   'menu.help.showCrashReports': 'Show Crash Reports',
   'handout.title': 'Export Handout',
   'handout.layout': 'Layout',
