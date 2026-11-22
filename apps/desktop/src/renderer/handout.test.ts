@@ -1,6 +1,6 @@
 import { createEmptyProject, createId, createScene, createSlide } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
-import { handoutPages, handoutSlides } from './handout';
+import { handoutPages, handoutSlides, notesParagraphs } from './handout';
 
 /** Which slides a handout shows, and how they are paged (P11.3 part A). */
 
@@ -55,5 +55,43 @@ describe('the handout’s slides', () => {
     const slides = handoutSlides(project, null);
     expect(handoutPages(slides, 'notes').map((page) => page.length)).toEqual([1, 1, 1, 1]);
     expect(handoutPages(slides, 'lines').map((page) => page.length)).toEqual([3, 1]);
+  });
+});
+
+describe('notes as plain paragraphs, for the Word handout', () => {
+  it('keeps paragraphs, marks bullets and numbers, and drops trailing empty lines', () => {
+    const doc = {
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Say ' },
+            { type: 'text', text: 'hello.' },
+          ],
+        },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Exits' }] }],
+            },
+          ],
+        },
+        {
+          type: 'orderedList',
+          attrs: { start: 3 },
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Call' }] }],
+            },
+          ],
+        },
+        { type: 'paragraph', content: [] },
+      ],
+    };
+    expect(notesParagraphs(doc)).toEqual(['Say hello.', '• Exits', '3. Call']);
   });
 });

@@ -3,7 +3,7 @@
  * course's slides in order, each with its number, title and notes.
  */
 import { opensAsLightbox } from '@vedraopus/model';
-import type { Project, Slide } from '@vedraopus/model';
+import type { Project, RichText, RichTextNode, Slide } from '@vedraopus/model';
 
 export type HandoutLayout = 'notes' | 'lines';
 
@@ -50,4 +50,34 @@ export function handoutPages(
   const pages: HandoutSlide[][] = [];
   for (let i = 0; i < slides.length; i += size) pages.push(slides.slice(i, i + size));
   return pages;
+}
+
+/** A node's words, run together. */
+function textOf(node: RichTextNode): string {
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  return (node.content ?? []).map(textOf).join('');
+}
+
+/**
+ * Notes as plain paragraphs for the Word handout (part B): one per paragraph,
+ * a bulleted item starting "• " and a numbered one with its number.
+ */
+export function notesParagraphs(doc: RichText): string[] {
+  const out: string[] = [];
+  const block = (node: RichTextNode) => {
+    if (node.type === 'bulletList' || node.type === 'orderedList') {
+      const start = typeof node.attrs?.['start'] === 'number' ? node.attrs['start'] : 1;
+      (node.content ?? []).forEach((item, index) => {
+        const marker = node.type === 'bulletList' ? '• ' : `${start + index}. `;
+        out.push(marker + (item.content ?? []).map(textOf).join(' ').trim());
+      });
+    } else {
+      out.push(textOf(node));
+    }
+  };
+  for (const node of doc.content) block(node);
+  // Trailing empty paragraphs are not notes.
+  while (out.length > 0 && out[out.length - 1]!.trim() === '') out.pop();
+  return out;
 }

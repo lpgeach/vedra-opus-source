@@ -32,8 +32,8 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part B (File → Import Slides, PR #97): `logs/2026-11-22-session-92.md`;
   - part C (built-in starter templates, PR #98): `logs/2026-11-22-session-93.md`. P11.2 is ticked.
 - **P11.3, handout and video,** in three parts (`docs/briefs/P11.3-video-and-handout.md`):
-  - part A (the handout as PDF) on `wp/p11.3a-handout-pdf`, once its PR is merged: `logs/2026-11-22-session-94.md`;
-  - part B (the handout as Word) next;
+  - part A (the handout as PDF, PR #99): `logs/2026-11-22-session-94.md`;
+  - part B (the handout as Word) on `wp/p11.3b-handout-word`, once its PR is merged: `logs/2026-11-22-session-95.md`;
   - part C (the video) **waits for Luke**: WebM only, MP4 with H.264/AAC, or MP4 only through the system's own encoders (the brief sets out the three).
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);

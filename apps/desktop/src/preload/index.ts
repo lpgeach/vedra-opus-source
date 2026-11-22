@@ -48,6 +48,7 @@ const api: VedraOpusApi = {
     openSlideSource: () => invoke('project:openSlideSource'),
     copySlideMedia: (hashes) => invoke('project:copySlideMedia', hashes),
     exportHandout: (request) => invoke('project:exportHandout', request),
+    exportHandoutDocument: (request) => invoke('project:exportHandoutDocument', request),
   },
   template: {
     list: () => invoke('template:list'),
