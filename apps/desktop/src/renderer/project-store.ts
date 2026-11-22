@@ -91,6 +91,10 @@ export interface EditorState {
   translationOpen: boolean;
   /** What the last PowerPoint import could not bring across as it was (P11.1); null when none is shown. */
   importReport: PowerPointReport | null;
+  /** File → New from Template… (P11.2). */
+  templatesOpen: boolean;
+  /** File → Save as Template… (P11.2). */
+  saveTemplateOpen: boolean;
   /** Whether the Variables dialog is showing. */
   variablesOpen: boolean;
   /** The Record Audio dialog. */
@@ -141,6 +145,8 @@ let state: EditorState = {
   publishOpen: false,
   translationOpen: false,
   importReport: null,
+  templatesOpen: false,
+  saveTemplateOpen: false,
   variablesOpen: false,
   recordingOpen: false,
   libraryOpen: false,
@@ -257,6 +263,22 @@ export const editor = {
     if (result.status === 'opened') setState({ importReport: report });
   },
   closeImportReport: () => setState({ importReport: null }),
+  /** File → New from Template… (P11.2): the chooser, over the Welcome screen or the editor. */
+  setTemplatesOpen: (templatesOpen: boolean) => setState({ templatesOpen }),
+  setSaveTemplateOpen: (saveTemplateOpen: boolean) =>
+    setState({ saveTemplateOpen: saveTemplateOpen && state.open !== null }),
+  /** A new, unsaved project from a template; null browses for any project file. */
+  newFromTemplate: async (path: string | null) => {
+    const result = await window.vedraopus.template.open(path);
+    if (result.status !== 'cancelled') setState({ templatesOpen: false });
+    settle(result);
+  },
+  /** Save a copy of the open project as a template; the name it was saved as, or null. */
+  saveAsTemplate: async (name: string): Promise<string | null> => {
+    if (!state.open) return null;
+    const result = await window.vedraopus.template.saveCurrent(current(), name);
+    return result.status === 'saved' ? result.name : null;
+  },
   openPath: async (path: string) => settle(await window.vedraopus.project.openPath(path)),
   recover: async (workspaceId: string) =>
     settle(await window.vedraopus.project.recover(workspaceId)),

@@ -114,6 +114,52 @@ export async function unpackContainer(filePath: string, workspaceDir: string): P
   return parseProject(raw);
 }
 
+/**
+ * A `.vedraopus` file's project, read without unpacking its media (P11.2: the
+ * template list). Throws ContainerError or ProjectValidationError, as opening does.
+ */
+export async function readContainerProject(filePath: string): Promise<Project> {
+  const zip = await openZip(filePath);
+  let text: string | null;
+  try {
+    text = await new Promise<string | null>((resolve, reject) => {
+      zip.on('error', reject);
+      zip.on('end', () => resolve(null));
+      zip.on('entry', (entry: Entry) => {
+        if (entry.fileName !== PROJECT_FILE) {
+          zip.readEntry();
+          return;
+        }
+        if (entry.uncompressedSize > MAX_PROJECT_JSON_BYTES) {
+          reject(new ContainerError('The project data in this file is too large to open.'));
+          return;
+        }
+        zip.openReadStream(entry, (error, stream) => {
+          if (error) return reject(error);
+          const chunks: Buffer[] = [];
+          stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+          stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+          stream.on('error', reject);
+        });
+      });
+      zip.readEntry();
+    });
+  } catch (error) {
+    if (error instanceof ContainerError) throw error;
+    throw new ContainerError('This file is damaged and could not be read.');
+  } finally {
+    zip.close();
+  }
+  if (text === null) throw new ContainerError('This file does not contain an Vedra Opus project.');
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new ContainerError('The project data in this file is damaged.');
+  }
+  return parseProject(raw);
+}
+
 /** Read a container's meta.json from an unpacked workspace, if it has a usable one. */
 export async function readMeta(workspaceDir: string): Promise<Partial<ContainerMeta>> {
   try {

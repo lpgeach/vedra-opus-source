@@ -46,6 +46,12 @@ const api: VedraOpusApi = {
     recover: (workspaceId) => invoke('project:recover', workspaceId),
     discardRecovery: (workspaceId) => invoke('project:discardRecovery', workspaceId),
   },
+  template: {
+    list: () => invoke('template:list'),
+    saveCurrent: (projectJson, name) => invoke('template:saveCurrent', projectJson, name),
+    open: (path) => invoke('template:open', path),
+    remove: (path) => invoke('template:remove', path),
+  },
   publish: {
     chooseFolder: () => invoke('publish:chooseFolder'),
     run: (request) => invoke('publish:run', request),

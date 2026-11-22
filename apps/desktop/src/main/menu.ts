@@ -21,6 +21,11 @@ export function buildApplicationMenu(
       submenu: [
         { label: t('menu.file.new'), accelerator: 'CmdOrCtrl+N', click: () => onCommand('new') },
         { label: t('menu.file.open'), accelerator: 'CmdOrCtrl+O', click: () => onCommand('open') },
+        {
+          id: 'file.newFromTemplate',
+          label: t('menu.file.newFromTemplate'),
+          click: () => onCommand('newFromTemplate'),
+        },
         { type: 'separator' },
         { label: t('menu.file.save'), accelerator: 'CmdOrCtrl+S', click: () => onCommand('save') },
         {
@@ -28,6 +33,11 @@ export function buildApplicationMenu(
           label: t('menu.file.saveAs'),
           accelerator: 'CmdOrCtrl+Shift+S',
           click: () => onCommand('saveAs'),
+        },
+        {
+          id: 'file.saveAsTemplate',
+          label: t('menu.file.saveAsTemplate'),
+          click: () => onCommand('saveAsTemplate'),
         },
         { type: 'separator' },
         {

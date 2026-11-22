@@ -202,6 +202,14 @@ if (!app.requestSingleInstanceLock()) {
     } else {
       console.warn('ffmpeg was not found: imported media are kept as they are.');
     }
+    // Templates (P11.2): the author's own in the user data folder; the built-in ones beside
+    // the app when packaged, or in the app's resources folder in development.
+    sessions.templates = {
+      own: join(app.getPath('userData'), 'Templates'),
+      builtIn: app.isPackaged
+        ? join(process.resourcesPath, 'templates')
+        : resolve(import.meta.dirname, '../../resources/templates'),
+    };
     // LibreOffice, for a PowerPoint deck's charts and SmartArt (P11.1 part D): beside the
     // app when packaged, or the repository's vendor folder (npm run fetch:libreoffice).
     sessions.libreOffice = findLibreOffice([

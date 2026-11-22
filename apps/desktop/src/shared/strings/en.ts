@@ -117,6 +117,31 @@ export const en = {
   'welcome.version': 'Version {version} · {platform}',
   'welcome.starting': 'Starting…',
   'welcome.importPowerPoint': 'Import PowerPoint…',
+  'welcome.newFromTemplate': 'New from Template…',
+
+  // Templates (P11.2).
+  'menu.file.newFromTemplate': 'New from Template…',
+  'menu.file.saveAsTemplate': 'Save as Template…',
+  'templates.title': 'New from Template',
+  'templates.builtIn': 'Built-in templates',
+  'templates.own': 'Your templates',
+  'templates.noOwn': 'You have no templates yet. Use File → Save as Template… to make one.',
+  'templates.details': '{slides} slides · {width} × {height}',
+  'templates.oneSlide': '1 slide · {width} × {height}',
+  'templates.cannotUse': 'Cannot be used: {problem}',
+  'templates.use': 'Use',
+  'templates.delete': 'Delete',
+  'templates.browse': 'Browse…',
+  'templates.cancel': 'Cancel',
+  'templates.loading': 'Looking for templates…',
+  'saveTemplate.title': 'Save as Template',
+  'saveTemplate.name': 'Template name',
+  'saveTemplate.hint':
+    'A copy of this project, with its media, is kept as a template. The project itself is not changed.',
+  'saveTemplate.save': 'Save',
+  'saveTemplate.cancel': 'Cancel',
+  'saveTemplate.saved': 'Saved as the template “{name}”.',
+  'saveTemplate.close': 'Close',
 
   // Importing PowerPoint (P11.1).
   'menu.file.importPowerPoint': 'Import PowerPoint…',
