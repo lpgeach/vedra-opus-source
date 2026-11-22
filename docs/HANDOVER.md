@@ -1,6 +1,6 @@
 # Handover: picking the work up on another computer
 
-**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, at the end of sessions 51 to 55 (P7.3 to P7.7), and at the end of sessions 65 (P9.1) and 66 (the Vedra Opus rename), so Luke can carry on from another computer with the same Claude account.
+**Written:** 2026-11-18, at the end of session 47; updated at the end of session 50 with the WSL Linux test bed, at the end of sessions 51 to 55 (P7.3 to P7.7), and at the end of sessions 65 (P9.1) and 66 (the Vedra Opus rename), and since at the end of each session, so Luke can carry on from another computer with the same Claude account.
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
@@ -24,12 +24,15 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P11.1, PowerPoint import,** in four parts (`docs/briefs/P11.1-pptx-import.md`). Luke chose to bundle only the part of LibreOffice the import needs.
   - part A (the reader, PR #92): `logs/2026-11-22-session-87.md`;
   - part B (masters, layouts, backgrounds, PR #93): `logs/2026-11-22-session-88.md`;
-  - part C (transitions, animations, media) on `wp/p11.1c-pptx-motion`, once its PR is merged: `logs/2026-11-22-session-89.md`;
-  - then part D (LibreOffice, trimmed, for pictures).
+  - part C (transitions, animations, media, PR #94): `logs/2026-11-22-session-89.md`;
+  - part D (LibreOffice, trimmed, draws charts and SmartArt as pictures) on `wp/p11.1d-pptx-pictures`, once its PR is merged: `logs/2026-11-22-session-90.md`. P11.1 is ticked.
+  - Still to do: LibreOffice for macOS (a trim made and checked on a Mac).
+- **Next:** P11.2.
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
   - logging in the macOS VM's hidden desktop session, so Electron and WebKit tests can run there.
+  - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:
@@ -45,7 +48,7 @@ gh pr list            # nothing open is expected
 
 1. **Node and npm:** the versions in the root `package.json`.
 2. Run `npm install`.
-3. Run `npm run fetch:ffmpeg` once. It downloads the pinned LGPL ffmpeg into `vendor/ffmpeg/`, for Linux and Windows; there is no macOS build yet. The media-pipeline tests need it.
+3. Run `npm run fetch:ffmpeg` once. It downloads the pinned LGPL ffmpeg into `vendor/ffmpeg/`, for Linux and Windows; there is no macOS build yet. The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
 4. **On Linux,** install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng`, or `sudo apt install espeak-ng`). Without it, the real-speech tests are skipped.
 5. **Playwright's browsers:** `npx playwright install chromium firefox`. WebKit cannot run on Arch (pitfall #19).
 6. **The GitHub CLI** logged in to the account that owns `lpgeach/project-eloquent`, so `gh pr create` and `gh pr merge` work.

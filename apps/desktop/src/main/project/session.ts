@@ -175,7 +175,12 @@ export class ProjectSessions {
       return { result: { status: 'cancelled' }, report: [] };
     const workspace = await createWorkspace(this.workspacesRoot);
     try {
-      const { project, report } = await importPowerPointFile(filePath, workspace.dir, this.media);
+      const { project, report } = await importPowerPointFile(
+        filePath,
+        workspace.dir,
+        this.media,
+        this.libreOffice,
+      );
       const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
       return { result, report };
     } catch (error) {
@@ -392,6 +397,12 @@ export class ProjectSessions {
    * there is none (macOS for now): media are then stored as imported.
    */
   media: MediaOptions | undefined;
+
+  /**
+   * LibreOffice's program (P11.1 part D), once main has found it: it draws a
+   * PowerPoint deck's charts and SmartArt as pictures. Null without it.
+   */
+  libreOffice: string | null = null;
 
   // ------------------------------------------------------------ closing
 

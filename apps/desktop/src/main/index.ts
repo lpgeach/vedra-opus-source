@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
+import { findLibreOffice, libreOfficeVendorFolder } from './import/libreoffice';
 import { buildApplicationMenu } from './menu';
 import { setLocale } from '../shared/strings';
 import { restrictPermissions } from './permissions';
@@ -201,6 +202,13 @@ if (!app.requestSingleInstanceLock()) {
     } else {
       console.warn('ffmpeg was not found: imported media are kept as they are.');
     }
+    // LibreOffice, for a PowerPoint deck's charts and SmartArt (P11.1 part D): beside the
+    // app when packaged, or the repository's vendor folder (npm run fetch:libreoffice).
+    sessions.libreOffice = findLibreOffice([
+      process.env['VEDRAOPUS_LIBREOFFICE_DIR'],
+      app.isPackaged ? join(process.resourcesPath, 'libreoffice') : undefined,
+      libreOfficeVendorFolder(resolve(import.meta.dirname, '../../../..')),
+    ]);
     // Text-to-speech through the system's own voices (P6.8), if it has any.
     sessions.speech = findSpeechProvider();
     await sessions.findLeftovers();

@@ -2,13 +2,19 @@ import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import { createWriteStream, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
 import {
+  findLibreOffice,
+  libreOfficeVendorFolder,
+} from '../apps/desktop/src/main/import/libreoffice';
+import {
   buildDeck,
+  chartContent,
   para,
   PIXEL_PNG,
+  smartArtContent,
   spShape,
 } from '../apps/desktop/src/main/import/pptx/test-deck';
 import { answerDialogs, launchApp } from './launch';
@@ -86,14 +92,16 @@ test('a PowerPoint deck imported through the File menu opens as a new project, w
     await expect(page.getByRole('button', { name: 'New Project', exact: true })).toBeVisible();
     await chooseMenuItem(app, 'file.importPowerPoint');
 
-    // The report: the chart could not come across, and stays as a labelled placeholder.
+    // The report: the chart could not come across, and stays as a labelled placeholder. Its
+    // part is missing, so LibreOffice, where it is fetched, has nothing to draw either.
+    // Where LibreOffice is fetched, it runs first: a run takes seconds to start (about 7 on WSL).
     const report = page.getByTestId('import-report');
-    await expect(report).toBeVisible();
+    await expect(report).toBeVisible({ timeout: 60_000 });
     await expect(report.getByRole('status')).toHaveText(
       'One thing could not come across exactly as it was:',
     );
     await expect(report.getByTestId('import-report-item')).toContainText([
-      'Slide 2Placeholder“Drill times” is a chart.',
+      'Slide 2Placeholder“Drill times” is a chart; ',
     ]);
     await report.getByRole('button', { name: 'Close', exact: true }).click();
 
@@ -131,6 +139,47 @@ test('a PowerPoint deck imported through the File menu opens as a new project, w
     const masters = page.getByTestId('master-list');
     await expect(masters).toContainText('Office Theme');
     await expect(masters).toContainText('Title and Content');
+  } finally {
+    await app.close();
+  }
+});
+
+// Part D: what only a picture can show, drawn by the LibreOffice `npm run fetch:libreoffice` fetched.
+const soffice = findLibreOffice([libreOfficeVendorFolder(resolve(import.meta.dirname, '..'))]);
+
+test('a deck’s chart and SmartArt come across as pictures, drawn by LibreOffice', async () => {
+  test.skip(!soffice, 'LibreOffice is not fetched (npm run fetch:libreoffice)');
+  test.setTimeout(120_000);
+  const chart = chartContent(7, box(80, 120, 500, 360));
+  const smartArt = smartArtContent(8, box(640, 200, 600, 160));
+  const parts = buildDeck({
+    slides: [{ shapes: chart.shapes + smartArt.shapes, rels: { ...chart.rels, ...smartArt.rels } }],
+    media: { ...chart.parts, ...smartArt.parts },
+  });
+  const deck = join(mkdtempSync(join(tmpdir(), 'vo-e2e-pptx-chart-')), 'Drill times.pptx');
+  const zip = new ZipFile();
+  for (const [name, bytes] of parts) zip.addBuffer(Buffer.from(bytes), name);
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream(deck));
+  const { app, page } = await launchApp();
+  try {
+    // The new project is unsaved: closing the app asks, and is told not to save.
+    await answerDialogs(app, { open: [[deck]], message: [1] });
+    await page.getByRole('button', { name: 'Import PowerPoint…', exact: true }).click();
+    const report = page.getByTestId('import-report');
+    await expect(report.getByTestId('import-report-item')).toContainText(
+      ['“Chart 7” is a chart, drawn as a picture.', '“Diagram 8” is SmartArt, drawn as a picture.'],
+      { timeout: 60_000 },
+    );
+    await report.getByRole('button', { name: 'Close', exact: true }).click();
+    // Both are pictures on the slide now, and the pictures load.
+    const pictures = page.getByTestId('stage-canvas').locator('[data-object-type="image"]');
+    await expect(pictures).toHaveCount(2);
+    for (const picture of await pictures.locator('img').all()) {
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
   } finally {
     await app.close();
   }

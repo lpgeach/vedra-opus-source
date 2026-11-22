@@ -117,6 +117,24 @@ export function resolvePart(folder: string, target: string): string {
   return parts.join('/');
 }
 
+const escapeXml = (value: string) =>
+  value.replace(
+    /[<>&"]/g,
+    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c] ?? c,
+  );
+
+/** An element back as XML text, with its namespace declarations as they were (part D). */
+export function writeXml(element: XmlElement): string {
+  const attrs = Object.entries(element.attrs)
+    .map(([key, value]) => ` ${key}="${escapeXml(value)}"`)
+    .join('');
+  if (element.children.length === 0) return `<${element.name}${attrs}/>`;
+  const inner = element.children
+    .map((child) => (typeof child === 'string' ? escapeXml(child) : writeXml(child)))
+    .join('');
+  return `<${element.name}${attrs}>${inner}</${element.name}>`;
+}
+
 /** 9525 EMU to a pixel (914 400 an inch, at 96 pixels an inch). */
 export const EMU_PER_PIXEL = 9525;
 export const px = (emu: number) => Math.round((emu / EMU_PER_PIXEL) * 100) / 100;
