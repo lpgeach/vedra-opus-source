@@ -1,10 +1,20 @@
-import { app, BrowserWindow, desktopCapturer, Menu, session, shell, webContents } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  Menu,
+  session,
+  shell,
+  webContents,
+} from 'electron';
 import { findSpeechProvider } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { findLibreOffice, libreOfficeVendorFolder } from './import/libreoffice';
+import { crashReportsFolder, keepCrashReportsSetting, startCrashReports } from './crash-reports';
 import { buildApplicationMenu } from './menu';
 import { setLocale } from '../shared/strings';
 import { restrictPermissions } from './permissions';
@@ -23,6 +33,8 @@ setLocale(process.env['VEDRAOPUS_UI_LOCALE']?.trim() || 'en');
 // Tests point this at a throwaway directory so they never touch real settings.
 const userDataOverride = process.env['VEDRAOPUS_USER_DATA'];
 if (userDataOverride) app.setPath('userData', userDataOverride);
+// Crash reports (P11.5), if the author asked for them: started early, kept on this machine.
+startCrashReports(keepCrashReportsSetting());
 
 registerAssetScheme();
 
@@ -222,11 +234,12 @@ if (!app.requestSingleInstanceLock()) {
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
     previews.handleRequests();
+    const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
     registerIpcHandlers({
       sessions,
       previews,
       screenCapture,
-      settings: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
+      settings,
       publishFolders: new PublishFolders(join(app.getPath('userData'), 'publish-folders.json')),
       getWindow,
       get launchPath() {
@@ -236,9 +249,29 @@ if (!app.requestSingleInstanceLock()) {
         return path;
       },
     });
-    Menu.setApplicationMenu(
-      buildApplicationMenu((command) => sendToRenderer(mainWindow, 'event:menuCommand', command)),
-    );
+    const setMenu = () =>
+      Menu.setApplicationMenu(
+        buildApplicationMenu(
+          (command) => sendToRenderer(mainWindow, 'event:menuCommand', command),
+          {
+            keepCrashReports: settings.current.keepCrashReports,
+            setKeepCrashReports: (keep) => {
+              settings.save({ ...settings.current, keepCrashReports: keep });
+              setMenu();
+              void dialog.showMessageBox({
+                type: 'info',
+                message: keep
+                  ? 'Crash reports will be kept from the next time Vedra Opus starts.'
+                  : 'Crash reports will not be kept from the next time Vedra Opus starts.',
+                detail: 'They stay on this computer: nothing is sent anywhere.',
+                buttons: ['OK'],
+              });
+            },
+            showCrashReports: () => void shell.openPath(crashReportsFolder()),
+          },
+        ),
+      );
+    setMenu();
     createMainWindow();
 
     app.on('activate', () => {

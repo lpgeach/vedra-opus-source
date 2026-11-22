@@ -144,6 +144,8 @@ export const en = {
   'saveTemplate.close': 'Close',
   'menu.file.importSlides': 'Import Slides…',
   'menu.file.exportHandout': 'Export Handout…',
+  'menu.help.keepCrashReports': 'Keep Crash Reports',
+  'menu.help.showCrashReports': 'Show Crash Reports',
   'handout.title': 'Export Handout',
   'handout.layout': 'Layout',
   'handout.layoutNotes': 'One slide a page, with its notes',

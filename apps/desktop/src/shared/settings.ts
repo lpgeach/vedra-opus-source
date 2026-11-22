@@ -49,6 +49,8 @@ export interface Settings {
   view: ViewSettings;
   /** Saved looks for the course player (P8.3), for any project on this machine. */
   playerPresets: PlayerPreset[];
+  /** Keep crash reports on this machine (P11.5): off until the author asks; never uploaded. */
+  keepCrashReports: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
     guideY: [],
   },
   playerPresets: [],
+  keepCrashReports: false,
 };
 
 const panel = z.object({ size: z.number().int().min(0).max(10_000), collapsed: z.boolean() });
@@ -95,6 +98,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     guideY: guides,
   }),
   playerPresets: z.array(playerPresetSchema).max(50),
+  keepCrashReports: z.boolean(),
 });
 
 const defaults = DEFAULT_SETTINGS.layout;
@@ -131,6 +135,7 @@ const lenientSchema = z.object({
       }),
     )
     .catch([]),
+  keepCrashReports: z.boolean().catch(DEFAULT_SETTINGS.keepCrashReports),
 });
 
 /**
@@ -152,5 +157,6 @@ function structuredDefaults(): Settings {
     layout: { left: { ...left }, right: { ...right }, bottom: { ...bottom }, leftTab, bottomTab },
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
     playerPresets: [],
+    keepCrashReports: DEFAULT_SETTINGS.keepCrashReports,
   };
 }

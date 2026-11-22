@@ -30,8 +30,16 @@ describe('parseSettings', () => {
       },
       // Since P8.3.
       playerPresets: [presetOf(createEmptyProject().player, 'Mine')],
+      // Since P11.5.
+      keepCrashReports: true,
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+  });
+
+  it('keeps no crash reports for a settings file from before they could be kept, or a damaged value', () => {
+    expect(parseSettings({ theme: 'dark' }).keepCrashReports).toBe(false);
+    expect(parseSettings({ keepCrashReports: 'yes' }).keepCrashReports).toBe(false);
+    expect(parseSettings({ keepCrashReports: true }).keepCrashReports).toBe(true);
   });
 
   it('keeps the view settings it can use and defaults the rest', () => {
