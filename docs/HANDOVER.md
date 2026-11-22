@@ -34,21 +34,23 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **P11.3, handout and video,** in three parts (`docs/briefs/P11.3-video-and-handout.md`):
   - part A (the handout as PDF, PR #99): `logs/2026-11-22-session-94.md`;
   - part B (the handout as Word, PR #100): `logs/2026-11-22-session-95.md`;
-  - part C (the video) **waits for Luke**: WebM only, MP4 with H.264/AAC, or MP4 only through the system's own encoders (the brief sets out the three).
-- **P11.4 (signing and auto-update)** waits for Luke: certificates and accounts.
+  - part C (the video): Luke chose **WebM only** (session 98).
+- **P11.4 (signing and auto-update):** Luke chose to build it signing-ready (session 98); real certificates come later.
 - **P11.5, hardening,** in three parts (`docs/briefs/P11.5-hardening.md`):
   - part A (the performance budget as a test, PR #101): `logs/2026-11-22-session-96.md`;
   - part B (large media, PR #102): `logs/2026-11-22-session-97.md`;
   - part C (local crash reports; proof of no telemetry) on `wp/p11.5c-crash-reports`, once its PR is merged: `logs/2026-11-22-session-98.md`. P11.5 is ticked.
   - Sending crash reports anywhere is Luke's decision.
-- **Phase 11 is built** apart from what waits for Luke (P11.3 part C, P11.4). Its review (`check/phase-11`) can be done now or once those are in; see the session 98 log.
+- **Luke decided (session 98):**
+  - P11.3 C (the video, **WebM only**), P11.4 (**signing-ready**, tested with test certificates) and LibreOffice for macOS come before the Phase 11 review;
+  - the order is: P11.3 C, P11.4, LibreOffice for macOS, then the review.
 - **LibreOffice for macOS** (Luke asked, session 95): The Document Foundation publishes macOS builds. Making and checking the trim needs a Mac (the headless VM), and shipped copies need re-signing (P11.4). It is to come after the current path.
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
   - logging in the macOS VM's hidden desktop session, so Electron and WebKit tests can run there.
   - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build;
-  - the video format for P11.3 part C (see above).
+  - real signing certificates and accounts for P11.4, when the time comes.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:
