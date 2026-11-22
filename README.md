@@ -17,21 +17,22 @@ npm run dev
 
 ## Commands
 
-| Command                     | What it does                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `npm run dev`               | Run the app with hot reload                                                         |
-| `npm run build`             | Build main, preload and renderer into `apps/desktop/out`                            |
-| `npm run typecheck`         | Type-check every workspace                                                          |
-| `npm run lint`              | ESLint, including the package-boundary rules                                        |
-| `npm test`                  | Unit tests (Vitest)                                                                 |
-| `npm run e2e`               | Build, then run end-to-end tests against the real app (Playwright)                  |
-| `npm run test:visual`       | Compare how objects are drawn in Chromium, Firefox and WebKit                       |
-| `npm run test:player`       | The course player in Chromium, Firefox and WebKit                                   |
-| `npm run test:lms`          | Published SCORM, xAPI and cmi5 packages against in-repo mock LMSs                   |
-| `npm run fetch:ffmpeg`      | Download the pinned LGPL ffmpeg the media pipeline uses (once)                      |
-| `npm run fetch:libreoffice` | Download and trim the pinned LibreOffice PowerPoint import draws charts with (once) |
-| `npm run package`           | Build installers for the current OS into `apps/desktop/release`                     |
-| `npm run format`            | Format with Prettier                                                                |
+| Command                     | What it does                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `npm run dev`               | Run the app with hot reload                                                             |
+| `npm run build`             | Build main, preload and renderer into `apps/desktop/out`                                |
+| `npm run typecheck`         | Type-check every workspace                                                              |
+| `npm run lint`              | ESLint, including the package-boundary rules                                            |
+| `npm test`                  | Unit tests (Vitest)                                                                     |
+| `npm run e2e`               | Build, then run end-to-end tests against the real app (Playwright)                      |
+| `npm run test:visual`       | Compare how objects are drawn in Chromium, Firefox and WebKit                           |
+| `npm run test:player`       | The course player in Chromium, Firefox and WebKit                                       |
+| `npm run test:lms`          | Published SCORM, xAPI and cmi5 packages against in-repo mock LMSs                       |
+| `npm run fetch:ffmpeg`      | Download the pinned LGPL ffmpeg the media pipeline uses (once)                          |
+| `npm run fetch:libreoffice` | Download and trim the pinned LibreOffice PowerPoint import draws charts with (once)     |
+| `npm run package`           | Build installers for the current OS into `apps/desktop/release`                         |
+| `npm run check:signing`     | Package signed with a throwaway certificate and check it (Windows; `docs/releasing.md`) |
+| `npm run format`            | Format with Prettier                                                                    |
 
 ## Layout
 
