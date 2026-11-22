@@ -4,6 +4,37 @@ This is a working record for the project. It is not legal advice; check anything
 
 Libraries installed from npm are not listed here; their licences travel in `node_modules` and `package-lock.json`. electron-builder puts Electron's and Chromium's licence notices (`LICENSE.electron.txt`, `LICENSES.chromium.html`) in every package.
 
+## LibreOffice (PowerPoint import, P11.1 part D)
+
+- **What:** LibreOffice, trimmed to what drawing part of a presentation as a picture needs: its core, Impress and Draw, the OOXML import filters, charts, and the picture exporters.
+  - It runs as a separate program, headless, with a throwaway profile; nothing is linked into Vedra Opus.
+  - Used only when a PowerPoint deck is imported: each chart, SmartArt diagram, embedded object, or picture in a format courses do not show (EMF, WMF and the like) is put alone on a one-slide deck and drawn as a PNG.
+- **Build:** LibreOffice 26.8.3 from The Document Foundation, for Linux x64 (the deb tarball) and Windows x64 (the MSI).
+  - The downloads and their SHA-256 (as The Document Foundation publishes them) are pinned in `scripts/fetch-libreoffice.mjs`, which stores them again in `SOURCE.txt` beside the build.
+  - There is no macOS build yet: on a Mac, charts and SmartArt stay as reported placeholders. The macOS downloads' checksums are in `docs/briefs/P11.1-pptx-import.md`.
+- **What is kept, and its size:** the script drops Writer, Calc, Math and Base, help, templates, galleries, extensions, other languages' files, Java and Python. It checks that nothing kept loads a library it dropped, and proves the result by drawing a small deck with a chart and SmartArt.
+
+  | Platform    | Full build | Trimmed |
+  | ----------- | ---------- | ------- |
+  | Windows x64 | 1,605 MB   | 402 MB  |
+  | Linux x64   | 731 MB     | 365 MB  |
+
+  On Windows, the Visual C++ runtime the installer would put in Windows is copied beside the programs instead. The fonts LibreOffice's Windows installer would add are left out; Windows has its own. On Linux, its fonts are kept, and it uses the system's cairo, fontconfig, freetype, X11, NSS, D-Bus, GLib and CUPS libraries, which desktop Linux has.
+
+- **Where it goes:**
+  - development: `vendor/libreoffice/<os>-<arch>/`, which git ignores and `npm run fetch:libreoffice` fills;
+  - installers: `resources/libreoffice/` (electron-builder `extraResources`, Linux and Windows).
+- **Licence: Mozilla Public License 2.0** (with parts under other free licences, listed in its `NOTICE`, `LICENSE.html` and `CREDITS.fodt`, which travel with it).
+
+### What the MPL asks, and how we meet it
+
+| Obligation                           | How                                                                                                                                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ship the licence and notices with it | `LICENSE.html`, `license.txt` (Windows) or `LICENSE` (Linux), `NOTICE` and `CREDITS.fodt` stay in the folder, and installers carry the folder whole.                                                                            |
+| Say where its source is              | `SOURCE.txt` names the release and The Document Foundation's source download for it. Removing files is not a change to the source; we change none of LibreOffice's files.                                                       |
+| Do not say it is ours, and credit it | To do before release: the "About / third-party notices" page in the app (not built yet), as for ffmpeg.                                                                                                                         |
+| The Visual C++ runtime (Windows)     | Microsoft's runtime DLLs come inside LibreOffice's MSI, which redistributes them; we ship them as they are, beside LibreOffice's programs. Check Microsoft's redistribution terms for app-local copies before a public release. |
+
 ## ffmpeg (the media pipeline, P6.3)
 
 - **What:** `ffmpeg` and `ffprobe` with their shared libraries (`libavcodec`, `libavformat`, `libavfilter`, `libavutil`, `libswresample`, `libswscale`, `libavdevice`).

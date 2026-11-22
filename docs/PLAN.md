@@ -440,7 +440,7 @@ AICC is deliberately omitted unless a customer needs it.
 
 ### Phase 11 — Import, templates, distribution
 
-- [ ] **P11.1 PowerPoint import.** Parse PPTX: slides, masters and layouts, text, shapes, images, notes, basic animations and transitions mapped to ours; unsupported content rasterised with a report.
+- [x] **P11.1 PowerPoint import.** Parse PPTX: slides, masters and layouts, text, shapes, images, notes, basic animations and transitions mapped to ours; unsupported content rasterised with a report.
 - [ ] **P11.2 Templates and reusable content.** Save project as template; import slides from another project or template; built-in starter templates of our own design.
 - [ ] **P11.3 Additional publish targets.** Video (mp4 render of a linear run-through), printable handout (PDF/Word of slides and notes).
 - [ ] **P11.4 Signing and auto-update.** macOS Developer ID signing and notarisation, Windows code signing, `electron-updater` with a release channel; Linux AppImage update.
