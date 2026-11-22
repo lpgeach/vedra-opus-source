@@ -88,3 +88,32 @@ test('the Welcome screen offers New from Template…, with Browse… for any pro
     await app.close();
   }
 });
+
+test('the built-in starter templates are listed first, and one starts a new project', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await page.getByRole('button', { name: 'New from Template…', exact: true }).click();
+    const chooser = page.getByTestId('template-chooser');
+    const builtIn = chooser.getByRole('region', { name: 'Built-in templates' });
+    await expect(builtIn.getByTestId('template')).toHaveText([
+      /Blank course/,
+      /Short course/,
+      /Branching scenario/,
+      /Quiz/,
+    ]);
+    await expect(builtIn.getByTestId('template').filter({ hasText: 'Short course' })).toContainText(
+      '7 slides · 1280 × 720',
+    );
+    // Built-in templates cannot be deleted.
+    await expect(builtIn.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+    await builtIn.getByRole('button', { name: 'Use Branching scenario' }).click();
+    await expect(chooser).toBeHidden();
+    const slides = page.getByTestId('slide-list').locator('.slide-item');
+    await expect(slides).toHaveCount(5);
+    await expect(slides.first()).toContainText('The situation');
+    await expect(page.getByTestId('project-status')).toContainText('Unsaved');
+  } finally {
+    await app.close();
+  }
+});

@@ -9,6 +9,7 @@ import { basename, extname, join, relative, resolve, isAbsolute } from 'node:pat
 import type { TemplateInfo } from '../../shared/ipc';
 import { ContainerError, readContainerProject } from './container';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
+import { STARTER_PREFIX, STARTER_TEMPLATES } from './starter-templates';
 
 export interface TemplateFolders {
   /** The author's own templates: made when first needed. */
@@ -55,9 +56,28 @@ async function readFolder(folder: string | null, builtIn: boolean): Promise<Temp
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The built-in templates, then the author's own, each in name order. */
+/** The starter templates (part C), as the chooser lists them. */
+function starters(): TemplateInfo[] {
+  return STARTER_TEMPLATES.map((template) => {
+    const project = template.make();
+    return {
+      path: `${STARTER_PREFIX}${template.key}`,
+      name: template.name,
+      builtIn: true,
+      slides: project.scenes.reduce((count, scene) => count + scene.slides.length, 0),
+      stage: { ...project.stage },
+      problem: null,
+    };
+  });
+}
+
+/** The starter templates, any built-in template files, then the author's own, each in name order. */
 export async function listTemplates(folders: TemplateFolders): Promise<TemplateInfo[]> {
-  return [...(await readFolder(folders.builtIn, true)), ...(await readFolder(folders.own, false))];
+  return [
+    ...starters(),
+    ...(await readFolder(folders.builtIn, true)),
+    ...(await readFolder(folders.own, false)),
+  ];
 }
 
 /** A template name made safe as a file name on any system, with the project extension. */
