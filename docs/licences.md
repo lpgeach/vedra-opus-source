@@ -11,13 +11,14 @@ Libraries installed from npm are not listed here; their licences travel in `node
   - Used only when a PowerPoint deck is imported: each chart, SmartArt diagram, embedded object, or picture in a format courses do not show (EMF, WMF and the like) is put alone on a one-slide deck and drawn as a PNG.
 - **Build:** LibreOffice 26.8.3 from The Document Foundation, for Linux x64 (the deb tarball) and Windows x64 (the MSI).
   - The downloads and their SHA-256 (as The Document Foundation publishes them) are pinned in `scripts/fetch-libreoffice.mjs`, which stores them again in `SOURCE.txt` beside the build.
-  - There is no macOS build yet: on a Mac, charts and SmartArt stay as reported placeholders. The macOS downloads' checksums are in `docs/briefs/P11.1-pptx-import.md`.
+  - macOS (session 102): the x64 and arm64 disk images, with The Document Foundation's checksums. The trimmed app is re-signed ad hoc, since removing files breaks its seal; a release signs it with the Developer ID when the app is packaged (`docs/releasing.md`). Only the x64 build was checked, in the headless macOS VM.
 - **What is kept, and its size:** the script drops Writer, Calc, Math and Base, help, templates, galleries, extensions, other languages' files, Java and Python. It checks that nothing kept loads a library it dropped, and proves the result by drawing a small deck with a chart and SmartArt.
 
   | Platform    | Full build | Trimmed |
   | ----------- | ---------- | ------- |
   | Windows x64 | 1,605 MB   | 402 MB  |
   | Linux x64   | 731 MB     | 365 MB  |
+  | macOS x64   | 1,450 MB   | 715 MB  |
 
   On Windows, the Visual C++ runtime the installer would put in Windows is copied beside the programs instead. The fonts LibreOffice's Windows installer would add are left out; Windows has its own. On Linux, its fonts are kept, and it uses the system's cairo, fontconfig, freetype, X11, NSS, D-Bus, GLib and CUPS libraries, which desktop Linux has.
 

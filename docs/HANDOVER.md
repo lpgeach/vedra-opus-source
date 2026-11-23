@@ -26,7 +26,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - part B (masters, layouts, backgrounds, PR #93): `logs/2026-11-22-session-88.md`;
   - part C (transitions, animations, media, PR #94): `logs/2026-11-22-session-89.md`;
   - part D (LibreOffice, trimmed, draws charts and SmartArt as pictures, PR #95): `logs/2026-11-22-session-90.md`. P11.1 is ticked.
-  - Still to do: LibreOffice for macOS (a trim made and checked on a Mac).
+  - LibreOffice for macOS (session 102) on `wp/p11.1e-libreoffice-mac`, once its PR is merged: `logs/2026-11-23-session-102.md`.
 - **P11.2, templates,** in three parts (`docs/briefs/P11.2-templates.md`):
   - part A (Save as Template, New from Template, PR #96): `logs/2026-11-22-session-91.md`;
   - part B (File → Import Slides, PR #97): `logs/2026-11-22-session-92.md`;
@@ -47,7 +47,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Luke decided (session 98):**
   - P11.3 C (the video, **WebM only**), P11.4 (**signing-ready**, tested with test certificates) and LibreOffice for macOS come before the Phase 11 review;
   - the order is: P11.3 C, P11.4, LibreOffice for macOS, then the review.
-- **LibreOffice for macOS** (Luke asked, session 95): The Document Foundation publishes macOS builds. Making and checking the trim needs a Mac (the headless VM), and shipped copies need re-signing (P11.4). It is to come after the current path.
+- **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac. **Next: the Phase 11 review.**
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
