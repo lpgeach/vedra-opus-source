@@ -1106,6 +1106,16 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                     );
                   })()}
               </div>
+              {view.offSlide !== 'show' && (
+                // Over what is past the slide's edges, in the pasteboard's colour (B2). It
+                // takes no pointer, so those objects are still picked and moved as before.
+                <div
+                  className="stage-off-slide"
+                  data-testid="stage-off-slide"
+                  data-off-slide={view.offSlide}
+                  aria-hidden="true"
+                />
+              )}
               {view.grid && (
                 <div
                   className="stage-grid"

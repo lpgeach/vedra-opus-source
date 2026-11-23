@@ -26,6 +26,13 @@ export interface PanelState {
 }
 
 /**
+ * What the editor shows of objects past the slide's edges (B2): all of them, as
+ * the course will not; dimmed to half (the default); or hidden, as in the course.
+ */
+export const OFF_SLIDE = ['show', 'dim', 'hide'] as const;
+export type OffSlide = (typeof OFF_SLIDE)[number];
+
+/**
  * How the stage is drawn: what is on, and where the author put guides. These
  * belong to the installation rather than to one project, so guides are the
  * same in every project (asked and decided in P2.2).
@@ -41,6 +48,8 @@ export interface ViewSettings {
   guideX: number[];
   /** Horizontal guides, by stage y. */
   guideY: number[];
+  /** Objects past the slide's edges: shown, dimmed or hidden (B2). */
+  offSlide: OffSlide;
 }
 
 export interface Settings {
@@ -75,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
     gridSize: 20,
     guideX: [],
     guideY: [],
+    // Dimmed unless the author chooses otherwise (Luke, 2026-11-23).
+    offSlide: 'dim',
   },
   playerPresets: [],
   keepCrashReports: false,
@@ -102,6 +113,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     gridSize: z.number().int().min(1).max(1000),
     guideX: guides,
     guideY: guides,
+    offSlide: z.enum(OFF_SLIDE),
   }),
   playerPresets: z.array(playerPresetSchema).max(50),
   keepCrashReports: z.boolean(),
@@ -118,6 +130,7 @@ const lenientView = z.object({
   gridSize: z.number().int().min(1).max(1000).catch(viewDefaults.gridSize),
   guideX: guides.catch(viewDefaults.guideX),
   guideY: guides.catch(viewDefaults.guideY),
+  offSlide: z.enum(OFF_SLIDE).catch(viewDefaults.offSlide),
 });
 const lenientSchema = z.object({
   theme: z.enum(THEMES).catch(DEFAULT_SETTINGS.theme),

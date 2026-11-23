@@ -791,6 +791,23 @@ button.link {
   user-select: none;
 }
 
+/*
+ * Objects past the slide's edges, dimmed or hidden (B2): a shadow from the slide's
+ * edge outwards, in the pasteboard's colour, over everything off the slide and
+ * under the grid, guides and selection.
+ */
+.stage-off-slide {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: 0 0 0 100000px var(--bg);
+}
+
+.stage-off-slide[data-off-slide='dim'] {
+  box-shadow: 0 0 0 100000px color-mix(in srgb, var(--bg) 50%, transparent);
+}
+
 .stage-overlay {
   position: absolute;
   left: 0;

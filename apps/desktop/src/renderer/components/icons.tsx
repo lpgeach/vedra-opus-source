@@ -314,6 +314,26 @@ const paths = {
       <path d="M6.25 2.75v10.5M9.75 2.75v10.5M2.75 6.25h10.5M2.75 9.75h10.5" />
     </>
   ),
+  // The slide, and an object across its right edge: whole, its outer part faint, or cut off.
+  offSlideShow: (
+    <>
+      <path d="M2.25 3.25h9v9.5h-9z" />
+      <path d="M7 6h7v4H7z" />
+    </>
+  ),
+  offSlideDim: (
+    <>
+      <path d="M2.25 3.25h9v9.5h-9z" />
+      <path d="M11.25 6H7v4h4.25" />
+      <path d="M11.25 6H14v4h-2.75" strokeDasharray="1.5 1.25" />
+    </>
+  ),
+  offSlideHide: (
+    <>
+      <path d="M2.25 3.25h9v9.5h-9z" />
+      <path d="M11.25 6H7v4h4.25" />
+    </>
+  ),
   guide: (
     <>
       <path d="M8 2.25v11.5" strokeDasharray="2.5 1.5" />

@@ -9,9 +9,9 @@ import type { FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus
 import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
-import { PANELS, THEMES } from '../../shared/settings';
+import { OFF_SLIDE, PANELS, THEMES } from '../../shared/settings';
 import { t } from '../../shared/strings';
-import type { PanelName, ThemeChoice } from '../../shared/settings';
+import type { OffSlide, PanelName, ThemeChoice } from '../../shared/settings';
 import {
   cancelFormatPainter,
   canPickFormat,
@@ -61,6 +61,17 @@ const THEME_BUTTONS: Record<ThemeChoice, { label: string; icon: IconName }> = {
   system: { label: 'System', icon: 'system' },
   light: { label: 'Light', icon: 'light' },
   dark: { label: 'Dark', icon: 'dark' },
+};
+
+/** What the stage shows of objects past the slide's edges (B2). */
+const OFF_SLIDE_BUTTONS: Record<OffSlide, { label: string; title: string; icon: IconName }> = {
+  show: { label: 'Show', title: 'Show objects past the slide in full', icon: 'offSlideShow' },
+  dim: { label: 'Dim', title: 'Show objects past the slide at half strength', icon: 'offSlideDim' },
+  hide: {
+    label: 'Hide',
+    title: 'Hide objects past the slide, as the course does',
+    icon: 'offSlideHide',
+  },
 };
 
 /** The tabbed command area under the top bar. */
@@ -1334,6 +1345,27 @@ function ViewTab() {
           pressed={view.snap}
           onClick={() => ui.setView({ snap: !view.snap })}
         />
+      </Group>
+      <Group label="Off the Slide">
+        <div
+          className="segmented"
+          role="radiogroup"
+          aria-label="Off the slide"
+          data-testid="off-slide"
+        >
+          {OFF_SLIDE.map((choice) => (
+            <button
+              key={choice}
+              role="radio"
+              aria-checked={view.offSlide === choice}
+              title={OFF_SLIDE_BUTTONS[choice].title}
+              onClick={() => ui.setView({ offSlide: choice })}
+            >
+              <Icon name={OFF_SLIDE_BUTTONS[choice].icon} />
+              <span>{OFF_SLIDE_BUTTONS[choice].label}</span>
+            </button>
+          ))}
+        </div>
       </Group>
       <Group label="Panels">
         {PANELS.map((panel) => (
