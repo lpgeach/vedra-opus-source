@@ -91,9 +91,9 @@ test('the Text Format tab appears for text, opens on edit, and font size can be 
     await box.dblclick();
     await expect(page.getByTestId('text-editor')).toBeVisible();
     await expect(tabNamed(page, 'Text Format')).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Big words');
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
 
     // Typed a key at a time, as an author does: both digits must arrive.
     const size = page.getByLabel('Font size');
@@ -313,7 +313,7 @@ test('a grow-to-fit box fits what was typed when editing ends, including when te
     };
 
     await edit();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('One');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Two');
@@ -324,7 +324,7 @@ test('a grow-to-fit box fits what was typed when editing ends, including when te
     const threeLines = await height();
 
     await edit();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('One');
     await page.keyboard.press('Escape');
     await expect.poll(height).toBeLessThan(threeLines);

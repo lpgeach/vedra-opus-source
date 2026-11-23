@@ -23,7 +23,7 @@ async function typeInto(page: Page, box: ReturnType<Page['locator']>, text: stri
   const bounds = (await box.boundingBox())!;
   await box.dblclick({ position: { x: bounds.width / 4, y: bounds.height / 2 } });
   await expect(page.getByTestId('text-editor')).toBeVisible();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(text);
   await page.keyboard.press('Escape');
 }

@@ -44,10 +44,14 @@ Libraries installed from npm are not listed here; their licences travel in `node
 - **Build:** BtbN's FFmpeg-Builds, release `autobuild-2026-11-13-12-43`, ffmpeg `n8.1.3-35-gf1acb0a266`, the "lgpl-shared" variant, for Linux x64 and Windows x64.
   - The archives and their SHA-256 are pinned in `scripts/fetch-ffmpeg.mjs`.
   - The script stores the details again in `SOURCE.txt` beside the binaries.
-  - There is no macOS build yet, so the pipeline is off on macOS.
+  - **macOS: our own build** (Luke, 2026-11-23). `npm run fetch:ffmpeg` runs `scripts/build-ffmpeg-macos.sh` on a Mac, which builds ffmpeg 8.1.3, libvpx 1.15.2, Opus 1.5.2 and LAME 3.100 from source archives pinned by SHA-256.
+    - It has encoders for VP9, Opus, MP3 and PNG, and decoders for the royalty-free formats only.
+    - It has **no H.264, H.265 or AAC code**, and no other patented decoders (MPEG-4 Part 2, VC-1, WMV and the like).
+    - It uses none of Apple's codec frameworks (VideoToolbox, AudioToolbox, AVFoundation are switched off).
+    - Licence: **LGPL version 2.1 or later** (no `--enable-version3`, no GPL or non-free parts); `LICENSE.txt` holds the text and `SOURCE.txt` names each source archive and its checksum. Its parts: libvpx and Opus (BSD), LAME (LGPL).
 - **Where it goes:**
   - development: `vendor/ffmpeg/<os>-<arch>/`, which git ignores and `npm run fetch:ffmpeg` fills;
-  - installers: `resources/ffmpeg/` (electron-builder `extraResources`, Linux and Windows).
+  - installers: `resources/ffmpeg/` (electron-builder `extraResources`, on all three systems).
 - **Licence: LGPL version 3.** The build uses `--enable-version3`, and `LICENSE.txt` in that folder holds the text. Its parts are under LGPL-compatible licences: libvpx, Opus, libaom and dav1d (BSD); LAME (LGPL); OpenH264 (BSD-2); and others.
 
 ### What the LGPL asks, and how we meet it
@@ -83,7 +87,8 @@ Patent licences cover decoding as well as encoding. Converting a camera's H.264/
   - **What the author sees:** the import names the format and asks for the file to be converted first.
   - Set on Linux in `main/index.ts`, and tested.
   - **Caveat:** a patent pool (Sisvel) claims patents on VP9 and AV1, although Google and AOMedia publish them as royalty-free. VP9 is also our output format, so it stays allowed. Ask a lawyer about this along with the rest.
-- **Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper will read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. That is to come with the minimal build. **Until then,** the prebuilt ffmpeg reads H.264/AAC on Windows (macOS has no pipeline yet).
+- **macOS: as Linux, for now.** Our macOS build has no patented decoders, so Vedra Opus refuses those formats there too, with the same message naming macOS (session 103).
+- **Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper will read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. That is to come with the minimal build. **Until then,** the prebuilt ffmpeg reads H.264/AAC on Windows, and macOS refuses them.
 - **Still open:**
   - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
   - On Windows and macOS, which formats to read through the system decoders: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).

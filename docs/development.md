@@ -20,7 +20,7 @@ npm run dev
 
 `npm install` at the root installs every workspace. Add a dependency to a specific workspace with `npm install -D <pkg> -w @vedraopus/<name>`.
 
-Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` (Linux and Windows; there is no macOS build yet). Without it, imported media are kept as they are, and the pipeline's tests fail on Linux and Windows. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
+Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` on Linux and Windows. On a Mac it builds our own from pinned sources instead (`scripts/build-ffmpeg-macos.sh`, about ten minutes, needs the Xcode Command Line Tools). Without it, imported media are kept as they are, and the pipeline's tests fail. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
 
 And `npm run fetch:libreoffice` once: it downloads the pinned LibreOffice (Linux, Windows and macOS), keeps only what drawing a PowerPoint deck's charts and SmartArt needs, checks the trim and draws a smoke deck with it, into `vendor/libreoffice/`. It is a few hundred MB to download, and takes a minute or two. Without it, imported charts and SmartArt stay as placeholders, and the test that draws them is skipped. See `docs/briefs/P11.1-pptx-import.md` (part D).
 

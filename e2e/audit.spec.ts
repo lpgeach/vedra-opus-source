@@ -147,12 +147,12 @@ test('panel number fields take typing while text is being edited, as one undo st
     const bounds = (await title.boundingBox())!;
     await title.dblclick({ position: { x: bounds.width / 4, y: bounds.height / 2 } });
     await expect(page.getByTestId('text-editor')).toBeVisible();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
 
     // Typed a key at a time, while the editor still holds a text selection.
     const x = page.getByTestId('format-panel').getByLabel('X', { exact: true });
     await x.click();
-    await x.press('Control+a');
+    await x.press('ControlOrMeta+a');
     await x.pressSequentially('300');
     await expect(x).toHaveValue('300');
     await x.press('Enter');
@@ -166,7 +166,7 @@ test('panel number fields take typing while text is being edited, as one undo st
     // The timeline length takes typing the same way.
     const length = page.getByLabel('Timeline length in seconds');
     await length.click();
-    await length.press('Control+a');
+    await length.press('ControlOrMeta+a');
     await length.pressSequentially('12');
     await length.press('Enter');
     await expect(page.getByTestId('timeline-ruler')).toContainText('12s');

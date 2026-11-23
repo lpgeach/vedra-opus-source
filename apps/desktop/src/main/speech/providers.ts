@@ -42,6 +42,9 @@ export const run: Run = (command, args, input) =>
         ? resolve(out)
         : reject(new Error(`${command} failed (${code}): ${err.trim().slice(0, 500)}`)),
     );
+    // A program that exits without reading all its input makes the write fail (EPIPE).
+    // Its exit code already says how it went; unhandled, the error would end the app.
+    child.stdin.on('error', () => undefined);
     child.stdin.end(input ?? '');
   });
 

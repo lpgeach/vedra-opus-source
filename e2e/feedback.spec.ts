@@ -134,7 +134,8 @@ test('the feedback master’s layouts make a question’s layers; Form View edit
     await page.getByText('Second answer', { exact: true }).click();
     await page.getByText('Submit', { exact: true }).click();
     await expect(shown('Not quite')).toBeVisible();
-    await shown('Try Again').click();
+    // By its role: the player's announcer may be saying the same words.
+    await page.getByRole('button', { name: 'Try Again', exact: true }).click();
     await expect(shown('Not quite')).toHaveCount(0);
     // Right: the Correct layer with the author's words; Continue moves on.
     await page.getByText('First answer', { exact: true }).click();

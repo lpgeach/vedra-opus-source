@@ -341,7 +341,7 @@ The engine reports a tracking change *before* the slide change that caused it. `
 ### 89. The media pipeline: ffmpeg in main, found at start-up
 **How**: `main/media/ffmpeg.ts` finds `bin/ffmpeg` and `bin/ffprobe` in this order: `VEDRAOPUS_FFMPEG_DIR`, then `resources/ffmpeg` when packaged, then `vendor/ffmpeg/<os>-<arch>` (`npm run fetch:ffmpeg`). It runs them as child processes. `normalise.ts` decides: MP3 is kept; other sound becomes MP3; WebM VP8/VP9 is remuxed (giving it a seek index and duration); other video becomes VP9/Opus WebM. A video also gets a PNG poster frame. `importAsset` and `storeRecording` take the pipeline as an option, and `ProjectSessions.media` is set when ffmpeg was found. Imports report progress with `event:mediaProgress`.
 **Formats**: Luke's choice, WebM and MP3, not H.264/AAC (memory: media-pipeline-decisions). The prebuilt build contains more (OpenH264, AAC) than we use; see `docs/licences.md` before any release.
-**Testing**: the integration tests in `main/media/media.test.ts` make their own inputs with ffmpeg's `lavfi` sources. When ffmpeg writes to a pipe it leaves no seek index and no length, exactly like a browser recording. They require ffmpeg on Linux and Windows, and are skipped only on macOS. `fixtures/make-media.ts` has `vendorFfmpeg()` and `makeSeekableWebm()`. The packaged app was checked with `electron-builder --linux dir` plus the audio e2e spec run through `VEDRAOPUS_E2E_EXECUTABLE`.
+**Testing**: the integration tests in `main/media/media.test.ts` make their own inputs with ffmpeg's `lavfi` sources. When ffmpeg writes to a pipe it leaves no seek index and no length, exactly like a browser recording. They require ffmpeg on every system. Our macOS build has no H.264 or AAC encoder, so there the samples are made in royalty-free codecs, and the H.264 refusal test runs on Linux only (session 103). `fixtures/make-media.ts` has `vendorFfmpeg()` and `makeSeekableWebm()`. The packaged app was checked with `electron-builder --linux dir` plus the audio e2e spec run through `VEDRAOPUS_E2E_EXECUTABLE`.
 **On Linux only royalty-free formats are read** (Luke, after P6.3: "anything that requires a patent on linux should be refused"). It is an allow-list (`ROYALTY_FREE` in `normalise.ts`): VP8, VP9, AV1, Theora, Opus, Vorbis, FLAC, MP3, PCM. Everything else is refused through `refusePatented` in `planFor`, set on Linux in `main/index.ts`, with a message naming the format. Do not turn it into a deny-list. Windows and macOS are to read them through the OS decoders later (`docs/licences.md`). Tests that need a video conversion on Linux must use non-patented input, such as VP9 in mp4.
 **Watch**: `cpSync(..., { dereference: true })` on a symlink to a file failed in Node 26 (EISDIR); use `copyFileSync`, which follows links.
 
@@ -509,6 +509,18 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 118. The product rename kept one legacy project extension
 **How**: the full Vedra Opus rename (session 66) changed the display name, packages, executable, protocols, bridge, environment variables and CSS prefix, but not the saved JSON schema or its version. `FILE_EXTENSION` is `vedraopus`; `LEGACY_FILE_EXTENSION` is `eloquent`. Command-line project detection, the open/save dialog filter and the open path accept both, `.gitattributes` marks both binary, and both are registered as openable. Save As replaces any chosen extension with `.vedraopus`; plain Save in place keeps an existing file's path. `e2e/project-files.spec.ts` proves an old `.eloquent` file opens and Save As writes `.vedraopus`. The GitHub repository URL and clone directory were deliberately left alone.
 **Watch**: do not add a model migration for the extension change. A file's extension is packaging, not format; compatibility belongs in the desktop project layer.
+
+### 155. In the macOS VM, finish the desktop user's first-login setup, or Electron and LibreOffice hang
+**Issue**: after `wsm gui prewarm -n full`, every Electron e2e timed out and LibreOffice took over 120 s. Electron's main thread sat in `-[NSApplication finishLaunching]` waiting for `talagentd`, because the session was still in the per-user Setup Assistant (no Dock, no Finder). `app.whenReady()` never resolved; `--disable-gpu` and `ApplePersistenceIgnoreState` made no difference. A plain Swift `NSApplication` did launch, which hid the cause.
+**Solution**: in the VM, as `dev`: `defaults write com.apple.SetupAssistant DidSee… -bool YES` for each first-login screen (plus `LastSeenCloudProductVersion` and the build), `killall "Setup Assistant"`, `killall talagentd`. Dock and Finder come up, and the e2e, WebKit and LibreOffice run from SSH. Script: `mac-finish-setup.sh` in session 103's log. `sample <pid> 3` is how to see where a Mac process is stuck.
+
+### 154. Keys differ on macOS: select-all is Cmd, and WebKit's Tab skips links and buttons
+**Issue**: e2e `press('Control+a')` moves to the start of the line on macOS, so typing "300" into a field holding "80" gave "30080". In WebKit on macOS a plain Tab skips native links and buttons (as Safari does unless "Press Tab to highlight each item" is on); elements with `tabindex=0` are still reached.
+**Solution**: `ControlOrMeta+a` for select-all in every test. The player's a11y spec uses `nextKey(browserName)`, `Alt+Tab` for WebKit on macOS. `Control+k` in `freeform.spec.ts` is a recorded shortcut, not select-all, and stays.
+
+### 153. macOS ffmpeg is ours, built from source; it has no H.264 or AAC
+**How**: `npm run fetch:ffmpeg` on a Mac runs `scripts/build-ffmpeg-macos.sh` (about ten minutes; pinned, checksummed sources; LGPL 2.1+). The app refuses patented formats on macOS as on Linux (`refusePatented: process.platform !== 'win32'`). It is packaged as `Resources/ffmpeg`, and CI caches `vendor/ffmpeg` on macOS by the script's hash.
+**Watch**: a test that makes an H.264/AAC sample cannot run on macOS: make the sample in VP9/Opus there, or keep the test Linux-only. In the VM, WebKit decodes no WebM at all (`MEDIA_ERR_DECODE` for VP9 and VP8 alike, though `canPlayType` says "probably"); three WebKit video player tests fail there. Whether Safari on a real Mac plays our VP9 is unverified.
 
 ### 152. Updates are electron-updater behind our own wrapper, off until asked
 **How**: `Updates` (`main/updates.ts`) wraps `autoUpdater`.
@@ -741,6 +753,11 @@ Types with semantics of their own (choices, fields, controls, hotspots, markers,
 **Watch**: set an element's `playbackRate` only when the learner's speed changes (`rateApplied`): setting it every frame undoes a video's own speed control and makes Firefox stutter. The Player dialog names its fields by slide number ("Menu title for slide 2"), because new slides are all "Untitled Slide". The menu button toggles: a test that clicks it again while the menu is open closes it.
 
 ## Evolution Log
+
+### 2026-11-23 - macOS feature-ready (session 103)
+- Our own LGPL ffmpeg for macOS (#153), packaged in the app; patented formats refused on macOS as on Linux.
+- The macOS VM's desktop session finished (#155): the Electron e2e (159 of 166 first time, the test fixes after), LMS, visual and the player suites ran on macOS for the first time. Keys differ there (#154).
+- A real `say` test on macOS. Open: Safari and VP9 on a real Mac; the 200-slide open time in the VM (5.1 s).
 
 ### 2026-11-23 - LibreOffice for macOS (P11.1 part E)
 - `npm run fetch:libreoffice` on macOS: the dmg unpacked, trimmed (715 MB of 1,450 MB), link-checked, re-signed ad hoc and smoke-tested in the headless VM (#141).

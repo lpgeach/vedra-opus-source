@@ -22,7 +22,7 @@ test('a Run JavaScript trigger made in the wizard runs in preview, not in the ed
     const box = page.locator('.stage-slide > [data-object-type="text"]');
     const bounds = (await box.boundingBox())!;
     await box.dblclick({ position: { x: bounds.width / 4, y: bounds.height / 2 } });
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Clicks: %Clicks%');
     await page.keyboard.press('Escape');
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();

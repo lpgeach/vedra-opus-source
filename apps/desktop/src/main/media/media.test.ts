@@ -128,7 +128,7 @@ describe('what the pipeline does with each kind of file', () => {
       expect(planFor(file('wav', null, audio), refuse)).toMatchObject({ ext: 'mp3' });
     }
     expect(planFor(file('mp3', null, 'mp3'), refuse)).toEqual({ action: 'keep' });
-    // Elsewhere (Windows and macOS for now) the others are converted.
+    // Elsewhere (Windows) the others are converted.
     expect(planFor(file(mp4, 'h264', 'aac'))).toMatchObject({ action: 'convert' });
   });
 
@@ -145,10 +145,7 @@ const tools = findMediaTools([
   process.env['VEDRAOPUS_FFMPEG_DIR'],
   vendorFolder(resolve(import.meta.dirname, '../../../../..')),
 ]);
-/** CI fetches ffmpeg on Linux and Windows; only macOS has no build yet (docs/briefs/P6.3-media-pipeline.md). */
-const expectTools = process.platform !== 'darwin';
-
-describe.skipIf(!expectTools)('the bundled ffmpeg (Linux and Windows)', () => {
+describe('the bundled ffmpeg', () => {
   it('is there (npm run fetch:ffmpeg)', () => {
     expect(tools, 'ffmpeg missing: run npm run fetch:ffmpeg').not.toBeNull();
   });
@@ -209,7 +206,12 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
   });
 
   it('converts an mp4 to VP9 and Opus WebM, with its picture size and a poster frame', async () => {
-    const mp4 = make('film.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
+    // Our macOS build has no H.264 or AAC encoder, so there the sample is in VP9 and Opus.
+    const codecs =
+      process.platform === 'darwin'
+        ? ['-c:v', 'libvpx-vp9', '-c:a', 'libopus']
+        : ['-c:v', 'libopenh264', '-c:a', 'aac'];
+    const mp4 = make('film.mp4', [...picture, ...tone, ...codecs]);
     const workspace = join(temp, 'ws-mp4');
     const imported = await importAsset(workspace, mp4, media());
     expect(imported.meta).toMatchObject({
@@ -282,18 +284,22 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.poster?.meta.kind).toBe('image');
   });
 
-  it('on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats', async () => {
-    const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
-    const workspace = join(temp, 'ws-linux');
-    const linux = { tools: tools!, refusePatented: true };
-    await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
-      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
-    );
-    const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
-    const imported = await importAsset(workspace, vp9, linux);
-    expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
-    expect(imported.poster).toBeDefined();
-  });
+  // Not on macOS: our build there has no H.264 or AAC encoder to make the sample with.
+  it.skipIf(process.platform === 'darwin')(
+    'on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats',
+    async () => {
+      const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
+      const workspace = join(temp, 'ws-linux');
+      const linux = { tools: tools!, refusePatented: true };
+      await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
+        '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
+      );
+      const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
+      const imported = await importAsset(workspace, vp9, linux);
+      expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
+      expect(imported.poster).toBeDefined();
+    },
+  );
 
   it('refuses a file ffmpeg cannot read, saying so', async () => {
     const junk = join(temp, 'broken.mp3');

@@ -47,7 +47,13 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Luke decided (session 98):**
   - P11.3 C (the video, **WebM only**), P11.4 (**signing-ready**, tested with test certificates) and LibreOffice for macOS come before the Phase 11 review;
   - the order is: P11.3 C, P11.4, LibreOffice for macOS, then the review.
-- **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac. **Next: the Phase 11 review.**
+- **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac.
+- **Luke (2026-11-23): every system must be feature-ready before the Phase 11 review.** macOS is not yet; the work is on `wp/macos-ready` (`logs/2026-11-23-session-103.md`). Luke approved:
+  - **building our own LGPL ffmpeg for macOS from source** in the VM (VP9, Opus, MP3, royalty-free decoders; no H.264/AAC), shipped like the Windows and Linux one;
+  - **logging in the VM's hidden desktop session** (`wsm gui prewarm`) so the Electron e2e, WebKit and text-to-speech run on macOS.
+
+  Then the Phase 11 review.
+
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
@@ -69,7 +75,7 @@ gh pr list            # nothing open is expected
 
 1. **Node and npm:** the versions in the root `package.json`.
 2. Run `npm install`.
-3. Run `npm run fetch:ffmpeg` once. It downloads the pinned LGPL ffmpeg into `vendor/ffmpeg/`, for Linux and Windows; there is no macOS build yet. The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
+3. Run `npm run fetch:ffmpeg` once. It downloads the pinned LGPL ffmpeg into `vendor/ffmpeg/` on Linux and Windows, and on a Mac builds our own from pinned sources (about ten minutes). The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
 4. **On Linux,** install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng`, or `sudo apt install espeak-ng`). Without it, the real-speech tests are skipped.
 5. **Playwright's browsers:** `npx playwright install chromium firefox`. WebKit cannot run on Arch (pitfall #19).
 6. **The GitHub CLI** logged in to the account that owns `lpgeach/project-eloquent`, so `gh pr create` and `gh pr merge` work.
