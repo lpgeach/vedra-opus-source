@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
-import { launchApp } from './launch';
+import { launchApp, windowsHidden } from './launch';
 
 /**
  * One title bar (docs/briefs/B1-title-bar.md): the menu behind a hamburger, the
@@ -67,13 +67,15 @@ test('the bar holds the menu, the commands, the title, Publish and the views, on
         .windowControlsOverlay;
       return { visible: controls?.visible ?? false, width: innerWidth };
     });
-    expect(overlay.visible).toBe(true);
+    // With no screen at all (Linux, run headless here) there is no frame and so no overlay;
+    // under a real display, CI's included, it is there.
+    expect(overlay.visible).toBe(!windowsHidden);
     const publish = (await bar
       .getByRole('button', { name: 'Publish', exact: true })
       .boundingBox())!;
     const masterView = (await views.getByRole('button', { name: 'Master View' }).boundingBox())!;
     expect(publish.x).toBeLessThan(masterView.x);
-    if (process.platform !== 'darwin') {
+    if (process.platform !== 'darwin' && !windowsHidden) {
       // The system's buttons take the right end: the views stop short of it.
       expect(masterView.x + masterView.width).toBeLessThan(overlay.width - 100);
     }
@@ -86,20 +88,21 @@ test('the bar holds the menu, the commands, the title, Publish and the views, on
     await expect(preview.locator('.vo-player')).toBeVisible();
     await preview.close();
 
-    // The menu's keyboard shortcuts still work with no menu bar: Ctrl+M, a new slide.
-    const slides = page.getByTestId('slide-list').locator('.slide-item');
-    await expect(slides).toHaveCount(1);
-    await page.getByTestId('stage-canvas').click({ position: { x: 5, y: 5 } });
-    // Through Electron's own input path (Playwright's key presses never reach the menu).
-    await app.evaluate(({ BrowserWindow }) => {
-      const contents = BrowserWindow.getAllWindows()[0]!.webContents;
-      const modifiers: ('control' | 'meta')[] = [
-        process.platform === 'darwin' ? 'meta' : 'control',
-      ];
-      contents.sendInputEvent({ type: 'keyDown', keyCode: 'M', modifiers });
-      contents.sendInputEvent({ type: 'keyUp', keyCode: 'M', modifiers });
-    });
-    await expect(slides).toHaveCount(2);
+    // The menu's keyboard shortcuts still work with no menu bar (Windows and Linux): Ctrl+M,
+    // a new slide. On macOS the system's menu bar takes real key presses as always, and an
+    // injected key never reaches it.
+    if (process.platform !== 'darwin') {
+      const slides = page.getByTestId('slide-list').locator('.slide-item');
+      await expect(slides).toHaveCount(1);
+      await page.getByTestId('stage-canvas').click({ position: { x: 5, y: 5 } });
+      // Through Electron's own input path (Playwright's key presses never reach the menu).
+      await app.evaluate(({ BrowserWindow }) => {
+        const contents = BrowserWindow.getAllWindows()[0]!.webContents;
+        contents.sendInputEvent({ type: 'keyDown', keyCode: 'M', modifiers: ['control'] });
+        contents.sendInputEvent({ type: 'keyUp', keyCode: 'M', modifiers: ['control'] });
+      });
+      await expect(slides).toHaveCount(2);
+    }
   } finally {
     await app.close();
   }
@@ -107,6 +110,7 @@ test('the bar holds the menu, the commands, the title, Publish and the views, on
 
 test('the window’s buttons take the bar’s colours when the theme changes (Windows and Linux)', async () => {
   test.skip(process.platform === 'darwin', 'macOS has its traffic lights');
+  test.skip(windowsHidden, 'no screen, so no window buttons to colour (Linux, run headless)');
   const { app, page } = await launchApp();
   try {
     await expect(page.getByTestId('title-bar')).toBeVisible();

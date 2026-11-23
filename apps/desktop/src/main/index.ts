@@ -91,7 +91,11 @@ function createMainWindow(): BrowserWindow {
     title: 'Vedra Opus',
     fullscreen: startFullscreen,
     // One bar at the top: ours, with the system's own buttons at its end (B1).
-    ...windowFrame(process.platform, nativeTheme.shouldUseDarkColors),
+    ...windowFrame(
+      process.platform,
+      nativeTheme.shouldUseDarkColors,
+      app.commandLine.getSwitchValue('ozone-platform'),
+    ),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

@@ -17,7 +17,8 @@
   - On Windows and Linux, the system draws minimise, maximise and close over our bar's right end (`titleBarOverlay`). They behave as native buttons, Windows 11's snap layouts included. Their colours follow the editor's theme: the renderer sends the bar's colours whenever the theme changes, and main calls `setTitleBarOverlay`.
   - On macOS, the traffic lights sit in our bar (`trafficLightPosition`).
   - In both cases the CSS window-controls variables (`env(titlebar-area-x)`, `env(titlebar-area-width)`) keep our content clear of them.
-- **The menus stay one native application menu:** the same items, keyboard shortcuts and tests. The hamburger opens it as a drop-down below itself (`Menu.popup`, IPC `window:showMenu`). The shortcuts still work with no visible menu bar.
+- **The menus stay one native application menu:** the same items, keyboard shortcuts and tests. The hamburger opens it as a drop-down below itself (`Menu.popup`, IPC `app:showMenu`).
+- **Its shortcuts without a menu bar (found while building it):** on Windows and Linux, a window with its title bar hidden shows no menu bar, and the system then sends no keys to the menu's shortcuts. Ctrl+S, Ctrl+Z and the rest stopped. So main matches each key press against the menu's items before the page sees it (`before-input-event`, `main/accelerators.ts`) and runs the item, as the menu bar did. macOS keeps its own menu bar, where they work as always.
 - **The bar is the window's handle:** dragging it moves the window, and double-clicking it maximises, as with any title bar. Its buttons and the title field are not.
 - **The bar is shown with and without a project:** on the Welcome screen it holds the hamburger and the app's name.
 - **New icons,** in our own style (`icons.tsx`): the menu, Preview (a play triangle), and Master view, which no longer shares the slide's icon.

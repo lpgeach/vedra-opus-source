@@ -1,7 +1,7 @@
 import type { Menu, MenuItem } from 'electron';
 import { describe, expect, it } from 'vitest';
 import { itemFor, matches, parseAccelerator } from './accelerators';
-import { windowFrame } from './title-bar';
+import { drawsOverlay, windowFrame } from './title-bar';
 
 /** The menu's shortcuts with no menu bar, and the window's frame (docs/briefs/B1-title-bar.md). */
 
@@ -85,5 +85,13 @@ describe('the window’s frame', () => {
       trafficLightPosition: { x: 14, y: 13 },
       titleBarOverlay: true,
     });
+  });
+
+  it('draws no overlay with no screen (Linux e2e, where Electron would crash making it)', () => {
+    expect(windowFrame('linux', false, 'x11')).toHaveProperty('titleBarOverlay');
+    expect(windowFrame('linux', false, 'headless')).toEqual({ titleBarStyle: 'hidden' });
+    expect(windowFrame('win32', false, 'headless')).toEqual({ titleBarStyle: 'hidden' });
+    expect(drawsOverlay('darwin', 'headless')).toBe(true);
+    expect(drawsOverlay('linux', 'wayland')).toBe(true);
   });
 });

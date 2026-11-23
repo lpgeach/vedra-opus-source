@@ -1,5 +1,5 @@
 import { app, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
-import { TITLE_BAR_HEIGHT } from './title-bar';
+import { drawsOverlay, TITLE_BAR_HEIGHT } from './title-bar';
 import { exportHandout, exportHandoutDocument } from './handout';
 import { exportVideo, VideoCancelled } from './video/export';
 import { NO_VOICES_HINT } from './speech/providers';
@@ -111,6 +111,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'app:setTitleBarColours': ({ color, symbolColor }) => {
       // Windows and Linux draw the window's own buttons over the bar; macOS has its traffic lights.
       if (process.platform === 'darwin') return;
+      if (!drawsOverlay(process.platform, app.commandLine.getSwitchValue('ozone-platform'))) return;
       context.getWindow()?.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT });
     },
     'app:thirdPartyNotices': () => thirdParty(),

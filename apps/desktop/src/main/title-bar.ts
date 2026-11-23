@@ -15,10 +15,20 @@ const COLOURS = {
   dark: { color: '#1f2227', symbolColor: '#e7e9ee' },
 };
 
+/**
+ * Whether the system draws the window's buttons over our bar. Not with no screen
+ * at all (`--ozone-platform=headless`, how the e2e runs on Linux): there is no
+ * frame to draw, and Electron 45 crashes making a window with the overlay there.
+ */
+export function drawsOverlay(platform: NodeJS.Platform, ozonePlatform: string): boolean {
+  return platform === 'darwin' || ozonePlatform !== 'headless';
+}
+
 /** The frame options for the main window on `platform`. */
 export function windowFrame(
   platform: NodeJS.Platform,
   dark: boolean,
+  ozonePlatform = '',
 ): Pick<
   BrowserWindowConstructorOptions,
   'titleBarStyle' | 'titleBarOverlay' | 'trafficLightPosition'
@@ -31,6 +41,7 @@ export function windowFrame(
       titleBarOverlay: true,
     };
   }
+  if (!drawsOverlay(platform, ozonePlatform)) return { titleBarStyle: 'hidden' };
   return {
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...COLOURS[dark ? 'dark' : 'light'], height: TITLE_BAR_HEIGHT },
