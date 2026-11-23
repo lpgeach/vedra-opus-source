@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
-import { launchApp, windowsHidden } from './launch';
+import { answerDialogs, launchApp, windowsHidden } from './launch';
+
+const DONT_SAVE = 1;
 
 /**
  * One title bar (docs/briefs/B1-title-bar.md): the menu behind a hamburger, the
@@ -25,6 +27,9 @@ const popups = (app: ElectronApplication) =>
 test('the bar holds the menu, the commands, the title, Publish and the views, on one row with the window’s buttons', async () => {
   const { app, page } = await launchApp();
   try {
+    // The new slide below leaves changes: closing asks, and Don't Save answers (unanswered, a
+    // real dialog would hold the app open until the test timed out).
+    await answerDialogs(app, { message: [DONT_SAVE] });
     const bar = page.getByTestId('title-bar');
     await expect(bar).toBeVisible();
     // Before a project: the menu alone.
