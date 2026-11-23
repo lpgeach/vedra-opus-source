@@ -6,7 +6,9 @@
  * The download is checked against its SHA-256 before anything is unpacked,
  * and only what the app runs is kept: ffmpeg, ffprobe, their shared
  * libraries and the licence. Does nothing when that folder is already there.
- * There is no build for macOS yet; on a Mac this says so and exits cleanly.
+ * On a Mac it builds ffmpeg from pinned sources instead (scripts/build-ffmpeg-macos.sh,
+ * about ten minutes; needs the Xcode Command Line Tools), as there is no prebuilt LGPL
+ * build for macOS from the same source (Luke, 2026-11-23).
  *
  *   node scripts/fetch-ffmpeg.mjs [--force]
  */
@@ -44,6 +46,24 @@ const target = `${os}-${process.arch}`;
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'vendor', 'ffmpeg', target);
 const force = process.argv.includes('--force');
+
+if (os === 'mac') {
+  if (existsSync(join(out, 'bin', 'ffmpeg')) && !force) {
+    console.log(`ffmpeg is already in ${out}.`);
+    process.exit(0);
+  }
+  if (spawnSync('xcode-select', ['-p']).status !== 0) {
+    console.error(
+      'Building ffmpeg on macOS needs the Xcode Command Line Tools: xcode-select --install',
+    );
+    process.exit(1);
+  }
+  console.log('Building ffmpeg for macOS from its pinned sources (about ten minutes) …');
+  const built = spawnSync('bash', [join(root, 'scripts', 'build-ffmpeg-macos.sh'), out], {
+    stdio: 'inherit',
+  });
+  process.exit(built.status ?? 1);
+}
 
 const build = BUILDS[target];
 if (!build) {

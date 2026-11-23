@@ -208,8 +208,9 @@ if (!app.requestSingleInstanceLock()) {
     if (tools) {
       sessions.media = {
         tools,
-        // Linux has no licensed decoders of its own: only royalty-free formats are read there.
-        refusePatented: process.platform === 'linux',
+        // Linux and macOS (our own build, P11 macOS) have no patented decoders: only royalty-free
+        // formats are read there. Windows' prebuilt ffmpeg reads H.264 and AAC.
+        refusePatented: process.platform !== 'win32',
         onProgress: (fileName, fraction) =>
           sendToRenderer(getWindow(), 'event:mediaProgress', { fileName, fraction }),
       };

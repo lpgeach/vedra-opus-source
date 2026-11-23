@@ -282,18 +282,22 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.poster?.meta.kind).toBe('image');
   });
 
-  it('on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats', async () => {
-    const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
-    const workspace = join(temp, 'ws-linux');
-    const linux = { tools: tools!, refusePatented: true };
-    await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
-      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
-    );
-    const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
-    const imported = await importAsset(workspace, vp9, linux);
-    expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
-    expect(imported.poster).toBeDefined();
-  });
+  // Not on macOS: our build there has no H.264 or AAC encoder to make the sample with.
+  it.skipIf(process.platform === 'darwin')(
+    'on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats',
+    async () => {
+      const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
+      const workspace = join(temp, 'ws-linux');
+      const linux = { tools: tools!, refusePatented: true };
+      await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
+        '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
+      );
+      const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
+      const imported = await importAsset(workspace, vp9, linux);
+      expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
+      expect(imported.poster).toBeDefined();
+    },
+  );
 
   it('refuses a file ffmpeg cannot read, saying so', async () => {
     const junk = join(temp, 'broken.mp3');
