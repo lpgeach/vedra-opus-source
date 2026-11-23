@@ -21,7 +21,7 @@ import {
   PIXEL_PNG,
   spShape,
 } from '../apps/desktop/src/main/import/pptx/test-deck';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, leavingRequests } from './launch';
 
 /**
  * The Phase 11 review: a course made with the whole phase, through the UI as an
@@ -339,7 +339,7 @@ test('a course using all of Phase 11 survives saving, prints, becomes a video, p
       () => (globalThis as unknown as { voRequests: string[] }).voRequests,
     );
     expect(requests.some((url) => url.startsWith('vedraopus-asset:'))).toBe(true);
-    expect(requests.filter((url) => /^(https?|wss?|ftp):/i.test(url))).toEqual([]);
+    expect(leavingRequests(requests)).toEqual([]);
   } finally {
     await second.app.close();
   }

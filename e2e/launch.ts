@@ -77,6 +77,19 @@ export async function launchApp(
   return { app, page, userDataDir };
 }
 
+/**
+ * The requests among `urls` that would leave the machine: http(s), ws(s) or ftp.
+ * When the tests run against the dev renderer (`ELECTRON_RENDERER_URL`), its own
+ * Vite server on this machine serves the editor, and only that host is let through.
+ */
+export function leavingRequests(urls: readonly string[]): string[] {
+  const dev = process.env['ELECTRON_RENDERER_URL'];
+  const devHost = dev ? new URL(dev).host : null;
+  return urls.filter(
+    (url) => /^(https?|wss?|ftp):/i.test(url) && !(devHost && new URL(url).host === devHost),
+  );
+}
+
 const focusEmulated = new WeakSet<Page>();
 
 async function emulateFocus(page: Page): Promise<void> {

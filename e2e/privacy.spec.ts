@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packTwoSlides } from './fixture';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, leavingRequests } from './launch';
 
 /**
  * Crash reports and telemetry (docs/briefs/P11.5-hardening.md, part C): crash
@@ -138,8 +138,7 @@ test('a session of editing, previewing and publishing makes no request that leav
     // The session did use the app's own schemes, so requests were being seen.
     expect(requests.some((url) => url.startsWith('vedraopus-asset:'))).toBe(true);
     expect(requests.some((url) => url.startsWith('vedraopus-preview:'))).toBe(true);
-    const leaving = requests.filter((url) => /^(https?|wss?|ftp):/i.test(url));
-    expect(leaving).toEqual([]);
+    expect(leavingRequests(requests)).toEqual([]);
   } finally {
     await app.close();
   }
