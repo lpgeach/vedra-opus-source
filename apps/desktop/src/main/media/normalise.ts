@@ -6,6 +6,7 @@
 import { join } from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg';
 import type { MediaTools, Probe } from './ffmpeg';
+import { convertThroughSystem, MP3_ARGS, SystemDecodeError, WEBM_ARGS } from './system-decoder';
 
 export type MediaPlan =
   | { action: 'keep' }
@@ -18,12 +19,11 @@ export type MediaPlan =
     };
 
 /**
- * Formats Vedra Opus reads on Linux: only those known to be royalty-free. Linux
- * has no licensed decoder of its own, so anything that needs a patent licence
- * to decode is refused there (Luke, 2026-11-17; docs/licences.md). An allow-list,
- * so a format nobody thought of is refused rather than let through. On Windows
- * and macOS the operating system's decoders are to read the rest (with our own
- * ffmpeg build, December).
+ * Formats our ffmpeg reads: only those known to be royalty-free. Anything that
+ * needs a patent licence to decode is refused on Linux, which has no licensed
+ * decoder of its own (Luke, 2026-11-17; docs/licences.md). An allow-list, so a
+ * format nobody thought of is refused rather than let through. On Windows and
+ * macOS the operating system's own decoders read the rest (`vo-decode`, R3).
  */
 export const ROYALTY_FREE = {
   video: new Set(['vp8', 'vp9', 'av1', 'theora']),
@@ -104,30 +104,7 @@ export function planFor(info: Probe, options: PlanOptions = {}): MediaPlan {
       kind: 'video',
       ext: 'webm',
       mimeType: 'video/webm',
-      args: [
-        '-map',
-        '0:v:0',
-        '-map',
-        '0:a:0?',
-        '-c:v',
-        'libvpx-vp9',
-        '-crf',
-        '33',
-        '-b:v',
-        '0',
-        '-deadline',
-        'good',
-        '-cpu-used',
-        '5',
-        '-row-mt',
-        '1',
-        '-pix_fmt',
-        'yuv420p',
-        '-c:a',
-        'libopus',
-        '-b:a',
-        '96k',
-      ],
+      args: ['-map', '0:v:0', '-map', '0:a:0?', ...WEBM_ARGS],
     };
   }
   if (info.audio) {
@@ -138,7 +115,7 @@ export function planFor(info: Probe, options: PlanOptions = {}): MediaPlan {
       kind: 'audio',
       ext: 'mp3',
       mimeType: 'audio/mpeg',
-      args: ['-vn', '-map', '0:a:0', '-c:a', 'libmp3lame', '-q:a', '2'],
+      args: ['-vn', '-map', '0:a:0', ...MP3_ARGS],
     };
   }
   throw new Error('has no sound or picture in it');
@@ -168,7 +145,35 @@ export async function normalise(
   options: PlanOptions = {},
 ): Promise<Normalised> {
   const before = await probe(tools, input);
-  const plan = planFor(before, options);
+  let plan: MediaPlan;
+  try {
+    plan = planFor(before, options);
+  } catch (error) {
+    // A format our ffmpeg may not read: the system's own decoders read it, where they can.
+    if (!(error instanceof PatentedFormatError) || !tools.decoder) throw error;
+    let decoded;
+    try {
+      decoded = await convertThroughSystem(
+        { ...tools, decoder: tools.decoder },
+        input,
+        workDir,
+        onProgress,
+      );
+    } catch (failure) {
+      if (failure instanceof SystemDecodeError) {
+        throw new SystemDecodeError(failure.message, error.format);
+      }
+      throw failure;
+    }
+    return {
+      path: decoded.path,
+      kind: decoded.kind,
+      ext: decoded.kind === 'video' ? 'webm' : 'mp3',
+      mimeType: decoded.kind === 'video' ? 'video/webm' : 'audio/mpeg',
+      info: await probe(tools, decoded.path),
+      changed: true,
+    };
+  }
   if (plan.action === 'keep') {
     return {
       path: input,

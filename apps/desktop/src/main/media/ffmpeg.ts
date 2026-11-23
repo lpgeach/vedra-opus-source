@@ -10,6 +10,11 @@ import { join } from 'node:path';
 export interface MediaTools {
   ffmpeg: string;
   ffprobe: string;
+  /**
+   * `vo-decode`, which reads H.264, AAC and the like through the operating system's
+   * own licensed decoders (Windows and macOS; docs/briefs/R3-os-decoders.md).
+   */
+  decoder?: string;
 }
 
 /** The first of these folders that holds `bin/ffmpeg` and `bin/ffprobe`, or null. */
@@ -19,7 +24,12 @@ export function findMediaTools(folders: readonly (string | undefined)[]): MediaT
     if (!folder) continue;
     const ffmpeg = join(folder, 'bin', `ffmpeg${exe}`);
     const ffprobe = join(folder, 'bin', `ffprobe${exe}`);
-    if (existsSync(ffmpeg) && existsSync(ffprobe)) return { ffmpeg, ffprobe };
+    if (!existsSync(ffmpeg) || !existsSync(ffprobe)) continue;
+    const decoder = join(folder, 'bin', `vo-decode${exe}`);
+    const systemDecodes = process.platform === 'win32' || process.platform === 'darwin';
+    return systemDecodes && existsSync(decoder)
+      ? { ffmpeg, ffprobe, decoder }
+      : { ffmpeg, ffprobe };
   }
   return null;
 }

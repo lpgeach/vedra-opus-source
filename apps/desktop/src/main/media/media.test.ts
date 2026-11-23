@@ -280,15 +280,16 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.poster?.meta.kind).toBe('image');
   });
 
-  it('refuses an H.264/AAC mp4 with what to do, naming this system, and converts an mp4 in royalty-free formats', async () => {
-    // Our ffmpeg cannot make one, so a tiny one is kept (fixtures/media/README.md).
+  // Our ffmpeg cannot make one, so a tiny one is kept (fixtures/media/README.md).
+  const h264Fixture = resolve(import.meta.dirname, '../../../../../fixtures/media/h264-aac.mp4');
+
+  it('without the system’s decoders, refuses an H.264/AAC mp4 with what to do, naming this system, and converts an mp4 in royalty-free formats', async () => {
     const h264 = join(temp, 'camera.mp4');
-    writeFileSync(
-      h264,
-      readFileSync(resolve(import.meta.dirname, '../../../../../fixtures/media/h264-aac.mp4')),
-    );
+    writeFileSync(h264, readFileSync(h264Fixture));
     const workspace = join(temp, 'ws-refuse');
-    const options = { tools: tools!, refusePatented: true };
+    // As on Linux, or wherever vo-decode is missing.
+    const { decoder: _decoder, ...ffmpegOnly } = tools!;
+    const options = { tools: ffmpegOnly, refusePatented: true };
     const system = { win32: 'Windows', darwin: 'macOS' }[process.platform as string] ?? 'Linux';
     await expect(importAsset(workspace, h264, options)).rejects.toThrow(
       `"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on ${system}. Convert it to WebM`,
@@ -298,6 +299,91 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
     expect(imported.poster).toBeDefined();
   });
+
+  /** One frame as raw RGB, for comparing pictures. */
+  const frame = (file: string, width: number, height: number) => {
+    const run = spawnSync(tools!.ffmpeg, [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      file,
+      '-frames:v',
+      '1',
+      '-vf',
+      `scale=${width}:${height}`,
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ]);
+    expect(run.status).toBe(0);
+    return run.stdout;
+  };
+  const difference = (a: Buffer, b: Buffer) =>
+    a.reduce((sum, value, i) => sum + Math.abs(value - b[i]!), 0) / a.length;
+
+  it.runIf(process.platform === 'win32' || process.platform === 'darwin')(
+    'with the system’s decoders, an H.264/AAC mp4 comes in as VP9 and Opus WebM, turned upright (R3)',
+    async () => {
+      expect(tools!.decoder, 'vo-decode missing: run npm run fetch:ffmpeg').toBeDefined();
+      const options = { tools: tools!, refusePatented: true };
+      const h264 = join(temp, 'phone.mp4');
+      writeFileSync(h264, readFileSync(h264Fixture));
+      const workspace = join(temp, 'ws-system');
+      const imported = await importAsset(workspace, h264, options);
+      expect(imported.meta).toMatchObject({
+        kind: 'video',
+        fileName: 'phone.webm',
+        ext: 'webm',
+        mimeType: 'video/webm',
+        width: 64,
+        height: 36,
+      });
+      expect(imported.meta.duration).toBeCloseTo(0.5, 1);
+      const stored = join(workspace, 'assets', `${imported.hash}.webm`);
+      expect(await probe(tools!, stored)).toMatchObject({
+        video: { codec: 'vp9' },
+        audio: { codec: 'opus' },
+      });
+      expect(imported.poster?.meta.kind).toBe('image');
+
+      // Marked as turned (a copy of the stream, which needs no decoder): it comes in upright,
+      // as ffmpeg itself shows the same picture in VP9 with the same mark.
+      const turned = make('turned.mp4', ['-display_rotation:v:0', '90', '-i', h264, '-c', 'copy']);
+      const upright = await importAsset(join(temp, 'ws-turned'), turned, options);
+      expect(upright.meta).toMatchObject({ width: 36, height: 64 });
+      const plain = make('plain-vp9.mp4', [
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=size=64x36:rate=10:duration=0.5',
+        '-c:v',
+        'libvpx-vp9',
+      ]);
+      const reference = make('turned-vp9.mp4', [
+        '-display_rotation:v:0',
+        '90',
+        '-i',
+        plain,
+        '-c',
+        'copy',
+      ]);
+      const ours = frame(join(temp, 'ws-turned', 'assets', `${upright.hash}.webm`), 36, 64);
+      expect(difference(ours, frame(reference, 36, 64))).toBeLessThan(20);
+      // And not turned the other way.
+      const other = make('other-vp9.mp4', [
+        '-display_rotation:v:0',
+        '270',
+        '-i',
+        plain,
+        '-c',
+        'copy',
+      ]);
+      expect(difference(ours, frame(other, 36, 64))).toBeGreaterThan(40);
+    },
+  );
 
   it('refuses a file ffmpeg cannot read, saying so', async () => {
     const junk = join(temp, 'broken.mp3');

@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, open, rm, stat, writeFile } from 'node:fs/pro
 import { basename, dirname, extname, join } from 'node:path';
 import type { MediaTools } from '../media/ffmpeg';
 import { extractPoster, normalise, PatentedFormatError, posterTime } from '../media/normalise';
+import { SystemDecodeError } from '../media/system-decoder';
 import { assetPath } from './paths';
 
 /** File types an author may import, by extension. Anything else is refused. */
@@ -155,6 +156,13 @@ async function importMedia(
         media.refusePatented ? { refusePatented: true } : {},
       );
     } catch (error) {
+      if (error instanceof SystemDecodeError) {
+        throw new MediaConversionError(
+          fileName,
+          error.message,
+          `"${fileName}" uses ${error.format ?? 'a format'} that ${systemName()} could not read here. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
+        );
+      }
       if (error instanceof PatentedFormatError) {
         throw new MediaConversionError(
           fileName,

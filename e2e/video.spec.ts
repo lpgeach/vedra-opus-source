@@ -212,12 +212,11 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
   }
 });
 
-test('a file in a patented format (H.264/AAC) is refused, saying how to bring it in', async () => {
+test('an H.264/AAC file comes in through the system’s decoders on Windows and macOS, and is refused on Linux', async () => {
   // Our ffmpeg cannot make one, so a tiny one is kept in the fixtures (fixtures/media/README.md).
   const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const camera = join(work, 'camera.mp4');
   cpSync(join(import.meta.dirname, '../fixtures/media/h264-aac.mp4'), camera);
-  const system = { win32: 'Windows', darwin: 'macOS' }[process.platform as string] ?? 'Linux';
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { open: [[camera]], message: [1] });
@@ -225,12 +224,20 @@ test('a file in a patented format (H.264/AAC) is refused, saying how to bring it
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Video…', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText(
-      `"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on ${system}. Convert it to WebM`,
-    );
-    await expect(page.getByTestId('timeline-row')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Media', exact: true }).click();
-    await expect(page.getByTestId('assets')).not.toContainText('camera');
+    if (process.platform === 'linux') {
+      // Linux has no licensed decoder of its own (docs/licences.md).
+      await expect(page.getByRole('alert')).toContainText(
+        '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
+      );
+      await expect(page.getByTestId('timeline-row')).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Media', exact: true }).click();
+      await expect(page.getByTestId('assets')).not.toContainText('camera');
+    } else {
+      // Read by Media Foundation or AVFoundation, encoded by our ffmpeg (R3).
+      await expect(page.getByTestId('timeline-row')).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole('tab', { name: 'Media', exact: true }).click();
+      await expect(page.getByTestId('assets')).toContainText('camera.webm');
+    }
   } finally {
     await app.close();
   }
