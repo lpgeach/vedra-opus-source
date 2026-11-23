@@ -8,6 +8,7 @@ import type { NativeImage } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { t } from '../shared/strings';
 import { writeHandoutDocument } from './handout-document';
 
 /** Page numbers at the foot of each page, in the page's own small type. */
@@ -29,8 +30,8 @@ export async function exportHandout(
 ): Promise<string | null> {
   if (!window) return null;
   const chosen = await dialog.showSaveDialog(window, {
-    title: 'Export Handout',
-    defaultPath: `${safeName(defaultName)} handout.pdf`,
+    title: t('handout.title'),
+    defaultPath: `${t('dialog.handout.fileName', { title: safeName(defaultName) })}.pdf`,
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
   if (chosen.canceled || !chosen.filePath) return null;
@@ -151,9 +152,9 @@ export async function exportHandoutDocument(
 ): Promise<string | null> {
   if (!window) return null;
   const chosen = await dialog.showSaveDialog(window, {
-    title: 'Export Handout',
-    defaultPath: `${safeName(request.defaultName)} handout.docx`,
-    filters: [{ name: 'Word document', extensions: ['docx'] }],
+    title: t('handout.title'),
+    defaultPath: `${t('dialog.handout.fileName', { title: safeName(request.defaultName) })}.docx`,
+    filters: [{ name: t('dialog.handout.wordFilter'), extensions: ['docx'] }],
   });
   if (chosen.canceled || !chosen.filePath) return null;
   const target =

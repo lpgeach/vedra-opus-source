@@ -5,6 +5,7 @@
  * Vedra Opus sends nothing anywhere unless the author asks.
  */
 import type { UpdateChannel } from '../shared/settings';
+import { t } from '../shared/strings';
 
 /** The part of electron-updater's `autoUpdater` this uses, so tests can give a fake. */
 export interface Updater {
@@ -76,11 +77,7 @@ export class Updates {
     const { updater, ask, version } = this.options;
     if (!this.options.active) {
       if (asked) {
-        await ask(
-          'Updates are checked in installed copies of Vedra Opus.',
-          'This copy runs from its source code, so it updates with the repository instead.',
-          ['OK'],
-        );
+        await ask(t('updates.inactive'), t('updates.inactiveDetail'), [t('dialog.ok')]);
       }
       return 'inactive';
     }
@@ -93,40 +90,39 @@ export class Updates {
         found = await updater.checkForUpdates();
       } catch (error) {
         if (asked) {
-          await ask(
-            'Vedra Opus could not check for updates.',
-            error instanceof Error ? error.message : String(error),
-            ['OK'],
-          );
+          await ask(t('updates.failed'), error instanceof Error ? error.message : String(error), [
+            t('dialog.ok'),
+          ]);
         }
         return 'failed';
       }
       const latest = found?.updateInfo.version;
       if (!latest || !isNewer(latest, version)) {
-        if (asked) await ask('Vedra Opus is up to date.', `You have version ${version}.`, ['OK']);
+        if (asked) {
+          await ask(t('updates.upToDate'), t('updates.version', { version }), [t('dialog.ok')]);
+        }
         return 'none';
       }
       if (this.options.manualOnly) {
         const open = await ask(
-          `Vedra Opus ${latest} is available.`,
-          `You have version ${version}. This installation updates by downloading the new version.`,
-          ['Open the Download Page', 'Later'],
+          t('updates.available', { version: latest }),
+          t('updates.manualDetail', { version }),
+          [t('updates.openDownloads'), t('updates.later')],
         );
         if (open === 0) this.options.openDownloads();
         return 'manual';
       }
       const download = await ask(
-        `Vedra Opus ${latest} is available.`,
-        `You have version ${version}. Download it now? You can carry on working while it downloads.`,
-        ['Download', 'Later'],
+        t('updates.available', { version: latest }),
+        t('updates.downloadDetail', { version }),
+        [t('updates.download'), t('updates.later')],
       );
       if (download !== 0) return 'declined';
       await updater.downloadUpdate();
-      const now = await ask(
-        `Vedra Opus ${latest} is ready to install.`,
-        'Restart now to install it, or it will be installed when you next quit.',
-        ['Restart Now', 'When I Quit'],
-      );
+      const now = await ask(t('updates.ready', { version: latest }), t('updates.readyDetail'), [
+        t('updates.restartNow'),
+        t('updates.whenIQuit'),
+      ]);
       if (now === 0) {
         updater.quitAndInstall();
         return 'installing';
