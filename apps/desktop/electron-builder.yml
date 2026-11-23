@@ -59,8 +59,11 @@ mac:
     NSMicrophoneUsageDescription: Vedra Opus records narration for your slides when you choose Record Audio.
   target:
     - dmg
-  # LibreOffice, trimmed (npm run fetch:libreoffice). There is no macOS ffmpeg build yet.
+  # The media pipeline's ffmpeg, our own LGPL build (npm run fetch:ffmpeg builds it), and
+  # LibreOffice, trimmed (npm run fetch:libreoffice).
   extraResources:
+    - from: ../../vendor/ffmpeg/mac-${arch}
+      to: ffmpeg
     - from: ../../vendor/libreoffice/mac-${arch}
       to: libreoffice
 win:

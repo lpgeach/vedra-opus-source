@@ -199,7 +199,7 @@ if (!app.requestSingleInstanceLock()) {
       .fromPartition(PREVIEW_PARTITION)
       .setDisplayMediaRequestHandler((_request, callback) => callback(null));
     // The media pipeline (P6.3): ffmpeg beside the app when packaged, or the repository's
-    // vendor folder (npm run fetch:ffmpeg) in development. None on macOS yet.
+    // vendor folder (npm run fetch:ffmpeg) in development.
     const tools = findMediaTools([
       process.env['VEDRAOPUS_FFMPEG_DIR'],
       app.isPackaged ? join(process.resourcesPath, 'ffmpeg') : undefined,
