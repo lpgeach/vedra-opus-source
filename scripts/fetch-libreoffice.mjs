@@ -214,7 +214,107 @@ const BUILDS = {
     ],
     keep: [],
   },
+  'mac-x64': mac(
+    'LibreOffice_26.8.3_MacOS_x86-64.dmg',
+    'mac/x86_64',
+    'bb3c35d628780510915ad9e759d7ed898094d7985d01b2181bd1d4ecd94fd159',
+  ),
+  'mac-arm64': mac(
+    'LibreOffice_26.8.3_MacOS_aarch64.dmg',
+    'mac/aarch64',
+    'de943203795e5057785f65515063e2db5eb60b0bb6d8e2534fec59e5cc5fb988',
+  ),
 };
+
+/**
+ * A macOS build (session 102): the app bundle, with the same kinds of file
+ * dropped as on Windows and Linux, under the bundle's own names. Re-signed ad
+ * hoc after the trim, since removing files breaks the bundle's seal.
+ */
+function mac(file, folder, sha256) {
+  const app = 'LibreOffice.app/Contents';
+  return {
+    file,
+    folder,
+    sha256,
+    program: `${app}/MacOS/soffice`,
+    libraries: `${app}/Frameworks`,
+    drop: [
+      `${app}/PlugIns`,
+      `${app}/Library/Spotlight`,
+      ...[
+        'help',
+        'readmes',
+        'extensions',
+        'gallery',
+        'template',
+        'wizards',
+        'autotext',
+        'basic',
+        'Scripts',
+        'xpdfimport',
+        'firebird',
+        'java',
+        'python',
+        '*.py',
+        '*.pyi',
+        'pythonloader.unorc',
+        'config/images_*.zip',
+      ].map((name) => `${app}/Resources/${name}`),
+      `${app}/Frameworks/LibreOfficePython.framework`,
+      // Links to what is dropped: Firebird's language files and the Java bridge.
+      `${app}/Frameworks/intl`,
+      `${app}/Frameworks/libjava_uno.jnilib`,
+      ...[
+        'swlo',
+        'swuilo',
+        'swdlo',
+        'writerlo',
+        'sw_writerfilterlo',
+        'mswordlo',
+        'vbaswobjlo',
+        'sclo',
+        'scuilo',
+        'scdlo',
+        'scnlo',
+        'scfiltlo',
+        'calclo',
+        'vbaobjlo',
+        'smlo',
+        'smdlo',
+        'Engine12',
+        'pythonloaderlo',
+        'pyuno',
+        'LanguageToollo',
+        'PresentationMinimizerlo',
+        'deploymentgui',
+        'updatecheckuilo',
+        'updchklo',
+        'migrationoo2lo',
+        'migrationoo3lo',
+        'java_uno',
+        'javaloaderlo',
+        'javavmlo',
+        'juh',
+        'juhx',
+        'jpipe',
+        'jdbclo',
+        'hsqldb',
+        'officebean',
+        'postgresql-sdbc-impllo',
+        'postgresql-sdbclo',
+        'mysqlclo',
+        'mysql_jdbclo',
+        'dbplo',
+        'abplo',
+        'pdfimportlo',
+        'solverlo',
+        'firebird_sdbclo',
+      ].map((name) => `${app}/Frameworks/lib${name}.dylib`),
+    ],
+    keep: [],
+  };
+}
 
 const os = { linux: 'linux', win32: 'win', darwin: 'mac' }[process.platform] ?? process.platform;
 const target = `${os}-${process.arch}`;
@@ -224,6 +324,8 @@ const force = process.argv.includes('--force');
 const archiveArg = process.argv.find((arg) => arg.startsWith('--archive='))?.slice(10);
 
 const build = BUILDS[target];
+/** Where the build's programs and libraries are, relative to its folder. */
+const libraries = build?.libraries ?? 'program';
 if (!build) {
   console.log(
     `No pinned LibreOffice build for ${target}: a deck's charts and SmartArt stay placeholders here.`,
@@ -277,6 +379,28 @@ function arMembers(file) {
 
 /** Unpack the download into `into`, returning the LibreOffice folder (the one holding `program/`). */
 function unpack(archive, into) {
+  if (os === 'mac') {
+    // The disk image, mounted read-only and hidden, and the app copied out of it.
+    const mount = join(into, 'mnt');
+    const full = join(into, 'full');
+    mkdirSync(mount);
+    mkdirSync(full);
+    run('hdiutil', [
+      'attach',
+      '-nobrowse',
+      '-readonly',
+      '-noautoopen',
+      '-mountpoint',
+      mount,
+      archive,
+    ]);
+    try {
+      run('ditto', [join(mount, 'LibreOffice.app'), join(full, 'LibreOffice.app')]);
+    } finally {
+      run('hdiutil', ['detach', mount]);
+    }
+    return full;
+  }
   if (os === 'win') {
     // An administrative extract: the files, laid out, and nothing installed or registered.
     run('msiexec', ['/a', `"${archive}"`, '/qn', `TARGETDIR="${into}"`], {
@@ -305,7 +429,7 @@ function unpack(archive, into) {
   return join(opt, folder);
 }
 
-/** The libraries a Windows (PE) or Linux (ELF) program or library loads when it starts. */
+/** The libraries a Windows (PE), Linux (ELF) or macOS (Mach-O) program or library loads when it starts. */
 function linkedLibraries(file) {
   const fd = openSync(file, 'r');
   const head = Buffer.alloc(4);
@@ -313,7 +437,54 @@ function linkedLibraries(file) {
   closeSync(fd);
   if (head[0] === 0x4d && head[1] === 0x5a) return peImports(readFileSync(file));
   if (head.toString('latin1') === '\x7fELF') return elfNeeded(readFileSync(file));
+  // Mach-O only on macOS: elsewhere, 0xCAFEBABE starts Java class files too.
+  const magic = head.readUInt32BE(0);
+  if (os === 'mac' && (magic === 0xcafebabe || magic === 0xcffaedfe || magic === 0xcefaedfe)) {
+    try {
+      return machoLoads(readFileSync(file));
+    } catch {
+      // Not a Mach-O file after all (a Java class file shares the universal magic).
+      return [];
+    }
+  }
   return [];
+}
+
+/**
+ * A Mach-O file's load commands that name libraries (LC_LOAD_DYLIB and its
+ * weak, re-exported, lazy and upward kinds), each as its file name. A
+ * universal file's slices are each read.
+ */
+function machoLoads(b) {
+  if (b.readUInt32BE(0) === 0xcafebabe) {
+    const found = [];
+    const count = b.readUInt32BE(4);
+    for (let i = 0; i < count && 8 + i * 20 + 20 <= b.length; i++) {
+      const offset = b.readUInt32BE(8 + i * 20 + 8);
+      const size = b.readUInt32BE(8 + i * 20 + 12);
+      if (offset + size > b.length || size < 32) continue;
+      found.push(...machoLoads(b.subarray(offset, offset + size)));
+    }
+    return [...new Set(found)];
+  }
+  const magic = b.readUInt32LE(0);
+  if (magic !== 0xfeedfacf && magic !== 0xfeedface) return [];
+  const commands = b.readUInt32LE(16);
+  let at = magic === 0xfeedfacf ? 32 : 28;
+  const names = [];
+  const DYLIB = new Set([0xc, 0x80000018, 0x8000001f, 0x20, 0x80000023]);
+  for (let i = 0; i < commands && at + 8 <= b.length; i++) {
+    const command = b.readUInt32LE(at);
+    const size = b.readUInt32LE(at + 4);
+    if (DYLIB.has(command)) {
+      const start = at + b.readUInt32LE(at + 8);
+      const path = b.toString('latin1', start, b.indexOf(0, start));
+      names.push(path.slice(path.lastIndexOf('/') + 1));
+    }
+    if (size === 0) break;
+    at += size;
+  }
+  return names;
 }
 
 function peImports(b) {
@@ -484,9 +655,22 @@ try {
       copyFileSync(join(runtime, name), join(staging, 'program', name));
     rmSync(join(staging, 'System64'), { recursive: true, force: true });
   }
-  const broken = brokenLinks(join(full, 'program'), join(staging, 'program'));
+  // Links left pointing at what was dropped.
+  for (const entry of readdirSync(staging, { withFileTypes: true, recursive: true })) {
+    const path = join(entry.parentPath, entry.name);
+    if (entry.isSymbolicLink() && !existsSync(path)) rmSync(path);
+  }
+  const broken = brokenLinks(join(full, libraries), join(staging, libraries));
   if (broken.length > 0) {
     throw new Error(`The trim drops libraries that kept ones load:\n  ${broken.join('\n  ')}`);
+  }
+
+  if (os === 'mac') {
+    // Removing files breaks the bundle's seal: sign it again, ad hoc, and check it. A
+    // release signs it with the Developer ID when the app is packaged (docs/releasing.md).
+    const bundle = join(staging, 'LibreOffice.app');
+    run('codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'ignore' });
+    run('codesign', ['--verify', '--deep', '--strict', bundle]);
   }
 
   console.log('Drawing the smoke deck …');

@@ -22,7 +22,7 @@ npm run dev
 
 Then `npm run fetch:ffmpeg` once: it downloads the pinned LGPL ffmpeg for the media pipeline into `vendor/ffmpeg/` (Linux and Windows; there is no macOS build yet). Without it, imported media are kept as they are, and the pipeline's tests fail on Linux and Windows. See `docs/briefs/P6.3-media-pipeline.md` and `docs/licences.md`.
 
-And `npm run fetch:libreoffice` once: it downloads the pinned LibreOffice (Linux and Windows; no macOS build yet), keeps only what drawing a PowerPoint deck's charts and SmartArt needs, checks the trim and draws a smoke deck with it, into `vendor/libreoffice/`. It is a few hundred MB to download, and takes a minute or two. Without it, imported charts and SmartArt stay as placeholders, and the test that draws them is skipped. See `docs/briefs/P11.1-pptx-import.md` (part D).
+And `npm run fetch:libreoffice` once: it downloads the pinned LibreOffice (Linux, Windows and macOS), keeps only what drawing a PowerPoint deck's charts and SmartArt needs, checks the trim and draws a smoke deck with it, into `vendor/libreoffice/`. It is a few hundred MB to download, and takes a minute or two. Without it, imported charts and SmartArt stay as placeholders, and the test that draws them is skipped. See `docs/briefs/P11.1-pptx-import.md` (part D).
 
 On Linux, install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng` or `sudo apt install espeak-ng`). Without it, Text to Speech says no voices are installed, and the real-speech tests are skipped. macOS and Windows use their own voices. See `docs/briefs/P6.8-text-to-speech.md`.
 
