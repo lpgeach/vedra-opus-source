@@ -144,7 +144,10 @@ CONFIGURE=(
 )
 case "$TARGET" in
   mac)
-    CONFIGURE+=(--install-name-dir='@rpath' --extra-ldflags="-L$DEPS/lib -Wl,-rpath,@loader_path/../lib")
+    # configure links CoreFoundation, CoreVideo and CoreMedia into every library even with
+    # nothing using them (no VideoToolbox); -dead_strip_dylibs leaves out what is not used.
+    CONFIGURE+=(--install-name-dir='@rpath'
+      --extra-ldflags="-L$DEPS/lib -Wl,-rpath,@loader_path/../lib -Wl,-dead_strip_dylibs")
     ;;
   linux)
     # The programs find the libraries in ../lib, and the libraries each other beside themselves.
@@ -217,6 +220,15 @@ if [ "$TARGET" = win ]; then
   if [ -n "$unexpected" ]; then
     echo "The Windows build loads DLLs it should not need:" >&2
     echo "$unexpected" >&2
+    exit 1
+  fi
+elif [ "$TARGET" = mac ]; then
+  # Our own libraries and the system library; no framework.
+  unexpected=$(for f in "$OUT"/bin/* "$OUT"/lib/*.dylib; do otool -L "$f" | tail -n +2; done \
+    | grep -vE '@rpath/lib[a-z]+\.[0-9]+\.dylib|/usr/lib/libSystem\.B\.dylib|/usr/lib/libz\.1\.dylib' || true)
+  if [ -n "$unexpected" ]; then
+    echo "The macOS build links what it should not need:" >&2
+    echo "$unexpected" | sort -u >&2
     exit 1
   fi
 elif [ "$TARGET" = linux ]; then
