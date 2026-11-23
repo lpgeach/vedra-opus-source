@@ -3005,9 +3005,11 @@ fieldset p.muted {
 }
 
 /* Help → Third-Party Notices… (R2): a long list, scrolled inside the dialog. */
-.notices-dialog {
+.dialog.notices-dialog {
   width: min(760px, 92vw);
+  max-width: none;
   max-height: 86vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }

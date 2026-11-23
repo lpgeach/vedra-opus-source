@@ -82,7 +82,7 @@ export function thirdPartyNotices(sources: NoticeSources): {
     id: 'electron',
     name: 'Electron, with Chromium',
     version: sources.electronVersion,
-    licence: 'MIT (Electron); BSD-3-Clause and others (Chromium)',
+    licence: 'MIT; Chromium: BSD-3-Clause and others',
     text: electronDir
       ? read(
           firstExisting([join(electronDir, 'LICENSE.electron.txt'), join(electronDir, 'LICENSE')]),

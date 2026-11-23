@@ -66,7 +66,7 @@ describe('the third-party notices', () => {
     });
     expect(notices.releasesUrl).toBe(RELEASES_URL);
     expect(notices.components.map((each) => [each.id, each.version, each.licence])).toEqual([
-      ['electron', '45.3.2', 'MIT (Electron); BSD-3-Clause and others (Chromium)'],
+      ['electron', '45.3.2', 'MIT; Chromium: BSD-3-Clause and others'],
       ['ffmpeg', '8.1.3', 'LGPL-2.1-or-later'],
       ['libreoffice', '26.8.3', 'MPL-2.0'],
       ['lucide', null, 'ISC'],
