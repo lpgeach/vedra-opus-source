@@ -73,18 +73,20 @@ This is a working record for the project. It is not legal advice; check anything
 
 Patent licences cover decoding as well as encoding. Converting a camera's H.264/AAC file into WebM means reading it first, so whatever reads it is what needs the licence. Courses never contain H.264 or AAC either way: the pipeline's output is WebM and MP3.
 
-- **Every system: only royalty-free formats.** Our ffmpeg has no patented decoders, so, as the free DaVinci Resolve does on Linux, Vedra Opus refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused"; on 2026-11-23, the same on Windows and macOS).
+- **Our ffmpeg: only royalty-free formats.** It has no patented decoders, so, as the free DaVinci Resolve does on Linux, Vedra Opus refuses **anything that needs a patent licence to decode** unless the operating system reads it (below) (Luke: "anything that requires a patent on linux should be refused").
   - **How:** an allow-list (`ROYALTY_FREE` in `main/media/normalise.ts`), so a format nobody listed is refused rather than let through.
   - **Video allowed:** VP8, VP9, AV1, Theora.
   - **Sound allowed:** Opus, Vorbis, FLAC, MP3 (its patents expired in 2017), PCM (WAV).
   - **Refused, among others:** H.264, H.265/HEVC, H.266, MPEG-2, MPEG-4 Part 2, ProRes, VC-1/WMV, AAC, Dolby Digital (AC-3, E-AC-3), DTS, Apple Lossless, AMR.
   - **What the author sees:** the import names the format and the system, and asks for the file to be converted first.
-  - Set in `main/index.ts`, and tested with a tiny H.264/AAC file kept in `fixtures/media/`.
+  - Set in `main/index.ts`, and tested with a tiny H.264/AAC file kept in `fixtures/media/`: refused on Linux, read by the system on Windows and macOS.
   - **Caveat:** a patent pool (Sisvel) claims patents on VP9 and AV1, although Google and AOMedia publish them as royalty-free. VP9 is also our output format, so it stays allowed. Ask a lawyer about this along with the rest.
-- **Later, on Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper could read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. Not built; until then those formats are refused there too.
-- **Still open:**
-  - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
-  - On Windows and macOS, which formats to read through the system decoders, when the helper is built: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).
+- **Windows and macOS: the operating system's own decoders** (Luke, 2026-11-23; `docs/briefs/R3-os-decoders.md`). Media Foundation and AVFoundation come with licences from Microsoft and Apple.
+  - `vo-decode`, our own small program beside ffmpeg, reads the file through them: C on Windows, Swift on macOS. It hands on the decoded picture (YUV4MPEG2) and sound (WAV), and our ffmpeg only encodes them, to WebM or MP3.
+  - So Windows and macOS read H.264, H.265, AAC and whatever else the system itself reads. A format the system cannot read is refused, saying so. On Windows, H.265 needs Microsoft's HEVC extension, and a Windows "N" edition needs its Media Feature Pack.
+  - The helper contains no codec of its own and links only the system's libraries.
+  - **Linux** has no licensed decoder of its own and keeps refusing these formats.
+- **Still open:** Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
 
 ## Icons and illustrations (P9.8)
 

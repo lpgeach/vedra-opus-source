@@ -22,11 +22,14 @@ jobs:
         id: cache
         with:
           path: vendor/ffmpeg/win-x64
-          key: ffmpeg-win-x64-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+          key: ffmpeg-win-x64-${{ hashFiles('scripts/build-ffmpeg.sh', 'scripts/build-decoder.sh', 'apps/desktop/native/decoder/**') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y mingw-w64
       - if: steps.cache.outputs.cache-hit != 'true'
         run: bash scripts/build-ffmpeg.sh win vendor/ffmpeg/win-x64
+      # vo-decode, which reads H.264 and the like through Media Foundation (R3).
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-decoder.sh win vendor/ffmpeg/win-x64/bin
       - uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-win-x64
@@ -54,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'scripts/build-decoder.sh', 'apps/desktop/native/decoder/**') }}
       - if: runner.os == 'Windows'
         uses: actions/download-artifact@v4
         with:
@@ -98,7 +101,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'scripts/build-decoder.sh', 'apps/desktop/native/decoder/**') }}
       - run: npm run fetch:ffmpeg
       - run: npm run test:visual
       # The player and published LMS packages in each engine (P3.2, Phase 5).
