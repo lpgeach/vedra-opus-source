@@ -11,6 +11,7 @@ import {
   parseEspeakVoices,
   parseSapiVoices,
   parseSayVoices,
+  run,
   sapiProvider,
   sapiRate,
   sayProvider,
@@ -117,6 +118,15 @@ describe('speaking', () => {
     expect(findSpeechProvider('linux', {}, () => '/usr/bin/espeak-ng')?.id).toBe('espeak-ng');
     expect(findSpeechProvider('linux', {}, () => null)).toBeNull();
     expect(findSpeechProvider('darwin', { VEDRAOPUS_SPEECH: 'none' })).toBeNull();
+  });
+
+  it('runs a program that exits without reading its input, without an uncaught error', async () => {
+    // Session 103: espeak-ng left before reading, and the write's EPIPE went unhandled.
+    const input = 'x'.repeat(4 * 1024 * 1024);
+    await expect(run(process.execPath, ['-e', 'process.exit(0)'], input)).resolves.toBe('');
+    await expect(run(process.execPath, ['-e', 'process.exit(3)'], input)).rejects.toThrow(
+      'failed (3)',
+    );
   });
 
   it('names the sound after the text’s first words', () => {
