@@ -15,6 +15,8 @@ import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { findLibreOffice, libreOfficeVendorFolder } from './import/libreoffice';
 import { crashReportsFolder, keepCrashReportsSetting, startCrashReports } from './crash-reports';
+import { Updates } from './updates';
+import electronUpdater from 'electron-updater';
 import { buildApplicationMenu } from './menu';
 import { setLocale } from '../shared/strings';
 import { restrictPermissions } from './permissions';
@@ -269,9 +271,64 @@ if (!app.requestSingleInstanceLock()) {
             },
             showCrashReports: () => void shell.openPath(crashReportsFolder()),
           },
+          {
+            automatic: settings.current.updates.automatic,
+            channel: settings.current.updates.channel,
+            checkNow: () => void updates.check(true),
+            setAutomatic: (automatic) => {
+              settings.save({
+                ...settings.current,
+                updates: { ...settings.current.updates, automatic },
+              });
+              setMenu();
+              if (automatic) void updates.check(false);
+            },
+            setChannel: (channel) => {
+              settings.save({
+                ...settings.current,
+                updates: { ...settings.current.updates, channel },
+              });
+              setMenu();
+            },
+          },
         ),
       );
+    // Updates (P11.4): checked only when asked, or automatically once turned on; never in a
+    // development build, unless a test gives a feed (VEDRAOPUS_UPDATE_FEED).
+    const feed = process.env['VEDRAOPUS_UPDATE_FEED'];
+    const { autoUpdater } = electronUpdater;
+    if (feed) {
+      autoUpdater.forceDevUpdateConfig = true;
+      autoUpdater.setFeedURL({ provider: 'generic', url: feed });
+    }
+    const updates = new Updates({
+      updater: autoUpdater,
+      version: app.getVersion(),
+      active: app.isPackaged || Boolean(feed),
+      // A deb install cannot replace itself; an AppImage, Windows and macOS can.
+      manualOnly: process.platform === 'linux' && !process.env['APPIMAGE'],
+      settings: () => settings.current.updates,
+      ask: async (message, detail, buttons) => {
+        const options = {
+          type: 'info' as const,
+          message,
+          detail,
+          buttons,
+          defaultId: 0,
+          cancelId: buttons.length - 1,
+          noLink: true,
+        };
+        const window = getWindow();
+        const { response } = window
+          ? await dialog.showMessageBox(window, options)
+          : await dialog.showMessageBox(options);
+        return response;
+      },
+      openDownloads: () =>
+        void shell.openExternal('https://github.com/lpgeach/project-eloquent/releases'),
+    });
     setMenu();
+    updates.startAutomatic((run, everyMs) => setInterval(run, everyMs));
     createMainWindow();
 
     app.on('activate', () => {

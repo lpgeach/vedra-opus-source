@@ -67,4 +67,15 @@ AppImage and deb packages are not signed; this is usual for both. Updates to the
 
 ## Updates
 
-See P11.4 part B: GitHub releases of this repository are the update feed. Update checks are off until the author turns them on.
+The update feed is this repository's GitHub releases (`publish` in `apps/desktop/electron-builder.yml`).
+
+**To publish a release:**
+
+- Set `GH_TOKEN` (a token that can write releases), and run `npx electron-builder --config electron-builder.yml --publish always` in `apps/desktop` after `npm run build`.
+- It uploads the installers and `latest.yml`, `latest-mac.yml` and `latest-linux.yml`, which installed copies read.
+- Publish a release marked "pre-release" for the Beta channel.
+
+**In the app** (Help menu), updates are checked only when the author chooses Check for Updates…, or once they tick Check for Updates Automatically (at start, then daily).
+
+- Windows, macOS and the AppImage update in place.
+- A deb install is pointed to the releases page.
