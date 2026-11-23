@@ -3036,16 +3036,23 @@ fieldset p.muted {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+/* The name and licence wrap if they must; the buttons stay together at the end. */
+.notice-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px 10px;
+  align-items: baseline;
   flex-wrap: wrap;
 }
 .notice-name {
   font-weight: 600;
 }
-.notice-head button {
-  margin-inline-start: auto;
-}
-.notice-head button + button {
-  margin-inline-start: 0;
+.notice-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .notice p {
   margin: 4px 0 0;

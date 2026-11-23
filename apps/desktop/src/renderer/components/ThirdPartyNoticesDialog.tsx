@@ -24,18 +24,22 @@ function Notice({
   return (
     <li className="notice" data-testid="notice">
       <div className="notice-head">
-        <span className="notice-name">{label}</span>
-        <span className="muted">{licence}</span>
-        {text !== null && (
-          <button type="button" aria-expanded={shown} onClick={() => setShown(!shown)}>
-            {shown ? t('notices.hide') : t('notices.show')}
-          </button>
-        )}
-        {onOpen && (
-          <button type="button" onClick={onOpen}>
-            {t('notices.open')}
-          </button>
-        )}
+        <span className="notice-label">
+          <span className="notice-name">{label}</span>
+          <span className="muted">{licence}</span>
+        </span>
+        <span className="notice-actions">
+          {text !== null && (
+            <button type="button" aria-expanded={shown} onClick={() => setShown(!shown)}>
+              {shown ? t('notices.hide') : t('notices.show')}
+            </button>
+          )}
+          {onOpen && (
+            <button type="button" onClick={onOpen}>
+              {t('notices.open')}
+            </button>
+          )}
+        </span>
       </div>
       {note && <p className="muted">{note}</p>}
       {shown && text !== null && (
