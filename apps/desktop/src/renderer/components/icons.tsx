@@ -21,6 +21,17 @@ const paths = {
     </>
   ),
   slide: <path d="M2.75 3.75h10.5v8.5H2.75z" />,
+  // The application menu (B1): three lines.
+  menu: <path d="M2.75 4.25h10.5M2.75 8h10.5M2.75 11.75h10.5" />,
+  // Preview: a play triangle.
+  play: <path d="M5 3.25v9.5L12.5 8z" />,
+  // Master view: a slide with the layout's bands on it.
+  master: (
+    <>
+      <path d="M2.75 3.75h10.5v8.5H2.75z" />
+      <path d="M2.75 6h10.5M5 8.25h6M5 10.25h4" />
+    </>
+  ),
   overview: (
     <>
       <path d="M2.25 2.75h4.5v3.5h-4.5zM9.25 2.75h4.5v3.5h-4.5zM5.75 9.75h4.5v3.5h-4.5z" />

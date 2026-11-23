@@ -1,4 +1,5 @@
-import { app, clipboard, dialog, ipcMain, shell } from 'electron';
+import { app, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
+import { TITLE_BAR_HEIGHT } from './title-bar';
 import { exportHandout, exportHandoutDocument } from './handout';
 import { exportVideo, VideoCancelled } from './video/export';
 import { NO_VOICES_HINT } from './speech/providers';
@@ -103,6 +104,15 @@ export function registerIpcHandlers(context: IpcContext): void {
       uiLocale: locale(),
     }),
     'app:getLaunchPath': () => context.launchPath,
+    'app:showMenu': ({ x, y }) => {
+      const window = context.getWindow();
+      if (window) Menu.getApplicationMenu()?.popup({ window, x, y });
+    },
+    'app:setTitleBarColours': ({ color, symbolColor }) => {
+      // Windows and Linux draw the window's own buttons over the bar; macOS has its traffic lights.
+      if (process.platform === 'darwin') return;
+      context.getWindow()?.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT });
+    },
     'app:thirdPartyNotices': () => thirdParty(),
     'app:openNotice': async (id) => {
       const path = noticeFiles.get(id);

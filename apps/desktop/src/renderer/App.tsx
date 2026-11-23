@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Editor } from './components/Editor';
 import { TemplateChooser } from './components/TemplateChooser';
 import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
+import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
 import { stage } from './stage/actions';
@@ -30,7 +31,7 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
 
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
-  const { open, error, templatesOpen } = useEditor();
+  const { open, error, templatesOpen, view } = useEditor();
   // Help → Third-Party Notices…, with or without a project open.
   const [noticesOpen, setNoticesOpen] = useState(false);
 
@@ -115,6 +116,7 @@ export function App() {
 
   return (
     <div className="app">
+      <TitleBar open={open} view={view} />
       {error && (
         <div className="banner" role="alert" data-testid="error">
           <span>{error}</span>

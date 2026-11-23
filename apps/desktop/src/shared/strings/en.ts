@@ -244,6 +244,10 @@ export const en = {
   'updates.restartNow': 'Restart Now',
   'updates.whenIQuit': 'When I Quit',
 
+  // The title bar (B1).
+  'titleBar.menu': 'Menu',
+  'titleBar.preview': 'Preview',
+
   // Help → Third-Party Notices… (R2).
   'menu.help.thirdPartyNotices': 'Third-Party Notices…',
   'notices.title': 'Third-Party Notices',
