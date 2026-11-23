@@ -148,7 +148,9 @@ test('a course using all of Phase 11 survives saving, prints, becomes a video, p
   const out = join(work, 'out');
   mkdirSync(out);
 
-  const first = await launchApp();
+  // An update feed on this machine that nothing answers: the check behaves the same in the
+  // development app and a packaged one, and never reaches the network.
+  const first = await launchApp({ env: { VEDRAOPUS_UPDATE_FEED: 'http://127.0.0.1:9/' } });
   try {
     const { app, page } = first;
     await expect(page.getByRole('button', { name: 'New Project', exact: true })).toBeVisible();
@@ -214,7 +216,7 @@ test('a course using all of Phase 11 survives saving, prints, becomes a video, p
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('Saved');
 
-    // Check for Updates… in a copy run from source says so, and checks nothing.
+    // Check for Updates… checks only when asked, and says what happened.
     await app.evaluate(({ dialog }) => {
       const seen: string[] = [];
       (globalThis as unknown as { voMessages: string[] }).voMessages = seen;
@@ -229,7 +231,7 @@ test('a course using all of Phase 11 survives saving, prints, becomes a video, p
       .poll(() =>
         app.evaluate(() => (globalThis as unknown as { voMessages: string[] }).voMessages),
       )
-      .toEqual(['Updates are checked in installed copies of Vedra Opus.']);
+      .toEqual(['Vedra Opus could not check for updates.']);
   } finally {
     await first.app.close();
   }
