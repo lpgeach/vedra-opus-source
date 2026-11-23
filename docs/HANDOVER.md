@@ -48,16 +48,16 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - P11.3 C (the video, **WebM only**), P11.4 (**signing-ready**, tested with test certificates) and LibreOffice for macOS come before the Phase 11 review;
   - the order is: P11.3 C, P11.4, LibreOffice for macOS, then the review.
 - **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac.
-- **Luke (2026-11-23): every system must be feature-ready before the Phase 11 review.** macOS is not yet; the work is on `wp/macos-ready` (`logs/2026-11-23-session-103.md`). Luke approved:
+- **Luke (2026-11-23): every system must be feature-ready before the Phase 11 review.** macOS was made so in session 103 (PR #108, `logs/2026-11-23-session-103.md`). Luke approved:
   - **building our own LGPL ffmpeg for macOS from source** in the VM (VP9, Opus, MP3, royalty-free decoders; no H.264/AAC), shipped like the Windows and Linux one;
-  - **logging in the VM's hidden desktop session** (`wsm gui prewarm`) so the Electron e2e, WebKit and text-to-speech run on macOS.
-
-  Then the Phase 11 review.
+  - **logging in the VM's hidden desktop session** (`wsm gui prewarm`) so the Electron e2e, WebKit and text-to-speech run on macOS. The session also needed its first-login setup finished (pitfall #155).
+- **The Phase 11 review** (`check/phase-11`, once its PR is merged): `logs/2026-11-23-session-104.md`. It found and fixed four things (pitfall #156). **With it, every work package in the plan is built and every phase reviewed.** What comes next is Luke's to say.
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
-  - logging in the macOS VM's hidden desktop session, so Electron and WebKit tests can run there.
+  - what comes after the plan;
+  - Safari and VP9 on a real Mac, and the performance budget on a real Mac (session 103);
   - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build;
   - real signing certificates and accounts for P11.4, when the time comes.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
