@@ -55,7 +55,8 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Release work Luke asked for after the plan** (the parts that need neither CI nor accounts):
   - **R1, our own ffmpeg on every system** (PR #110, `logs/2026-11-23-session-105.md`). Luke decided to build our own on Linux and Windows too, instead of collecting BtbN's ~80 libraries' source, and that Windows refuses H.264/AAC as the others do, until a Media Foundation helper exists.
   - **R2, the third-party notices page and the source offer** (PR #111): `logs/2026-11-23-session-106.md`.
-  - **R3, H.264 and the like on Windows and macOS** through the systems' own decoders (`wp/os-decoders`, once its PR is merged): `logs/2026-11-23-session-107.md`. Luke asked for it when R1 had made Windows refuse them.
+  - **R3, H.264 and the like on Windows and macOS** through the systems' own decoders (PR #112): `logs/2026-11-23-session-107.md`. Luke asked for it when R1 had made Windows refuse them.
+- **Alpha 1** (Luke, 2026-11-23): what is built now is our first alpha; icons and branding come in the beta. `docs/release-stages.md` says what each stage holds. The packaged app was checked on all three systems (`logs/2026-11-23-session-108.md`).
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
