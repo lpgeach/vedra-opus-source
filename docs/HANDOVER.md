@@ -57,6 +57,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - **R2, the third-party notices page and the source offer** (PR #111): `logs/2026-11-23-session-106.md`.
   - **R3, H.264 and the like on Windows and macOS** through the systems' own decoders (PR #112): `logs/2026-11-23-session-107.md`. Luke asked for it when R1 had made Windows refuse them.
 - **Alpha 1** (Luke, 2026-11-23): what is built now is our first alpha; icons and branding come in the beta. `docs/release-stages.md` says what each stage holds. The packaged app was checked on all three systems (`logs/2026-11-23-session-108.md`).
+- **Beta work as Luke tests:** B1, one title bar (`wp/title-bar`): `logs/2026-11-23-session-109.md`.
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
