@@ -50,6 +50,16 @@ export function uprightFilter(rotation: number): string[] {
   }
 }
 
+/**
+ * The colour standard of the system decoder's pictures, which YUV4MPEG2 cannot carry:
+ * BT.709 from 720 lines up, BT.601 below, as the decoders and players take an untagged
+ * picture to be. Tagged on the WebM, so it shows as ffmpeg's own conversions do.
+ */
+export function colourArgs(width: number, height: number): string[] {
+  const standard = Math.min(width, height) >= 720 ? 'bt709' : 'smpte170m';
+  return ['-colorspace', standard, '-color_primaries', standard, '-color_trc', standard];
+}
+
 /** The system could not read the file (or not all of it); `format` names what it is in. */
 export class SystemDecodeError extends Error {
   constructor(
@@ -196,6 +206,7 @@ export async function convertThroughSystem(
       '0:v:0',
       ...(info.audio ? ['-map', '1:a:0'] : []),
       ...uprightFilter(info.video.rotation),
+      ...colourArgs(info.video.width, info.video.height),
       ...WEBM_ARGS,
       ...tail,
       output,

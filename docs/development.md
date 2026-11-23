@@ -26,7 +26,7 @@ Then `npm run fetch:ffmpeg` once: it builds our own LGPL ffmpeg for the media pi
 - **Linux:** `build-essential`;
 - **Windows:** WSL, with `build-essential` and `mingw-w64` installed in it (`sudo apt install build-essential mingw-w64`). The Windows build is cross-compiled there.
 
-Without it, imported media are kept as they are, and the pipeline's tests fail. See `docs/briefs/R1-own-ffmpeg-builds.md` and `docs/licences.md`.
+On Windows and macOS it also builds `vo-decode` (`scripts/build-decoder.sh`), our small program that reads H.264, AAC and the like through the system's own decoders (`docs/briefs/R3-os-decoders.md`). Without it, imported media are kept as they are, and the pipeline's tests fail. See `docs/briefs/R1-own-ffmpeg-builds.md` and `docs/licences.md`.
 
 And `npm run fetch:libreoffice` once: it downloads the pinned LibreOffice (Linux, Windows and macOS), keeps only what drawing a PowerPoint deck's charts and SmartArt needs, checks the trim and draws a smoke deck with it, into `vendor/libreoffice/`. It is a few hundred MB to download, and takes a minute or two. Without it, imported charts and SmartArt stay as placeholders, and the test that draws them is skipped. See `docs/briefs/P11.1-pptx-import.md` (part D).
 

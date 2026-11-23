@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSystemInfo, uprightFilter } from './system-decoder';
+import { colourArgs, parseSystemInfo, uprightFilter } from './system-decoder';
 
 /** Reading through the system's own decoders (docs/briefs/R3-os-decoders.md). */
 
@@ -23,6 +23,19 @@ describe('the system decoder’s helper', () => {
       parseSystemInfo('{"video":{"width":0,"height":36,"fps":"10/1","rotation":0}}'),
     ).toThrow('oddly');
     expect(() => parseSystemInfo('not json')).toThrow();
+  });
+
+  it('tags the colour standard the decoders use: BT.709 from 720 lines, BT.601 below', () => {
+    expect(colourArgs(1920, 1080)).toEqual([
+      '-colorspace',
+      'bt709',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+    ]);
+    expect(colourArgs(1080, 1920)).toContain('bt709');
+    expect(colourArgs(640, 360)).toContain('smpte170m');
   });
 
   it('turns a picture upright by the degrees it is marked as turned', () => {
