@@ -11,8 +11,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Our ffmpeg for Windows is cross-compiled on Linux (docs/briefs/R1-own-ffmpeg-builds.md),
+  # since the Windows runners have no WSL; the Windows checks take it from here.
+  ffmpeg-windows:
+    name: ffmpeg for Windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: vendor/ffmpeg/win-x64
+          key: ffmpeg-win-x64-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-ffmpeg.sh win vendor/ffmpeg/win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-win-x64
+          path: vendor/ffmpeg/win-x64
+
   verify:
     name: Verify (${{ matrix.os }})
+    needs: ffmpeg-windows
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -25,13 +47,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The media pipeline's ffmpeg. On macOS it is built from pinned sources (about ten
-      # minutes), so the result is kept between runs until the build script changes.
-      - if: runner.os == 'macOS'
+      # The media pipeline's ffmpeg, built from pinned sources (about ten minutes), so the
+      # result is kept between runs until the build script changes. Windows takes the one
+      # cross-compiled above; fetch:ffmpeg then finds it in place.
+      - if: runner.os != 'Windows'
         uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg-macos.sh') }}
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+      - if: runner.os == 'Windows'
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-win-x64
+          path: vendor/ffmpeg/win-x64
       - run: npm run fetch:ffmpeg
       # The speech tests use the system's espeak-ng on Linux (docs/briefs/P6.8-text-to-speech.md).
       - if: runner.os == 'Linux'
@@ -67,6 +95,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
+      - uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-ffmpeg.sh') }}
       - run: npm run fetch:ffmpeg
       - run: npm run test:visual
       # The player and published LMS packages in each engine (P3.2, Phase 5).

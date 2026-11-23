@@ -208,9 +208,9 @@ if (!app.requestSingleInstanceLock()) {
     if (tools) {
       sessions.media = {
         tools,
-        // Linux and macOS (our own build, P11 macOS) have no patented decoders: only royalty-free
-        // formats are read there. Windows' prebuilt ffmpeg reads H.264 and AAC.
-        refusePatented: process.platform !== 'win32',
+        // Our own ffmpeg has no patented decoders on any system (docs/briefs/R1-own-ffmpeg-builds.md):
+        // only royalty-free formats are read, and anything else is refused, saying how to convert it.
+        refusePatented: true,
         onProgress: (fileName, fraction) =>
           sendToRenderer(getWindow(), 'event:mediaProgress', { fileName, fraction }),
       };

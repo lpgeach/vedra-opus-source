@@ -102,7 +102,7 @@ describe('what the pipeline does with each kind of file', () => {
     expect(planFor(file('matroska,webm', 'h264', 'opus'))).toMatchObject({ action: 'convert' });
   });
 
-  it('on Linux, reads only royalty-free formats and names whatever it refuses', () => {
+  it('reads only royalty-free formats, as the app does everywhere, and names whatever it refuses', () => {
     const refuse = { refusePatented: true };
     const mp4 = 'mov,mp4,m4a,3gp,3g2,mj2';
     // Anything that needs a patent licence, the well-known and the unknown.
@@ -128,7 +128,7 @@ describe('what the pipeline does with each kind of file', () => {
       expect(planFor(file('wav', null, audio), refuse)).toMatchObject({ ext: 'mp3' });
     }
     expect(planFor(file('mp3', null, 'mp3'), refuse)).toEqual({ action: 'keep' });
-    // Elsewhere (Windows) the others are converted.
+    // Without the option (an ffmpeg that could read them), the others would be converted.
     expect(planFor(file(mp4, 'h264', 'aac'))).toMatchObject({ action: 'convert' });
   });
 
@@ -206,12 +206,8 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
   });
 
   it('converts an mp4 to VP9 and Opus WebM, with its picture size and a poster frame', async () => {
-    // Our macOS build has no H.264 or AAC encoder, so there the sample is in VP9 and Opus.
-    const codecs =
-      process.platform === 'darwin'
-        ? ['-c:v', 'libvpx-vp9', '-c:a', 'libopus']
-        : ['-c:v', 'libopenh264', '-c:a', 'aac'];
-    const mp4 = make('film.mp4', [...picture, ...tone, ...codecs]);
+    // Our ffmpeg has no H.264 or AAC encoder, so the sample is an mp4 in VP9 and Opus.
+    const mp4 = make('film.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
     const workspace = join(temp, 'ws-mp4');
     const imported = await importAsset(workspace, mp4, media());
     expect(imported.meta).toMatchObject({
@@ -284,22 +280,24 @@ describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
     expect(recording.poster?.meta.kind).toBe('image');
   });
 
-  // Not on macOS: our build there has no H.264 or AAC encoder to make the sample with.
-  it.skipIf(process.platform === 'darwin')(
-    'on Linux, refuses an H.264/AAC mp4 with what to do, and converts an mp4 in royalty-free formats',
-    async () => {
-      const h264 = make('camera.mp4', [...picture, ...tone, '-c:v', 'libopenh264', '-c:a', 'aac']);
-      const workspace = join(temp, 'ws-linux');
-      const linux = { tools: tools!, refusePatented: true };
-      await expect(importAsset(workspace, h264, linux)).rejects.toThrow(
-        '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
-      );
-      const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
-      const imported = await importAsset(workspace, vp9, linux);
-      expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
-      expect(imported.poster).toBeDefined();
-    },
-  );
+  it('refuses an H.264/AAC mp4 with what to do, naming this system, and converts an mp4 in royalty-free formats', async () => {
+    // Our ffmpeg cannot make one, so a tiny one is kept (fixtures/media/README.md).
+    const h264 = join(temp, 'camera.mp4');
+    writeFileSync(
+      h264,
+      readFileSync(resolve(import.meta.dirname, '../../../../../fixtures/media/h264-aac.mp4')),
+    );
+    const workspace = join(temp, 'ws-refuse');
+    const options = { tools: tools!, refusePatented: true };
+    const system = { win32: 'Windows', darwin: 'macOS' }[process.platform as string] ?? 'Linux';
+    await expect(importAsset(workspace, h264, options)).rejects.toThrow(
+      `"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on ${system}. Convert it to WebM`,
+    );
+    const vp9 = make('clip.mp4', [...picture, ...tone, '-c:v', 'libvpx-vp9', '-c:a', 'libopus']);
+    const imported = await importAsset(workspace, vp9, options);
+    expect(imported.meta).toMatchObject({ kind: 'video', fileName: 'clip.webm', ext: 'webm' });
+    expect(imported.poster).toBeDefined();
+  });
 
   it('refuses a file ffmpeg cannot read, saying so', async () => {
     const junk = join(temp, 'broken.mp3');

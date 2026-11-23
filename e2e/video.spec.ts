@@ -142,8 +142,8 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
   test.setTimeout(120_000);
   const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const mp4 = join(work, 'clip.mp4');
-  // An mp4 that is not WebM but in formats Vedra Opus reads everywhere (VP9, Opus); on
-  // Windows and macOS H.264/AAC is converted too, on Linux it is refused (next test).
+  // An mp4 that is not WebM but in formats Vedra Opus reads (VP9, Opus); H.264/AAC is
+  // refused on every system (next test).
   const made = spawnSync(vendorFfmpeg(), [
     '-hide_banner',
     '-loglevel',
@@ -212,30 +212,12 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
   }
 });
 
-test('on Linux, a file in a patented format (H.264/AAC) is refused, saying how to bring it in', async () => {
-  test.skip(process.platform !== 'linux', 'Only Linux refuses patented formats (docs/licences.md)');
+test('a file in a patented format (H.264/AAC) is refused, saying how to bring it in', async () => {
+  // Our ffmpeg cannot make one, so a tiny one is kept in the fixtures (fixtures/media/README.md).
   const work = mkdtempSync(join(tmpdir(), 'vedraopus-e2e-video-'));
   const camera = join(work, 'camera.mp4');
-  const made = spawnSync(vendorFfmpeg(), [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc=size=320x180:rate=30:duration=2',
-    '-f',
-    'lavfi',
-    '-i',
-    'sine=frequency=440:duration=2',
-    '-c:v',
-    'libopenh264',
-    '-c:a',
-    'aac',
-    camera,
-  ]);
-  expect(made.status).toBe(0);
+  cpSync(join(import.meta.dirname, '../fixtures/media/h264-aac.mp4'), camera);
+  const system = { win32: 'Windows', darwin: 'macOS' }[process.platform as string] ?? 'Linux';
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { open: [[camera]], message: [1] });
@@ -244,7 +226,7 @@ test('on Linux, a file in a patented format (H.264/AAC) is refused, saying how t
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Video…', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
-      '"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on Linux. Convert it to WebM',
+      `"camera.mp4" uses H.264 and AAC, which needs a patent licence, so Vedra Opus cannot import it on ${system}. Convert it to WebM`,
     );
     await expect(page.getByTestId('timeline-row')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Media', exact: true }).click();

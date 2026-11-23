@@ -65,7 +65,7 @@ export class PatentedFormatError extends Error {
 }
 
 export interface PlanOptions {
-  /** Read only royalty-free formats (Linux). */
+  /** Read only royalty-free formats (our ffmpeg has no patented decoders). */
   refusePatented?: boolean;
 }
 

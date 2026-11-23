@@ -75,7 +75,7 @@ gh pr list            # nothing open is expected
 
 1. **Node and npm:** the versions in the root `package.json`.
 2. Run `npm install`.
-3. Run `npm run fetch:ffmpeg` once. It downloads the pinned LGPL ffmpeg into `vendor/ffmpeg/` on Linux and Windows, and on a Mac builds our own from pinned sources (about ten minutes). The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
+3. Run `npm run fetch:ffmpeg` once. It builds our own LGPL ffmpeg from pinned sources into `vendor/ffmpeg/` (about ten minutes); on Windows it builds through WSL, which needs `build-essential` and `mingw-w64` (`docs/development.md`). The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
 4. **On Linux,** install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng`, or `sudo apt install espeak-ng`). Without it, the real-speech tests are skipped.
 5. **Playwright's browsers:** `npx playwright install chromium firefox`. WebKit cannot run on Arch (pitfall #19).
 6. **The GitHub CLI** logged in to the account that owns `lpgeach/project-eloquent`, so `gh pr create` and `gh pr merge` work.
