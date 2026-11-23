@@ -47,7 +47,13 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Luke decided (session 98):**
   - P11.3 C (the video, **WebM only**), P11.4 (**signing-ready**, tested with test certificates) and LibreOffice for macOS come before the Phase 11 review;
   - the order is: P11.3 C, P11.4, LibreOffice for macOS, then the review.
-- **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac. **Next: the Phase 11 review.**
+- **LibreOffice for macOS** is done (session 102): the fetch makes, checks, re-signs and smoke-tests the trim on a Mac.
+- **Luke (2026-11-23): every system must be feature-ready before the Phase 11 review.** macOS is not yet; the work is on `wp/macos-ready` (`logs/2026-11-23-session-103.md`). Luke approved:
+  - **building our own LGPL ffmpeg for macOS from source** in the VM (VP9, Opus, MP3, royalty-free decoders; no H.264/AAC), shipped like the Windows and Linux one;
+  - **logging in the VM's hidden desktop session** (`wsm gui prewarm`) so the Electron e2e, WebKit and text-to-speech run on macOS.
+
+  Then the Phase 11 review.
+
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
   - the arrow keys in right-to-left courses (session 84);
