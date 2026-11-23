@@ -5,7 +5,8 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useAudioAnalysis, waveformPath } from '../audio-analysis';
 import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
-import { useTimelineSound } from '../timeline-sound';
+import { useTimelinePictures, useTimelineSound } from '../timeline-sound';
+import { spaceBelongsTo, spaceKey } from '../space-key';
 import { NumericInput } from './NumericInput';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
@@ -104,8 +105,38 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, duration]);
 
-  // The layer's sound plays with it (docs/briefs/P6.7-zoom-and-cues.md).
+  // The layer's sound plays with it (docs/briefs/P6.7-zoom-and-cues.md), and its videos' pictures.
   useTimelineSound(open, layer, playing, playhead);
+  useTimelinePictures(layer, playing, playhead);
+
+  // Space plays and pauses the timeline when it is let go (Luke, testing alpha 1), unless the
+  // author is typing or on a control, or held it to pan the stage (space-key.ts).
+  useEffect(() => {
+    let pressed = false;
+    const down = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat) {
+        if (pressed) event.preventDefault();
+        return;
+      }
+      pressed = !spaceBelongsTo(event.target);
+      if (!pressed) return;
+      spaceKey.panned = false;
+      event.preventDefault();
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || !pressed) return;
+      pressed = false;
+      event.preventDefault();
+      if (!spaceKey.panned) setPlaying((now) => !now);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
 
   // While it plays, C drops a cue point where the playhead is, so cues can be
   // placed on what is heard.

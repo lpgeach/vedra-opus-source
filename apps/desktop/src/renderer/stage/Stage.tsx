@@ -57,6 +57,7 @@ import {
 import type { Handle, Point, Rect, SnapCandidates, SnapLine } from './geometry';
 import { ObjectView, toReact } from './RenderTree';
 import { previewAt } from '../timeline-preview';
+import { spaceKey } from '../space-key';
 import { MotionPaths } from './MotionPaths';
 import { offerTransitionPreview, playOnStage } from './transition-preview';
 import { Selection } from './Selection';
@@ -671,6 +672,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     }
 
     if (event.button === 1 || (event.button === 0 && spaceDown.current)) {
+      // A pan with Space held: letting Space go then does not play the timeline.
+      if (spaceDown.current) spaceKey.panned = true;
       event.preventDefault();
       element.setPointerCapture(event.pointerId);
       drag.current = {
