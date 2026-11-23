@@ -170,3 +170,41 @@ describe.skipIf(!espeak || !tools)('speech with the real espeak-ng and ffmpeg (L
     ).rejects.toThrow('no speech');
   }, 60_000);
 });
+
+// ------------------------------------------------------------------ with say
+
+describe.runIf(process.platform === 'darwin' && tools)(
+  'speech with the real say and ffmpeg (macOS)',
+  () => {
+    const temp = mkdtempSync(join(tmpdir(), 'vedraopus-speech-test-'));
+    afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+    it('lists real voices, and makes a sentence into an MP3 whose length grows with the text', async () => {
+      const provider = findSpeechProvider('darwin', {})!;
+      const voices = await provider.voices();
+      const english = voices.find((voice) => voice.language.startsWith('en'));
+      expect(english).toBeDefined();
+      const short = await makeSpeech(
+        join(temp, 'w'),
+        provider,
+        { text: 'Hello.', voice: english!.id, rate: 1 },
+        { tools: tools! },
+      );
+      expect(short.meta).toMatchObject({ kind: 'audio', ext: 'mp3', fileName: 'Hello.mp3' });
+      const long = await makeSpeech(
+        join(temp, 'w'),
+        provider,
+        {
+          text: 'Hello, and welcome to this course. It takes about ten minutes, and you can stop at any time.',
+          voice: english!.id,
+          rate: 1,
+        },
+        { tools: tools! },
+      );
+      expect(long.meta.duration!).toBeGreaterThan(short.meta.duration! + 2);
+      await expect(
+        makeSpeech(join(temp, 'w'), provider, { text: 'Hi', voice: 'say:No Such Voice', rate: 1 }),
+      ).rejects.toThrow('not available');
+    }, 60_000);
+  },
+);
