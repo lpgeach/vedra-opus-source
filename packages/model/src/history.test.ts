@@ -66,6 +66,7 @@ import {
   findSlide,
   normalState,
   parseProject,
+  prepareSlideImport,
   triggerReferences,
 } from './index';
 import type {
@@ -1590,6 +1591,7 @@ const stepArbitrary = fc.record({
     'panoramaAdd',
     'focusOrderSet',
     'translate',
+    'slidesImport',
   ),
   pick: fc.tuple(fc.nat(1000), fc.nat(1000), fc.nat(1000)),
   text: fc.string({ maxLength: 8 }),
@@ -1985,6 +1987,25 @@ function runStep(history: History, step: Step): void {
             : null,
       }));
       history.execute('project.translate', { units, language });
+      return;
+    }
+    case 'slidesImport': {
+      // One or two slides from another project (P11.2): a copy of this one, as a template
+      // saved from it would be, so the copies bring whatever this course has built so far.
+      const from = JSON.parse(JSON.stringify(project)) as Project;
+      const offered = from.scenes.flatMap((each) => each.slides);
+      if (offered.length === 0) return;
+      const ids = [...new Set([at(offered, a)!.id, at(offered, c)!.id])];
+      const prepared = prepareSlideImport(project, from, ids);
+      history.execute('slides.import', {
+        sceneId: scene.id,
+        index: b % (scene.slides.length + 1),
+        slides: prepared.slides,
+        banks: prepared.banks,
+        masters: prepared.masters,
+        variables: prepared.variables,
+        assets: prepared.assets,
+      });
       return;
     }
     case 'focusOrderSet': {

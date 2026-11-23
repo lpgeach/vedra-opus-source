@@ -1,3 +1,4 @@
+import { isRightToLeft } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { createRenderContext, renderRichText, renderSlide } from '@vedraopus/render';
 import { useMemo } from 'react';
@@ -40,8 +41,16 @@ export function Handout({
   const pages = handoutPages(handoutSlides(project, options.sceneId), options.layout);
   const width = WIDTH[options.layout];
   const scale = width / stage.width;
+  // The course's language: an Arabic course's handout reads right to left, as the course does.
+  const { language } = project.player.labels;
   return (
-    <div className="print-handout" data-testid="handout" data-layout={options.layout}>
+    <div
+      className="print-handout"
+      data-testid="handout"
+      data-layout={options.layout}
+      lang={language}
+      dir={isRightToLeft(language) ? 'rtl' : 'ltr'}
+    >
       {pages.map((page, pageIndex) => (
         <section className="handout-page" key={pageIndex}>
           {pageIndex === 0 && <h1 className="handout-course">{project.title}</h1>}
@@ -51,8 +60,11 @@ export function Handout({
                 <h2 className="handout-slide-title">
                   {t('handout.slideTitle', { number, title: slide.title })}
                 </h2>
+                {/* The slide is drawn at its own size and scaled from its top left, so it
+                    stays left to right; its words still take their own direction. */}
                 <div
                   className="handout-picture"
+                  dir="ltr"
                   style={{ width, height: Math.round(stage.height * scale) }}
                 >
                   <div

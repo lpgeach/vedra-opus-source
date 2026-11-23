@@ -38,12 +38,16 @@ export const STARTER_PREFIX = 'builtin:';
 
 const STAGE = { width: 1280, height: 720 };
 
-/** Our palettes: calm blues and greens, a warm accent, all with dark text on light. */
+/**
+ * Our palettes: calm blues and greens, a warm accent, all with dark text on light.
+ * The first accent fills buttons, whose words are the dark text, so it is light enough
+ * for 4.5 : 1 (WCAG 1.4.3); the accessibility checker test holds them to it.
+ */
 const THEMES: Record<string, Theme['colors']> = {
   harbour: {
     background: '#f7f9fb',
     text: '#17212b',
-    accent1: '#1d5c8f',
+    accent1: '#5b9bd5',
     accent2: '#2a8c7a',
     accent3: '#e0a43a',
     accent4: '#c2453d',
@@ -53,7 +57,7 @@ const THEMES: Record<string, Theme['colors']> = {
   meadow: {
     background: '#fbfaf5',
     text: '#1f2a1e',
-    accent1: '#3f7a3a',
+    accent1: '#6aaa64',
     accent2: '#1f6f8b',
     accent3: '#d98e2b',
     accent4: '#b8463f',

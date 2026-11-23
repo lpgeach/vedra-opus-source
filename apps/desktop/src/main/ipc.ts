@@ -5,7 +5,7 @@ import { NO_VOICES_HINT } from './speech/providers';
 import { basename, extname, join, resolve } from 'node:path';
 import type { createScreenCapture } from './screen-capture';
 import { readNotices } from './notices';
-import { locale } from '../shared/strings';
+import { locale, t } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
 
 /** Captions files are text; anything bigger than this is not one. */
@@ -249,14 +249,13 @@ export function registerIpcHandlers(context: IpcContext): void {
     'project:exportVideo': async ({ workspaceId, projectJson }) => {
       if (video) throw new Error('A video is already being made.');
       const ffmpeg = sessions.media?.tools.ffmpeg;
-      if (!ffmpeg)
-        throw new Error('Videos cannot be made here: the media tools are not installed.');
+      if (!ffmpeg) throw new Error(t('dialog.video.noTools'));
       const project = parseProject(JSON.parse(projectJson));
       const window = context.getWindow();
       const options = {
-        title: 'Export Video',
+        title: t('video.title'),
         defaultPath: `${safeFileTitle(project.title)}.webm`,
-        filters: [{ name: 'WebM video', extensions: ['webm'] }],
+        filters: [{ name: t('dialog.video.filter'), extensions: ['webm'] }],
       };
       const chosen = window
         ? await dialog.showSaveDialog(window, options)

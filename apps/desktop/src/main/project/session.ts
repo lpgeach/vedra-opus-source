@@ -28,6 +28,7 @@ import type {
   TemplateInfo,
   TemplateSaveResult,
 } from '../../shared/ipc';
+import { t } from '../../shared/strings';
 import {
   importAsset,
   IMPORTABLE_EXTENSIONS,
@@ -181,7 +182,7 @@ export class ProjectSessions {
   async importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }> {
     const window = this.getWindow();
     const options = {
-      title: 'Import PowerPoint',
+      title: t('dialog.importPowerPoint.title'),
       properties: ['openFile' as const],
       filters: [{ name: 'PowerPoint', extensions: ['pptx'] }],
     };
@@ -234,8 +235,8 @@ export class ProjectSessions {
     if (existsSync(target)) {
       const replace = await this.ask({
         type: 'question',
-        message: `A template called "${basename(target, extname(target))}" already exists. Replace it?`,
-        buttons: ['Replace', 'Cancel'],
+        message: t('dialog.template.exists', { name: basename(target, extname(target)) }),
+        buttons: [t('dialog.template.replace'), t('dialog.cancel')],
         defaultId: 1,
         cancelId: 1,
         noLink: true,
@@ -270,7 +271,7 @@ export class ProjectSessions {
     if (filePath === null) {
       const window = this.getWindow();
       const options = {
-        title: 'New from Template',
+        title: t('dialog.newFromTemplate.title'),
         properties: ['openFile' as const],
         filters: [fileFilter],
       };
@@ -290,14 +291,14 @@ export class ProjectSessions {
       if (error instanceof ProjectValidationError) {
         return {
           status: 'failed',
-          message: `"${basename(filePath)}" could not be used because its contents are not valid.`,
+          message: t('dialog.file.notValidToUse', { file: basename(filePath) }),
           issues: [...error.issues],
         };
       }
       const message =
         error instanceof ContainerError
           ? error.message
-          : `"${basename(filePath)}" could not be read.`;
+          : t('dialog.file.unreadable', { file: basename(filePath) });
       return { status: 'failed', message, issues: [] };
     }
     project.id = createId('project');
@@ -309,9 +310,9 @@ export class ProjectSessions {
     if (!this.templates || !isOwnTemplate(this.templates, path)) return false;
     const answer = await this.ask({
       type: 'question',
-      message: `Delete the template "${basename(path, extname(path))}"?`,
-      detail: 'Projects made from it are not changed.',
-      buttons: ['Delete', 'Cancel'],
+      message: t('dialog.template.delete', { name: basename(path, extname(path)) }),
+      detail: t('dialog.template.deleteDetail'),
+      buttons: [t('dialog.template.deleteButton'), t('dialog.cancel')],
       defaultId: 1,
       cancelId: 1,
       noLink: true,
@@ -334,7 +335,7 @@ export class ProjectSessions {
     this.requireSession();
     const window = this.getWindow();
     const options = {
-      title: 'Import Slides',
+      title: t('importSlides.title'),
       properties: ['openFile' as const],
       filters: [fileFilter],
     };
@@ -350,10 +351,10 @@ export class ProjectSessions {
     } catch (error) {
       const message =
         error instanceof ProjectValidationError
-          ? `"${basename(filePath)}" could not be read because its contents are not valid.`
+          ? t('dialog.file.notValidToRead', { file: basename(filePath) })
           : error instanceof ContainerError
             ? error.message
-            : `"${basename(filePath)}" could not be read.`;
+            : t('dialog.file.unreadable', { file: basename(filePath) });
       return { status: 'failed', message };
     }
   }

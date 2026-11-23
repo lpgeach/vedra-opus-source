@@ -280,6 +280,8 @@ export const ipcChannels = {
       z.strictObject({
         defaultName: z.string().min(1).max(200),
         title: z.string().max(1000),
+        /** The course's language tag, for the document's language and direction. */
+        language: z.string().min(1).max(35),
         layout: z.enum(['notes', 'lines']),
         stage: z.strictObject({
           width: z.number().int().min(1).max(10_000),
@@ -520,6 +522,7 @@ export interface VedraOpusApi {
     exportHandoutDocument(request: {
       defaultName: string;
       title: string;
+      language: string;
       layout: 'notes' | 'lines';
       stage: { width: number; height: number };
       slides: { number: number; title: string; notes: string[]; markup: string }[];

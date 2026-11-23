@@ -1,4 +1,4 @@
-import { findReferenceIssues, parseProject } from '@vedraopus/model';
+import { accessibilityIssues, findReferenceIssues, parseProject } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { STARTER_TEMPLATES, starterTemplate } from './starter-templates';
@@ -18,6 +18,15 @@ describe('the starter templates', () => {
       expect(project.stage).toEqual({ width: 1280, height: 720 });
       // Our own master is first, with the band across the top; the feedback master stays last.
       expect(project.masters.map((master) => master.kind)).toEqual(['slide', 'feedback']);
+    }
+  });
+
+  it('give the accessibility checker (P10.2) nothing to report', () => {
+    for (const template of STARTER_TEMPLATES) {
+      expect(
+        accessibilityIssues(template.make()).map((issue) => `${issue.kind}: ${issue.message}`),
+        template.key,
+      ).toEqual([]);
     }
   });
 

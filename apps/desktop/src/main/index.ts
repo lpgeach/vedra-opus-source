@@ -18,7 +18,7 @@ import { crashReportsFolder, keepCrashReportsSetting, startCrashReports } from '
 import { Updates } from './updates';
 import electronUpdater from 'electron-updater';
 import { buildApplicationMenu } from './menu';
-import { setLocale } from '../shared/strings';
+import { setLocale, t } from '../shared/strings';
 import { restrictPermissions } from './permissions';
 import { createScreenCapture } from './screen-capture';
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './project/paths';
@@ -263,11 +263,9 @@ if (!app.requestSingleInstanceLock()) {
               setMenu();
               void dialog.showMessageBox({
                 type: 'info',
-                message: keep
-                  ? 'Crash reports will be kept from the next time Vedra Opus starts.'
-                  : 'Crash reports will not be kept from the next time Vedra Opus starts.',
-                detail: 'They stay on this computer: nothing is sent anywhere.',
-                buttons: ['OK'],
+                message: keep ? t('dialog.crashReports.kept') : t('dialog.crashReports.notKept'),
+                detail: t('dialog.crashReports.detail'),
+                buttons: [t('dialog.ok')],
               });
             },
             showCrashReports: () => void shell.openPath(crashReportsFolder()),
