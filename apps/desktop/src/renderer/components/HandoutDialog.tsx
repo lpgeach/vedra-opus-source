@@ -68,6 +68,7 @@ export function HandoutDialog({
         await window.vedraopus.project.exportHandoutDocument({
           defaultName: project.title,
           title: project.title,
+          language: project.player.labels.language,
           layout: options.layout,
           stage: { width: stage.width, height: stage.height },
           slides: handoutSlides(project, options.sceneId).map(({ slide, number }) => ({

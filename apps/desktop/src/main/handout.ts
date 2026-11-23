@@ -145,6 +145,7 @@ export async function exportHandoutDocument(
   request: {
     defaultName: string;
     title: string;
+    language: string;
     layout: 'notes' | 'lines';
     stage: { width: number; height: number };
     slides: { number: number; title: string; notes: string[]; markup: string }[];
@@ -167,6 +168,7 @@ export async function exportHandoutDocument(
   );
   await writeHandoutDocument(target, {
     title: request.title,
+    language: request.language,
     layout: request.layout,
     slides: request.slides.map((slide, index) => ({
       number: slide.number,

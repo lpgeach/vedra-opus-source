@@ -3,6 +3,7 @@
  * part B): each slide as a picture with its number and title, and its notes,
  * or three slides a page with lines beside them. Our own small .docx writer.
  */
+import { isRightToLeft } from '@vedraopus/model';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
@@ -20,6 +21,8 @@ export interface HandoutDocumentSlide {
 
 export interface HandoutDocument {
   title: string;
+  /** The course's language tag: the document's language, and right to left for Arabic and the like. */
+  language: string;
   layout: 'notes' | 'lines';
   slides: HandoutDocumentSlide[];
 }
@@ -51,7 +54,8 @@ function picture(slide: HandoutDocumentSlide, index: number, inches: number): st
   const cy = Math.round((cx * slide.height) / Math.max(1, slide.width));
   const id = index + 1;
   const name = `Slide ${slide.number}`;
-  const descr = escape(`Slide ${slide.number}: ${slide.title}`);
+  // Read out in the course's language: its number and title, no English word.
+  const descr = escape(`${slide.number}. ${slide.title}`);
   return (
     `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">` +
     `<wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${name}" descr="${descr}"/>` +
@@ -76,6 +80,8 @@ const lines = Array.from(
 
 /** The document.xml. */
 export function handoutDocumentXml(handout: HandoutDocument): string {
+  // Right to left, the table's columns are mirrored too: the slide on the right.
+  const tableDirection = isRightToLeft(handout.language) ? '<w:bidiVisual/>' : '';
   const body: string[] = [paragraph(run(handout.title), '<w:pStyle w:val="Title"/>')];
   handout.slides.forEach((slide, index) => {
     if (handout.layout === 'notes') {
@@ -85,7 +91,7 @@ export function handoutDocumentXml(handout: HandoutDocument): string {
     } else {
       if (index > 0 && index % 3 === 0) body.push(pageBreak);
       body.push(
-        `<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>` +
+        `<w:tbl><w:tblPr>${tableDirection}<w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>` +
           `<w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr>` +
           `<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>${heading(slide)}${paragraph(picture(slide, index, PICTURE_INCHES.lines))}</w:tc>` +
           `<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>${lines}</w:tc>` +
@@ -104,15 +110,26 @@ export function handoutDocumentXml(handout: HandoutDocument): string {
   ].join('');
 }
 
-/** Title and heading styles, so the document has an outline. */
-const STYLES =
-  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-  '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-  '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>' +
-  '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>' +
-  '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/></w:rPr></w:style>' +
-  '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>' +
-  '</w:styles>';
+/**
+ * Title and heading styles, so the document has an outline. The defaults carry the
+ * course's language, and every paragraph runs right to left in a right-to-left one.
+ */
+const styles = (language: string) => {
+  const rtl = isRightToLeft(language);
+  const lang = escape(language);
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/>' +
+    `<w:lang w:val="${lang}"${rtl ? ` w:bidi="${lang}"` : ''}/></w:rPr></w:rPrDefault>` +
+    (rtl ? '<w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault>' : '') +
+    '</w:docDefaults>' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>' +
+    '</w:styles>'
+  );
+};
 
 /** Every part of the .docx, by name. */
 export function handoutDocumentParts(handout: HandoutDocument): Map<string, Uint8Array> {
@@ -150,7 +167,7 @@ export function handoutDocumentParts(handout: HandoutDocument): Map<string, Uint
         .join('') +
       '</Relationships>',
   );
-  text('word/styles.xml', STYLES);
+  text('word/styles.xml', styles(handout.language));
   text('word/document.xml', handoutDocumentXml(handout));
   handout.slides.forEach((slide, index) =>
     parts.set(`word/media/slide${index + 1}.png`, slide.png),
