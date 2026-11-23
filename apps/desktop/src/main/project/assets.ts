@@ -96,9 +96,13 @@ export interface MediaOptions {
   tools: MediaTools;
   /** How far a conversion is, from 0 to 1, by the name of the file being converted. */
   onProgress?: (fileName: string, fraction: number) => void;
-  /** Read only royalty-free formats (on Linux and macOS: docs/licences.md). */
+  /** Read only royalty-free formats (the app sets it everywhere: docs/licences.md). */
   refusePatented?: boolean;
 }
+
+/** This system's name, as the author knows it. */
+const systemName = () =>
+  ({ win32: 'Windows', darwin: 'macOS' })[process.platform as string] ?? 'Linux';
 
 /** ffmpeg could not make sense of the file. `message` is safe to show the author. */
 export class MediaConversionError extends Error {
@@ -155,7 +159,7 @@ async function importMedia(
         throw new MediaConversionError(
           fileName,
           error.message,
-          `"${fileName}" ${error.message}, which needs a patent licence, so Vedra Opus cannot import it on ${process.platform === 'darwin' ? 'macOS' : 'Linux'}. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
+          `"${fileName}" ${error.message}, which needs a patent licence, so Vedra Opus cannot import it on ${systemName()}. Convert it to WebM (VP9 or VP8), or for sound to MP3, WAV, Opus or FLAC, first.`,
         );
       }
       throw new MediaConversionError(

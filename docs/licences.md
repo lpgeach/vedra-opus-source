@@ -40,58 +40,44 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
 - **What:** `ffmpeg` and `ffprobe` with their shared libraries (`libavcodec`, `libavformat`, `libavfilter`, `libavutil`, `libswresample`, `libswscale`, `libavdevice`).
   - They run as separate programs; nothing is linked into Vedra Opus.
-  - Used to convert imported and recorded media to WebM (VP9, Opus) and MP3, and to make poster frames.
-- **Build:** BtbN's FFmpeg-Builds, release `autobuild-2026-11-13-12-43`, ffmpeg `n8.1.3-35-gf1acb0a266`, the "lgpl-shared" variant, for Linux x64 and Windows x64.
-  - The archives and their SHA-256 are pinned in `scripts/fetch-ffmpeg.mjs`.
-  - The script stores the details again in `SOURCE.txt` beside the binaries.
-  - **macOS: our own build** (Luke, 2026-11-23). `npm run fetch:ffmpeg` runs `scripts/build-ffmpeg-macos.sh` on a Mac, which builds ffmpeg 8.1.3, libvpx 1.15.2, Opus 1.5.2 and LAME 3.100 from source archives pinned by SHA-256.
-    - It has encoders for VP9, Opus, MP3 and PNG, and decoders for the royalty-free formats only.
-    - It has **no H.264, H.265 or AAC code**, and no other patented decoders (MPEG-4 Part 2, VC-1, WMV and the like).
-    - It uses none of Apple's codec frameworks (VideoToolbox, AudioToolbox, AVFoundation are switched off).
-    - Licence: **LGPL version 2.1 or later** (no `--enable-version3`, no GPL or non-free parts); `LICENSE.txt` holds the text and `SOURCE.txt` names each source archive and its checksum. Its parts: libvpx and Opus (BSD), LAME (LGPL).
+  - Used to convert imported and recorded media to WebM (VP9, Opus) and MP3, and to make poster frames (PNG).
+- **Build: our own, on every system** (Luke, 2026-11-23; `docs/briefs/R1-own-ffmpeg-builds.md`). `npm run fetch:ffmpeg` runs `scripts/build-ffmpeg.sh`: natively on macOS and Linux, and cross-compiled with mingw-w64 in WSL for Windows.
+  - Sources, each pinned by SHA-256 in the script: ffmpeg 8.1.3, libvpx 1.15.2, Opus 1.5.2, LAME 3.100 and zlib 1.3.1 (nasm and pkgconf are only tools for the build).
+  - Encoders for VP9, Opus, MP3 and PNG; decoders for the royalty-free formats only.
+  - **No H.264, H.265 or AAC code**, and no other patented decoders (MPEG-4 Part 2, VC-1, WMV and the like).
+  - Configured with `--disable-autodetect`: none of the system's codecs (VideoToolbox, AudioToolbox, Media Foundation) or anything else the build machine happens to have.
+  - `SOURCE.txt` beside the programs names each source and its checksum.
+  - Until session 105 the Windows and Linux builds were BtbN's prebuilt "lgpl-shared" ones, which held far more (OpenH264, an AAC encoder, the H.264 and AAC decoders, about 80 libraries in 170 MB). They are no longer used.
 - **Where it goes:**
   - development: `vendor/ffmpeg/<os>-<arch>/`, which git ignores and `npm run fetch:ffmpeg` fills;
   - installers: `resources/ffmpeg/` (electron-builder `extraResources`, on all three systems).
-- **Licence: LGPL version 3.** The build uses `--enable-version3`, and `LICENSE.txt` in that folder holds the text. Its parts are under LGPL-compatible licences: libvpx, Opus, libaom and dav1d (BSD); LAME (LGPL); OpenH264 (BSD-2); and others.
+- **Licence: LGPL version 2.1 or later** (no `--enable-gpl`, `--enable-nonfree` or `--enable-version3`). `LICENSE.txt` in that folder holds the text. Its parts: libvpx and Opus (BSD), LAME (LGPL), zlib (zlib licence).
 
 ### What the LGPL asks, and how we meet it
 
-| Obligation                               | How                                                                                                                                                                                                                                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                                                                                                                                                |
-| Make the corresponding source available  | `SOURCE.txt` names the exact ffmpeg revision and BtbN's build scripts. Before a public release, keep a copy of that source (ffmpeg at `n8.1.3-35-gf1acb0a266`, and the libraries the build pulls in) where users can get it for at least three years, and say where in the app's notices. **Not done yet.** |
-| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Vedra Opus checks their hashes at run time.                                                                                                                                                          |
-| Do not say ffmpeg is ours, and credit it | To do before release: an "About / third-party notices" page in the app (not built yet).                                                                                                                                                                                                                     |
+| Obligation                               | How                                                                                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                               |
+| Make the corresponding source available  | The complete source is the archives `SOURCE.txt` names, and `scripts/build-ffmpeg.sh`, which builds them. Keeping a copy with each release, and saying where in the app: **not done yet**. |
+| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Vedra Opus checks their hashes at run time.                                         |
+| Do not say ffmpeg is ours, and credit it | To do before release: an "About / third-party notices" page in the app (not built yet).                                                                                                    |
 
-### Patents, and why the build should change before a public release
-
-- **Formats:** Luke chose WebM (VP9, Opus) and MP3 as the formats we produce. These are royalty-free, and MP3's patents have expired. We do not produce H.264 or AAC.
-- **But this prebuilt build contains more than we use:**
-  - an H.264 encoder (OpenH264, compiled in, so Cisco's patent licence for its own binaries does not apply);
-  - an AAC encoder;
-  - decoders for H.264, AAC and many other formats.
-
-  Distributing those may raise patent-licence questions even though Vedra Opus never asks for them. The build is also large: about 170 MB of libraries.
-
-- **Recommendation:** before public release, ship a minimal LGPL build of our own, made in CI for Linux, Windows and macOS. It should hold encoders for VP9, Opus, MP3 (LAME) and PNG, and decoders for the royalty-free formats authors import. It should hold **no H.264 or AAC code**. This needs CI (December).
-
-### Reading H.264 and AAC (decided by Luke, 2026-11-17)
+### Reading H.264 and AAC (decided by Luke, 2026-11-17 and 2026-11-23)
 
 Patent licences cover decoding as well as encoding. Converting a camera's H.264/AAC file into WebM means reading it first, so whatever reads it is what needs the licence. Courses never contain H.264 or AAC either way: the pipeline's output is WebM and MP3.
 
-- **Linux: only royalty-free formats.** No licensed system decoder exists there, so, as the free DaVinci Resolve does, Vedra Opus refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused").
+- **Every system: only royalty-free formats.** Our ffmpeg has no patented decoders, so, as the free DaVinci Resolve does on Linux, Vedra Opus refuses **anything that needs a patent licence to decode** (Luke: "anything that requires a patent on linux should be refused"; on 2026-11-23, the same on Windows and macOS).
   - **How:** an allow-list (`ROYALTY_FREE` in `main/media/normalise.ts`), so a format nobody listed is refused rather than let through.
   - **Video allowed:** VP8, VP9, AV1, Theora.
   - **Sound allowed:** Opus, Vorbis, FLAC, MP3 (its patents expired in 2017), PCM (WAV).
   - **Refused, among others:** H.264, H.265/HEVC, H.266, MPEG-2, MPEG-4 Part 2, ProRes, VC-1/WMV, AAC, Dolby Digital (AC-3, E-AC-3), DTS, Apple Lossless, AMR.
-  - **What the author sees:** the import names the format and asks for the file to be converted first.
-  - Set on Linux in `main/index.ts`, and tested.
+  - **What the author sees:** the import names the format and the system, and asks for the file to be converted first.
+  - Set in `main/index.ts`, and tested with a tiny H.264/AAC file kept in `fixtures/media/`.
   - **Caveat:** a patent pool (Sisvel) claims patents on VP9 and AV1, although Google and AOMedia publish them as royalty-free. VP9 is also our output format, so it stays allowed. Ask a lawyer about this along with the rest.
-- **macOS: as Linux, for now.** Our macOS build has no patented decoders, so Vedra Opus refuses those formats there too, with the same message naming macOS (session 103).
-- **Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper will read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. That is to come with the minimal build. **Until then,** the prebuilt ffmpeg reads H.264/AAC on Windows, and macOS refuses them.
+- **Later, on Windows and macOS: the operating system's decoders.** Media Foundation and AVFoundation come with licences from Microsoft and Apple. A small platform helper could read the file through them and hand the decoded picture and sound to our ffmpeg, which only encodes. Not built; until then those formats are refused there too.
 - **Still open:**
   - Electron's own bundled codecs. Chromium in Electron includes H.264/AAC decoding for playback in the editor and Preview. Have a lawyer confirm how that is covered before release.
-  - On Windows and macOS, which formats to read through the system decoders: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).
+  - On Windows and macOS, which formats to read through the system decoders, when the helper is built: the same allow-list plus what the OS licenses (H.264, H.265, AAC and the like).
 
 ## Icons and illustrations (P9.8)
 
