@@ -51,7 +51,10 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Luke (2026-11-23): every system must be feature-ready before the Phase 11 review.** macOS was made so in session 103 (PR #108, `logs/2026-11-23-session-103.md`). Luke approved:
   - **building our own LGPL ffmpeg for macOS from source** in the VM (VP9, Opus, MP3, royalty-free decoders; no H.264/AAC), shipped like the Windows and Linux one;
   - **logging in the VM's hidden desktop session** (`wsm gui prewarm`) so the Electron e2e, WebKit and text-to-speech run on macOS. The session also needed its first-login setup finished (pitfall #155).
-- **The Phase 11 review** (`check/phase-11`, once its PR is merged): `logs/2026-11-23-session-104.md`. It found and fixed four things (pitfall #156). **With it, every work package in the plan is built and every phase reviewed.** What comes next is Luke's to say.
+- **The Phase 11 review** (PR #109): `logs/2026-11-23-session-104.md`. It found and fixed four things (pitfall #156). **With it, every work package in the plan is built and every phase reviewed.**
+- **Release work Luke asked for after the plan** (the parts that need neither CI nor accounts):
+  - **R1, our own ffmpeg on every system** (PR #110, `logs/2026-11-23-session-105.md`). Luke decided to build our own on Linux and Windows too, instead of collecting BtbN's ~80 libraries' source, and that Windows refuses H.264/AAC as the others do, until a Media Foundation helper exists.
+  - **R2, the third-party notices page and the source offer** (`wp/release-notices`, once its PR is merged): `logs/2026-11-23-session-106.md`.
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);

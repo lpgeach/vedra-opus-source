@@ -6,8 +6,11 @@ export type PublishData = Uint8Array | string;
 export interface WebPublishOptions {
   /** Shown as the page and course title. Default: the project's title. */
   title?: string;
-  /** The built player (packages/player/dist). */
-  player: { js: string; css: string };
+  /**
+   * The built player (packages/player/dist), and the npm packages built into it,
+   * whose notices every course carries in `THIRD-PARTY-NOTICES.txt` (R2).
+   */
+  player: { js: string; css: string; libraries?: readonly PlayerLibraryNotice[] };
   /** The bytes of an asset the project lists. */
   readAsset(hash: string, meta: AssetMeta): Promise<Uint8Array>;
   /** Store one output file. `path` is relative, uses `/`, and never leaves the output folder. */
@@ -46,25 +49,53 @@ export function graphicLibraries(project: Project): GraphicLibrary[] {
   return (['lucide', 'openDoodles'] as const).filter((library) => used.has(library));
 }
 
-/** The notices file for the sets a course uses, or null when it uses none. */
+/** An npm package built into the course player (docs/briefs/R2-notices-and-sources.md). */
+export interface PlayerLibraryNotice {
+  name: string;
+  version: string;
+  licence: string;
+  text: string | null;
+}
+
+/**
+ * The notices file: the player's libraries, which every course carries, and the
+ * picture sets the course uses; null when there are neither.
+ */
 export function noticesText(
   libraries: readonly GraphicLibrary[],
   notices: Partial<Record<GraphicLibrary, string>>,
+  playerLibraries: readonly PlayerLibraryNotice[] = [],
 ): string | null {
-  if (libraries.length === 0) return null;
-  const names: Record<GraphicLibrary, string> = {
-    lucide: 'Lucide icons',
-    openDoodles: 'Open Doodles',
-  };
-  const parts = libraries.map((library) => {
-    const notice = notices[library]?.trim();
-    if (!notice) {
-      throw new Error(`The course uses ${names[library]}, but their licence notice was not found.`);
-    }
-    return notice;
-  });
   const rule = '\n\n========================================\n\n';
-  return `This course uses pictures from the following sets. Their licences follow.\n\n${parts.join(rule)}\n`;
+  const sections: string[] = [];
+  if (playerLibraries.length > 0) {
+    const entries = playerLibraries.map(
+      (each) =>
+        `${each.name} ${each.version} (${each.licence})\n\n${each.text?.trim() || `Licence: ${each.licence}`}`,
+    );
+    sections.push(
+      `The course player (player/player.js) includes the following libraries. Their licences follow.\n\n${entries.join(rule)}`,
+    );
+  }
+  if (libraries.length > 0) {
+    const names: Record<GraphicLibrary, string> = {
+      lucide: 'Lucide icons',
+      openDoodles: 'Open Doodles',
+    };
+    const parts = libraries.map((library) => {
+      const notice = notices[library]?.trim();
+      if (!notice) {
+        throw new Error(
+          `The course uses ${names[library]}, but their licence notice was not found.`,
+        );
+      }
+      return notice;
+    });
+    sections.push(
+      `This course uses pictures from the following sets. Their licences follow.\n\n${parts.join(rule)}`,
+    );
+  }
+  return sections.length === 0 ? null : `${sections.join(rule)}\n`;
 }
 
 /** SCORM 2004 editions: the 2nd keeps less suspend data and its manifest differs. */
@@ -223,8 +254,12 @@ export async function publishWeb(
     folders.flatMap(({ files }) => Object.values(files)).filter((hash) => !rest.includes(hash)),
   );
   const written = assets.filter(([hash]) => !folderOnly.has(hash));
-  // The icons and illustrations library's notices (P9.8), for the sets the course uses.
-  const notices = noticesText(graphicLibraries(course), options.notices ?? {});
+  // The player's libraries' notices (R2), and the picture sets' for those the course uses (P9.8).
+  const notices = noticesText(
+    graphicLibraries(course),
+    options.notices ?? {},
+    options.player.libraries ?? [],
+  );
   const total =
     4 +
     (notices === null ? 0 : 1) +

@@ -11,4 +11,7 @@ if (!existsSync(join(from, 'player.js'))) {
   throw new Error('packages/player has not been built: run "npm run build -w @vedraopus/player".');
 }
 mkdirSync(to, { recursive: true });
-for (const name of ['player.js', 'player.css']) cpSync(join(from, name), join(to, name));
+// With the list of npm packages built into the player, for published courses' notices.
+for (const name of ['player.js', 'player.css', 'third-party-notices.json']) {
+  cpSync(join(from, name), join(to, name));
+}

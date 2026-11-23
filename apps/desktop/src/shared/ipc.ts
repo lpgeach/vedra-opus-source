@@ -23,6 +23,37 @@ export interface AppInfo {
   uiLocale: string;
 }
 
+/** What Vedra Opus ships alongside its own code (docs/briefs/R2-notices-and-sources.md). */
+export interface NoticeComponent {
+  /** For `app:openNotice`: main opens only the files it listed. */
+  id: 'electron' | 'ffmpeg' | 'libreoffice' | 'lucide' | 'openDoodles' | 'scormSchemas';
+  name: string;
+  version: string | null;
+  licence: string;
+  /** The licence or notice text shown in the page; null when there is none to show. */
+  text: string | null;
+  /** A larger file (Chromium's notices, LibreOffice's licence) that opens outside the app. */
+  canOpen: boolean;
+}
+
+/** An npm package built into the editor or the course player. */
+export interface NoticePackage {
+  name: string;
+  version: string;
+  licence: string;
+  text: string | null;
+  /** The licence's standard text: the package carries no licence file. */
+  standard: boolean;
+  usedIn: ('editor' | 'player')[];
+}
+
+export interface ThirdPartyNotices {
+  /** Where each release's source code is published (the source offer). */
+  releasesUrl: string;
+  components: NoticeComponent[];
+  packages: NoticePackage[];
+}
+
 /** The project currently open in the window, as main sees it. */
 export interface SessionInfo {
   /** Also the host of this project's asset URLs: `vedraopus-asset://<workspaceId>/<hash>`. */
@@ -157,6 +188,14 @@ export const ipcChannels = {
   'app:getInfo': { args: none },
   /** A project file the OS asked the app to open at launch, if any. */
   'app:getLaunchPath': { args: none },
+  /** Help → Third-Party Notices… (R2). */
+  'app:thirdPartyNotices': { args: none },
+  /** Open a component's larger notice file outside the app; by its id, never a path. */
+  'app:openNotice': {
+    args: z.tuple([
+      z.enum(['electron', 'ffmpeg', 'libreoffice', 'lucide', 'openDoodles', 'scormSchemas']),
+    ]),
+  },
 
   'project:new': { args: none },
   /** Shows the open dialog. */
@@ -383,6 +422,8 @@ export const ipcChannels = {
 export interface IpcResults {
   'app:getInfo': AppInfo;
   'app:getLaunchPath': string | null;
+  'app:thirdPartyNotices': ThirdPartyNotices;
+  'app:openNotice': boolean;
   'project:new': OpenResult;
   'project:open': OpenResult;
   'project:openPath': OpenResult;
@@ -448,6 +489,7 @@ export interface IpcEvents {
     | 'importSlides'
     | 'exportHandout'
     | 'exportVideo'
+    | 'thirdPartyNotices'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -485,6 +527,8 @@ export interface VedraOpusApi {
   app: {
     getInfo(): Promise<AppInfo>;
     getLaunchPath(): Promise<string | null>;
+    thirdPartyNotices(): Promise<ThirdPartyNotices>;
+    openNotice(id: NoticeComponent['id']): Promise<boolean>;
   };
   project: {
     create(): Promise<OpenResult>;

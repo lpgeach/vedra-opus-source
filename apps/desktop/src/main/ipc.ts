@@ -2,9 +2,11 @@ import { app, clipboard, dialog, ipcMain, shell } from 'electron';
 import { exportHandout, exportHandoutDocument } from './handout';
 import { exportVideo, VideoCancelled } from './video/export';
 import { NO_VOICES_HINT } from './speech/providers';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import type { createScreenCapture } from './screen-capture';
 import { readNotices } from './notices';
+import { findElectronDir, folderWithSource, NOTICES_FILE, thirdPartyNotices } from './third-party';
 import { locale, t } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
 
@@ -61,11 +63,38 @@ export function registerIpcHandlers(context: IpcContext): void {
       resolve(import.meta.dirname, '../../../../packages/player/dist'),
     ]);
   // The library's licence notices, which courses that use its sets carry (P9.8).
-  const notices = () =>
-    readNotices([
-      app.isPackaged ? join(process.resourcesPath, 'licences') : undefined,
-      resolve(import.meta.dirname, '../../resources/licences'),
-    ]);
+  const licenceFolders = [
+    app.isPackaged ? join(process.resourcesPath, 'licences') : undefined,
+    resolve(import.meta.dirname, '../../resources/licences'),
+  ];
+  const notices = () => readNotices(licenceFolders);
+  // Help → Third-Party Notices… (R2): the files it lists are the only ones it opens.
+  let noticeFiles = new Map<string, string>();
+  const thirdParty = () => {
+    const player = (() => {
+      try {
+        return [join(locatePlayer(), NOTICES_FILE)];
+      } catch {
+        return [];
+      }
+    })();
+    const ffmpeg = sessions.media?.tools.ffmpeg;
+    const { notices: found, files } = thirdPartyNotices({
+      lists: {
+        editor: ['.', '../preload', '../renderer'].map((dir) =>
+          join(import.meta.dirname, dir, NOTICES_FILE),
+        ),
+        player,
+      },
+      electronDir: findElectronDir(process.execPath, process.resourcesPath),
+      electronVersion: process.versions.electron,
+      ffmpegDir: ffmpeg ? dirname(dirname(ffmpeg)) : null,
+      libreOfficeDir: folderWithSource(sessions.libreOffice),
+      licencesDir: licenceFolders.find((dir) => dir && existsSync(dir)) ?? null,
+    });
+    noticeFiles = files;
+    return found;
+  };
   const handlers: Handlers = {
     'app:getInfo': () => ({
       name: app.getName(),
@@ -74,6 +103,12 @@ export function registerIpcHandlers(context: IpcContext): void {
       uiLocale: locale(),
     }),
     'app:getLaunchPath': () => context.launchPath,
+    'app:thirdPartyNotices': () => thirdParty(),
+    'app:openNotice': async (id) => {
+      const path = noticeFiles.get(id);
+      if (!path) return false;
+      return (await shell.openPath(path)) === '';
+    },
 
     'project:new': () => sessions.newProject(),
     'project:open': () => sessions.openWithDialog(),

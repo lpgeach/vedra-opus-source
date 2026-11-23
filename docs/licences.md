@@ -2,7 +2,14 @@
 
 This is a working record for the project. It is not legal advice; check anything important with a lawyer before a public release.
 
-Libraries installed from npm are not listed here; their licences travel in `node_modules` and `package-lock.json`. electron-builder puts Electron's and Chromium's licence notices (`LICENSE.electron.txt`, `LICENSES.chromium.html`) in every package.
+**Where the notices are shown:** Help → Third-Party Notices… in the app lists everything below, with its licence text, and says where the source of ffmpeg and LibreOffice is (`docs/briefs/R2-notices-and-sources.md`).
+
+**Libraries from npm:**
+
+- The app bundles them into its own files and ships no `node_modules`, so their notices would not otherwise reach anyone. The build lists every package built into each bundle, with the text of its licence and notice files (`scripts/third-party-notices.mjs`, writing `third-party-notices.json` beside each bundle). The page shows them.
+- A package that names its licence but carries no licence file (TipTap's packages) is shown with that licence's standard text, marked as such.
+- **The course player's** libraries (Immer and Zod, both MIT) are in every published course's `THIRD-PARTY-NOTICES.txt`.
+- electron-builder puts Electron's and Chromium's notices (`LICENSE.electron.txt`, `LICENSES.chromium.html`) in every package; the page shows the first and opens the second.
 
 ## LibreOffice (PowerPoint import, P11.1 part D)
 
@@ -29,12 +36,12 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
 ### What the MPL asks, and how we meet it
 
-| Obligation                           | How                                                                                                                                                                                                                             |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ship the licence and notices with it | `LICENSE.html`, `license.txt` (Windows) or `LICENSE` (Linux), `NOTICE` and `CREDITS.fodt` stay in the folder, and installers carry the folder whole.                                                                            |
-| Say where its source is              | `SOURCE.txt` names the release and The Document Foundation's source download for it. Removing files is not a change to the source; we change none of LibreOffice's files.                                                       |
-| Do not say it is ours, and credit it | To do before release: the "About / third-party notices" page in the app (not built yet), as for ffmpeg.                                                                                                                         |
-| The Visual C++ runtime (Windows)     | Microsoft's runtime DLLs come inside LibreOffice's MSI, which redistributes them; we ship them as they are, beside LibreOffice's programs. Check Microsoft's redistribution terms for app-local copies before a public release. |
+| Obligation                           | How                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ship the licence and notices with it | `LICENSE.html`, `license.txt` (Windows) or `LICENSE` (Linux), `NOTICE` and `CREDITS.fodt` stay in the folder, and installers carry the folder whole.                                                                                                                                  |
+| Say where its source is              | `SOURCE.txt` names the release and The Document Foundation's source download for it, and each release of Vedra Opus carries the source archive (`npm run collect:sources`, `docs/releasing.md`). Removing files is not a change to the source; we change none of LibreOffice's files. |
+| Do not say it is ours, and credit it | Help → Third-Party Notices… names it, with its `NOTICE`, and opens its `LICENSE.html`.                                                                                                                                                                                                |
+| The Visual C++ runtime (Windows)     | Microsoft's runtime DLLs come inside LibreOffice's MSI, which redistributes them; we ship them as they are, beside LibreOffice's programs. Check Microsoft's redistribution terms for app-local copies before a public release.                                                       |
 
 ## ffmpeg (the media pipeline, P6.3)
 
@@ -55,12 +62,12 @@ Libraries installed from npm are not listed here; their licences travel in `node
 
 ### What the LGPL asks, and how we meet it
 
-| Obligation                               | How                                                                                                                                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                               |
-| Make the corresponding source available  | The complete source is the archives `SOURCE.txt` names, and `scripts/build-ffmpeg.sh`, which builds them. Keeping a copy with each release, and saying where in the app: **not done yet**. |
-| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Vedra Opus checks their hashes at run time.                                         |
-| Do not say ffmpeg is ours, and credit it | To do before release: an "About / third-party notices" page in the app (not built yet).                                                                                                    |
+| Obligation                               | How                                                                                                                                                                                                                                                       |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ship the licence text with the binaries  | `LICENSE.txt` is copied next to them, and installers carry the folder whole.                                                                                                                                                                              |
+| Make the corresponding source available  | The complete source is the archives `SOURCE.txt` names, and `scripts/build-ffmpeg.sh`, which builds them. `npm run collect:sources` gathers them for each release, which carries them for at least three years (`docs/releasing.md`); the app says where. |
+| Let users replace the library            | ffmpeg is a separate program with shared libraries in its own folder; a user can swap them. Nothing in Vedra Opus checks their hashes at run time.                                                                                                        |
+| Do not say ffmpeg is ours, and credit it | Help → Third-Party Notices… names it, with its `SOURCE.txt` and the LGPL text.                                                                                                                                                                            |
 
 ### Reading H.264 and AAC (decided by Luke, 2026-11-17 and 2026-11-23)
 

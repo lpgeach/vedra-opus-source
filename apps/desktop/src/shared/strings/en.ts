@@ -243,4 +243,23 @@ export const en = {
   'updates.readyDetail': 'Restart now to install it, or it will be installed when you next quit.',
   'updates.restartNow': 'Restart Now',
   'updates.whenIQuit': 'When I Quit',
+
+  // Help → Third-Party Notices… (R2).
+  'menu.help.thirdPartyNotices': 'Third-Party Notices…',
+  'notices.title': 'Third-Party Notices',
+  'notices.sourceOffer':
+    'Vedra Opus includes FFmpeg (LGPL 2.1 or later) and LibreOffice (MPL 2.0). Their complete source code, exactly as built for this version, with the scripts that build them, is published with each release of Vedra Opus at {url} and kept there for at least three years after that release.',
+  'notices.loading': 'Reading the notices…',
+  'notices.components': 'Shipped with Vedra Opus',
+  'notices.libraries': 'Libraries built into Vedra Opus',
+  'notices.inEditor': 'In the editor.',
+  'notices.inPlayer': 'In the course player, and so in every published course.',
+  'notices.inBoth': 'In the editor and in the course player.',
+  'notices.standardText':
+    'The package carries no licence file; this is the standard text of the licence it names.',
+  'notices.show': 'Show licence',
+  'notices.hide': 'Hide licence',
+  'notices.open': 'Open full notices',
+  'notices.textOf': 'Licence of {name}',
+  'notices.close': 'Close',
 } as const;
