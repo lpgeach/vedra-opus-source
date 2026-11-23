@@ -32,8 +32,25 @@ describe('parseSettings', () => {
       playerPresets: [presetOf(createEmptyProject().player, 'Mine')],
       // Since P11.5.
       keepCrashReports: true,
+      // Since P11.4 part B.
+      updates: { automatic: true, channel: 'beta' },
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
+  });
+
+  it('checks no updates automatically, on Stable, for an older settings file or damaged values', () => {
+    expect(parseSettings({ theme: 'dark' }).updates).toEqual({
+      automatic: false,
+      channel: 'stable',
+    });
+    expect(parseSettings({ updates: { automatic: 'yes', channel: 'nightly' } }).updates).toEqual({
+      automatic: false,
+      channel: 'stable',
+    });
+    expect(parseSettings({ updates: { automatic: true, channel: 'beta' } }).updates).toEqual({
+      automatic: true,
+      channel: 'beta',
+    });
   });
 
   it('keeps no crash reports for a settings file from before they could be kept, or a damaged value', () => {

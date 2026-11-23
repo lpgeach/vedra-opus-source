@@ -51,7 +51,12 @@ export interface Settings {
   playerPresets: PlayerPreset[];
   /** Keep crash reports on this machine (P11.5): off until the author asks; never uploaded. */
   keepCrashReports: boolean;
+  /** Updates (P11.4): checked only when asked, or automatically once the author turns it on. */
+  updates: { automatic: boolean; channel: UpdateChannel };
 }
+
+export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
+export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
@@ -73,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   playerPresets: [],
   keepCrashReports: false,
+  updates: { automatic: false, channel: 'stable' },
 };
 
 const panel = z.object({ size: z.number().int().min(0).max(10_000), collapsed: z.boolean() });
@@ -99,6 +105,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   }),
   playerPresets: z.array(playerPresetSchema).max(50),
   keepCrashReports: z.boolean(),
+  updates: z.object({ automatic: z.boolean(), channel: z.enum(UPDATE_CHANNELS) }),
 });
 
 const defaults = DEFAULT_SETTINGS.layout;
@@ -136,6 +143,12 @@ const lenientSchema = z.object({
     )
     .catch([]),
   keepCrashReports: z.boolean().catch(DEFAULT_SETTINGS.keepCrashReports),
+  updates: z
+    .object({
+      automatic: z.boolean().catch(false),
+      channel: z.enum(UPDATE_CHANNELS).catch('stable'),
+    })
+    .catch({ ...DEFAULT_SETTINGS.updates }),
 });
 
 /**
@@ -158,5 +171,6 @@ function structuredDefaults(): Settings {
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
     playerPresets: [],
     keepCrashReports: DEFAULT_SETTINGS.keepCrashReports,
+    updates: { ...DEFAULT_SETTINGS.updates },
   };
 }

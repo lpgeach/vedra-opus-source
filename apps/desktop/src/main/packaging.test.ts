@@ -36,6 +36,13 @@ describe('the builder config', () => {
     expect(plist.match(/<key>/g)).toHaveLength(4);
   });
 
+  it('names this repository’s GitHub releases as the update feed (P11.4 part B), with no token', () => {
+    expect(config).toMatch(
+      /publish:\s*\n\s+provider: github\s*\n\s+owner: lpgeach\s*\n\s+repo: project-eloquent/,
+    );
+    expect(config).not.toMatch(/token/i);
+  });
+
   it('holds no certificate, password or account: those come from the environment', () => {
     // The comments name the variables; the settings themselves must not hold their values.
     const settings = config

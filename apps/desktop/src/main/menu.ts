@@ -1,6 +1,7 @@
 import { Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { IpcEvents } from '../shared/ipc';
+import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
 
 const isMac = process.platform === 'darwin';
@@ -18,9 +19,19 @@ export interface CrashReportMenu {
   showCrashReports(): void;
 }
 
+/** The Help menu's update items (P11.4 part B), carried out by main. */
+export interface UpdateMenu {
+  automatic: boolean;
+  channel: UpdateChannel;
+  checkNow(): void;
+  setAutomatic(on: boolean): void;
+  setChannel(channel: UpdateChannel): void;
+}
+
 export function buildApplicationMenu(
   onCommand: (command: IpcEvents['event:menuCommand']) => void,
   crashReports?: CrashReportMenu,
+  updates?: UpdateMenu,
 ): Menu {
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
@@ -204,6 +215,42 @@ export function buildApplicationMenu(
           label: t('menu.help.repository'),
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
         },
+        ...(updates
+          ? [
+              { type: 'separator' as const },
+              {
+                id: 'help.checkForUpdates',
+                label: t('menu.help.checkForUpdates'),
+                click: () => updates.checkNow(),
+              },
+              {
+                id: 'help.updatesAutomatic',
+                label: t('menu.help.updatesAutomatic'),
+                type: 'checkbox' as const,
+                checked: updates.automatic,
+                click: (item: { checked: boolean }) => updates.setAutomatic(item.checked),
+              },
+              {
+                label: t('menu.help.updateChannel'),
+                submenu: [
+                  {
+                    id: 'help.channel.stable',
+                    label: t('menu.help.channelStable'),
+                    type: 'radio' as const,
+                    checked: updates.channel === 'stable',
+                    click: () => updates.setChannel('stable'),
+                  },
+                  {
+                    id: 'help.channel.beta',
+                    label: t('menu.help.channelBeta'),
+                    type: 'radio' as const,
+                    checked: updates.channel === 'beta',
+                    click: () => updates.setChannel('beta'),
+                  },
+                ],
+              },
+            ]
+          : []),
         ...(crashReports
           ? [
               { type: 'separator' as const },

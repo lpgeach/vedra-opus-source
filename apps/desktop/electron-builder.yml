@@ -14,6 +14,12 @@ files:
 extraResources:
   - from: resources/licences
     to: licences
+# The update feed (P11.4 part B): this repository's GitHub releases. The app checks it only
+# when the author asks, or automatically once they turn that on.
+publish:
+  provider: github
+  owner: lpgeach
+  repo: project-eloquent
 fileAssociations:
   - ext: vedraopus
     name: Vedra Opus Project
