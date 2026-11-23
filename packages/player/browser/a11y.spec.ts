@@ -57,6 +57,12 @@ const fixtures = join(import.meta.dirname, '../../../fixtures/projects');
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const PICTURE = readdirSync(join(fixtures, 'two-slides/assets'))[0]!;
 const HASH = PICTURE.replace(/\.png$/, '');
+/**
+ * The key that moves to the next link or button. WebKit on macOS, like Safari unless
+ * "Press Tab to highlight each item" is on, skips links and buttons on a plain Tab.
+ */
+const nextKey = (browserName: string) =>
+  browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
 
 /** A page with the player and these assets beside it. */
 function page(assetsFrom: string | null): string {
@@ -266,6 +272,7 @@ for (const [name, make, assets] of courses) {
 
 test('a slide button is a button reached with Tab and pressed with Enter; decoration is hidden', async ({
   page: browserPage,
+  browserName,
 }) => {
   await mount(browserPage, everything(), join(fixtures, 'two-slides/assets'));
   const stage = browserPage.locator('.vo-player-stage');
@@ -279,7 +286,7 @@ test('a slide button is a button reached with Tab and pressed with Enter; decora
   await expect(stage.locator('[data-object-type="shape"][aria-hidden="true"]')).toHaveCount(1);
   // Tab from the start: the skip link first, then into the slide.
   await browserPage.locator('.vo-player').focus();
-  await browserPage.keyboard.press('Tab');
+  await browserPage.keyboard.press(nextKey(browserName));
   await expect(browserPage.getByRole('link', { name: 'Skip to slide' })).toBeFocused();
   await browserPage.keyboard.press('Enter');
   const focused = await browserPage.evaluate(
@@ -365,6 +372,7 @@ test('Tab follows the layout, or the author’s order, and leaves the slide at t
 
 test('the player draws the model’s colours in each scheme, and a faint accent made strong enough (P10.1)', async ({
   page: browserPage,
+  browserName,
 }) => {
   /** `rgb(r, g, b)` as `#rrggbb`. */
   const hex = (rgb: string) =>
@@ -419,7 +427,7 @@ test('the player draws the model’s colours in each scheme, and a faint accent 
       i < 20 && !(await a11yButton.evaluate((e) => e === document.activeElement));
       i++
     ) {
-      await browserPage.keyboard.press('Tab');
+      await browserPage.keyboard.press(nextKey(browserName));
     }
     await expect(a11yButton).toBeFocused();
     const ring = hex(
