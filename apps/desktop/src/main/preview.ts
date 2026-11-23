@@ -12,6 +12,7 @@ import type { Project } from '@vedraopus/model';
 import { mimeTypeForExtension, RESOURCE_EXTENSIONS } from './project/assets';
 import { assetPath } from './project/paths';
 import { PREVIEW_SCHEME } from './project/protocol';
+import { parseRange } from './project/range';
 
 export const PREVIEW_PARTITION = 'vedraopus-preview';
 const PARTITION = PREVIEW_PARTITION;
@@ -122,13 +123,29 @@ export class Previews {
       if (data === undefined) return new Response('Not found', { status: 404 });
       const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
       const type = TEXT_TYPES[ext] ?? mimeTypeForExtension(ext) ?? 'application/octet-stream';
-      const body = typeof data === 'string' ? data : Buffer.from(data);
-      return new Response(body, {
+      const body = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data);
+      const headers = {
+        'content-type': type,
+        'cache-control': 'no-store',
+        'content-security-policy': CSP,
+        'x-content-type-options': 'nosniff',
+        'accept-ranges': 'bytes',
+      };
+      // Byte ranges, as the editor's media scheme gives them: a video seeks by asking for some.
+      const range = parseRange(request.headers.get('range'), body.length);
+      if (range === 'unsatisfiable') {
+        return new Response(null, {
+          status: 416,
+          headers: { ...headers, 'content-range': `bytes */${body.length}` },
+        });
+      }
+      const { start, end } = range ?? { start: 0, end: body.length - 1 };
+      return new Response(body.subarray(start, end + 1), {
+        status: range ? 206 : 200,
         headers: {
-          'content-type': type,
-          'cache-control': 'no-store',
-          'content-security-policy': CSP,
-          'x-content-type-options': 'nosniff',
+          ...headers,
+          'content-length': String(end - start + 1),
+          ...(range ? { 'content-range': `bytes ${start}-${end}/${body.length}` } : {}),
         },
       });
     });
