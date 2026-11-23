@@ -52,7 +52,8 @@ sha256() {
 
 # What the target needs of the build machine, and how the libraries are compiled for it.
 CROSS=""
-HOST=()
+# A plain word, not an array: macOS's bash 3.2 calls an empty array unbound under set -u.
+HOST=""
 DEP_CFLAGS="-O2"
 case "$TARGET" in
   mac) export MACOSX_DEPLOYMENT_TARGET=11.0 ;;
@@ -63,7 +64,7 @@ case "$TARGET" in
       echo "Building ffmpeg for Windows needs mingw-w64 on this Linux machine: sudo apt install mingw-w64" >&2
       exit 1
     fi
-    HOST=(--host=x86_64-w64-mingw32)
+    HOST="--host=x86_64-w64-mingw32"
     ;;
 esac
 
@@ -110,11 +111,11 @@ if [ "$TARGET" = win ]; then
 else
   step zlib "cd zlib-1.3.1 && CFLAGS='$DEP_CFLAGS' ./configure --prefix='$DEPS' --static && make -j$JOBS && make install"
 fi
-step lame "cd lame-3.100 && CFLAGS='$DEP_CFLAGS' ./configure ${HOST[*]} --prefix='$DEPS' --disable-shared \
+step lame "cd lame-3.100 && CFLAGS='$DEP_CFLAGS' ./configure $HOST --prefix='$DEPS' --disable-shared \
   --enable-static --with-pic --disable-frontend --disable-dependency-tracking && make -j$JOBS && make install"
 OPUS_EXTRA=""
 [ "$TARGET" = win ] && OPUS_EXTRA="--disable-stack-protector"
-step opus "cd opus-1.5.2 && CFLAGS='$DEP_CFLAGS' ./configure ${HOST[*]} --prefix='$DEPS' --disable-shared \
+step opus "cd opus-1.5.2 && CFLAGS='$DEP_CFLAGS' ./configure $HOST --prefix='$DEPS' --disable-shared \
   --enable-static --with-pic --disable-doc --disable-extra-programs --disable-dependency-tracking $OPUS_EXTRA \
   && make -j$JOBS && make install"
 VPX_TARGET=""
