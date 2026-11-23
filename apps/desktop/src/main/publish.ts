@@ -4,7 +4,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'nod
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { publishCourse, PublishCancelled } from '@vedraopus/publish';
-import type { GraphicLibrary } from '@vedraopus/publish';
+import type { GraphicLibrary, PlayerLibraryNotice } from '@vedraopus/publish';
 import type { Project, PublishSettings } from '@vedraopus/model';
 import { ZipFile } from 'yazl';
 import { assetPath } from './project/paths';
@@ -30,6 +30,22 @@ export function findPlayerDir(candidates: readonly string[]): string {
     throw new Error('The course player has not been built. Run "npm run build" and try again.');
   }
   return found;
+}
+
+/**
+ * The npm packages built into the player, from the list its build writes beside
+ * it (scripts/third-party-notices.mjs). A player built without the list has none to give.
+ */
+export async function playerLibraries(playerDir: string): Promise<PlayerLibraryNotice[]> {
+  const file = join(playerDir, 'third-party-notices.json');
+  if (!existsSync(file)) return [];
+  const list = JSON.parse(await readFile(file, 'utf8')) as { packages?: PlayerLibraryNotice[] };
+  return (list.packages ?? []).map(({ name, version, licence, text }) => ({
+    name,
+    version,
+    licence,
+    text,
+  }));
 }
 
 export interface PublishProjectOptions {
@@ -119,7 +135,8 @@ export async function publishProject(
       readFile(join(playerDir, 'player.css'), 'utf8'),
     ]);
     const report = await publishCourse(project, settings, {
-      player: { js, css },
+      // With the npm packages built into the player, whose notices every course carries (R2).
+      player: { js, css, libraries: await playerLibraries(playerDir) },
       readAsset: (hash, meta) => readFile(assetPath(workspaceDir, hash, meta.ext)),
       write: async (path, data) => {
         const file = resolve(staging, path);

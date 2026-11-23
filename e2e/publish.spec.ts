@@ -77,7 +77,8 @@ test('publishes the two-slides fixture; the course plays over HTTP and from file
     await dialog.getByRole('button', { name: 'Choose folder…' }).click();
     await expect(page.getByTestId('publish-folder')).toHaveText(out);
     await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByTestId('publish-result')).toContainText('Published 5 files');
+    // The page, the player's two files, the data, the picture, and the player's notices (R2).
+    await expect(page.getByTestId('publish-result')).toContainText('Published 6 files');
     await expect(dialog.getByRole('button', { name: 'View published course' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toHaveCount(0);
@@ -179,7 +180,8 @@ test('publishes a SCORM 1.2 zip, refuses a bad identifier, and remembers the set
     await dialog.getByLabel('Version').fill('2.0');
     await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByTestId('publish-result')).toContainText(
-      `Published 10 files into ${join(out, 'two-slides.zip')}`,
+      // With THIRD-PARTY-NOTICES.txt, which every course now carries (R2).
+      `Published 11 files into ${join(out, 'two-slides.zip')}`,
     );
     await expect(dialog.getByRole('button', { name: 'Show zip file' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();

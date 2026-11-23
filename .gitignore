@@ -48,3 +48,6 @@ playwright-report/
 
 # ffmpeg for the media pipeline (npm run fetch:ffmpeg; docs/briefs/P6.3-media-pipeline.md)
 vendor/
+
+# The third-party source for a release (npm run collect:sources; docs/releasing.md)
+release-sources/

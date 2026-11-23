@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Editor } from './components/Editor';
 import { TemplateChooser } from './components/TemplateChooser';
+import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
 import { stage } from './stage/actions';
@@ -30,6 +31,8 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
   const { open, error, templatesOpen } = useEditor();
+  // Help → Third-Party Notices…, with or without a project open.
+  const [noticesOpen, setNoticesOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -84,6 +87,8 @@ export function App() {
           return editor.setHandoutOpen(true);
         case 'exportVideo':
           return editor.setVideoOpen(true);
+        case 'thirdPartyNotices':
+          return setNoticesOpen(true);
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':
@@ -118,6 +123,7 @@ export function App() {
       )}
       {open ? <Editor open={open} /> : <Welcome />}
       {templatesOpen && <TemplateChooser onClose={() => editor.setTemplatesOpen(false)} />}
+      {noticesOpen && <ThirdPartyNoticesDialog onClose={() => setNoticesOpen(false)} />}
     </div>
   );
 }

@@ -13,7 +13,7 @@ export {
   publishWeb,
   PublishCancelled,
 } from './web';
-export type { GraphicLibrary } from './web';
+export type { GraphicLibrary, PlayerLibraryNotice } from './web';
 export { checkPublishSettings, defaultIdentifier, publishCourse, settingsFields } from './course';
 export type { CoursePublishReport, SettingsProblems } from './course';
 export { isXmlName } from './xml';

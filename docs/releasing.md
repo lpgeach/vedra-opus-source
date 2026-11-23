@@ -79,3 +79,16 @@ The update feed is this repository's GitHub releases (`publish` in `apps/desktop
 
 - Windows, macOS and the AppImage update in place.
 - A deb install is pointed to the releases page.
+
+## The source code we offer (ffmpeg and LibreOffice)
+
+The app's Help → Third-Party Notices… promises that the complete source of the ffmpeg and LibreOffice it ships, exactly as built for that version, is published with each release and kept there for at least three years (`docs/licences.md`; `docs/briefs/R2-notices-and-sources.md`). For every release:
+
+1. Run `npm run collect:sources`. It downloads, and checks against their SHA-256:
+   - the seven archives `scripts/build-ffmpeg.sh` builds ffmpeg from, with a copy of the script;
+   - The Document Foundation's source archive for the LibreOffice version `scripts/fetch-libreoffice.mjs` fetches.
+     It writes them to `release-sources/`, with a `README.txt` saying what each is. Archives already there and matching are kept, so a second run downloads nothing.
+2. Attach every file in `release-sources/` (`ffmpeg/*`, `libreoffice/*`, `README.txt`) to the GitHub release, with the installers.
+3. **Do not delete a release, or its source files, within three years of publishing it.** The LGPL's offer (for ffmpeg) runs for three years from the last time that version was distributed.
+
+If LibreOffice's version changes in `fetch-libreoffice.mjs`, change `LIBREOFFICE_SOURCE` in `collect-sources.mjs` with it (its file name and The Document Foundation's published SHA-256). A unit test fails until they agree.

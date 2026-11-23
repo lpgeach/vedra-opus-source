@@ -3004,6 +3004,63 @@ fieldset p.muted {
   padding: 2px 0;
 }
 
+/* Help → Third-Party Notices… (R2): a long list, scrolled inside the dialog. */
+.notices-dialog {
+  width: min(760px, 92vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+.notices-body {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding-inline-end: 4px;
+}
+.notices-body h3 {
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+.notices-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notice {
+  border-top: 1px solid var(--border);
+  padding: 6px 0;
+}
+.notice-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.notice-name {
+  font-weight: 600;
+}
+.notice-head button {
+  margin-inline-start: auto;
+}
+.notice-head button + button {
+  margin-inline-start: 0;
+}
+.notice p {
+  margin: 4px 0 0;
+}
+.notice-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  margin: 6px 0 0;
+}
+
 /* Export Video (P11.3 part C). */
 .video-dialog {
   width: min(520px, 92vw);

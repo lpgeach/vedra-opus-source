@@ -22,6 +22,8 @@ const api: VedraOpusApi = {
   app: {
     getInfo: () => invoke('app:getInfo'),
     getLaunchPath: () => invoke('app:getLaunchPath'),
+    thirdPartyNotices: () => invoke('app:thirdPartyNotices'),
+    openNotice: (id) => invoke('app:openNotice', id),
   },
   project: {
     create: () => invoke('project:new'),

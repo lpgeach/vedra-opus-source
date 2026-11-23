@@ -213,6 +213,31 @@ describe('the icons and illustrations library’s notices (P9.8, Luke, session 7
     expect((await run).files).not.toContain('THIRD-PARTY-NOTICES.txt');
   });
 
+  it('every course carries the notices of the libraries built into its player (R2)', async () => {
+    const libraries = [
+      { name: 'immer', version: '11.2.10', licence: 'MIT', text: 'MIT License: Immer' },
+      { name: 'zod', version: '4.6.7', licence: 'MIT', text: null },
+    ];
+    const player = { js: 'PLAYER_JS', css: 'PLAYER_CSS', libraries };
+    const plain = collect(projectWithAsset(), { player, notices });
+    expect((await plain.run).files).toContain('THIRD-PARTY-NOTICES.txt');
+    const text = plain.written.get('THIRD-PARTY-NOTICES.txt') as string;
+    expect(text).toContain(
+      'The course player (player/player.js) includes the following libraries.',
+    );
+    expect(text).toContain('immer 11.2.10 (MIT)\n\nMIT License: Immer');
+    // A library with no text keeps its licence's name.
+    expect(text).toContain('zod 4.6.7 (MIT)\n\nLicence: MIT');
+    expect(text).not.toContain('pictures');
+    // With icons too: the player's libraries first, then the sets.
+    const project = projectWithAsset();
+    project.scenes[0]!.slides[0]!.baseLayer.objects.push(graphic('lucide'));
+    const both = collect(project, { player, notices });
+    await both.run;
+    const combined = both.written.get('THIRD-PARTY-NOTICES.txt') as string;
+    expect(combined.indexOf('Immer')).toBeLessThan(combined.indexOf('ISC License: Lucide'));
+  });
+
   it('refuses to publish icons without their notice', async () => {
     const project = projectWithAsset();
     project.scenes[0]!.slides[0]!.baseLayer.objects.push(graphic('lucide'));

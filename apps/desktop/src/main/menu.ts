@@ -215,6 +215,11 @@ export function buildApplicationMenu(
           label: t('menu.help.repository'),
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
         },
+        {
+          id: 'help.thirdPartyNotices',
+          label: t('menu.help.thirdPartyNotices'),
+          click: () => onCommand('thirdPartyNotices'),
+        },
         ...(updates
           ? [
               { type: 'separator' as const },
