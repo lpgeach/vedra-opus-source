@@ -51,3 +51,6 @@ vendor/
 
 # The third-party source for a release (npm run collect:sources; docs/releasing.md)
 release-sources/
+
+# Storyline sample courses for studying the .story format (large; never committed)
+samples/
