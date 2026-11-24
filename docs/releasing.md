@@ -73,6 +73,7 @@ The update feed is this repository's GitHub releases (`publish` in `apps/desktop
 
 - Set `GH_TOKEN` (a token that can write releases), and run `npx electron-builder --config electron-builder.yml --publish always` in `apps/desktop` after `npm run build`.
 - It uploads the installers and `latest.yml`, `latest-mac.yml` and `latest-linux.yml`, which installed copies read.
+- **While the repository is private,** installed copies cannot read its releases anyway. So alpha 2 carries only its installer, without `latest.yml` or the `.blockmap` (Luke asked for one file). Once updates are served for real, the release needs `latest.yml` again, and the `.blockmap` for smaller downloads. Ask Luke then, since it means more than one file in the release.
 - Publish a release marked "pre-release" for the Beta channel.
 
 **In the app** (Help menu), updates are checked only when the author chooses Check for Updates…, or once they tick Check for Updates Automatically (at start, then daily).
@@ -88,7 +89,7 @@ The app's Help → Third-Party Notices… promises that the complete source of t
    - the seven archives `scripts/build-ffmpeg.sh` builds ffmpeg from, with a copy of the script;
    - The Document Foundation's source archive for the LibreOffice version `scripts/fetch-libreoffice.mjs` fetches.
      It writes them to `release-sources/`, with a `README.txt` saying what each is. Archives already there and matching are kept, so a second run downloads nothing.
-2. Attach every file in `release-sources/` (`ffmpeg/*`, `libreoffice/*`, `README.txt`) to the GitHub release, with the installers.
+2. Publish every file in `release-sources/` (`ffmpeg/*`, `libreoffice/*`, `README.txt`) as a release of its own on the same Releases page: tag `sources-<version>`, titled "Third-party source for Vedra Opus <version>". Then the app's release holds only its installers, one file per system to download (Luke, 2026-11-24). The app's notice points at the Releases page as a whole (`RELEASES_URL`), so the offer holds. The tag must not start with `v`: electron-updater would read `v<version>-sources` as a newer version with no `latest.yml`.
 3. **Do not delete a release, or its source files, within three years of publishing it.** The LGPL's offer (for ffmpeg) runs for three years from the last time that version was distributed.
 
 If LibreOffice's version changes in `fetch-libreoffice.mjs`, change `LIBREOFFICE_SOURCE` in `collect-sources.mjs` with it (its file name and The Document Foundation's published SHA-256). A unit test fails until they agree.
