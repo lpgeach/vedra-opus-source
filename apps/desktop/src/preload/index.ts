@@ -60,6 +60,7 @@ const api: VedraOpusApi = {
     list: () => invoke('template:list'),
     saveCurrent: (projectJson, name) => invoke('template:saveCurrent', projectJson, name),
     open: (path) => invoke('template:open', path),
+    openDemo: () => invoke('template:openDemo'),
     remove: (path) => invoke('template:remove', path),
   },
   publish: {

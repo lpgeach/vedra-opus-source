@@ -39,11 +39,18 @@ async function previewPlays(file: string) {
         ready: element.readyState,
       }));
     // It plays to its end, with nothing gone wrong. (Without byte ranges a video of a few MB
-    // started, then stopped with a format error part of the way through.)
+    // started, then stopped with a format error part of the way through.) The end of the
+    // video's bar on the timeline can pause it a few hundredths of a second before the media
+    // itself ends (3.0 of 3.021 s, seen on Linux), so either counts as the end.
     await expect
       .poll(
         async () =>
-          video.evaluate((element: HTMLVideoElement) => element.ended || element.error !== null),
+          video.evaluate(
+            (element: HTMLVideoElement) =>
+              element.ended ||
+              element.error !== null ||
+              (element.paused && element.currentTime >= element.duration - 0.1),
+          ),
         { timeout: 20_000 },
       )
       .toBe(true);

@@ -101,6 +101,8 @@ test('the built-in starter templates are listed first, and one starts a new proj
       /Short course/,
       /Branching scenario/,
       /Quiz/,
+      // The demo course ships as a built-in template file too (B4).
+      /The UK Space Industry in 2026/,
     ]);
     await expect(builtIn.getByTestId('template').filter({ hasText: 'Short course' })).toContainText(
       '7 slides · 1280 × 720',

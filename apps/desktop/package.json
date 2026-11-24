@@ -4,7 +4,7 @@
   "description": "Desktop eLearning authoring tool",
   "author": "Vedra Opus contributors",
   "homepage": "https://github.com/lpgeach/project-eloquent",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",

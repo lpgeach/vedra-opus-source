@@ -14,6 +14,9 @@ files:
 extraResources:
   - from: resources/licences
     to: licences
+  # Built-in template files, the demo course among them (B4; docs/licences.md for its media).
+  - from: resources/templates
+    to: templates
 # The update feed (P11.4 part B): this repository's GitHub releases. The app checks it only
 # when the author asks, or automatically once they turn that on.
 publish:

@@ -80,6 +80,12 @@ export async function listTemplates(folders: TemplateFolders): Promise<TemplateI
   ];
 }
 
+/**
+ * The demo course among the built-in template files (B4): a sample course built with the
+ * app, opened from the Welcome screen and Help → Open Demo Course as a new, unsaved copy.
+ */
+export const DEMO_COURSE_FILE = `The UK Space Industry in 2026.${FILE_EXTENSION}`;
+
 /** A template name made safe as a file name on any system, with the project extension. */
 export function templateFileName(name: string): string {
   const forbidden = '<>:"/\\|?*';

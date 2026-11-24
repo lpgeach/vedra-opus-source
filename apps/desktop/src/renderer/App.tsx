@@ -90,6 +90,8 @@ export function App() {
           return editor.setVideoOpen(true);
         case 'thirdPartyNotices':
           return setNoticesOpen(true);
+        case 'openDemo':
+          return void editor.openDemo();
         case 'preview':
           return void editor.preview('project');
         case 'insertTextBox':

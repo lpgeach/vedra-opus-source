@@ -118,6 +118,9 @@ export const en = {
   'welcome.starting': 'Starting…',
   'welcome.importPowerPoint': 'Import PowerPoint…',
   'welcome.newFromTemplate': 'New from Template…',
+  'welcome.demo': 'Explore the Demo Course',
+  'menu.help.demo': 'Open Demo Course',
+  'dialog.demo.missing': 'The demo course is not included in this copy of Vedra Opus.',
 
   // Templates (P11.2).
   'menu.file.newFromTemplate': 'New from Template…',

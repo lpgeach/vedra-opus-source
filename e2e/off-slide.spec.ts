@@ -36,7 +36,10 @@ test('objects past the slide: shown, dimmed or hidden, still picked, and the cho
     // 1140–1340, so its last 60 units are past the slide's right edge.
     await page.getByRole('tab', { name: 'Insert' }).click();
     await page.getByRole('button', { name: 'Shape', exact: true }).click();
-    await page.getByTestId('shape-gallery').getByRole('button', { name: 'Rectangle', exact: true }).click();
+    await page
+      .getByTestId('shape-gallery')
+      .getByRole('button', { name: 'Rectangle', exact: true })
+      .click();
     const from = await onScreen(page, 640, 360);
     const to = await onScreen(page, 1240, 360);
     await page.mouse.move(from.x, from.y);

@@ -293,6 +293,8 @@ export const editor = {
     if (result.status !== 'cancelled') setState({ templatesOpen: false });
     settle(result);
   },
+  /** The demo course that ships with the app (B4), as a new, unsaved copy. */
+  openDemo: async () => settle(await window.vedraopus.template.openDemo()),
   /** File → Import Slides… (P11.2): choose a project, then its slides in the dialog. */
   openSlideSource: async () => {
     if (!state.open) return;
