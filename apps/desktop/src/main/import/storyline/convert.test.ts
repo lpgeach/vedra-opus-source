@@ -1,7 +1,7 @@
 import { forEachObject, parseProject, serializeProject } from '@vedraopus/model';
-import type { Project, SceneObject, Slide } from '@vedraopus/model';
+import type { Project, SceneObject, Slide, XmlElement } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
-import { convertStoryline, isoSeconds } from './convert';
+import { convertStoryline, isoSeconds, readMotionPath } from './convert';
 import type { PlacedMedia } from './convert';
 import { resolveMedia } from './media';
 import { IDS, testStoryPackage } from './test-story';
@@ -249,5 +249,138 @@ describe('finding media files', () => {
     const resolved = resolveMedia(pkg);
     expect(resolved.files.get('11111111-1111-4111-8111-111111111111')).toBe('story/media/Ry.png');
     expect(resolved.files.get('22222222-2222-4222-8222-222222222222')).toBe('story/media/Rx.png');
+  });
+});
+
+/** A motion path element, as the reader gives it. */
+const pathElement = (
+  name: string,
+  attrs: Record<string, string>,
+  box: [number, number, number, number],
+): XmlElement => ({
+  name,
+  attrs: { shapeG: IDS.rocket, name: name.replace('Path', ' Motion Path'), ...attrs },
+  children: [
+    {
+      name: 'loc',
+      attrs: { l: String(box[0]), t: String(box[1]), r: String(box[2]), b: String(box[3]) },
+      children: [],
+    },
+  ],
+});
+
+describe('motion paths (B5 part B)', () => {
+  it('puts the line and freeform paths on their object, not on the slide as shapes', () => {
+    const { project, report } = convert();
+    const slide = slides(project)[1]!;
+    const rocket = named(slide, 'Rocket');
+    expect(() => named(slide, 'Line Motion Path')).toThrow();
+    const [line, free] = rocket.animations.motionPaths;
+    // linePath: start (l, t) = (0, 0), end (r, b) = (0, -300).
+    expect(line).toMatchObject({
+      name: 'Line Motion Path',
+      shape: 'line',
+      points: [
+        { x: 0, y: 0 },
+        { x: 0, y: -300 },
+      ],
+      duration: 1.5,
+      easing: 'easeInOut',
+      relativeStart: false,
+    });
+    // customPath in the box l −100, t −50, r 0, b 0 (100 wide, 50 high):
+    // (1, 1) → (−100 + 100, −50 + 50) = (0, 0); (0.5, 0) → (−50, −50); (0, 1) → (−100, 0).
+    // reverse="true", so they run backwards.
+    expect(free).toMatchObject({
+      shape: 'freeform',
+      points: [
+        { x: -100, y: 0 },
+        { x: -50, y: -50 },
+        { x: 0, y: 0 },
+      ],
+      duration: 2,
+      easing: 'linear',
+      relativeStart: true,
+    });
+    const texts = report.map((item) => item.what).join('\n');
+    expect(texts).not.toMatch(/Motion Path.*drawn as/);
+    expect(texts).not.toMatch(/motion path is not imported/);
+  });
+
+  it('turns Move into moving along the path, and the path ending into its event', () => {
+    const { project } = convert();
+    const slide = slides(project)[1]!;
+    const rocket = named(slide, 'Rocket');
+    const line = rocket.animations.motionPaths[0]!;
+    const seen = project.variables.find((variable) => variable.name === 'Seen')!;
+    expect(slide.triggers).toContainEqual(
+      expect.objectContaining({
+        owner: { kind: 'object', id: rocket.id },
+        event: { type: 'timelineStart', layer: slide.baseLayer.id },
+        action: { type: 'moveAlongPath', object: rocket.id, path: line.id },
+      }),
+    );
+    expect(slide.triggers).toContainEqual(
+      expect.objectContaining({
+        event: {
+          type: 'animationCompletes',
+          object: rocket.id,
+          animation: { kind: 'path', path: line.id },
+        },
+        action: expect.objectContaining({ type: 'setVariable', variable: seen.id }),
+      }),
+    );
+    expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
+  });
+
+  it('draws a turn as an arc through its middle, and reports it', () => {
+    // Down then right, from (0, 0) to (33.25, 21.5): the middle of the quarter turn is
+    // (33.25 × (1 − √½), 21.5 × √½) = (33.25 × 0.29289, 21.5 × 0.70711) = (9.74, 15.2).
+    const down = readMotionPath(pathElement('turnPath', { dir: 'dr' }, [0, 0, 33.25, 21.5]))!;
+    expect(down.path.shape).toBe('arc');
+    expect(down.path.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 9.74, y: 15.2 },
+      { x: 33.25, y: 21.5 },
+    ]);
+    expect(down.approximated.join()).toMatch(/drawn as an arc/);
+    // Right then down: (33.25 × √½, 21.5 × (1 − √½)) = (23.51, 6.3).
+    const right = readMotionPath(pathElement('turnPath', { dir: 'rd' }, [0, 0, 33.25, 21.5]))!;
+    expect(right.path.points[1]).toEqual({ x: 23.51, y: 6.3 });
+  });
+
+  it('bows an arc 0.4 of its length towards its direction, as ours do', () => {
+    // From (0, 0) to (100, 0): the middle (50, 0), moved 0.4 × 100 = 40 down, or up.
+    const down = readMotionPath(pathElement('arcPath', { dir: 'd' }, [0, 0, 100, 0]))!;
+    expect(down.path.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 50, y: 40 },
+      { x: 100, y: 0 },
+    ]);
+    const up = readMotionPath(
+      pathElement('arcPath', { dir: 'u', reverse: 'true' }, [0, 0, 100, 0]),
+    )!;
+    expect(up.path.points).toEqual([
+      { x: 100, y: 0 },
+      { x: 50, y: -40 },
+      { x: 0, y: 0 },
+    ]);
+    expect(up.approximated.join()).toMatch(/may curve/);
+  });
+
+  it('reports what ours cannot do, keeps the duration in range, and leaves unknown shapes', () => {
+    const odd = readMotionPath(
+      pathElement(
+        'linePath',
+        { orientShape: 'true', autoReverse: 'true', aniDur: 'PT90S', easingDir: 'out' },
+        [0, 0, 10, 10],
+      ),
+    )!;
+    expect(odd.path.duration).toBe(60);
+    expect(odd.path.easing).toBe('easeOut');
+    expect(odd.approximated.join('\n')).toMatch(/turns to follow/);
+    expect(odd.approximated.join('\n')).toMatch(/comes back/);
+    expect(odd.approximated.join('\n')).toMatch(/60 s instead of 90 s/);
+    expect(readMotionPath(pathElement('circlePath', {}, [0, 0, 10, 10]))).toBeNull();
   });
 });

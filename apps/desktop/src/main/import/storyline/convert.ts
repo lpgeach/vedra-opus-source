@@ -29,6 +29,7 @@ import type {
   Effect,
   EffectKind,
   Layer,
+  MotionPath,
   ObjectState,
   Project,
   SceneObject,
@@ -94,6 +95,131 @@ export function isoSeconds(value: string | undefined): number {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
+// ------------------------------------------------------------- motion paths
+
+/**
+ * A motion path is an element of its own in a shape list (`linePath`, `customPath`, `turnPath`,
+ * `arcPath`…), naming the object it moves in `shapeG`. Its points are offsets of that object's
+ * position, in stage pixels.
+ */
+export const isMotionPath = (element: XmlElement) =>
+  /Path$/.test(element.name) && element.attrs['shapeG'] !== undefined;
+
+const EASING: Record<string, MotionPath['easing']> = {
+  none: 'linear',
+  in: 'easeIn',
+  out: 'easeOut',
+  inOut: 'easeInOut',
+};
+/** Ours puts an arc's middle point 0.4 of its length off the line between its ends. */
+const ARC_BULGE = 0.4;
+const MAX_PATH_POINTS = 500;
+
+/** A motion path element as ours, with what could not be kept exactly, or null if its shape is unknown. */
+export function readMotionPath(
+  element: XmlElement,
+): { path: MotionPath; approximated: string[] } | null {
+  const box = kid(element, 'loc')?.attrs ?? {};
+  const l = num(box['l']);
+  const t = num(box['t']);
+  const r = num(box['r']);
+  const b = num(box['b']);
+  const name = cleanName(element.attrs['name'], 'Motion path');
+  const dir = element.attrs['dir'] ?? '';
+  const approximated: string[] = [];
+  let shape: MotionPath['shape'];
+  let points: MotionPath['points'];
+  switch (element.name) {
+    case 'linePath':
+      // `loc` holds the start (l, t) and the end (r, b).
+      shape = 'line';
+      points = [
+        { x: l, y: t },
+        { x: r, y: b },
+      ];
+      break;
+    case 'customPath': {
+      // `loc` is the bounding box; `pts` are fractions of it.
+      shape = 'freeform';
+      points = kids(kid(element, 'pts'), 'pt').map((pt) => ({
+        x: l + num(pt.attrs['x']) * (r - l),
+        y: t + num(pt.attrs['y']) * (b - t),
+      }));
+      if (points.length > MAX_PATH_POINTS) {
+        const step = (points.length - 1) / (MAX_PATH_POINTS - 1);
+        points = Array.from({ length: MAX_PATH_POINTS }, (_, i) => points[Math.round(i * step)]!);
+      }
+      if (points.length < 2) return null;
+      break;
+    }
+    case 'turnPath': {
+      // A quarter turn from (l, t) to (r, b), setting off along `dir`'s first letter: drawn as
+      // our arc, through the turn's middle.
+      shape = 'arc';
+      const k = Math.SQRT1_2;
+      const vertical = /^[ud]/.test(dir);
+      const dx = r - l;
+      const dy = b - t;
+      const middle = vertical
+        ? { x: l + dx * (1 - k), y: t + dy * k }
+        : { x: l + dx * k, y: t + dy * (1 - k) };
+      points = [{ x: l, y: t }, middle, { x: r, y: b }];
+      approximated.push(`The turn motion path “${name}” is drawn as an arc`);
+      break;
+    }
+    case 'arcPath': {
+      // From (l, t) to (r, b), bowing towards `dir` (u, d, l or r).
+      shape = 'arc';
+      const dx = r - l;
+      const dy = b - t;
+      const length = Math.hypot(dx, dy) || 1;
+      let nx = -dy / length;
+      let ny = dx / length;
+      const towards = {
+        u: { x: 0, y: -1 },
+        d: { x: 0, y: 1 },
+        l: { x: -1, y: 0 },
+        r: { x: 1, y: 0 },
+      }[dir.charAt(0) as 'u' | 'd' | 'l' | 'r'] ?? { x: 0, y: 1 };
+      if (nx * towards.x + ny * towards.y < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const bulge = length * ARC_BULGE;
+      points = [
+        { x: l, y: t },
+        { x: (l + r) / 2 + nx * bulge, y: (t + b) / 2 + ny * bulge },
+        { x: r, y: b },
+      ];
+      approximated.push(`The arc motion path “${name}” may curve more or less than it did`);
+      break;
+    }
+    default:
+      return null;
+  }
+  if (element.attrs['reverse'] === 'true') points = [...points].reverse();
+  if (element.attrs['orientShape'] === 'true')
+    approximated.push(`The object on “${name}” no longer turns to follow the path`);
+  if (element.attrs['autoReverse'] === 'true')
+    approximated.push(`The object on “${name}” no longer comes back along the path`);
+  const seconds = isoSeconds(element.attrs['aniDur']) || 2;
+  const duration = Math.min(60, Math.max(0.05, round(seconds)));
+  if (duration !== round(seconds))
+    approximated.push(`“${name}” takes ${duration} s instead of ${round(seconds)} s`);
+  return {
+    path: {
+      id: createId('path'),
+      name,
+      shape,
+      points: points.map((point) => ({ x: round(point.x), y: round(point.y) })),
+      duration,
+      easing: EASING[element.attrs['easingDir'] ?? 'none'] ?? 'easeInOut',
+      relativeStart: element.attrs['relativeStart'] === 'true',
+    },
+    approximated,
+  };
+}
+
 /** Object element names, and what they become. */
 const SHAPES: Record<string, ShapeGeometry> = {
   rect: { kind: 'rect' },
@@ -105,7 +231,7 @@ const SHAPES: Record<string, ShapeGeometry> = {
 };
 /** Shapes of other kinds, drawn as rectangles (rounded for callouts), and reported. */
 const OTHER_SHAPE =
-  /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|customPath|linePath|turnPath|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
+  /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
 const HOTSPOTS: Record<string, 'rect' | 'ellipse'> = {
   clkAreaRect: 'rect',
   clkAreaOval: 'ellipse',
@@ -214,7 +340,19 @@ interface SlideParts {
   layers: Map<string, string>;
   /** A Storyline object's state names, and our state ids. */
   states: Map<string, Map<string, string>>;
+  /** The slide's motion path elements, by the GUID of the object each moves. */
+  motion: Map<string, XmlElement[]>;
+  /** Our motion paths by Storyline GUID, with the object each is on. */
+  paths: Map<string, { object: string; path: string }>;
 }
+
+const newParts = (): SlideParts => ({
+  objects: new Map(),
+  layers: new Map(),
+  states: new Map(),
+  motion: new Map(),
+  paths: new Map(),
+});
 
 function note(context: Context, outcome: PowerPointReportItem['outcome'], what: string) {
   context.report.push({ slide: context.slide, outcome, what });
@@ -440,7 +578,26 @@ function convertObject(
     if (entrance || exit) made.animations = { ...made.animations, entrance, exit };
   }
   readStates(element, made, context, parts, g);
-  if (g) parts.objects.set(g, { object: made, layer: layerId });
+  if (g) {
+    parts.objects.set(g, { object: made, layer: layerId });
+    for (const pathElement of parts.motion.get(g) ?? []) {
+      const read = readMotionPath(pathElement);
+      if (!read) {
+        note(
+          context,
+          'skipped',
+          `“${cleanName(pathElement.attrs['name'], 'Motion path')}” (a ${pathElement.name}) is not imported yet`,
+        );
+        continue;
+      }
+      for (const what of read.approximated) note(context, 'approximated', what);
+      made.animations = {
+        ...made.animations,
+        motionPaths: [...made.animations.motionPaths, read.path],
+      };
+      parts.paths.set(pathElement.attrs['g'] ?? '', { object: made.id, path: read.path.id });
+    }
+  }
   return made;
 }
 
@@ -508,7 +665,9 @@ function shapeList(
       element.attrs['g'] ? [[element.attrs['g'], element] as const] : [],
     ),
   );
-  const top = kids(list).filter((element) => !pool.has(element.attrs['parentG'] ?? ''));
+  const top = kids(list).filter(
+    (element) => !isMotionPath(element) && !pool.has(element.attrs['parentG'] ?? ''),
+  );
   return ordered(top).flatMap(
     (element) => convertObject(element, context, parts, layerId, pool) ?? [],
   );
@@ -684,6 +843,14 @@ function eventOf(
       return onObject && state ? { type: 'stateChange', object: onObject, state } : null;
     }
     case 'OnAnimationComplete': {
+      // A motion path's, named by its GUID; otherwise the object's entrance or exit.
+      const path = parts.paths.get(other?.attrs['animationG'] ?? '');
+      if (path)
+        return {
+          type: 'animationCompletes',
+          object: path.object,
+          animation: { kind: 'path', path: path.path },
+        };
       const object = onObject ? parts.objects.get(ownerG)?.object : undefined;
       if (!object) return null;
       const kind = object.animations.entrance ? 'entrance' : object.animations.exit ? 'exit' : null;
@@ -773,6 +940,10 @@ function actionOf(
     case 'jumpToFileUrl': {
       const url = other?.attrs['open'] ?? '';
       return /^https?:\/\//i.test(url) ? { type: 'openUrl', url } : null;
+    }
+    case 'Move': {
+      const placed = parts.paths.get(other?.attrs['motionPathG'] ?? '');
+      return placed ? { type: 'moveAlongPath', object: placed.object, path: placed.path } : null;
     }
     case 'exitProject':
       return { type: 'exitCourse' };
@@ -968,7 +1139,7 @@ export function convertStoryline(
   all.forEach((element, index) => {
     const slide = made[index]!;
     context.slide = index + 1;
-    const parts: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    const parts = newParts();
     // Its layers first, so triggers anywhere can name them.
     const layerElements = kids(kid(element, 'sldLayerLst')).filter(
       (layer) => layer.name === 'sldLayer',
@@ -988,6 +1159,16 @@ export function convertStoryline(
         `${skippedFeedback} question feedback layer${skippedFeedback > 1 ? 's are' : ' is'} not imported yet`,
       );
 
+    // Motion paths, by the object each moves, so each object picks up its own as it is made.
+    const ownLists = [
+      kid(element, 'shapeLst'),
+      ...layerElements.map((layerElement) => kid(layerElement, 'shapeLst')),
+    ];
+    for (const pathElement of ownLists.flatMap((list) => kids(list).filter(isMotionPath))) {
+      const target = pathElement.attrs['shapeG'] ?? '';
+      parts.motion.set(target, [...(parts.motion.get(target) ?? []), pathElement]);
+    }
+
     // The base layer: the background, the layout's (and its master's) objects, then the slide's own.
     const layout = layouts.get(element.attrs['layoutG'] ?? '');
     const back =
@@ -995,7 +1176,7 @@ export function convertStoryline(
       background(layout?.element, context, project.stage) ??
       background(layout?.master, context, project.stage);
     const base: SceneObject[] = back ? [back] : [];
-    const throwaway: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    const throwaway = newParts();
     // The master's and the layout's own objects show on the slide (`showMasterSp` is false
     // everywhere in courses that plainly show them, so it is not that switch); their
     // placeholders are only prompts for the slide's own text, and are left out.
@@ -1024,6 +1205,14 @@ export function convertStoryline(
       };
     });
     slide.layers = layers;
+    for (const pathElements of parts.motion.values())
+      for (const pathElement of pathElements)
+        if (!parts.paths.has(pathElement.attrs['g'] ?? '') && readMotionPath(pathElement))
+          note(
+            context,
+            'skipped',
+            `“${cleanName(pathElement.attrs['name'], 'Motion path')}” moves an object that was not imported, so it is left out`,
+          );
 
     // Triggers: the slide's, each layer's, and each object's.
     readTriggers(
