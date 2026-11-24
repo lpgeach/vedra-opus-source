@@ -18,7 +18,7 @@ npm run typecheck && npm run lint && npm test
 env -u ELECTRON_RUN_AS_NODE npm run e2e
 ```
 
-For macOS-only failures, or before a macOS CI run, use the headless VM described in `skills/macos-vm.md` and record the macOS version and exactly what ran in the session log.
+For an optional macOS spot-check, use the headless VM described in `skills/macos-vm.md` and record the macOS version and exactly what ran in the session log. Linux stays the verification baseline until December 2026 (`docs/HANDOVER.md`).
 
 ## Rules
 

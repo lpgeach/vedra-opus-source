@@ -10,10 +10,15 @@ checks in [AGENTS.md](../AGENTS.md).
 
 Use the VM when a change needs a real macOS x86_64 environment:
 
-- A CI failure on `macos-latest` that you need to reproduce before pushing.
+- A macOS-specific failure reported by Luke or seen in a CI log.
 - Platform-specific behaviour: path casing, Electron/darwin packaging,
   native module installs, WebKit/Playwright on macOS.
-- A check that the repo's "Definition of done" requires on macOS.
+
+This is supplementary. The standing rule in `docs/HANDOVER.md` is **Linux only
+until December 2026**: Linux checks remain the baseline, and a work package is
+not blocked because macOS or Windows is unverified. Say once in the log and PR
+that the other systems were or were not checked. Do not start CI by hand;
+`[skip ci]` stays on every commit.
 
 Do not use it for everyday Windows work. Do not use it as a reason to open
 an app window on Luke's desktop: the VM has no GUI session. Starting `wsm gui`
@@ -86,11 +91,7 @@ install dependencies natively in the guest:
 
 ```powershell
 # From WSL (the repo is at /mnt/c/Users/lukeg/Repositories):
-wsl -d Ubuntu -- bash -lc "cd /mnt/c/Users/lukeg/Repositories && \
-  tar --exclude=project-eloquent/node_modules \
-      --exclude=project-eloquent/vendor \
-      --exclude=project-eloquent/test-results \
-      -czf /mnt/c/Users/lukeg/macOS-VM/project-eloquent.tar.gz project-eloquent"
+wsl -d Ubuntu -- bash -lc "cd /mnt/c/Users/lukeg/Repositories && tar --exclude=project-eloquent/node_modules --exclude=project-eloquent/vendor --exclude=project-eloquent/test-results -czf /mnt/c/Users/lukeg/macOS-VM/project-eloquent.tar.gz project-eloquent"
 
 scp -O "C:\Users\lukeg\macOS-VM\project-eloquent.tar.gz" macos-vm:/tmp/project.tar.gz
 ssh macos-vm "mkdir -p ~/Projects && tar -xzf /tmp/project.tar.gz -C ~/Projects"
@@ -116,8 +117,9 @@ ssh macos-vm "cd ~/Projects/project-eloquent && npm run format:check"
 ```
 
 For the Electron app's Playwright suite, browsers must be installed in the
-guest first (`npx playwright install --with-deps chromium webkit`). The VM is
-headless; a GUI-dependent Electron launch is not expected to work without a
+guest first (`npx playwright install chromium webkit`). The guest has no
+passwordless `sudo`, so OS-level dependency installs are not available. The VM
+is headless; a GUI-dependent Electron launch is not expected to work without a
 display session. Report what actually ran — if a suite is skipped because of
 the headless environment, say so in the session log.
 
@@ -142,3 +144,31 @@ When a check is run in the VM, the session log should say:
 | `wsm.exe` missing | Defender quarantined it. Confirm exclusions, re-extract `wsm-setup.zip` in `C:\Users\lukeg\macOS-VM`, run `install.ps1` |
 | QEMU fails to start | Reboot after enabling `HypervisorPlatform`; confirm `wsm doctor` reports WHPX |
 | Guest `git` asks for credentials | Don't authenticate in the VM; work with the copy on Windows and push there |
+
+## The full image (`full`, GPU), session 85
+
+Built from the installer with `wsm base build --iso "...\macOS Tahoe 26.3.iso" --clt`. It took about 2 hours with one interrupted run, resumed with `--resume-install` and finished with `--from-stage 3`. The result is `base-tahoe-26.3-141175a2823e.qcow2` (17.9 GB) and an instance named `full`:
+
+```powershell
+& $wsm create --gpu -n full --ram 4096 --vcpus 8   # GPU instances are capped at 4096 MiB
+& $wsm start -n full
+& $wsm gui stop -n full                            # at once: see the warning below
+```
+
+- **Warning: a GPU instance shows a "Reims vGPU" window on Luke's desktop when it cold-boots.** It did in session 85, for about two minutes. Run `wsm gui stop -n full` straight after every `wsm start -n full`, which hides it and keeps the session. GPU instances cannot suspend, so every start is a cold boot.
+- It has macOS 26.3 (25D125, x86_64), the Command Line Tools (`clang`, `git`, `python3`) and 45 GB free. It has no Node. Copy `node-v26.13.1-darwin-x64.tar.xz` in, and unpack it to `~/node`.
+- `wsm cp -n full <file> :/path` works with this image. Run wsm from PowerShell: Git Bash turns `/bin/sh` into a Windows path. Copy scripts in as files: long `wsm exec ... -c "..."` arguments are cut short.
+- `npm ci` and `node node_modules/electron/install.js` work. Electron 45.3.2 and the Playwright browsers install.
+
+**What runs from an SSH session (results at `b049dce`):**
+
+- typecheck, lint, format: pass.
+- `npm test`: 1024 passed, 10 skipped (ffmpeg and espeak).
+- Both builds: pass.
+- **Player suite:** Chromium 108 passed and Firefox 107 passed. They failed the three video tests (no macOS ffmpeg build), and Firefox's `audio.spec.ts:149` (the known flake).
+- **LMS:** Chromium and Firefox passed.
+
+**What does not run yet:**
+
+- **The Electron e2e,** and every **WebKit** test (player, LMS, visual). From SSH, macOS gives a background session with no WindowServer: Electron and WebKit wait for it (Electron logs `Connection interrupted` for `ClientCallsAuxiliary`). The console session is `root`: nobody is logged in to the desktop.
+- `wsm gui prewarm` (logging in the hidden desktop session) might make them run. It was not tried, because it may show a window: that is Luke's call.

@@ -38,6 +38,7 @@ import {
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { stage } from '../stage/actions';
 import { ui, useSettings } from '../ui-store';
+import { videoPosters } from '../media-posters';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { SlideThumbnail } from './SlideThumbnail';
@@ -429,7 +430,12 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
       }
     });
   }
-  const assets = Object.entries(open.project.assets).filter(([hash]) => !folderFiles.has(hash));
+  // A video's poster is shown as the video's picture, not as a picture of its own.
+  const posters = videoPosters(open.project.assets);
+  const posterHashes = new Set(posters.values());
+  const assets = Object.entries(open.project.assets).filter(
+    ([hash]) => !folderFiles.has(hash) && !posterHashes.has(hash),
+  );
   return (
     <>
       {assets.length === 0 && (
@@ -438,10 +444,10 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
       <ul className="media-list" data-testid="assets">
         {assets.map(([hash, meta]) => (
           <li key={hash}>
-            {meta.kind === 'image' ? (
+            {meta.kind === 'image' || posters.has(hash) ? (
               <img
                 className="media-thumb"
-                src={editorAssetUrl(open.session, open.project, hash)}
+                src={editorAssetUrl(open.session, open.project, posters.get(hash) ?? hash)}
                 alt=""
               />
             ) : (
@@ -475,7 +481,9 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
                 }
                 onClick={() =>
                   void (
-                    meta.kind === 'audio' ? stage.insertAudio(hash) : stage.insertVideo(hash)
+                    meta.kind === 'audio'
+                      ? stage.insertAudio(hash)
+                      : stage.insertVideo(hash, posters.get(hash))
                   ).catch((error: unknown) =>
                     editor.showError(error instanceof Error ? error.message : String(error)),
                   )

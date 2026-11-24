@@ -24,6 +24,8 @@ const api: VedraOpusApi = {
     getLaunchPath: () => invoke('app:getLaunchPath'),
     thirdPartyNotices: () => invoke('app:thirdPartyNotices'),
     openNotice: (id) => invoke('app:openNotice', id),
+    showMenu: (at) => invoke('app:showMenu', at),
+    setTitleBarColours: (colours) => invoke('app:setTitleBarColours', colours),
   },
   project: {
     create: () => invoke('project:new'),

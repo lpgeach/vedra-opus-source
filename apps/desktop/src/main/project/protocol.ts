@@ -35,7 +35,8 @@ export function registerAssetScheme(): void {
         corsEnabled: true,
       },
     },
-    { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true } },
+    // stream: the preview's sound and video play from it (Luke, testing alpha 1: they did not).
+    { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, stream: true } },
   ]);
 }
 

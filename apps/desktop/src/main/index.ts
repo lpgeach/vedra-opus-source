@@ -4,10 +4,13 @@ import {
   desktopCapturer,
   dialog,
   Menu,
+  nativeTheme,
   session,
   shell,
   webContents,
 } from 'electron';
+import { windowFrame } from './title-bar';
+import { itemFor } from './accelerators';
 import { findSpeechProvider } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -87,6 +90,12 @@ function createMainWindow(): BrowserWindow {
     show: false,
     title: 'Vedra Opus',
     fullscreen: startFullscreen,
+    // One bar at the top: ours, with the system's own buttons at its end (B1).
+    ...windowFrame(
+      process.platform,
+      nativeTheme.shouldUseDarkColors,
+      app.commandLine.getSwitchValue('ozone-platform'),
+    ),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -96,6 +105,17 @@ function createMainWindow(): BrowserWindow {
     },
   });
   mainWindow = window;
+  // With no menu bar on Windows and Linux, the menu's shortcuts are matched here (B1).
+  if (process.platform !== 'darwin') {
+    window.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      const menu = Menu.getApplicationMenu();
+      const item = menu ? itemFor(menu, input, process.platform) : null;
+      if (!item) return;
+      event.preventDefault();
+      item.click(undefined, window, window.webContents);
+    });
+  }
 
   if (!startFullscreen && startMaximized) window.maximize();
   trackWindowState(window);

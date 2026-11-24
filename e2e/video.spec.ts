@@ -177,8 +177,12 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
     await page.getByRole('tab', { name: 'Media', exact: true }).click();
     const media = page.getByTestId('assets');
     await expect(media).toContainText('clip.webm');
-    await expect(media).toContainText('clip poster.png');
     await expect(media).not.toContainText('clip.mp4');
+    // The poster is the video's thumbnail there, not an item of its own (Luke, alpha 1:
+    // one mp4 had become "a webm and an image").
+    await expect(media.getByRole('listitem')).toHaveCount(1);
+    await expect(media).not.toContainText('clip poster.png');
+    await expect(media.locator('img')).toHaveCount(1);
     await selectRow(page, 'clip');
     await page.getByRole('tab', { name: 'Format', exact: true }).click();
     await expect(page.getByLabel('Poster', { exact: true }).locator('option:checked')).toHaveText(

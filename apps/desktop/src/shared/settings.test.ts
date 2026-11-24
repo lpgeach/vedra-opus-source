@@ -27,6 +27,8 @@ describe('parseSettings', () => {
         gridSize: 40,
         guideX: [120, 780],
         guideY: [200],
+        // Since B2.
+        offSlide: 'dim',
       },
       // Since P8.3.
       playerPresets: [presetOf(createEmptyProject().player, 'Mine')],
@@ -70,6 +72,14 @@ describe('parseSettings', () => {
     expect(parsed.view.snap).toBe(DEFAULT_SETTINGS.view.snap);
     expect(parsed.view.rulers).toBe(DEFAULT_SETTINGS.view.rulers);
     expect(parsed.view.guides).toBe(DEFAULT_SETTINGS.view.guides);
+  });
+
+  it('dims objects past the slide for a settings file from before B2, or a damaged value', () => {
+    expect(DEFAULT_SETTINGS.view.offSlide).toBe('dim');
+    expect(parseSettings({ view: { grid: true } }).view.offSlide).toBe('dim');
+    expect(parseSettings({ view: { offSlide: 'blur' } }).view.offSlide).toBe('dim');
+    expect(parseSettings({ view: { offSlide: 'hide' } }).view.offSlide).toBe('hide');
+    expect(parseSettings({ view: { offSlide: 'show' } }).view.offSlide).toBe('show');
   });
 
   it('replaces only the parts it cannot use', () => {

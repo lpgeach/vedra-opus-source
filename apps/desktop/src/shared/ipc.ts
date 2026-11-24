@@ -188,6 +188,24 @@ export const ipcChannels = {
   'app:getInfo': { args: none },
   /** A project file the OS asked the app to open at launch, if any. */
   'app:getLaunchPath': { args: none },
+  /** The title bar's hamburger (B1): the application menu, below it, in window coordinates. */
+  'app:showMenu': {
+    args: z.tuple([
+      z.strictObject({
+        x: z.number().int().min(0).max(100_000),
+        y: z.number().int().min(0).max(100_000),
+      }),
+    ]),
+  },
+  /** The title bar's colours, for the window's own buttons on Windows and Linux (B1). */
+  'app:setTitleBarColours': {
+    args: z.tuple([
+      z.strictObject({
+        color: z.string().regex(/^#[0-9a-f]{6}$/i),
+        symbolColor: z.string().regex(/^#[0-9a-f]{6}$/i),
+      }),
+    ]),
+  },
   /** Help → Third-Party Notices… (R2). */
   'app:thirdPartyNotices': { args: none },
   /** Open a component's larger notice file outside the app; by its id, never a path. */
@@ -422,6 +440,8 @@ export const ipcChannels = {
 export interface IpcResults {
   'app:getInfo': AppInfo;
   'app:getLaunchPath': string | null;
+  'app:showMenu': void;
+  'app:setTitleBarColours': void;
   'app:thirdPartyNotices': ThirdPartyNotices;
   'app:openNotice': boolean;
   'project:new': OpenResult;
@@ -529,6 +549,8 @@ export interface VedraOpusApi {
     getLaunchPath(): Promise<string | null>;
     thirdPartyNotices(): Promise<ThirdPartyNotices>;
     openNotice(id: NoticeComponent['id']): Promise<boolean>;
+    showMenu(at: { x: number; y: number }): Promise<void>;
+    setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
   };
   project: {
     create(): Promise<OpenResult>;

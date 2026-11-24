@@ -266,23 +266,46 @@ button.link {
   flex-direction: column;
 }
 
-.top-bar {
+/*
+ * The window's one bar (B1): the menu, the commands, the title, Publish and the views.
+ * It is the window's handle; the system's own buttons sit at its end, and the window
+ * controls overlay's variables keep our content clear of them (right on Windows and
+ * Linux, the traffic lights on the left on macOS). 40 px, as TITLE_BAR_HEIGHT in main.
+ */
+.title-bar {
   flex: none;
   display: grid;
   grid-template-columns: 1fr minmax(120px, 420px) 1fr;
   align-items: center;
   gap: 12px;
-  padding: 4px 8px;
+  height: 40px;
+  box-sizing: border-box;
+  padding-block: 0;
+  padding-inline-start: max(8px, env(titlebar-area-x, 0px));
+  padding-inline-end: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px
+  );
   background: var(--chrome);
+  color: var(--fg);
+  -webkit-app-region: drag;
 }
 
-.top-bar-group {
+.title-bar button,
+.title-bar input {
+  -webkit-app-region: no-drag;
+}
+
+.title-bar-group {
   display: flex;
+  align-items: center;
   gap: 2px;
 }
 
-.top-bar > .segmented {
-  justify-self: end;
+.title-bar-divider {
+  width: 1px;
+  height: 18px;
+  margin-inline: 4px;
+  background: var(--border);
 }
 
 .project-title {
@@ -766,6 +789,23 @@ button.link {
   transform-origin: 0 0;
   /* Authored text is selected as an object here, not as text. */
   user-select: none;
+}
+
+/*
+ * Objects past the slide's edges, dimmed or hidden (B2): a shadow from the slide's
+ * edge outwards, in the pasteboard's colour, over everything off the slide and
+ * under the grid, guides and selection.
+ */
+.stage-off-slide {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: 0 0 0 100000px var(--bg);
+}
+
+.stage-off-slide[data-off-slide='dim'] {
+  box-shadow: 0 0 0 100000px color-mix(in srgb, var(--bg) 50%, transparent);
 }
 
 .stage-overlay {
@@ -1597,7 +1637,7 @@ button.link {
 
 /* ---------- Publish ---------- */
 
-.top-bar-right {
+.title-bar-right {
   display: flex;
   gap: 8px;
   align-items: center;

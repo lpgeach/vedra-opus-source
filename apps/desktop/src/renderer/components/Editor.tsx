@@ -3,16 +3,14 @@ import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
 import type { Size } from '../layout';
 import { activeStateEdit, editedSlide, editor, selectedObjects, useEditor } from '../project-store';
-import type { EditorView, OpenProject } from '../project-store';
+import type { OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
-import { Icon } from './icons';
 import { BottomPanel, LeftPanel, MasterPanel, RightPanel } from './panels';
 import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
 import { Stage } from '../stage/Stage';
 import { Overview } from './Overview';
 import { PublishDialog } from './PublishDialog';
-import { t } from '../../shared/strings';
 import { TranslationDialog } from './TranslationDialog';
 import { ImportReport } from './ImportReport';
 import { HandoutDialog } from './HandoutDialog';
@@ -35,7 +33,7 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
   bottom: 'Resize timeline, states and notes panel',
 };
 
-/** The editor for an open project: top bar, ribbon, the current view, status bar. */
+/** The editor for an open project: ribbon, the current view, status bar (the title bar is above it, B1). */
 export function Editor({ open }: { open: OpenProject }) {
   const {
     view,
@@ -61,7 +59,6 @@ export function Editor({ open }: { open: OpenProject }) {
 
   return (
     <div className="editor" data-testid="editor" data-view={view}>
-      <TopBar open={open} view={view} />
       <Ribbon />
       {view === 'slide' || view === 'master' ? (
         <SlideView open={open} current={current} master={view === 'master'} />
@@ -147,69 +144,6 @@ function MediaProgress() {
     <span className="status-progress" role="status" data-testid="media-progress">
       Converting {progress.fileName}… {Math.round(progress.fraction * 100)}%
     </span>
-  );
-}
-
-function TopBar({ open, view }: { open: OpenProject; view: EditorView }) {
-  const { history, project } = open;
-  return (
-    <header className="top-bar">
-      <div className="top-bar-group">
-        <button
-          className="icon-button"
-          aria-label={t('topBar.save')}
-          title={t('topBar.save')}
-          onClick={() => void editor.save()}
-        >
-          <Icon name="save" />
-        </button>
-        <button
-          className="icon-button"
-          aria-label={t('topBar.undo')}
-          title={t('topBar.undo')}
-          disabled={!history.canUndo}
-          onClick={() => history.undo()}
-        >
-          <Icon name="undo" />
-        </button>
-        <button
-          className="icon-button"
-          aria-label={t('topBar.redo')}
-          title={t('topBar.redo')}
-          disabled={!history.canRedo}
-          onClick={() => history.redo()}
-        >
-          <Icon name="redo" />
-        </button>
-      </div>
-      <input
-        className="project-title"
-        data-testid="project-title"
-        aria-label={t('topBar.projectTitle')}
-        spellCheck={false}
-        value={project.title}
-        onChange={(event) => history.execute('project.rename', { title: event.target.value })}
-      />
-      <div className="top-bar-right">
-        <button className="top-bar-button" onClick={() => editor.setPublishOpen(true)}>
-          {t('topBar.publish')}
-        </button>
-        <div className="segmented" role="group" aria-label={t('topBar.views')}>
-          <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
-            <Icon name="overview" />
-            <span>{t('topBar.overview')}</span>
-          </button>
-          <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
-            <Icon name="slide" />
-            <span>{t('topBar.slideView')}</span>
-          </button>
-          <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
-            <Icon name="slide" />
-            <span>{t('topBar.masterView')}</span>
-          </button>
-        </div>
-      </div>
-    </header>
   );
 }
 
