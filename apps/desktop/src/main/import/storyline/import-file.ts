@@ -1,0 +1,116 @@
+/**
+ * Importing a `.story` file into a workspace (docs/briefs/B5-storyline-import.md):
+ * its media found and stored (sound and video through the media pipeline), then
+ * the course converted, and checked as any project is.
+ */
+import { parseProject, serializeProject } from '@vedraopus/model';
+import type { AssetMeta } from '@vedraopus/model';
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { importAsset } from '../../project/assets';
+import type { MediaOptions } from '../../project/assets';
+import { PatentedFormatError } from '../../media/normalise';
+import { convertStoryline } from './convert';
+import type { ConvertResult, PlacedMedia } from './convert';
+import { resolveMedia } from './media';
+import { readStorylinePackage } from './package';
+
+/** The extension a stored part is imported as: Storyline keeps MP4 video as `.mpeg`. */
+const importExtension = (kind: string, part: string) => {
+  const ext = part.slice(part.lastIndexOf('.') + 1).toLowerCase();
+  if (kind === 'video' && (ext === 'mpeg' || ext === 'mpg')) return 'mp4';
+  return ext === 'jpeg' ? 'jpg' : ext;
+};
+
+/** The course at `path` as a project in `workspaceDir`, its media stored there. */
+export async function importStorylineFile(
+  path: string,
+  workspaceDir: string,
+  fileName: string,
+  /** The media pipeline (P6.3); without it, sound and video are reported and left out. */
+  media?: MediaOptions,
+): Promise<ConvertResult> {
+  const pkg = await readStorylinePackage(path);
+  const resolved = resolveMedia(pkg);
+  // Closed captions are files too (`.vtt`), each a video's or sound's; they belong on their
+  // media, which part B does. Until then they are left out, said once.
+  const captions = [...resolved.files].filter(([g]) => resolved.items.get(g)?.type === 'vtt');
+  for (const [g] of captions) resolved.files.delete(g);
+  const placed = new Map<string, PlacedMedia>();
+  const assets = new Map<string, AssetMeta>();
+  const problems: string[] = [];
+  const work = mkdtempSync(join(tmpdir(), 'vedraopus-storyline-'));
+  try {
+    const extracted = await pkg.extractAll(new Set(resolved.files.values()), work);
+    // One stored asset for each file, however many items share it.
+    const byPart = new Map<string, PlacedMedia | null>();
+    for (const [g, part] of resolved.files) {
+      const item = resolved.items.get(g)!;
+      if (!byPart.has(part)) {
+        const file = extracted.get(part);
+        let result: PlacedMedia | null = null;
+        if (file) {
+          const named = `${file}.${importExtension(item.kind, part)}`;
+          renameSync(file, named);
+          try {
+            if (item.kind !== 'picture' && !media) {
+              problems.push(
+                `“${item.name}” could not be imported: the media tools are not installed`,
+              );
+            } else {
+              const asset = await importAsset(
+                workspaceDir,
+                named,
+                item.kind === 'picture' ? undefined : media,
+              );
+              result = {
+                hash: asset.hash,
+                kind:
+                  asset.meta.kind === 'video'
+                    ? 'video'
+                    : asset.meta.kind === 'audio'
+                      ? 'audio'
+                      : 'image',
+                ...(asset.meta.duration !== undefined ? { duration: asset.meta.duration } : {}),
+              };
+              assets.set(asset.hash, asset.meta);
+            }
+          } catch (error) {
+            problems.push(
+              error instanceof PatentedFormatError
+                ? `“${item.name}” could not be imported: it ${error.message}, which this system cannot convert`
+                : `“${item.name}” could not be imported: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+        byPart.set(part, result);
+      }
+      const result = byPart.get(part);
+      if (result) placed.set(g, result);
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  const result = convertStoryline(pkg, { fileName, media: (g) => placed.get(g) ?? null });
+  result.project.assets = Object.fromEntries(assets);
+  for (const problem of problems)
+    result.report.unshift({ slide: null, outcome: 'skipped', what: problem });
+  if (captions.length > 0) {
+    result.report.unshift({
+      slide: null,
+      outcome: 'skipped',
+      what: `${captions.length} closed-caption file${captions.length > 1 ? 's are' : ' is'} not imported yet`,
+    });
+  }
+  if (resolved.guessed > 0) {
+    result.report.unshift({
+      slide: null,
+      outcome: 'approximated',
+      what: `${resolved.guessed} media item${resolved.guessed > 1 ? 's were' : ' was'} matched to one of several identical-looking files`,
+    });
+  }
+  // As any project: whatever the converter made must be valid, or the import fails here.
+  result.project = parseProject(JSON.parse(serializeProject(result.project)));
+  return result;
+}

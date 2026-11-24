@@ -70,6 +70,11 @@ export function buildApplicationMenu(
           click: () => onCommand('importPowerPoint'),
         },
         {
+          id: 'file.importStoryline',
+          label: t('menu.file.importStoryline'),
+          click: () => onCommand('importStoryline'),
+        },
+        {
           id: 'file.exportHandout',
           label: t('menu.file.exportHandout'),
           click: () => onCommand('exportHandout'),

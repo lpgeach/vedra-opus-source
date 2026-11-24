@@ -100,8 +100,10 @@ export interface EditorState {
   publishOpen: boolean;
   /** The Translation dialog (P10.3). */
   translationOpen: boolean;
-  /** What the last PowerPoint import could not bring across as it was (P11.1); null when none is shown. */
+  /** What the last import could not bring across as it was (P11.1, B5); null when none is shown. */
   importReport: PowerPointReport | null;
+  /** Which importer the report is from, for its wording. */
+  importSource: 'powerpoint' | 'storyline';
   /** File → New from Template… (P11.2). */
   templatesOpen: boolean;
   /** File → Save as Template… (P11.2). */
@@ -162,6 +164,7 @@ let state: EditorState = {
   publishOpen: false,
   translationOpen: false,
   importReport: null,
+  importSource: 'powerpoint',
   templatesOpen: false,
   saveTemplateOpen: false,
   slideSource: null,
@@ -280,7 +283,13 @@ export const editor = {
   importPowerPoint: async () => {
     const { result, report } = await window.vedraopus.project.importPowerPoint();
     settle(result);
-    if (result.status === 'opened') setState({ importReport: report });
+    if (result.status === 'opened') setState({ importReport: report, importSource: 'powerpoint' });
+  },
+  /** File → Import Articulate Storyline Course… (B5): a new project from a course, then its report. */
+  importStoryline: async () => {
+    const { result, report } = await window.vedraopus.project.importStoryline();
+    settle(result);
+    if (result.status === 'opened') setState({ importReport: report, importSource: 'storyline' });
   },
   closeImportReport: () => setState({ importReport: null }),
   /** File → New from Template… (P11.2): the chooser, over the Welcome screen or the editor. */

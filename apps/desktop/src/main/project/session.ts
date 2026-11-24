@@ -40,6 +40,8 @@ import {
 import type { MediaOptions } from './assets';
 import { importWebFolder, WebFolderError } from './web-folder';
 import { importPowerPointFile } from '../import/pptx/import-file';
+import { importStorylineFile } from '../import/storyline/import-file';
+import { StorylineError } from '../import/storyline/package';
 import { PptxError } from '../import/pptx/xml';
 import { makeSpeech } from '../speech/make';
 import type { SpeechRequest } from '../speech/make';
@@ -207,6 +209,53 @@ export class ProjectSessions {
       await removeWorkspace(workspace.dir);
       if (error instanceof PptxError) {
         return { result: { status: 'failed', message: error.message, issues: [] }, report: [] };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * File → Import Articulate Storyline Course… (docs/briefs/B5-storyline-import.md):
+   * a new, unsaved project made from a `.story` course, and the report of what came across.
+   */
+  async importStoryline(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+    const window = this.getWindow();
+    const options = {
+      title: t('dialog.importStoryline.title'),
+      properties: ['openFile' as const],
+      filters: [{ name: 'Articulate Storyline', extensions: ['story'] }],
+    };
+    const chosen = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const [filePath] = chosen.filePaths;
+    if (chosen.canceled || !filePath) return { result: { status: 'cancelled' }, report: [] };
+    if (!(await this.confirmLeavingCurrent()))
+      return { result: { status: 'cancelled' }, report: [] };
+    const workspace = await createWorkspace(this.workspacesRoot);
+    try {
+      const { project, report } = await importStorylineFile(
+        filePath,
+        workspace.dir,
+        basename(filePath, extname(filePath)),
+        this.media,
+      );
+      const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
+      return { result, report };
+    } catch (error) {
+      await removeWorkspace(workspace.dir);
+      if (error instanceof StorylineError || error instanceof ProjectValidationError) {
+        return {
+          result: {
+            status: 'failed',
+            message:
+              error instanceof StorylineError
+                ? error.message
+                : t('dialog.file.notValidToUse', { file: basename(filePath) }),
+            issues: error instanceof ProjectValidationError ? [...error.issues] : [],
+          },
+          report: [],
+        };
       }
       throw error;
     }

@@ -34,7 +34,12 @@ For an optional macOS spot-check, use the headless VM described in `skills/macos
 - **No AI attribution, anywhere.** No `Co-Authored-By` trailers, no "generated with" lines, in commits, pull requests, files or the app. Luke had four commits rewritten to remove them.
 - **Do not put windows on Luke's desktop.** `npm run e2e` already runs without visible windows on Linux. Do not run `npm run dev` or open the app yourself unless Luke asks; if you must, use another workspace (`skills/project-specific.md` #6a). The headless macOS VM in `skills/macos-vm.md` is for macOS checks; never start its GUI session or launch the app there without an explicit request.
 - **Names must not echo the product we are matching.** Nothing called "Story…" (`skills/project-specific.md` #18).
-- **Do not copy from Articulate.** No names, icons, artwork, templates, or help text, and no reading or writing the `.story` format. We match capabilities, with our own design.
+- **Do not copy from Articulate.** No names, icons, artwork, templates, or help text. We match capabilities, with our own design.
+- **Importing `.story` files** (Luke, 2026-11-24: B5) is the one exception to the last two rules.
+  - It reads courses authors made, so they can move them here. It is clean-room: it studies the files only, never Storyline's program.
+  - The importer may name its source plainly ("Import Articulate Storyline Course…", `import/storyline/`).
+  - No Articulate content is committed: test files are made by our own code.
+  - Nothing writes `.story` files.
 
 ## Definition of done
 

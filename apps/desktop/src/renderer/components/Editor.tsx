@@ -43,6 +43,7 @@ export function Editor({ open }: { open: OpenProject }) {
     publishOpen,
     translationOpen,
     importReport,
+    importSource,
     saveTemplateOpen,
     slideSource,
     handoutOpen,
@@ -66,7 +67,13 @@ export function Editor({ open }: { open: OpenProject }) {
         <Overview open={open} current={current} />
       )}
       {publishOpen && <PublishDialog open={open} onClose={() => editor.setPublishOpen(false)} />}
-      {importReport && <ImportReport report={importReport} onClose={editor.closeImportReport} />}
+      {importReport && (
+        <ImportReport
+          report={importReport}
+          source={importSource}
+          onClose={editor.closeImportReport}
+        />
+      )}
       {videoOpen && (
         <VideoDialog
           project={open.project}
