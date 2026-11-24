@@ -286,7 +286,8 @@ export function createPanoramas(
     const object = objects.get(id);
     const shown = live.get(id);
     if (!object || !shown) return;
-    const { element, canvas, picture } = shown;
+    const { element, picture } = shown;
+    let { canvas } = shown;
     const width = element.clientWidth;
     const height = element.clientHeight;
     if (!width || !height) return;
@@ -299,7 +300,17 @@ export function createPanoramas(
       canvas.height = Math.round(height * ratio);
     }
     if (!shown.painter && picture.complete && picture.naturalWidth > 0) {
-      shown.painter = sphere(canvas, picture) ?? flatPainter(canvas, picture);
+      shown.painter = sphere(canvas, picture);
+      if (!shown.painter) {
+        // A canvas keeps the first kind of context it gives out, and WebGL has just been
+        // tried on this one, so its 2D context is null and a flat painter on it draws
+        // nothing (a course opened from file://). Pan flat on a fresh copy in its place.
+        const flat = canvas.cloneNode(false) as HTMLCanvasElement;
+        canvas.replaceWith(flat);
+        canvas = flat;
+        shown.canvas = flat;
+        shown.painter = flatPainter(flat, picture);
+      }
       element.dataset['painter'] = shown.painter.flat ? 'flat' : 'sphere';
     }
     const view = viewOf(object);
