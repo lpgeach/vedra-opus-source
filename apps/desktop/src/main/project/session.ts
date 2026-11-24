@@ -55,7 +55,7 @@ import {
 import { FILE_EXTENSION, LEGACY_FILE_EXTENSION } from './paths';
 import { addRecent, readRecent } from './recent';
 import { starterTemplate } from './starter-templates';
-import { isOwnTemplate, listTemplates, templateFileName } from './templates';
+import { DEMO_COURSE_FILE, isOwnTemplate, listTemplates, templateFileName } from './templates';
 import type { TemplateFolders } from './templates';
 import {
   createWorkspace,
@@ -303,6 +303,20 @@ export class ProjectSessions {
     }
     project.id = createId('project');
     return this.adopt({ workspace, sourcePath: null, dirty: true, project });
+  }
+
+  /**
+   * The demo course that ships with the app (B4), as a new, unsaved copy like any
+   * built-in template, so the copy that ships is never changed.
+   */
+  async openDemoCourse(): Promise<OpenResult> {
+    const folder = this.templates?.builtIn;
+    if (!folder) return { status: 'failed', message: t('dialog.demo.missing'), issues: [] };
+    const path = join(folder, DEMO_COURSE_FILE);
+    if (!existsSync(path)) {
+      return { status: 'failed', message: t('dialog.demo.missing'), issues: [] };
+    }
+    return this.newFromTemplate(path);
   }
 
   /** Delete one of the author's own templates, after asking. Built-in ones cannot be deleted. */

@@ -26,7 +26,14 @@ export interface AppInfo {
 /** What Vedra Opus ships alongside its own code (docs/briefs/R2-notices-and-sources.md). */
 export interface NoticeComponent {
   /** For `app:openNotice`: main opens only the files it listed. */
-  id: 'electron' | 'ffmpeg' | 'libreoffice' | 'lucide' | 'openDoodles' | 'scormSchemas';
+  id:
+    | 'electron'
+    | 'ffmpeg'
+    | 'libreoffice'
+    | 'lucide'
+    | 'openDoodles'
+    | 'scormSchemas'
+    | 'demoCourse';
   name: string;
   version: string | null;
   licence: string;
@@ -211,7 +218,15 @@ export const ipcChannels = {
   /** Open a component's larger notice file outside the app; by its id, never a path. */
   'app:openNotice': {
     args: z.tuple([
-      z.enum(['electron', 'ffmpeg', 'libreoffice', 'lucide', 'openDoodles', 'scormSchemas']),
+      z.enum([
+        'electron',
+        'ffmpeg',
+        'libreoffice',
+        'lucide',
+        'openDoodles',
+        'scormSchemas',
+        'demoCourse',
+      ]),
     ]),
   },
 
@@ -377,6 +392,8 @@ export const ipcChannels = {
   'template:saveCurrent': { args: z.tuple([z.string().min(2), z.string().min(1).max(200)]) },
   /** A new, unsaved project from a template; null asks for any project file. */
   'template:open': { args: z.tuple([z.string().min(1).max(4096).nullable()]) },
+  /** A new, unsaved copy of the demo course that ships with the app (B4). */
+  'template:openDemo': { args: none },
   /** Delete one of the author's own templates, after asking; true when it was deleted. */
   'template:remove': { args: z.tuple([z.string().min(1).max(4096)]) },
 
@@ -478,6 +495,7 @@ export interface IpcResults {
   'template:list': TemplateInfo[];
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
+  'template:openDemo': OpenResult;
   'template:remove': boolean;
   'publish:chooseFolder': string | null;
   'publish:run': PublishResult;
@@ -510,6 +528,7 @@ export interface IpcEvents {
     | 'exportHandout'
     | 'exportVideo'
     | 'thirdPartyNotices'
+    | 'openDemo'
     | 'undo'
     | 'redo'
     | 'cut'
@@ -598,6 +617,7 @@ export interface VedraOpusApi {
     list(): Promise<TemplateInfo[]>;
     saveCurrent(projectJson: string, name: string): Promise<TemplateSaveResult>;
     open(path: string | null): Promise<OpenResult>;
+    openDemo(): Promise<OpenResult>;
     remove(path: string): Promise<boolean>;
   };
   publish: {

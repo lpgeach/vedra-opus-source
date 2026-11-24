@@ -216,6 +216,11 @@ export function buildApplicationMenu(
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
         },
         {
+          id: 'help.demo',
+          label: t('menu.help.demo'),
+          click: () => onCommand('openDemo'),
+        },
+        {
           id: 'help.thirdPartyNotices',
           label: t('menu.help.thirdPartyNotices'),
           click: () => onCommand('thirdPartyNotices'),

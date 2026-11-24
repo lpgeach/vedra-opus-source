@@ -107,6 +107,19 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
 - **Asks:** credit (the header of each file, and the notices inside the schemas).
 - **Not shipped:** the SCORM 2004 3rd edition's sequencing schemas. Their IMS notice requires anyone distributing them to register with IMS, and Luke decided not to (2026-11-17).
 
+## The demo course (B4)
+
+- **What:** `apps/desktop/resources/templates/The UK Space Industry in 2026.vedraopus`, a sample course shipped as a built-in template and opened from the Welcome screen and Help → Open Demo Course (`logs/2026-11-24-session-113.md`).
+- **Its media:**
+  - **Music:** "Floating Cities" and "Lightless Dawn" by Kevin MacLeod (incompetech.com), **CC BY 4.0**. Excerpts with fades.
+  - **Pictures and video:** NASA, **public domain** (NASA's own media are not copyrighted unless noted; NASA asks not to be shown as endorsing). Videos credited to others in NASA's library, such as Rocket Lab's, were left out.
+  - **Icons:** Lucide (above).
+  - **Narration:** Windows text-to-speech (Microsoft Hazel), made in Vedra Opus.
+- **Asks:** credit for the music.
+  - The course's own Credits slide gives it, so the credit travels with any course published from it.
+  - Help → Third-Party Notices… gives it for the copy the app ships ("Demo course media").
+  - NASA's material needs no credit; both places give it anyway.
+
 ## Text-to-speech engines (P6.8): used, not shipped
 
 - **espeak-ng** (Linux): GPL-3.0-or-later. Vedra Opus does not ship it. If the system has it installed, Vedra Opus runs it as a separate program, giving it text on standard input and reading back a WAV file. Nothing of espeak-ng is linked into or distributed with Vedra Opus, so its licence asks nothing of us. The sounds it makes belong to the author.

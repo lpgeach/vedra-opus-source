@@ -72,6 +72,7 @@ describe('the third-party notices', () => {
       ['lucide', null, 'ISC'],
       ['openDoodles', null, 'CC0-1.0'],
       ['scormSchemas', null, 'CC-BY-3.0'],
+      ['demoCourse', null, 'CC-BY-4.0; public domain'],
     ]);
     const component = (id: string) => notices.components.find((each) => each.id === id)!;
     expect(component('electron')).toMatchObject({
@@ -83,6 +84,8 @@ describe('the third-party notices', () => {
     expect(component('libreoffice')).toMatchObject({ canOpen: true });
     expect(component('libreoffice').text).toContain('developed by TDF');
     expect(component('scormSchemas').text).toContain('Creative Commons Attribution 3.0');
+    expect(component('demoCourse').text).toContain('Kevin MacLeod (incompetech.com)');
+    expect(component('demoCourse').text).toContain('By Attribution 4.0');
 
     // One entry each, with where it is built in; the preload's missing list is no matter.
     expect(notices.packages.map((each) => [each.name, each.usedIn])).toEqual([
@@ -106,7 +109,11 @@ describe('the third-party notices', () => {
       libreOfficeDir: null,
       licencesDir: null,
     });
-    expect(notices.components.map((each) => each.id)).toEqual(['electron', 'scormSchemas']);
+    expect(notices.components.map((each) => each.id)).toEqual([
+      'electron',
+      'scormSchemas',
+      'demoCourse',
+    ]);
     expect(notices.components[0]).toMatchObject({ text: null, canOpen: false });
     expect(files.size).toBe(0);
   });

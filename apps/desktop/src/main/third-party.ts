@@ -17,6 +17,15 @@ export const RELEASES_URL = 'https://github.com/lpgeach/project-eloquent/release
 /** The SCORM schema files' credit, as their licence (CC BY 3.0) asks. */
 const SCORM_CREDIT = `The SCORM 1.2 and SCORM 2004 XML schema files that Vedra Opus writes into LMS packages come from Rustici Software's schema bundles (https://scorm.com), licensed under the Creative Commons Attribution 3.0 licence (https://creativecommons.org/licenses/by/3.0/). The schemas themselves are ADL's and IMS Global's, and their copyright notices are kept inside them.`;
 
+/** The demo course's media (B4), credited as the music's licence (CC BY 4.0) asks. */
+const DEMO_CREDIT = `The demo course, "The UK Space Industry in 2026" (Help → Open Demo Course), includes:
+
+Music: "Floating Cities" and "Lightless Dawn" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts, with fades.
+
+Pictures and video: NASA, public domain (NASA images and video are not copyrighted unless noted): the British Isles at night from the ISS (ISS042-E-215971); Great Britain and Ireland, 26 March 2012 (MODIS); Tim Peake on the ISS (ISS046-E-038911) and before launch (JSC2015-E-106166, NASA/Victor Zelentsov); a deployed CubeSat (ISS066-E-135308); Gale Crater from Curiosity (PIA16026, NASA/JPL-Caltech); "Earth Views from the International Space Station" and "Artemis I Launch (Press Site)", excerpts. NASA does not endorse this course.
+
+Narration: Windows text-to-speech, made in Vedra Opus.`;
+
 /** One bundle's list, as the build writes it. */
 interface BundleList {
   packages: {
@@ -154,6 +163,14 @@ export function thirdPartyNotices(sources: NoticeSources): {
     version: null,
     licence: 'CC-BY-3.0',
     text: SCORM_CREDIT,
+    canOpen: false,
+  });
+  components.push({
+    id: 'demoCourse',
+    name: 'Demo course media',
+    version: null,
+    licence: 'CC-BY-4.0; public domain',
+    text: DEMO_CREDIT,
     canOpen: false,
   });
 

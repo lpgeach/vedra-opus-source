@@ -154,6 +154,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     'template:list': () => sessions.listTemplates(),
     'template:saveCurrent': (projectJson, name) => sessions.saveAsTemplate(projectJson, name),
     'template:open': (path) => sessions.newFromTemplate(path),
+    'template:openDemo': () => sessions.openDemoCourse(),
     'template:remove': (path) => sessions.removeTemplate(path),
     'project:openTranslation': async () => {
       const window = context.getWindow();
