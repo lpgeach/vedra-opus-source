@@ -33,7 +33,12 @@ The app's version stayed `0.1.0` for alpha 1, which was not published.
 - Space to play;
 - objects past the slide dimmed (B2).
 
-**Where:** `v0.1.0-alpha.2`, a pre-release on GitHub. It holds the unsigned Windows installer and the third-party sources (`logs/2026-11-24-session-111.md`). No macOS or Linux package.
+**Where:**
+
+- `v0.1.0-alpha.2`, a pre-release on GitHub, holding the unsigned Windows installer alone;
+- `sources-0.1.0-alpha.2`, the third-party sources, beside it.
+
+See `logs/2026-11-24-session-111.md`. No macOS or Linux package.
 
 ## Beta (to come)
 
