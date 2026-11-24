@@ -65,6 +65,14 @@ Until real certificates are added, builds are unsigned. Windows and macOS warn a
 
 AppImage and deb packages are not signed; this is usual for both. Updates to the AppImage come through the updater (P11.4 part B).
 
+## Where people download it
+
+**The public downloads repository** (Luke, 2026-11-24) is `lpgeach/vedra-opus-releases`: https://github.com/lpgeach/vedra-opus-releases. This repository is private, so that is the one to send people. It holds a README with download steps and no code.
+
+For each release, copy both GitHub releases there: the installer's (`v…`) and the third-party sources' (`sources-…`), with notes whose links point at the public repository. The sources must be public wherever the installer is: they are how the LGPL and MPL source offer is kept (see "The source code we offer" below).
+
+**Still pointing at this private repository** in alpha 3, so they do not work for people outside it: the update feed (`publish` in `apps/desktop/electron-builder.yml`), `RELEASES_URL` in `apps/desktop/src/main/third-party.ts` (the notices' source link), Help → Project Repository, and the updater's releases link in `apps/desktop/src/main/index.ts`. Pointing them at `vedra-opus-releases` is for Luke to decide before the next release; the public release notes say where to look meanwhile.
+
 ## Updates
 
 The update feed is this repository's GitHub releases (`publish` in `apps/desktop/electron-builder.yml`).

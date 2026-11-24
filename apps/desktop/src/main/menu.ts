@@ -1,8 +1,9 @@
-import { Menu, shell } from 'electron';
+import { app, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import type { IpcEvents } from '../shared/ipc';
 import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
+import { describeSystem, feedbackUrl } from './feedback';
 
 const isMac = process.platform === 'darwin';
 
@@ -216,6 +217,18 @@ export function buildApplicationMenu(
     {
       role: 'help',
       submenu: [
+        {
+          id: 'help.sendFeedback',
+          label: t('menu.help.sendFeedback'),
+          click: () =>
+            void shell.openExternal(
+              feedbackUrl(
+                app.getVersion(),
+                describeSystem(process.platform, process.getSystemVersion()),
+              ),
+            ),
+        },
+        { type: 'separator' },
         {
           label: t('menu.help.repository'),
           click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
