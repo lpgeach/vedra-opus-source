@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { importStorylineFile } from './import-file';
 import { StorylineError } from './package';
-import { writeTestStory } from './test-story';
+import { PIXEL_PNG, testStoryParts, writeTestStory } from './test-story';
 
 const folders: string[] = [];
 const scratch = () => {
@@ -27,9 +27,57 @@ describe('importing a .story file', () => {
     expect(assets).toHaveLength(1);
     expect(assets[0]).toMatchObject({ kind: 'image', ext: 'png', width: 1, height: 1 });
     expect(project.scenes[0]!.slides).toHaveLength(2);
-    expect(report.map((item) => item.what)).toEqual([
-      '“Volume slider” (a slider) is not imported yet',
-    ]);
+    // Its slider comes across since B5 part B, so nothing is left out.
+    expect(report).toEqual([]);
+  });
+
+  it('settles a picture with no recorded size among several files by the pixel size the course recorded', async () => {
+    // A pasted picture of 2 × 1 with no size in bytes, a 1 × 1 file beside it on the slide
+    // (a thumbnail, say), and nothing else to tell them apart.
+    const twoByOne = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR42mP8z8DAwMAAAAYIAQFyPMoyAAAAAElFTkSuQmCC',
+      'base64',
+    );
+    const pasted = '30000000-0000-4000-8000-000000000001';
+    const parts = testStoryParts();
+    const story = parts.get('story/story.xml')!.toString('utf8');
+    parts.set(
+      'story/story.xml',
+      Buffer.from(
+        story.replace(
+          '</mediaLst></mediaLst>',
+          `<media g="${pasted}" type="Jpeg" displayName="" source="Pasted Image (2x1)" bytes="0" /></mediaLst></mediaLst>`,
+        ),
+      ),
+    );
+    const slide2 = parts.get('story/slides/slide2.xml')!.toString('utf8');
+    parts.set(
+      'story/slides/slide2.xml',
+      Buffer.from(
+        slide2.replace(
+          '</shapeLst>',
+          `<pic g="30000000-0000-4000-8000-000000000002" name="Pasted" zOrder="20" assetG="${pasted}"><sldSz w="960" h="540" /><loc l="0" t="0" r="200" b="100" /></pic></shapeLst>`,
+        ),
+      ),
+    );
+    // The 1 × 1 file first, so taking the first would be wrong.
+    parts.set(
+      'story/slides/_rels/slide2.xml.rels',
+      Buffer.from(
+        '<Relationships><Relationship Type="media" Target="/story/media/R9thumb.png" Id="Rt" /><Relationship Type="media" Target="/story/media/R9pasted.png" Id="Rp" /></Relationships>',
+      ),
+    );
+    parts.set('story/media/R9thumb.png', PIXEL_PNG);
+    parts.set('story/media/R9pasted.png', twoByOne);
+    const dir = scratch();
+    const file = join(dir, 'course.story');
+    await writeTestStory(file, parts);
+    const { project, report } = await importStorylineFile(file, join(dir, 'workspace'), 'course');
+    const pic = project.scenes[0]!.slides[1]!.baseLayer.objects.find((o) => o.name === 'Pasted')!;
+    expect(pic.type).toBe('image');
+    if (pic.type !== 'image') return;
+    expect(project.assets[pic.props.asset]).toMatchObject({ width: 2, height: 1 });
+    expect(report.filter((item) => /identical-looking/.test(item.what))).toEqual([]);
   });
 
   it('refuses a file that is not a course, saying so', async () => {

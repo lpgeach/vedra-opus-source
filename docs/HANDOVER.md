@@ -62,6 +62,8 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - **`lpgeach/vedra-opus-releases`, public:** the downloads to send people. Alpha 3's installer and its third-party sources are copied there, with a README.
   - **`lpgeach/vedra-opus-feedback`, private:** the feedback website (Next.js, Vercel Hobby, private Blob store, password-protected inbox). It is built and tested, but **not deployed**: Luke signs up to Vercel and follows its README.
   - **B6** (`wp/b6-feedback-link`): Help → Send Feedback… opens that site with the version and computer filled in.
+- **B5 part B, first slice** (`wp/b5b-story-motion-paths`, session 115): motion paths, sliders, dials and tables from `.story` courses, and better media matching. The NATS sample now reports only one group it splits up. Brief: `docs/briefs/B5b-storyline-motion-paths.md`.
+- **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);

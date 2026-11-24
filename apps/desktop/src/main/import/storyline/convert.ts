@@ -6,6 +6,7 @@
  */
 import {
   createAudioObject,
+  createDialObject,
   createEffect,
   createEmptyProject,
   createGroupObject,
@@ -16,8 +17,13 @@ import {
   createScene,
   createShapeObject,
   createSlide,
+  createSliderObject,
+  createTableObject,
   createTextObject,
   createVideoObject,
+  emptyRichText,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
   effectDirections,
   notesFromText,
   plainRichText,
@@ -29,6 +35,7 @@ import type {
   Effect,
   EffectKind,
   Layer,
+  MotionPath,
   ObjectState,
   Project,
   SceneObject,
@@ -94,6 +101,131 @@ export function isoSeconds(value: string | undefined): number {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
+// ------------------------------------------------------------- motion paths
+
+/**
+ * A motion path is an element of its own in a shape list (`linePath`, `customPath`, `turnPath`,
+ * `arcPath`…), naming the object it moves in `shapeG`. Its points are offsets of that object's
+ * position, in stage pixels.
+ */
+export const isMotionPath = (element: XmlElement) =>
+  /Path$/.test(element.name) && element.attrs['shapeG'] !== undefined;
+
+const EASING: Record<string, MotionPath['easing']> = {
+  none: 'linear',
+  in: 'easeIn',
+  out: 'easeOut',
+  inOut: 'easeInOut',
+};
+/** Ours puts an arc's middle point 0.4 of its length off the line between its ends. */
+const ARC_BULGE = 0.4;
+const MAX_PATH_POINTS = 500;
+
+/** A motion path element as ours, with what could not be kept exactly, or null if its shape is unknown. */
+export function readMotionPath(
+  element: XmlElement,
+): { path: MotionPath; approximated: string[] } | null {
+  const box = kid(element, 'loc')?.attrs ?? {};
+  const l = num(box['l']);
+  const t = num(box['t']);
+  const r = num(box['r']);
+  const b = num(box['b']);
+  const name = cleanName(element.attrs['name'], 'Motion path');
+  const dir = element.attrs['dir'] ?? '';
+  const approximated: string[] = [];
+  let shape: MotionPath['shape'];
+  let points: MotionPath['points'];
+  switch (element.name) {
+    case 'linePath':
+      // `loc` holds the start (l, t) and the end (r, b).
+      shape = 'line';
+      points = [
+        { x: l, y: t },
+        { x: r, y: b },
+      ];
+      break;
+    case 'customPath': {
+      // `loc` is the bounding box; `pts` are fractions of it.
+      shape = 'freeform';
+      points = kids(kid(element, 'pts'), 'pt').map((pt) => ({
+        x: l + num(pt.attrs['x']) * (r - l),
+        y: t + num(pt.attrs['y']) * (b - t),
+      }));
+      if (points.length > MAX_PATH_POINTS) {
+        const step = (points.length - 1) / (MAX_PATH_POINTS - 1);
+        points = Array.from({ length: MAX_PATH_POINTS }, (_, i) => points[Math.round(i * step)]!);
+      }
+      if (points.length < 2) return null;
+      break;
+    }
+    case 'turnPath': {
+      // A quarter turn from (l, t) to (r, b), setting off along `dir`'s first letter: drawn as
+      // our arc, through the turn's middle.
+      shape = 'arc';
+      const k = Math.SQRT1_2;
+      const vertical = /^[ud]/.test(dir);
+      const dx = r - l;
+      const dy = b - t;
+      const middle = vertical
+        ? { x: l + dx * (1 - k), y: t + dy * k }
+        : { x: l + dx * k, y: t + dy * (1 - k) };
+      points = [{ x: l, y: t }, middle, { x: r, y: b }];
+      approximated.push(`The turn motion path “${name}” is drawn as an arc`);
+      break;
+    }
+    case 'arcPath': {
+      // From (l, t) to (r, b), bowing towards `dir` (u, d, l or r).
+      shape = 'arc';
+      const dx = r - l;
+      const dy = b - t;
+      const length = Math.hypot(dx, dy) || 1;
+      let nx = -dy / length;
+      let ny = dx / length;
+      const towards = {
+        u: { x: 0, y: -1 },
+        d: { x: 0, y: 1 },
+        l: { x: -1, y: 0 },
+        r: { x: 1, y: 0 },
+      }[dir.charAt(0) as 'u' | 'd' | 'l' | 'r'] ?? { x: 0, y: 1 };
+      if (nx * towards.x + ny * towards.y < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const bulge = length * ARC_BULGE;
+      points = [
+        { x: l, y: t },
+        { x: (l + r) / 2 + nx * bulge, y: (t + b) / 2 + ny * bulge },
+        { x: r, y: b },
+      ];
+      approximated.push(`The arc motion path “${name}” may curve more or less than it did`);
+      break;
+    }
+    default:
+      return null;
+  }
+  if (element.attrs['reverse'] === 'true') points = [...points].reverse();
+  if (element.attrs['orientShape'] === 'true')
+    approximated.push(`The object on “${name}” no longer turns to follow the path`);
+  if (element.attrs['autoReverse'] === 'true')
+    approximated.push(`The object on “${name}” no longer comes back along the path`);
+  const seconds = isoSeconds(element.attrs['aniDur']) || 2;
+  const duration = Math.min(60, Math.max(0.05, round(seconds)));
+  if (duration !== round(seconds))
+    approximated.push(`“${name}” takes ${duration} s instead of ${round(seconds)} s`);
+  return {
+    path: {
+      id: createId('path'),
+      name,
+      shape,
+      points: points.map((point) => ({ x: round(point.x), y: round(point.y) })),
+      duration,
+      easing: EASING[element.attrs['easingDir'] ?? 'none'] ?? 'easeInOut',
+      relativeStart: element.attrs['relativeStart'] === 'true',
+    },
+    approximated,
+  };
+}
+
 /** Object element names, and what they become. */
 const SHAPES: Record<string, ShapeGeometry> = {
   rect: { kind: 'rect' },
@@ -105,7 +237,7 @@ const SHAPES: Record<string, ShapeGeometry> = {
 };
 /** Shapes of other kinds, drawn as rectangles (rounded for callouts), and reported. */
 const OTHER_SHAPE =
-  /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|customPath|linePath|turnPath|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
+  /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
 const HOTSPOTS: Record<string, 'rect' | 'ellipse'> = {
   clkAreaRect: 'rect',
   clkAreaOval: 'ellipse',
@@ -113,9 +245,6 @@ const HOTSPOTS: Record<string, 'rect' | 'ellipse'> = {
 };
 /** What other objects are, for the report. */
 const LEFT_OUT: Record<string, string> = {
-  slider: 'a slider',
-  dial: 'a dial',
-  table: 'a table',
   webObj: 'a web object',
   scrollPanel: 'a scrolling panel',
   marker: 'a marker',
@@ -214,7 +343,19 @@ interface SlideParts {
   layers: Map<string, string>;
   /** A Storyline object's state names, and our state ids. */
   states: Map<string, Map<string, string>>;
+  /** The slide's motion path elements, by the GUID of the object each moves. */
+  motion: Map<string, XmlElement[]>;
+  /** Our motion paths by Storyline GUID, with the object each is on. */
+  paths: Map<string, { object: string; path: string }>;
 }
+
+const newParts = (): SlideParts => ({
+  objects: new Map(),
+  layers: new Map(),
+  states: new Map(),
+  motion: new Map(),
+  paths: new Map(),
+});
 
 function note(context: Context, outcome: PowerPointReportItem['outcome'], what: string) {
   context.report.push({ slide: context.slide, outcome, what });
@@ -325,6 +466,149 @@ const cleanName = (name: string | undefined, fallback: string) =>
  * One object, or null when it has no counterpart yet (reported). `parts` collects
  * it, and any children, by GUID.
  */
+/**
+ * A slider or a dial, as ours: its range and step, the number variable it is bound to, and
+ * which way it lies. A slider's range is `track start/end` and its step `ticks step`; a dial's
+ * are in `dialData` (`values start/end`, `increment`), and its picture face is not kept.
+ */
+function controlOf(
+  element: XmlElement,
+  type: 'slider' | 'dial',
+  frame: ReturnType<typeof frameOf>,
+  name: string,
+  context: Context,
+): SceneObject {
+  const data = kid(element, 'dialData');
+  const range = type === 'slider' ? kid(element, 'track') : kid(data, 'values');
+  const min = num(range?.attrs['start'], 0);
+  let max = num(range?.attrs['end'], 10);
+  if (!(max > min)) {
+    note(context, 'approximated', `“${name}” had no range, so it runs from ${min} to ${min + 10}`);
+    max = min + 10;
+  }
+  const rawStep = num(
+    type === 'slider' ? kid(element, 'ticks')?.attrs['step'] : data?.attrs['increment'],
+    1,
+  );
+  const step = rawStep > 0 ? rawStep : 1;
+  const bound = context.variables.get(
+    (type === 'slider' ? element.attrs['varG'] : data?.attrs['varG']) ?? '',
+  );
+  const variable = bound?.type === 'number' ? bound : undefined;
+  if (bound && !variable)
+    note(
+      context,
+      'approximated',
+      `“${name}” was bound to “${bound.name}”, which is not a number, so it is not bound`,
+    );
+  const start = typeof variable?.default === 'number' ? variable.default : min;
+  const props = {
+    variable: variable?.id ?? null,
+    min,
+    max,
+    step,
+    initial: Math.min(max, Math.max(min, start)),
+  };
+  if (type === 'dial') {
+    const dial = createDialObject(frame, name);
+    dial.props = { ...dial.props, ...props };
+    note(context, 'approximated', `The dial “${name}” is drawn as our dial, without its own face`);
+    return dial;
+  }
+  const slider = createSliderObject(frame, name);
+  const track = colourIn(kid(kid(kid(element, 'track'), 'bg'), 'solidFill'), context.palette);
+  slider.props = {
+    ...slider.props,
+    ...props,
+    orientation: frame.width >= frame.height ? 'horizontal' : 'vertical',
+    ...(track ? { trackColor: track } : {}),
+  };
+  return slider;
+}
+
+/**
+ * A table, as ours: column widths and row heights as shares, each cell's rich text (the same
+ * document a text box holds, in its `text` attribute) and fill, the header row, the padding and
+ * the border. Merged cells, which ours do not have, are reported.
+ */
+function tableOf(
+  element: XmlElement,
+  frame: ReturnType<typeof frameOf>,
+  name: string,
+  context: Context,
+): SceneObject {
+  const inner = kid(element, 'table');
+  let columns = kids(kid(inner, 'columns'), 'tableColumn').map((column) =>
+    Math.max(1, num(column.attrs['width'], 1)),
+  );
+  let rows = kids(kid(inner, 'rows'), 'tableRow');
+  if (columns.length > MAX_TABLE_COLUMNS || rows.length > MAX_TABLE_ROWS) {
+    note(
+      context,
+      'approximated',
+      `The table “${name}” is cut to ${MAX_TABLE_COLUMNS} columns and ${MAX_TABLE_ROWS} rows`,
+    );
+    columns = columns.slice(0, MAX_TABLE_COLUMNS);
+    rows = rows.slice(0, MAX_TABLE_ROWS);
+  }
+  if (columns.length === 0) columns = [1];
+  const table = createTableObject(columns.length, Math.max(1, rows.length), frame);
+  table.name = name;
+  const styleOf = (cell: XmlElement | undefined) => kid(cell, 'style');
+  let merged = false;
+  const madeRows = rows.map((row) => {
+    const cells = kids(kid(row, 'cells'), 'tableCell');
+    if (
+      cells.some(
+        (cell) =>
+          num(cell.attrs['rowSpan'], 1) > 1 ||
+          num(cell.attrs['columnSpan'], 1) > 1 ||
+          cell.attrs['verticalMerge'] === 'true' ||
+          cell.attrs['horizontalMerge'] === 'true',
+      )
+    )
+      merged = true;
+    return {
+      height: Math.max(1, num(row.attrs['height'], 1)),
+      cells: columns.map((_, at) => {
+        const cell = cells[at];
+        const document = cell?.attrs['text'] ?? '';
+        const text = document
+          ? storylineText(document, '', { palette: context.palette, colour: context.textColour })
+          : emptyRichText();
+        const fill = readColour(
+          kid(kid(styleOf(cell), 'background'), 'fillColor'),
+          context.palette,
+        );
+        return { text, fill };
+      }),
+    };
+  });
+  if (merged)
+    note(context, 'approximated', `The table “${name}” has merged cells, which are shown unmerged`);
+  const first = styleOf(
+    kids(kid(kids(kid(inner, 'rows'), 'tableRow')[0], 'cells'), 'tableCell')[0],
+  );
+  const border = kid(first, 'bottomBorder');
+  const borderColour = readColour(
+    kid(border, 'themeColor') ?? kid(border, 'color'),
+    context.palette,
+  );
+  table.props = {
+    ...table.props,
+    columns,
+    rows: madeRows.length > 0 ? madeRows : table.props.rows,
+    headerRow: kid(element, 'table')?.attrs['headerRow'] === 'true',
+    headerColumn: kid(element, 'table')?.attrs['firstColumn'] === 'true',
+    // Each cell keeps its own fill, so no banding over them.
+    bandFill: null,
+    ...(borderColour ? { borderColor: borderColour } : {}),
+    borderWidth: Math.min(8, Math.max(0, num(border?.attrs['weight'], 1))),
+    padding: Math.min(40, Math.max(0, num(kid(first, 'margins')?.attrs['l'], 8))),
+  };
+  return table;
+}
+
 function convertObject(
   element: XmlElement,
   context: Context,
@@ -423,9 +707,25 @@ function convertObject(
         'approximated',
         `The group “${name}” is ungrouped, so its parts keep their animations`,
       );
+      // The group's own entrance and exit go to each part that has none of its own.
+      const effects = kid(element, 'animEffect');
+      const entrance = readEffect(kid(effects, 'entr'));
+      const exit = readEffect(kid(effects, 'exit'));
+      for (const child of children) {
+        if (child.type === 'audio') continue;
+        child.animations = {
+          ...child.animations,
+          entrance: child.animations.entrance ?? (entrance && { ...entrance }),
+          exit: child.animations.exit ?? (exit && { ...exit }),
+        };
+      }
       return children;
     }
     made = createGroupObject(children, name);
+  } else if (type === 'table' && kid(element, 'table')) {
+    made = tableOf(element, frame, name, context);
+  } else if (type === 'slider' || type === 'dial') {
+    made = controlOf(element, type, frame, name, context);
   } else if (HOTSPOTS[type]) {
     made = createHotspotObject(frame, HOTSPOTS[type], name);
   } else {
@@ -440,7 +740,26 @@ function convertObject(
     if (entrance || exit) made.animations = { ...made.animations, entrance, exit };
   }
   readStates(element, made, context, parts, g);
-  if (g) parts.objects.set(g, { object: made, layer: layerId });
+  if (g) {
+    parts.objects.set(g, { object: made, layer: layerId });
+    for (const pathElement of parts.motion.get(g) ?? []) {
+      const read = readMotionPath(pathElement);
+      if (!read) {
+        note(
+          context,
+          'skipped',
+          `“${cleanName(pathElement.attrs['name'], 'Motion path')}” (a ${pathElement.name}) is not imported yet`,
+        );
+        continue;
+      }
+      for (const what of read.approximated) note(context, 'approximated', what);
+      made.animations = {
+        ...made.animations,
+        motionPaths: [...made.animations.motionPaths, read.path],
+      };
+      parts.paths.set(pathElement.attrs['g'] ?? '', { object: made.id, path: read.path.id });
+    }
+  }
   return made;
 }
 
@@ -508,7 +827,9 @@ function shapeList(
       element.attrs['g'] ? [[element.attrs['g'], element] as const] : [],
     ),
   );
-  const top = kids(list).filter((element) => !pool.has(element.attrs['parentG'] ?? ''));
+  const top = kids(list).filter(
+    (element) => !isMotionPath(element) && !pool.has(element.attrs['parentG'] ?? ''),
+  );
   return ordered(top).flatMap(
     (element) => convertObject(element, context, parts, layerId, pool) ?? [],
   );
@@ -684,6 +1005,14 @@ function eventOf(
       return onObject && state ? { type: 'stateChange', object: onObject, state } : null;
     }
     case 'OnAnimationComplete': {
+      // A motion path's, named by its GUID; otherwise the object's entrance or exit.
+      const path = parts.paths.get(other?.attrs['animationG'] ?? '');
+      if (path)
+        return {
+          type: 'animationCompletes',
+          object: path.object,
+          animation: { kind: 'path', path: path.path },
+        };
       const object = onObject ? parts.objects.get(ownerG)?.object : undefined;
       if (!object) return null;
       const kind = object.animations.entrance ? 'entrance' : object.animations.exit ? 'exit' : null;
@@ -691,6 +1020,9 @@ function eventOf(
     }
     case 'OnMediaComplete':
       return onObject ? { type: 'mediaCompletes', object: onObject } : null;
+    case 'OnSliderMoves':
+    case 'OnDialTurns':
+      return onObject ? { type: 'controlMoves', object: onObject } : null;
     default:
       return null;
   }
@@ -773,6 +1105,10 @@ function actionOf(
     case 'jumpToFileUrl': {
       const url = other?.attrs['open'] ?? '';
       return /^https?:\/\//i.test(url) ? { type: 'openUrl', url } : null;
+    }
+    case 'Move': {
+      const placed = parts.paths.get(other?.attrs['motionPathG'] ?? '');
+      return placed ? { type: 'moveAlongPath', object: placed.object, path: placed.path } : null;
     }
     case 'exitProject':
       return { type: 'exitCourse' };
@@ -968,7 +1304,7 @@ export function convertStoryline(
   all.forEach((element, index) => {
     const slide = made[index]!;
     context.slide = index + 1;
-    const parts: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    const parts = newParts();
     // Its layers first, so triggers anywhere can name them.
     const layerElements = kids(kid(element, 'sldLayerLst')).filter(
       (layer) => layer.name === 'sldLayer',
@@ -988,6 +1324,16 @@ export function convertStoryline(
         `${skippedFeedback} question feedback layer${skippedFeedback > 1 ? 's are' : ' is'} not imported yet`,
       );
 
+    // Motion paths, by the object each moves, so each object picks up its own as it is made.
+    const ownLists = [
+      kid(element, 'shapeLst'),
+      ...layerElements.map((layerElement) => kid(layerElement, 'shapeLst')),
+    ];
+    for (const pathElement of ownLists.flatMap((list) => kids(list).filter(isMotionPath))) {
+      const target = pathElement.attrs['shapeG'] ?? '';
+      parts.motion.set(target, [...(parts.motion.get(target) ?? []), pathElement]);
+    }
+
     // The base layer: the background, the layout's (and its master's) objects, then the slide's own.
     const layout = layouts.get(element.attrs['layoutG'] ?? '');
     const back =
@@ -995,7 +1341,7 @@ export function convertStoryline(
       background(layout?.element, context, project.stage) ??
       background(layout?.master, context, project.stage);
     const base: SceneObject[] = back ? [back] : [];
-    const throwaway: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    const throwaway = newParts();
     // The master's and the layout's own objects show on the slide (`showMasterSp` is false
     // everywhere in courses that plainly show them, so it is not that switch); their
     // placeholders are only prompts for the slide's own text, and are left out.
@@ -1024,6 +1370,14 @@ export function convertStoryline(
       };
     });
     slide.layers = layers;
+    for (const pathElements of parts.motion.values())
+      for (const pathElement of pathElements)
+        if (!parts.paths.has(pathElement.attrs['g'] ?? '') && readMotionPath(pathElement))
+          note(
+            context,
+            'skipped',
+            `“${cleanName(pathElement.attrs['name'], 'Motion path')}” moves an object that was not imported, so it is left out`,
+          );
 
     // Triggers: the slide's, each layer's, and each object's.
     readTriggers(

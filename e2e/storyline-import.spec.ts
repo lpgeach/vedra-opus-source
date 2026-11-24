@@ -31,9 +31,9 @@ test('a .story course imports from the Welcome screen, with its report, and play
     const report = page.getByTestId('import-report');
     await expect(report).toBeVisible({ timeout: 60_000 });
     await expect(report.getByRole('heading')).toHaveText('Storyline import');
-    await expect(report.getByTestId('import-report-item')).toHaveText([
-      /Slide 2.*Left out.*“Volume slider” \(a slider\) is not imported yet/,
-    ]);
+    // Since B5 part B its slider, table and motion paths come across too: nothing is left out.
+    await expect(report.getByRole('status')).toHaveText('Everything in the course came across.');
+    await expect(report.getByTestId('import-report-item')).toHaveCount(0);
     await report.getByRole('button', { name: 'Close', exact: true }).click();
 
     // A new, unsaved project named after the file, with the course's slides.
@@ -56,6 +56,32 @@ test('a .story course imports from the Welcome screen, with its report, and play
     // Clicking the picture shows the layer; clicking its text hides it again.
     await stage.locator('[data-object-type="image"]').first().click();
     await expect(stage).toContainText('A little more detail.');
+    // A hidden layer stays in the page, hidden: so look for the text being hidden, not gone.
+    await stage.getByText('A little more detail.').click();
+    await expect(stage.getByText('A little more detail.')).toBeHidden();
+
+    // Continue goes on to slide 2 (B5 part B): its table and slider are there, and the rocket,
+    // placed at (100, 400), rises along its line to (100, 100) as the timeline starts.
+    await stage.getByText('Continue').click();
+    await expect(stage.locator('[data-object-type="table"]')).toContainText('Tea');
+    await expect(stage.locator('[data-object-type="slider"]')).toBeVisible();
+    const stageBox = (await stage.boundingBox())!;
+    const scale = stageBox.width / 960;
+    const shapes = stage.locator('[data-object-type="shape"]');
+    const rocketAt = async (y: number) => {
+      for (const shape of await shapes.all()) {
+        const box = await shape.boundingBox();
+        if (
+          box &&
+          Math.abs(box.x - (stageBox.x + 100 * scale)) < 3 &&
+          Math.abs(box.y - (stageBox.y + y * scale)) < 3
+        )
+          return true;
+      }
+      return false;
+    };
+    await expect.poll(() => rocketAt(100), { timeout: 10_000 }).toBe(true);
+    expect(await rocketAt(400)).toBe(false);
     await preview.close();
   } finally {
     await app.close();
