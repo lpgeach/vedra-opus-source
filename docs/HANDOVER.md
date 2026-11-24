@@ -58,6 +58,10 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - **R3, H.264 and the like on Windows and macOS** through the systems' own decoders (PR #112): `logs/2026-11-23-session-107.md`. Luke asked for it when R1 had made Windows refuse them.
 - **Alpha 1** (Luke, 2026-11-23): what is built now is our first alpha; icons and branding come in the beta. `docs/release-stages.md` says what each stage holds. The packaged app was checked on all three systems (`logs/2026-11-23-session-108.md`).
 - **Beta work as Luke tests:** B1, one title bar (`wp/title-bar`): `logs/2026-11-23-session-109.md`. B2, objects past the slide dimmed, shown or hidden (`wp/b2-off-slide`, from `wp/title-bar`): `logs/2026-11-23-session-110.md`. **Alpha 2**, the first published build: the Windows installer as the GitHub pre-release `v0.1.0-alpha.2`, and the new README (`wp/alpha-2`): `logs/2026-11-24-session-111.md`. A sample course on the UK space industry (in Luke's Documents, not the repository) and B3, a black 360° view from `file://` fixed (`wp/b3-panorama-flat`): `logs/2026-11-24-session-112.md`. That course checked through and shipped with the app as the demo course (B4, `wp/b4-demo-course`), version `0.1.0-alpha.3`: `logs/2026-11-24-session-113.md`. B5 part A, importing Articulate Storyline `.story` courses (`wp/b5-story-import`; the one exception to the Articulate rules, `AGENTS.md`): `logs/2026-11-24-session-114.md`. Part B (questions, sliders, motion paths, captions) is next if Luke wants it.
+- **Two new repositories** (session 115, `logs/2026-11-24-session-115.md`):
+  - **`lpgeach/vedra-opus-releases`, public:** the downloads to send people. Alpha 3's installer and its third-party sources are copied there, with a README.
+  - **`lpgeach/vedra-opus-feedback`, private:** the feedback website (Next.js, Vercel Hobby, private Blob store, password-protected inbox). It is built and tested, but **not deployed**: Luke signs up to Vercel and follows its README.
+  - **B6** (`wp/b6-feedback-link`): Help → Send Feedback… opens that site with the version and computer filled in.
 
 - **Questions waiting for Luke:**
   - the default text colour on fills (session 81);
@@ -65,7 +69,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - what comes after the plan;
   - Safari and VP9 on a real Mac, and the performance budget on a real Mac (session 103);
   - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build;
-  - real signing certificates and accounts for P11.4, when the time comes.
+  - real signing certificates and accounts for P11.4, when the time comes;
+  - whether the next release points the update feed, the notices' source link and Help → Project Repository at the public `vedra-opus-releases` (session 115; `docs/releasing.md`);
+  - the feedback site's address, once Vercel gives one: if it isn't `vedra-opus-feedback.vercel.app`, change `FEEDBACK_URL` in `apps/desktop/src/main/feedback.ts`.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:

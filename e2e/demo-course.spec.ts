@@ -31,9 +31,15 @@ test('the demo course opens from the Welcome screen and the Help menu, as an uns
     await expect(slides).toHaveCount(26);
     await expect(slides.first()).toContainText('The UK Space Industry in 2026');
 
-    // Again from the Help menu, over the open copy (which asks first; Don't Save).
+    // Again from the Help menu, over the open copy (which asks first; Don't Save). The open
+    // copy's title is changed first, so the original title coming back shows the new copy has
+    // loaded. Without that, the test could close the app mid-load and hang there (session 115).
+    await page.getByTestId('project-title').fill('Changed copy');
+    await expect(page.getByTestId('project-title')).toHaveValue('Changed copy');
     await chooseMenuItem(app, 'help.demo');
-    await expect(page.getByTestId('project-title')).toHaveValue('The UK Space Industry in 2026');
+    await expect(page.getByTestId('project-title')).toHaveValue('The UK Space Industry in 2026', {
+      timeout: 60_000,
+    });
     await expect(page.getByTestId('project-status')).toContainText('Unsaved');
 
     // Its media are credited.

@@ -51,7 +51,8 @@ See `logs/2026-11-24-session-111.md`. No macOS or Linux package.
 **Where:**
 
 - `v0.1.0-alpha.3`, a pre-release on GitHub at `81986ab`, holding the unsigned Windows installer alone;
-- `sources-0.1.0-alpha.3`, the third-party sources (unchanged since alpha 2), beside it.
+- `sources-0.1.0-alpha.3`, the third-party sources (unchanged since alpha 2), beside it;
+- both also in the **public** downloads repository, https://github.com/lpgeach/vedra-opus-releases (2026-11-24, `logs/2026-11-24-session-115.md`), the one to send people.
 
 See `logs/2026-11-24-session-114.md`. No macOS or Linux package.
 
