@@ -34,6 +34,7 @@ import { drawDecks, widthGroups } from '../libreoffice';
 import { isBlankPng } from '../png';
 import { convertPptx } from './convert';
 import type { ConvertResult } from './convert';
+import type { ImportStep } from '../progress';
 import { drawingDeck } from './drawing';
 import type { PendingDrawing } from './drawing';
 import { PptxError } from './xml';
@@ -129,14 +130,19 @@ export async function importPowerPointFile(
   media?: MediaOptions,
   /** LibreOffice's program (part D); without it, charts and the like stay as reported placeholders. */
   soffice?: string | null,
+  /** Each stage as it starts, and each media file as it is brought in (B7). */
+  onProgress?: (step: ImportStep) => void,
 ): Promise<ConvertResult> {
+  onProgress?.({ stage: 'reading', done: 0, total: 0 });
   const parts = await readZipParts(path);
   const assets: Record<string, AssetMeta> = {};
   const storePicture = pictureStore(workspaceDir, assets);
+  onProgress?.({ stage: 'slides', done: 0, total: 0 });
   const result = convertPptx(parts, { fileName: basename(path, extname(path)), storePicture });
+  if (result.drawings.length > 0) onProgress?.({ stage: 'drawing', done: 0, total: 0 });
   await drawContent(result, parts, soffice ?? null, storePicture);
   result.project.assets = { ...result.project.assets, ...assets };
-  await importMedia(result, parts, workspaceDir, media);
+  await importMedia(result, parts, workspaceDir, media, onProgress);
   return result;
 }
 
@@ -253,15 +259,18 @@ async function importMedia(
   parts: ReadonlyMap<string, Uint8Array>,
   workspaceDir: string,
   media: MediaOptions | undefined,
+  onProgress?: (step: ImportStep) => void,
 ): Promise<void> {
   if (result.media.length === 0) return;
+  const total = result.media.length;
   const work = mkdtempSync(join(tmpdir(), 'vedraopus-pptx-media-'));
   try {
-    for (const pending of result.media) {
+    for (const [done, pending] of result.media.entries()) {
       const place = findObject(result.project, pending.objectId);
       const bytes = parts.get(pending.partName);
       if (!place || !bytes) continue;
       const name = place.object.name;
+      onProgress?.({ stage: 'media', done, total, file: name, fraction: 0 });
       const fail = (why: string) =>
         result.report.push({
           slide: pending.slide,
@@ -275,7 +284,15 @@ async function importMedia(
       const file = join(work, basename(pending.partName));
       writeFileSync(file, bytes);
       try {
-        const { hash, meta } = await importAsset(workspaceDir, file, media);
+        // The pipeline's own progress through this file, passed on to the cover too (B7).
+        const tracked: MediaOptions = {
+          ...media,
+          onProgress: (converting, fraction) => {
+            media.onProgress?.(converting, fraction);
+            onProgress?.({ stage: 'media', done, total, file: name, fraction });
+          },
+        };
+        const { hash, meta } = await importAsset(workspaceDir, file, tracked);
         const length = Math.max(0.1, meta.duration ?? 1);
         const made =
           meta.kind === 'video'

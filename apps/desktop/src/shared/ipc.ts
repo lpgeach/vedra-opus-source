@@ -92,6 +92,20 @@ export interface PowerPointReportItem {
 }
 export type PowerPointReport = PowerPointReportItem[];
 
+/** How far an import is (B7, docs/briefs/B7-import-progress.md), for the cover over the window. */
+export interface ImportProgress {
+  source: 'storyline' | 'powerpoint';
+  /** The file being imported, as the author named it. */
+  name: string;
+  stage: 'reading' | 'slides' | 'drawing' | 'media' | 'checking';
+  /** Media: files brought in so far, and how many in all. */
+  done: number;
+  total: number;
+  /** Media: the file being brought in now, and how far its conversion is, from 0 to 1. */
+  file?: string;
+  fraction?: number;
+}
+
 /** A template in the chooser (P11.2): built in, or one of the author's own. */
 export interface TemplateInfo {
   path: string;
@@ -560,6 +574,8 @@ export interface IpcEvents {
   'event:mediaProgress': { fileName: string; fraction: number };
   /** A video export under way (P11.3), from 0 to 1. */
   'event:videoProgress': { fraction: number };
+  /** An import under way (B7), once its file is chosen. */
+  'event:importProgress': ImportProgress;
 }
 export type IpcEvent = keyof IpcEvents;
 
@@ -672,5 +688,6 @@ export interface VedraOpusApi {
     ): Unsubscribe;
     onMediaProgress(listener: (progress: IpcEvents['event:mediaProgress']) => void): Unsubscribe;
     onVideoProgress(listener: (progress: IpcEvents['event:videoProgress']) => void): Unsubscribe;
+    onImportProgress(listener: (progress: IpcEvents['event:importProgress']) => void): Unsubscribe;
   };
 }

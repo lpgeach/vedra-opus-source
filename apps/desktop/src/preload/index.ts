@@ -97,6 +97,7 @@ const api: VedraOpusApi = {
     onPublishProgress: (listener) => on('event:publishProgress', listener),
     onMediaProgress: (listener) => on('event:mediaProgress', listener),
     onVideoProgress: (listener) => on('event:videoProgress', listener),
+    onImportProgress: (listener) => on('event:importProgress', listener),
   },
 };
 

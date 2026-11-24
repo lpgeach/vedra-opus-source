@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Editor } from './components/Editor';
+import { ImportCover } from './components/ImportCover';
 import { TemplateChooser } from './components/TemplateChooser';
 import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
 import { TitleBar } from './components/TitleBar';
@@ -31,13 +32,16 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
 
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
-  const { open, error, templatesOpen, view } = useEditor();
+  const { open, error, templatesOpen, view, importing } = useEditor();
   // Help → Third-Party Notices…, with or without a project open.
   const [noticesOpen, setNoticesOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
     const stopMenu = events.onMenuCommand((command) => {
+      // While an import runs, the window is covered: nothing in the menu, or its shortcuts,
+      // may start anything else (B7).
+      if (editor.isImporting()) return;
       // Edit commands mean one thing while typing in a field and another on
       // the stage. In a field, hand them to the browser's own text editing.
       const typing = isTextField(document.activeElement);
@@ -106,13 +110,17 @@ export function App() {
           return stage.insertButton();
       }
     });
-    const stopOpen = events.onOpenRequest((path) => void editor.openPath(path));
+    const stopImport = events.onImportProgress((progress) => editor.showImportProgress(progress));
+    const stopOpen = events.onOpenRequest((path) => {
+      if (!editor.isImporting()) void editor.openPath(path);
+    });
     const stopPreviewEdit = events.onPreviewEdit((slideId) => editor.editSlide(slideId));
     void app.getLaunchPath().then((path) => {
       if (path) void editor.openPath(path);
     });
     return () => {
       stopMenu();
+      stopImport();
       stopOpen();
       stopPreviewEdit();
     };
@@ -130,6 +138,7 @@ export function App() {
       {open ? <Editor open={open} /> : <Welcome />}
       {templatesOpen && <TemplateChooser onClose={() => editor.setTemplatesOpen(false)} />}
       {noticesOpen && <ThirdPartyNoticesDialog onClose={() => setNoticesOpen(false)} />}
+      {importing && <ImportCover progress={importing} />}
     </div>
   );
 }

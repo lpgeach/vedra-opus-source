@@ -1361,6 +1361,74 @@ button.link {
   grid-template-columns: 1fr;
   gap: 4px;
 }
+/* The cover over the whole window while an import runs (B7): above every dialog. */
+.import-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  cursor: progress;
+}
+.import-cover-panel {
+  width: min(480px, calc(100vw - 48px));
+  padding: 24px 28px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  outline: none;
+}
+.import-cover-panel h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.import-cover-name {
+  margin: 0 0 16px;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.import-cover-stage {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.import-cover-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--border);
+  overflow: hidden;
+}
+.import-cover-bar.small {
+  height: 6px;
+}
+.import-cover-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .import-cover-bar > span {
+    transition: none;
+  }
+}
+.import-cover-file {
+  margin: 14px 0 6px;
+  font-size: 0.9rem;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-cover-note {
+  margin: 18px 0 0;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}
+
 .dialog-backdrop {
   position: fixed;
   inset: 0;

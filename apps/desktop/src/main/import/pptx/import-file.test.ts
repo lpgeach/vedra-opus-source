@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ZipFile } from 'yazl';
 import { findMediaTools, vendorFolder } from '../../media/ffmpeg';
 import { findLibreOffice, libreOfficeVendorFolder } from '../libreoffice';
+import type { ImportStep } from '../progress';
 import { importPowerPointFile } from './import-file';
 import { buildDeck, chartContent, PIXEL_PNG, smartArtContent } from './test-deck';
 
@@ -47,6 +48,27 @@ async function writeDeck(path: string, media: Record<string, Uint8Array>): Promi
   zip.end();
   await pipeline(zip.outputStream, createWriteStream(path));
 }
+
+describe('an import’s progress (B7)', () => {
+  it('reports its stages, and each media file as it comes in', async () => {
+    const deck = join(temp, 'progress.pptx');
+    await writeDeck(deck, {
+      'ppt/media/media1.webm': new Uint8Array([1, 2, 3]),
+      'ppt/media/media2.wav': new Uint8Array([4, 5, 6]),
+    });
+    const steps: ImportStep[] = [];
+    await importPowerPointFile(deck, join(temp, 'ws-progress'), undefined, null, (step) =>
+      steps.push(step),
+    );
+    // No charts to draw, so no drawing stage; two media objects, the video then the sound.
+    expect(steps).toEqual([
+      { stage: 'reading', done: 0, total: 0 },
+      { stage: 'slides', done: 0, total: 0 },
+      { stage: 'media', done: 0, total: 2, file: 'Clip', fraction: 0 },
+      { stage: 'media', done: 1, total: 2, file: 'Narration', fraction: 0 },
+    ]);
+  });
+});
 
 describe('sound and video in a deck', () => {
   it('stay as reported placeholders when the media tools are not there', async () => {
