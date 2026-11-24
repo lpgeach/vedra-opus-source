@@ -40,6 +40,21 @@ The app's version stayed `0.1.0` for alpha 1, which was not published.
 
 See `logs/2026-11-24-session-111.md`. No macOS or Linux package.
 
+## Alpha 3 (published 2026-11-24)
+
+**What it is:** alpha 2, plus:
+
+- the 360° view fixed in a course opened from the disk (B3);
+- the demo course, _The UK Space Industry in 2026_ (B4);
+- importing Articulate Storyline courses, part A (B5).
+
+**Where:**
+
+- `v0.1.0-alpha.3`, a pre-release on GitHub at `81986ab`, holding the unsigned Windows installer alone;
+- `sources-0.1.0-alpha.3`, the third-party sources (unchanged since alpha 2), beside it.
+
+See `logs/2026-11-24-session-114.md`. No macOS or Linux package.
+
 ## Beta (to come)
 
 **Look and name:**
