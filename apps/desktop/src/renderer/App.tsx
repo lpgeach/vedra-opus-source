@@ -78,6 +78,8 @@ export function App() {
           return editor.setTranslationOpen(true);
         case 'importPowerPoint':
           return void editor.importPowerPoint();
+        case 'importStoryline':
+          return void editor.importStoryline();
         case 'newFromTemplate':
           return editor.setTemplatesOpen(true);
         case 'saveAsTemplate':

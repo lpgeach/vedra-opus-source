@@ -1,0 +1,1091 @@
+/**
+ * A `.story` course as a project (docs/briefs/B5-storyline-import.md, part A): its
+ * scenes and slides, their objects, states, layers, timing and animations, the
+ * course's variables, and the triggers between them. What has no counterpart yet
+ * is left out, or drawn as near as it can be, and said so in the report.
+ */
+import {
+  createAudioObject,
+  createEffect,
+  createEmptyProject,
+  createGroupObject,
+  createHotspotObject,
+  createId,
+  createImageObject,
+  createLayer,
+  createScene,
+  createShapeObject,
+  createSlide,
+  createTextObject,
+  createVideoObject,
+  effectDirections,
+  notesFromText,
+  plainRichText,
+} from '@vedraopus/model';
+import type {
+  Appearance,
+  Color,
+  Condition,
+  Effect,
+  EffectKind,
+  Layer,
+  ObjectState,
+  Project,
+  SceneObject,
+  ShapeGeometry,
+  Slide,
+  Trigger,
+  TriggerAction,
+  TriggerEvent,
+  Variable,
+  XmlElement,
+} from '@vedraopus/model';
+import type { PowerPointReport, PowerPointReportItem } from '../../../shared/ipc';
+import { readColour, readPalette, themeColours } from './colour';
+import type { Palette } from './colour';
+import { readXml, relationshipsOf } from './package';
+import type { StorylinePackage } from './package';
+import { hasWords, storylineText } from './text';
+
+/** A media item stored in the workspace, ready to be placed. */
+export interface PlacedMedia {
+  hash: string;
+  kind: 'image' | 'audio' | 'video';
+  /** Seconds, for sound and video. */
+  duration?: number;
+}
+
+export interface ConvertOptions {
+  /** The course's title when it has none of its own: the file's name. */
+  fileName: string;
+  /** A media item by GUID, once stored; null when it could not be. */
+  media: (g: string) => PlacedMedia | null;
+}
+
+export interface ConvertResult {
+  project: Project;
+  report: PowerPointReport;
+}
+
+// ------------------------------------------------------------------- reading
+
+const kids = (element: XmlElement | undefined, name?: string): XmlElement[] =>
+  (element?.children ?? []).filter(
+    (child): child is XmlElement => typeof child !== 'string' && (!name || child.name === name),
+  );
+const kid = (element: XmlElement | undefined, name: string) => kids(element, name)[0];
+const textOf = (element: XmlElement | undefined): string =>
+  (element?.children ?? []).filter((child): child is string => typeof child === 'string').join('');
+const num = (value: string | undefined, fallback = 0) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+const NO_ID = '00000000-0000-0000-0000-000000000000';
+const isId = (value: string | undefined): value is string => !!value && value !== NO_ID;
+
+/** `PT0.75S`, `PT1M1S` and the like, in seconds. */
+export function isoSeconds(value: string | undefined): number {
+  const match = /^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(
+    value ?? '',
+  );
+  if (!match) return 0;
+  return num(match[1]) * 3600 + num(match[2]) * 60 + num(match[3]);
+}
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/** Object element names, and what they become. */
+const SHAPES: Record<string, ShapeGeometry> = {
+  rect: { kind: 'rect' },
+  roundRect: { kind: 'roundRect', radius: 12 },
+  oval: { kind: 'ellipse' },
+  triangle: { kind: 'triangle' },
+  line: { kind: 'line' },
+  arrow: { kind: 'arrow' },
+};
+/** Shapes of other kinds, drawn as rectangles (rounded for callouts), and reported. */
+const OTHER_SHAPE =
+  /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|customPath|linePath|turnPath|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
+const HOTSPOTS: Record<string, 'rect' | 'ellipse'> = {
+  clkAreaRect: 'rect',
+  clkAreaOval: 'ellipse',
+  clkAreaFree: 'rect',
+};
+/** What other objects are, for the report. */
+const LEFT_OUT: Record<string, string> = {
+  slider: 'a slider',
+  dial: 'a dial',
+  table: 'a table',
+  webObj: 'a web object',
+  scrollPanel: 'a scrolling panel',
+  marker: 'a marker',
+  character: 'a character',
+  button: 'a button',
+  chkBox: 'a checkbox',
+  radioBtn: 'a radio button',
+  textEntry: 'a text entry field',
+  zoomRegion: 'a zoom region',
+  mouse: 'a mouse cursor',
+};
+
+/** Built-in state names, and ours. */
+const STATES: Record<string, string> = {
+  normal: 'normal',
+  hover: 'hover',
+  down: 'down',
+  selected: 'selected',
+  visited: 'visited',
+  disabled: 'disabled',
+  hidden: 'hidden',
+  'drag over': 'dragOver',
+  'drop correct': 'dropCorrect',
+  'drop incorrect': 'dropIncorrect',
+};
+
+/** Effect names, and ours. */
+const EFFECTS: Record<string, EffectKind> = {
+  fade: 'fade',
+  fly: 'fly',
+  float: 'float',
+  wipe: 'wipe',
+  split: 'split',
+  circle: 'iris',
+  iris: 'iris',
+  grow: 'grow',
+  zoom: 'zoom',
+  spin: 'spin',
+  spinGrow: 'spinGrow',
+  growSpin: 'spinGrow',
+  bounce: 'bounce',
+  swivel: 'swivel',
+};
+const DIRECTIONS: Record<string, string> = {
+  l: 'left',
+  r: 'right',
+  t: 'top',
+  b: 'bottom',
+  tl: 'topLeft',
+  tr: 'topRight',
+  bl: 'bottomLeft',
+  br: 'bottomRight',
+};
+
+// --------------------------------------------------------------- conversion
+
+interface Context {
+  pkg: Pick<StorylinePackage, 'xml'>;
+  options: ConvertOptions;
+  palette: Palette;
+  report: PowerPointReport;
+  /** The slide's number in the course, for the report. */
+  slide: number | null;
+  /** Variables by Storyline GUID. */
+  variables: Map<string, Variable>;
+  /** Slides by Storyline GUID, once made. */
+  slides: Map<string, string>;
+  /** The colour of text that sets none, and whose object sets none: the master's. */
+  textColour: Color | null;
+}
+
+/** The colour a master's objects most often give their text by default. */
+function masterTextColour(master: XmlElement | undefined, palette: Palette): Color | null {
+  const counts = new Map<string, { colour: Color; n: number }>();
+  const walk = (element: XmlElement) => {
+    if (element.name === 'defaultFont') {
+      const colour = readColour(kid(element, 'clr'), palette);
+      if (colour) {
+        const key = JSON.stringify(colour);
+        const entry = counts.get(key) ?? { colour, n: 0 };
+        entry.n++;
+        counts.set(key, entry);
+      }
+    }
+    for (const child of kids(element)) walk(child);
+  };
+  if (master) walk(master);
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0]?.colour ?? null;
+}
+
+/** What one slide's conversion keeps, so its triggers can name its parts. */
+interface SlideParts {
+  /** Our objects by Storyline GUID, with the layer each sits on. */
+  objects: Map<string, { object: SceneObject; layer: string }>;
+  /** Our layers by Storyline GUID. */
+  layers: Map<string, string>;
+  /** A Storyline object's state names, and our state ids. */
+  states: Map<string, Map<string, string>>;
+}
+
+function note(context: Context, outcome: PowerPointReportItem['outcome'], what: string) {
+  context.report.push({ slide: context.slide, outcome, what });
+}
+
+function readEffect(element: XmlElement | undefined): Effect | null {
+  const effect = kids(element)[0];
+  if (!effect) return null;
+  const kind = EFFECTS[effect.name] ?? 'fade';
+  const made = createEffect(
+    kind,
+    Math.min(30, Math.max(0.05, isoSeconds(effect.attrs['dur']) || 0.5)),
+  );
+  const allowed: readonly string[] = effectDirections[kind];
+  const wanted = DIRECTIONS[effect.attrs['dir'] ?? effect.attrs['wd'] ?? ''];
+  if (wanted && allowed.includes(wanted)) made.direction = wanted as Effect['direction'];
+  return made;
+}
+
+function frameOf(element: XmlElement) {
+  const loc = kid(element, 'loc');
+  const left = num(loc?.attrs['l']);
+  const top = num(loc?.attrs['t']);
+  const rot = element.attrs['rot'] ?? '';
+  const rotation = /^\d+(\.\d+)?$/.test(rot) ? round(num(rot)) % 360 : 0;
+  return {
+    x: round(left),
+    y: round(top),
+    width: round(Math.max(0, num(loc?.attrs['r']) - left)),
+    height: round(Math.max(0, num(loc?.attrs['b']) - top)),
+    rotation,
+  };
+}
+
+function timingOf(element: XmlElement): SceneObject['timing'] {
+  const span = kids(kid(element, 'tmCtxLst'))[0];
+  if (!span) return { start: 0, duration: 'untilEnd' };
+  const start = round(Math.max(0, num(span.attrs['start']) / 1000));
+  if (span.attrs['untilEnd'] === 'true') return { start, duration: 'untilEnd' };
+  return { start, duration: Math.max(0.1, round(num(span.attrs['dur']) / 1000)) };
+}
+
+/** A fill or outline's colour holder: the element itself, or its `clr`. */
+const colourIn = (element: XmlElement | undefined, palette: Palette) =>
+  readColour(kid(element, 'clr') ?? element, palette);
+
+function appearanceOf(element: XmlElement, context: Context): Appearance {
+  const look = kid(element, 'bG');
+  const appearance: Appearance = { fill: { kind: 'none' }, stroke: null, shadow: null, opacity: 1 };
+  const solid = kid(look, 'solidFill');
+  const gradient = kid(look, 'gradFill');
+  const picture = kid(look, 'picFill');
+  if (solid) {
+    const color = colourIn(solid, context.palette);
+    if (color) appearance.fill = { kind: 'solid', color };
+  } else if (gradient) {
+    const stops = kids(kid(gradient, 'stops') ?? gradient, 'stop')
+      .map((stop) => ({
+        offset: Math.min(1, Math.max(0, num(stop.attrs['pos']) / 100000)),
+        color: colourIn(stop, context.palette),
+      }))
+      .filter((stop): stop is { offset: number; color: Color } => stop.color !== null);
+    if (stops.length >= 2) {
+      appearance.fill = { kind: 'gradient', angle: num(gradient.attrs['angle'], 90), stops };
+    } else if (stops[0]) appearance.fill = { kind: 'solid', color: stops[0].color };
+  } else if (picture && isId(picture.attrs['assetG'])) {
+    const placed = context.options.media(picture.attrs['assetG']);
+    if (placed?.kind === 'image') appearance.fill = { kind: 'image', asset: placed.hash };
+  }
+  const line = kid(look, 'solidLine');
+  if (line) {
+    const color = colourIn(line, context.palette);
+    const style = kid(look, 'lineStyle');
+    const width = Math.max(0, num(style?.attrs['w'], 1));
+    if (color && width > 0) {
+      appearance.stroke = {
+        color,
+        width,
+        dash: /dash/i.test(style?.attrs['dash'] ?? '')
+          ? 'dash'
+          : /dot/i.test(style?.attrs['dash'] ?? '')
+            ? 'dot'
+            : 'solid',
+      };
+    }
+  }
+  return appearance;
+}
+
+/** The object's text, as rich text, or null when it has no words. */
+function textIn(element: XmlElement, context: Context) {
+  const document = textOf(kid(element, 'text'));
+  const plain = textOf(kid(element, 'plain'));
+  if (!document && !plain) return null;
+  const colour =
+    readColour(kid(kid(kid(element, 'bG'), 'defaultFont'), 'clr'), context.palette) ??
+    context.textColour;
+  const text = document
+    ? storylineText(document, plain, { palette: context.palette, colour })
+    : plainRichText(plain);
+  return hasWords(text) ? text : null;
+}
+
+const cleanName = (name: string | undefined, fallback: string) =>
+  (name ?? '').replace(/^&/, '').trim() || fallback;
+
+/**
+ * One object, or null when it has no counterpart yet (reported). `parts` collects
+ * it, and any children, by GUID.
+ */
+function convertObject(
+  element: XmlElement,
+  context: Context,
+  parts: SlideParts,
+  layerId: string,
+  /** The objects of the list it is in, by GUID: where a group finds its members. */
+  pool?: ReadonlyMap<string, XmlElement>,
+): SceneObject | SceneObject[] | null {
+  const g = element.attrs['g'] ?? '';
+  const name = cleanName(element.attrs['name'], element.name);
+  const frame = frameOf(element);
+  let made: SceneObject;
+  const type = element.name;
+  if (type === 'pic') {
+    const placed = isId(element.attrs['assetG'])
+      ? context.options.media(element.attrs['assetG'])
+      : null;
+    if (placed?.kind === 'image') {
+      made = createImageObject(placed.hash, frame, name);
+      made.a11y = { altText: name === 'Picture' ? '' : name, visibleToAssistiveTech: true };
+    } else {
+      note(context, 'placeholder', `The picture “${name}”: its file was not found in the course`);
+      made = createShapeObject({ kind: 'rect' }, frame, name);
+      made.props.appearance = {
+        fill: { kind: 'solid', color: '#d6dbe1' },
+        stroke: { color: '#9aa0a6', width: 1, dash: 'dash' },
+        shadow: null,
+        opacity: 1,
+      };
+    }
+  } else if (type === 'textBox' || type === 'ph') {
+    const text = textIn(element, context);
+    if (!text) return null;
+    made = createTextObject('', frame, name);
+    made.props.text = text;
+    made.props.padding = 4;
+  } else if (SHAPES[type] || OTHER_SHAPE.test(type)) {
+    const geometry: ShapeGeometry =
+      SHAPES[type] ??
+      (/callout|roundRect/i.test(type) ? { kind: 'roundRect', radius: 12 } : { kind: 'rect' });
+    if (!SHAPES[type])
+      note(
+        context,
+        'approximated',
+        `“${name}” (a ${type} shape) is drawn as a ${geometry.kind === 'roundRect' ? 'rounded rectangle' : 'rectangle'}`,
+      );
+    made = createShapeObject(geometry, frame, name);
+    made.props.appearance = appearanceOf(element, context);
+    if (geometry.kind === 'line' || geometry.kind === 'arrow') {
+      const stroke = made.props.appearance.stroke;
+      made.props.appearance = {
+        ...made.props.appearance,
+        fill: { kind: 'none' },
+        stroke: stroke ?? { color: { theme: 'text' }, width: 2, dash: 'solid' },
+      };
+    }
+    made.props.text = textIn(element, context);
+  } else if (type === 'sound' || type === 'video') {
+    const placed = isId(element.attrs['assetG'])
+      ? context.options.media(element.attrs['assetG'])
+      : null;
+    if (!placed || placed.kind === 'image') {
+      note(
+        context,
+        'skipped',
+        `The ${type === 'sound' ? 'sound' : 'video'} “${name}” could not be imported`,
+      );
+      return null;
+    }
+    const length = Math.max(0.1, placed.duration ?? 1);
+    if (placed.kind === 'video') {
+      made = createVideoObject(placed.hash, length, frame, name);
+    } else {
+      made = createAudioObject(placed.hash, length, frame, name);
+      const props = kid(element, 'sndProps');
+      made.props.volume = Math.min(1, Math.max(0, num(props?.attrs['volume'], 100) / 100));
+    }
+    made.timing = { start: timingOf(element).start, duration: length };
+  } else if (type === 'group') {
+    const members = kids(kid(element, 'childLst'), 'g').flatMap(
+      (ref) => pool?.get(textOf(ref).trim()) ?? [],
+    );
+    const children = ordered(members).flatMap(
+      (member) => convertObject(member, context, parts, layerId, pool) ?? [],
+    );
+    if (children.length === 0) return null;
+    // Our groups' members cannot be animated: a group whose members are keeps them as
+    // separate objects, so their animations still play.
+    const animated = (object: SceneObject) =>
+      !!object.animations.entrance ||
+      !!object.animations.exit ||
+      object.animations.motionPaths.length > 0;
+    if (children.some(animated)) {
+      note(
+        context,
+        'approximated',
+        `The group “${name}” is ungrouped, so its parts keep their animations`,
+      );
+      return children;
+    }
+    made = createGroupObject(children, name);
+  } else if (HOTSPOTS[type]) {
+    made = createHotspotObject(frame, HOTSPOTS[type], name);
+  } else {
+    note(context, 'skipped', `“${name}” (${LEFT_OUT[type] ?? `a ${type}`}) is not imported yet`);
+    return null;
+  }
+  if (made.type !== 'audio' && made.type !== 'video') made.timing = timingOf(element);
+  const effects = kid(element, 'animEffect');
+  if (made.type !== 'audio') {
+    const entrance = readEffect(kid(effects, 'entr'));
+    const exit = readEffect(kid(effects, 'exit'));
+    if (entrance || exit) made.animations = { ...made.animations, entrance, exit };
+  }
+  readStates(element, made, context, parts, g);
+  if (g) parts.objects.set(g, { object: made, layer: layerId });
+  return made;
+}
+
+/** An object's states: each a copy of it in that state; what differs becomes overrides. */
+function readStates(
+  element: XmlElement,
+  made: SceneObject,
+  context: Context,
+  parts: SlideParts,
+  g: string,
+) {
+  const names = new Map<string, string>();
+  const used = new Set(made.states.map((state) => state.id));
+  for (const state of kids(kid(element, 'stateLst'), 'state')) {
+    const title = state.attrs['name'] ?? '';
+    const builtIn = STATES[title.toLowerCase()];
+    if (builtIn === 'normal') {
+      names.set(title, 'normal');
+      continue;
+    }
+    let id = builtIn ?? (title.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'state');
+    if (!builtIn) for (let n = 2; used.has(id); n++) id = `${id.replace(/-\d+$/, '')}-${n}`;
+    if (used.has(id)) continue;
+    used.add(id);
+    names.set(title, id);
+    const copy = kids(kid(state, 'shapeLst'))[0];
+    const overrides: ObjectState['overrides'] = {};
+    if (copy) {
+      if (made.type === 'image' && copy.attrs['assetG'] !== element.attrs['assetG']) {
+        const placed = isId(copy.attrs['assetG'])
+          ? context.options.media(copy.attrs['assetG'])
+          : null;
+        if (placed?.kind === 'image') overrides.asset = placed.hash;
+      }
+      if (made.type === 'shape' && kid(copy, 'bG')) {
+        const look = appearanceOf(copy, context);
+        if (JSON.stringify(look.fill) !== JSON.stringify(made.props.appearance.fill)) {
+          overrides.appearance = { fill: look.fill };
+        }
+      }
+      if (made.type === 'shape' || made.type === 'text') {
+        const text = textIn(copy, context);
+        const own = made.type === 'shape' ? made.props.text : made.props.text;
+        if (text && JSON.stringify(text) !== JSON.stringify(own)) overrides.text = text;
+      }
+    }
+    made.states.push({ id, name: title || id, overrides });
+  }
+  const initial = element.attrs['initState'];
+  if (initial && names.has(initial)) made.initialState = names.get(initial)!;
+  if (g) parts.states.set(g, names);
+}
+
+/** A shape list's objects, back to front. */
+function shapeList(
+  list: XmlElement | undefined,
+  context: Context,
+  parts: SlideParts,
+  layerId: string,
+): SceneObject[] {
+  // A group's members are in the same list, each naming its group (`parentG`); the
+  // group lists them in `childLst` by GUID. Only top-level objects are listed here.
+  const pool = new Map(
+    kids(list).flatMap((element) =>
+      element.attrs['g'] ? [[element.attrs['g'], element] as const] : [],
+    ),
+  );
+  const top = kids(list).filter((element) => !pool.has(element.attrs['parentG'] ?? ''));
+  return ordered(top).flatMap(
+    (element) => convertObject(element, context, parts, layerId, pool) ?? [],
+  );
+}
+
+/** Elements back to front, by `zOrder`, keeping their order where it is the same. */
+function ordered(elements: XmlElement[]): XmlElement[] {
+  return elements
+    .map((element, index) => ({ element, index }))
+    .sort(
+      (a, b) =>
+        num(a.element.attrs['zOrder'], a.index) - num(b.element.attrs['zOrder'], b.index) ||
+        a.index - b.index,
+    )
+    .map(({ element }) => element);
+}
+
+/** A shape list without its placeholders (`ph`, or objects holding a `ph`). */
+function withoutPlaceholders(list: XmlElement | undefined): XmlElement | undefined {
+  if (!list) return undefined;
+  return {
+    ...list,
+    children: kids(list).filter((element) => element.name !== 'ph' && !kid(element, 'ph')),
+  };
+}
+
+/** A background: a colour, gradient or picture filling the slide, at the back. */
+function background(
+  owner: XmlElement | undefined,
+  context: Context,
+  stage: { width: number; height: number },
+): SceneObject | null {
+  const bg = kid(owner, 'bg');
+  if (!bg || !(kid(bg, 'solidFill') || kid(bg, 'gradFill') || kid(bg, 'picFill'))) return null;
+  const shape = createShapeObject({ kind: 'rect' }, { x: 0, y: 0, ...stage }, 'Background');
+  shape.props.appearance = appearanceOf(
+    { name: 'bg', attrs: {}, children: [{ ...bg, name: 'bG' }] },
+    context,
+  );
+  if (shape.props.appearance.fill.kind === 'none') return null;
+  shape.locked = true;
+  shape.a11y = { altText: '', visibleToAssistiveTech: false };
+  return shape;
+}
+
+// ------------------------------------------------------------------ triggers
+
+const OPERATORS: Record<string, '==' | '!=' | '<' | '<=' | '>' | '>='> = {
+  eq: '==',
+  noteq: '!=',
+  lt: '<',
+  lte: '<=',
+  gt: '>',
+  gte: '>=',
+};
+
+function literalFor(variable: Variable, holder: XmlElement, which: 'set' | 'test') {
+  if (variable.type === 'boolean') {
+    return (holder.attrs['boolVal'] ?? '').toLowerCase() === 'true';
+  }
+  if (variable.type === 'number') {
+    return num(which === 'set' ? holder.attrs['dblVal'] : holder.attrs['floatVal1']);
+  }
+  return which === 'set' ? (holder.attrs['varVal1'] ?? '') : (holder.attrs['strVal1'] ?? '');
+}
+
+/**
+ * Our state id for a Storyline object's state, by name. Storyline lets a trigger
+ * name a built-in state (Hidden, Visited, Disabled, …) the object never defined; we
+ * give the object that state then, with nothing overridden.
+ */
+function stateFor(parts: SlideParts, g: string, name: string | undefined): string | undefined {
+  if (!name) return undefined;
+  const placed = parts.objects.get(g);
+  if (!placed) return undefined;
+  let names = parts.states.get(g);
+  if (!names) parts.states.set(g, (names = new Map([['Normal', 'normal']])));
+  const known = names.get(name);
+  if (known) return known;
+  const builtIn = STATES[name.toLowerCase()];
+  if (!builtIn) return undefined;
+  if (!placed.object.states.some((state) => state.id === builtIn)) {
+    placed.object.states.push({ id: builtIn, name, overrides: {} });
+  }
+  names.set(name, builtIn);
+  return builtIn;
+}
+
+function conditionsOf(
+  trig: XmlElement,
+  context: Context,
+  parts: SlideParts,
+): { conditions: Trigger['conditions']; ok: boolean } {
+  const items: Condition[] = [];
+  let ok = true;
+  let combine: 'and' | 'or' = 'and';
+  kids(kid(trig, 'condLst'), 'trigCond').forEach((cond, index) => {
+    if (index > 0 && cond.attrs['andOr'] === 'or') combine = 'or';
+    const type = cond.attrs['dataType'];
+    if (type === 'state') {
+      const state = kid(cond, 'shapeState');
+      const target = parts.objects.get(state?.attrs['shapeG'] ?? '');
+      const id = stateFor(parts, state?.attrs['shapeG'] ?? '', state?.attrs['name']);
+      if (!target || !id) return void (ok = false);
+      items.push({
+        subject: 'objectState',
+        object: target.object.id,
+        operator: state?.attrs['op'] === 'noteq' ? '!=' : '==',
+        state: id,
+      });
+      return;
+    }
+    const variable = context.variables.get(cond.attrs['varG'] ?? '');
+    const operator = OPERATORS[cond.attrs['op'] ?? ''];
+    if (!variable || !operator) return void (ok = false);
+    const other = type === 'var' ? context.variables.get(cond.attrs['varG2'] ?? '') : undefined;
+    items.push({
+      subject: 'variable',
+      variable: variable.id,
+      operator,
+      value: other
+        ? { kind: 'variable', variable: other.id }
+        : { kind: 'literal', value: literalFor(variable, cond, 'test') },
+    });
+  });
+  return { conditions: items.length > 0 ? { combine, items } : null, ok };
+}
+
+interface Owner {
+  kind: Trigger['owner']['kind'];
+  id: string;
+  /** The layer it is on, or is. */
+  layer: string;
+  /** The slide's base layer. */
+  base: string;
+}
+
+function eventOf(
+  data: XmlElement,
+  owner: Owner,
+  parts: SlideParts,
+  context: Context,
+  ownerG: string,
+): TriggerEvent | null {
+  const other = kid(data, 'other');
+  const event = data.attrs['event'] ?? '';
+  const onObject = owner.kind === 'object' ? owner.id : null;
+  switch (event) {
+    case 'OnClick':
+      return onObject ? { type: 'click', object: onObject } : null;
+    case 'OnDoubleClick':
+      return onObject ? { type: 'doubleClick', object: onObject } : null;
+    case 'OnMouseHover':
+      return onObject ? { type: 'mouseEnter', object: onObject } : null;
+    case 'OnMouseHoverOut':
+      return onObject ? { type: 'mouseLeave', object: onObject } : null;
+    case 'OnStart':
+      return { type: 'timelineStart', layer: owner.layer };
+    case 'OnEnd':
+      return { type: 'timelineEnd', layer: owner.layer };
+    case 'OnTimelineEvent':
+      return {
+        type: 'timelineReaches',
+        layer: owner.layer,
+        time: round(isoSeconds(other?.attrs['time'])),
+      };
+    case 'OnVariableValueChange': {
+      const variable = context.variables.get(other?.attrs['varChangeG'] ?? '');
+      return variable ? { type: 'variableChange', variable: variable.id } : null;
+    }
+    case 'OnStateChange': {
+      const state = stateFor(parts, ownerG, kid(data, 'shape')?.attrs['stateName']);
+      return onObject && state ? { type: 'stateChange', object: onObject, state } : null;
+    }
+    case 'OnAnimationComplete': {
+      const object = onObject ? parts.objects.get(ownerG)?.object : undefined;
+      if (!object) return null;
+      const kind = object.animations.entrance ? 'entrance' : object.animations.exit ? 'exit' : null;
+      return kind ? { type: 'animationCompletes', object: object.id, animation: { kind } } : null;
+    }
+    case 'OnMediaComplete':
+      return onObject ? { type: 'mediaCompletes', object: onObject } : null;
+    default:
+      return null;
+  }
+}
+
+function actionOf(
+  data: XmlElement,
+  owner: Owner,
+  parts: SlideParts,
+  context: Context,
+): TriggerAction | null {
+  const action = data.attrs['action'] ?? '';
+  const sub = data.attrs['actSubType'] ?? '';
+  const other = kid(data, 'other');
+  const layerTarget = kid(data, 'sldLayer');
+  const objectFor = (g: string | undefined) => (g ? parts.objects.get(g)?.object : undefined);
+  switch (action) {
+    case 'jumpToSlide': {
+      if (sub === 'next') return { type: 'jumpToSlide', target: { kind: 'next' } };
+      if (sub === 'prev') return { type: 'jumpToSlide', target: { kind: 'previous' } };
+      const slide = context.slides.get(kid(data, 'slide')?.attrs['jumpG'] ?? '');
+      return slide ? { type: 'jumpToSlide', target: { kind: 'slide', slide } } : null;
+    }
+    case 'showSubSlide': {
+      const layer = parts.layers.get(layerTarget?.attrs['showG'] ?? '');
+      return layer ? { type: 'showLayer', layer } : null;
+    }
+    case 'hideSubSlide': {
+      // "This layer": the one the trigger's owner is on, never the base layer.
+      if (sub === 'me')
+        return owner.layer !== owner.base ? { type: 'hideLayer', layer: owner.layer } : null;
+      const layer = parts.layers.get(layerTarget?.attrs['hideG'] ?? '');
+      return layer ? { type: 'hideLayer', layer } : null;
+    }
+    case 'changeShapeState': {
+      const shape = kid(data, 'shape');
+      const g = shape?.attrs['setStateG'] ?? '';
+      const state = stateFor(parts, g, shape?.attrs['setStateName']);
+      const target = objectFor(g);
+      return target && state ? { type: 'changeState', object: target.id, state } : null;
+    }
+    case 'adjustVar': {
+      const variable = context.variables.get(other?.attrs['varG'] ?? '');
+      if (!variable || !other) return null;
+      const op = other.attrs['op'];
+      if (op === 'not') return { type: 'toggleVariable', variable: variable.id };
+      const operator =
+        op === 'add' ? 'add' : op === 'minus' ? 'subtract' : op === 'ass' ? 'assign' : null;
+      if (!operator) return null;
+      const source =
+        other.attrs['useVar'] === 'true'
+          ? context.variables.get(other.attrs['var1G'] ?? '')
+          : undefined;
+      return {
+        type: 'setVariable',
+        variable: variable.id,
+        operator,
+        operand: source
+          ? { kind: 'variable', variable: source.id }
+          : { kind: 'literal', value: literalFor(variable, other, 'set') },
+      };
+    }
+    case 'PauseTimeline':
+    case 'ResumeTimeline': {
+      const layer =
+        sub === 'me'
+          ? owner.layer
+          : (parts.layers.get(layerTarget?.attrs['showG'] ?? '') ?? owner.layer);
+      return { type: action === 'PauseTimeline' ? 'pauseTimeline' : 'resumeTimeline', layer };
+    }
+    case 'playMedia':
+    case 'pauseMedia':
+    case 'stopMedia': {
+      const media = [kid(data, 'audio'), kid(data, 'video')]
+        .flatMap((each) => Object.values(each?.attrs ?? {}))
+        .map((value) => objectFor(value))
+        .find((object) => object && (object.type === 'audio' || object.type === 'video'));
+      return media ? { type: action, object: media.id } : null;
+    }
+    case 'jumpToFileUrl': {
+      const url = other?.attrs['open'] ?? '';
+      return /^https?:\/\//i.test(url) ? { type: 'openUrl', url } : null;
+    }
+    case 'exitProject':
+      return { type: 'exitCourse' };
+    case 'executeJavaScript':
+      return { type: 'executeJavaScript', code: other?.attrs['js'] ?? '' };
+    default:
+      return null;
+  }
+}
+
+const ACTION_WORDS: Record<string, string> = {
+  Move: 'moves an object along a motion path',
+  submitInteraction: 'submits a question',
+  SubmitQuizSL: 'submits a quiz',
+  ResetQuizSL: 'resets a quiz',
+  jumpToScene: 'jumps to a scene',
+  lightbox: 'opens a lightbox',
+  closeLightbox: 'closes a lightbox',
+};
+
+function readTriggers(
+  list: XmlElement | undefined,
+  owner: Owner,
+  ownerG: string,
+  slide: Slide,
+  parts: SlideParts,
+  context: Context,
+) {
+  for (const trig of kids(list, 'trig')) {
+    const data = kid(trig, 'data');
+    if (!data) continue;
+    const event = eventOf(data, owner, parts, context, ownerG);
+    const action = actionOf(data, owner, parts, context);
+    if (!event || !action) {
+      const why = !action
+        ? (ACTION_WORDS[data.attrs['action'] ?? ''] ?? `does “${data.attrs['action']}”`)
+        : `waits for “${data.attrs['event']}”`;
+      note(context, 'skipped', `A trigger that ${why} is not imported yet`);
+      continue;
+    }
+    const { conditions, ok } = conditionsOf(trig, context, parts);
+    if (!ok)
+      note(context, 'approximated', 'A trigger’s condition could not be read and was left off');
+    slide.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: owner.kind, id: owner.id },
+      event,
+      action,
+      conditions,
+      otherwise: null,
+      enabled: data.attrs['enabled'] !== 'false',
+    });
+  }
+}
+
+/** Every object element with triggers, with the GUID of each, anywhere in a shape list. */
+function objectsWithTriggers(list: XmlElement | undefined): XmlElement[] {
+  return kids(list).flatMap((element) => [
+    ...(kids(kid(element, 'trigLst'), 'trig').length > 0 ? [element] : []),
+    ...objectsWithTriggers(kid(element, 'childLst')),
+  ]);
+}
+
+// ------------------------------------------------------------------- slides
+
+/** A slide's notes, from `summary.xml`, by slide GUID. */
+function readNotes(pkg: Pick<StorylinePackage, 'xml'>): Map<string, string> {
+  const notes = new Map<string, string>();
+  const summary = readXml(pkg, 'docProps/summary.xml');
+  const walk = (element: XmlElement) => {
+    if (element.name === 'slide' && element.attrs['g'] && element.attrs['note']) {
+      const words = [...element.attrs['note'].matchAll(/<Block>[\s\S]*?<\/Block>|<Block\s*\/>/g)]
+        .map((block) => [...block[0].matchAll(/Text="([^"]*)"/g)].map((span) => span[1]).join(''))
+        .join('\n')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+        .trim();
+      if (words) notes.set(element.attrs['g'], words);
+    }
+    for (const child of kids(element)) walk(child);
+  };
+  if (summary) walk(summary);
+  return notes;
+}
+
+function variableName(raw: string, taken: Set<string>): string {
+  let name = raw.replace(/[^A-Za-z0-9_]/g, '_');
+  if (!/^[A-Za-z_]/.test(name)) name = `v_${name}`;
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${name}_${n}`;
+  taken.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function readVariables(story: XmlElement): Map<string, Variable> {
+  const variables = new Map<string, Variable>();
+  const taken = new Set<string>();
+  for (const v of kids(kid(story, 'varLst'), 'var')) {
+    if (v.attrs['type'] !== 'user' || !v.attrs['g']) continue;
+    const type =
+      v.attrs['dataType'] === 'bool'
+        ? 'boolean'
+        : v.attrs['dataType'] === 'num'
+          ? 'number'
+          : 'text';
+    const raw = v.attrs['val'] ?? '';
+    const value =
+      type === 'boolean' ? raw.toLowerCase() === 'true' : type === 'number' ? num(raw) : raw;
+    variables.set(v.attrs['g'], {
+      id: createId('var'),
+      name: variableName(v.attrs['name'] ?? 'Variable', taken),
+      type,
+      default: value,
+    });
+  }
+  return variables;
+}
+
+/** Layouts and masters by GUID, with each layout's master. */
+function readLayouts(pkg: Pick<StorylinePackage, 'xml'>) {
+  const layouts = new Map<string, { element: XmlElement; master: XmlElement | undefined }>();
+  const masters: XmlElement[] = [];
+  for (const part of pkg.xml.keys()) {
+    if (!/^story\/slideMasters\/[^/]+\.xml$/.test(part)) continue;
+    const master = readXml(pkg, part);
+    if (!master) continue;
+    masters.push(master);
+    for (const rel of relationshipsOf(pkg, part)) {
+      if (rel.type !== 'slideLayout') continue;
+      const layout = readXml(pkg, rel.target);
+      if (!layout) continue;
+      // Slides name their layout by its `internalG`, not its `g`.
+      for (const key of [layout.attrs['internalG'], layout.attrs['g']]) {
+        if (key) layouts.set(key, { element: layout, master });
+      }
+    }
+  }
+  return { layouts, masters };
+}
+
+/** Convert the course in `pkg`. Media must be stored already (`options.media`). */
+export function convertStoryline(
+  pkg: Pick<StorylinePackage, 'xml'>,
+  options: ConvertOptions,
+): ConvertResult {
+  const story = readXml(pkg, 'story/story.xml');
+  if (!story) throw new Error('The course has no story.xml');
+  const report: PowerPointReport = [];
+  const { layouts, masters } = readLayouts(pkg);
+  const palette = readPalette(kid(masters[0], 'clrLst'));
+  const project = createEmptyProject(options.fileName);
+  project.theme.colors = themeColours(palette, project.theme.colors);
+  const context: Context = {
+    pkg,
+    options,
+    palette,
+    report,
+    slide: null,
+    variables: readVariables(story),
+    slides: new Map(),
+    textColour: masterTextColour(masters[0], palette),
+  };
+  project.variables = [...context.variables.values()];
+
+  // Scenes and their slides, in order.
+  const storyRels = new Map(
+    relationshipsOf(pkg, 'story/story.xml').map((rel) => [rel.id, rel.target]),
+  );
+  const scenes = kids(kid(story, 'sceneLst'), 'scene').map((scene) => ({
+    title: scene.attrs['name'] || 'Scene',
+    slides: kids(kid(scene, 'sldIdLst'), 'sldId')
+      .map((id) => readXml(pkg, storyRels.get(textOf(id).trim()) ?? ''))
+      .filter((slide): slide is XmlElement => slide !== undefined),
+  }));
+  const all = scenes.flatMap((scene) => scene.slides);
+  if (all.length === 0) throw new Error('The course has no slides');
+  // The stage: the first slide's size, else the course's, else the usual 720 × 540.
+  const sized = kid(kid(all[0], 'szCalc'), 'currSz');
+  const width = num(sized?.attrs['w']);
+  const height = num(sized?.attrs['h']);
+  project.stage = width > 0 && height > 0 ? { width, height } : { width: 720, height: 540 };
+
+  const made: Slide[] = all.map((element) => {
+    const slide = createSlide(element.attrs['name'] || 'Slide');
+    if (element.attrs['g']) context.slides.set(element.attrs['g'], slide.id);
+    return slide;
+  });
+  const notes = readNotes(pkg);
+
+  all.forEach((element, index) => {
+    const slide = made[index]!;
+    context.slide = index + 1;
+    const parts: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    // Its layers first, so triggers anywhere can name them.
+    const layerElements = kids(kid(element, 'sldLayerLst')).filter(
+      (layer) => layer.name === 'sldLayer',
+    );
+    const layers: Layer[] = layerElements.map((layerElement) => {
+      const layer = createLayer(layerElement.attrs['name'] || 'Layer');
+      if (layerElement.attrs['g']) parts.layers.set(layerElement.attrs['g'], layer.id);
+      return layer;
+    });
+    const skippedFeedback = kids(kid(element, 'sldLayerLst')).filter(
+      (layer) => layer.name === 'feedBackLayer',
+    ).length;
+    if (skippedFeedback > 0)
+      note(
+        context,
+        'skipped',
+        `${skippedFeedback} question feedback layer${skippedFeedback > 1 ? 's are' : ' is'} not imported yet`,
+      );
+
+    // The base layer: the background, the layout's (and its master's) objects, then the slide's own.
+    const layout = layouts.get(element.attrs['layoutG'] ?? '');
+    const back =
+      background(element, context, project.stage) ??
+      background(layout?.element, context, project.stage) ??
+      background(layout?.master, context, project.stage);
+    const base: SceneObject[] = back ? [back] : [];
+    const throwaway: SlideParts = { objects: new Map(), layers: new Map(), states: new Map() };
+    // The master's and the layout's own objects show on the slide (`showMasterSp` is false
+    // everywhere in courses that plainly show them, so it is not that switch); their
+    // placeholders are only prompts for the slide's own text, and are left out.
+    for (const owner of [layout?.master, layout?.element]) {
+      const list = withoutPlaceholders(kid(owner, 'shapeLst'));
+      base.push(...shapeList(list, context, throwaway, slide.baseLayer.id));
+    }
+    base.push(...shapeList(kid(element, 'shapeLst'), context, parts, slide.baseLayer.id));
+    slide.baseLayer.objects = base;
+    slide.baseLayer.timeline.duration = Math.max(
+      0.1,
+      round(num(kid(element, 'tmProps')?.attrs['min'], 5000) / 1000),
+    );
+    layerElements.forEach((layerElement, at) => {
+      const layer = layers[at]!;
+      layer.objects = shapeList(kid(layerElement, 'shapeLst'), context, parts, layer.id);
+      layer.timeline.duration = Math.max(
+        0.1,
+        round(num(kid(layerElement, 'tmProps')?.attrs['min'], 5000) / 1000),
+      );
+      layer.properties = {
+        ...layer.properties,
+        hideOtherLayers: true,
+        pauseBaseTimeline: layerElement.attrs['pause'] === 'true',
+        blockBaseClicks: layerElement.attrs['modal'] === 'true',
+      };
+    });
+    slide.layers = layers;
+
+    // Triggers: the slide's, each layer's, and each object's.
+    readTriggers(
+      kid(element, 'trigLst'),
+      { kind: 'slide', id: slide.id, layer: slide.baseLayer.id, base: slide.baseLayer.id },
+      element.attrs['g'] ?? '',
+      slide,
+      parts,
+      context,
+    );
+    layerElements.forEach((layerElement, at) => {
+      const layer = layers[at]!;
+      readTriggers(
+        kid(layerElement, 'trigLst'),
+        { kind: 'layer', id: layer.id, layer: layer.id, base: slide.baseLayer.id },
+        layerElement.attrs['g'] ?? '',
+        slide,
+        parts,
+        context,
+      );
+    });
+    for (const list of [
+      kid(element, 'shapeLst'),
+      ...layerElements.map((layer) => kid(layer, 'shapeLst')),
+    ]) {
+      for (const objectElement of objectsWithTriggers(list)) {
+        const g = objectElement.attrs['g'] ?? '';
+        const placed = parts.objects.get(g);
+        if (!placed) continue;
+        readTriggers(
+          kid(objectElement, 'trigLst'),
+          { kind: 'object', id: placed.object.id, layer: placed.layer, base: slide.baseLayer.id },
+          g,
+          slide,
+          parts,
+          context,
+        );
+      }
+    }
+    const words = notes.get(element.attrs['g'] ?? '');
+    if (words) slide.notes = notesFromText(words);
+  });
+
+  let at = 0;
+  project.scenes = scenes.map((scene) => ({
+    ...createScene(scene.title),
+    slides: scene.slides.map(() => made[at++]!),
+  }));
+  project.title = textOf(kid(story, 'title')) || options.fileName;
+  return { project, report: summarise(report) };
+}
+
+/** The report, with repeated lines on a slide gathered into one with a count. */
+function summarise(report: PowerPointReport): PowerPointReport {
+  const counted = new Map<string, { item: PowerPointReportItem; count: number }>();
+  for (const item of report) {
+    const key = `${item.slide}|${item.outcome}|${item.what}`;
+    const entry = counted.get(key);
+    if (entry) entry.count++;
+    else counted.set(key, { item, count: 1 });
+  }
+  return [...counted.values()].map(({ item, count }) =>
+    count > 1 ? { ...item, what: `${item.what} (${count} times)` } : item,
+  );
+}

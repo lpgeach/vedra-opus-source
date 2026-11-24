@@ -251,6 +251,8 @@ export const ipcChannels = {
    */
   /** Ask for a .pptx and open a new, unsaved project made from it, with the import report (P11.1). */
   'project:importPowerPoint': { args: none },
+  /** A new, unsaved project from an Articulate Storyline course (B5), and its report. */
+  'project:importStoryline': { args: none },
   'project:openTranslation': { args: none },
   /** Ask where to save a translation document (.docx), adding the extension; the path, or null. */
   'project:saveTranslationDocument': {
@@ -477,6 +479,7 @@ export interface IpcResults {
   'speech:voices': SpeechVoices;
   'speech:make': ImportedAsset;
   'project:importPowerPoint': { result: OpenResult; report: PowerPointReport };
+  'project:importStoryline': { result: OpenResult; report: PowerPointReport };
   'project:openTranslation': OpenedTranslation | null;
   'project:saveTranslationDocument': string | null;
   'project:saveTranslation': string | null;
@@ -522,6 +525,7 @@ export interface IpcEvents {
     | 'saveAs'
     | 'translation'
     | 'importPowerPoint'
+    | 'importStoryline'
     | 'saveAsTemplate'
     | 'newFromTemplate'
     | 'importSlides'
@@ -584,6 +588,7 @@ export interface VedraOpusApi {
     storeRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     storeScreenRecording(bytes: Uint8Array<ArrayBuffer>): Promise<ImportedAsset>;
     importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }>;
+    importStoryline(): Promise<{ result: OpenResult; report: PowerPointReport }>;
     openTranslation(): Promise<OpenedTranslation | null>;
     saveTranslationDocument(file: {
       defaultName: string;

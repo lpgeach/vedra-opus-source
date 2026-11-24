@@ -36,6 +36,9 @@ export function Welcome() {
         <button onClick={() => void editor.importPowerPoint()}>
           {t('welcome.importPowerPoint')}
         </button>
+        <button onClick={() => void editor.importStoryline()}>
+          {t('welcome.importStoryline')}
+        </button>
         <button onClick={() => void editor.openDemo()}>{t('welcome.demo')}</button>
       </div>
 

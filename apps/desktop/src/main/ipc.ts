@@ -146,6 +146,7 @@ export function registerIpcHandlers(context: IpcContext): void {
     },
     'speech:make': (request) => sessions.makeSpeech(request),
     'project:importPowerPoint': () => sessions.importPowerPoint(),
+    'project:importStoryline': () => sessions.importStoryline(),
     'project:exportHandout': ({ defaultName }) => exportHandout(context.getWindow(), defaultName),
     'project:exportHandoutDocument': (request) =>
       exportHandoutDocument(context.getWindow(), request),
