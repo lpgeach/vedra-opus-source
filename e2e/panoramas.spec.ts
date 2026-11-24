@@ -107,6 +107,26 @@ test('a 360° image made in the app survives saving and can be explored in the c
     const view = stage.locator('.vo-panorama');
     // From file://, Chromium does not let WebGL read the picture: it pans flat.
     await expect(view).toHaveAttribute('data-painter', 'flat');
+    // And the picture is drawn: WebGL was tried on the canvas first, and a canvas keeps
+    // that kind of context, so the flat view needs a canvas of its own (found with the
+    // UK space course, session 112: a black view).
+    // The page may not read a picture from file:// back, so the proof it was drawn is just
+    // that: the canvas has a 2D context, and reading it back is refused.
+    await expect
+      .poll(() =>
+        view.evaluate((element) => {
+          const canvas = element.querySelector('canvas')!;
+          const flat = canvas.getContext('2d');
+          if (!flat) return 'no 2D context';
+          try {
+            flat.getImageData(0, 0, 1, 1);
+            return 'nothing drawn from the course';
+          } catch (error) {
+            return (error as Error).name;
+          }
+        }),
+      )
+      .toBe('SecurityError');
     // Looking straight ahead, the first spot is in view and the second (90° round) is not.
     await expect(stage.getByRole('button', { name: 'Spot 1' })).toBeVisible();
     await expect(stage.getByRole('button', { name: 'Spot 2' })).toBeHidden();
