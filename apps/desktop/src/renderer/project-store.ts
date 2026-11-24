@@ -35,7 +35,13 @@ import type {
   FreeformKind,
 } from '@vedraopus/model';
 import { useSyncExternalStore } from 'react';
-import type { ImportedAsset, OpenResult, PowerPointReport, SessionInfo } from '../shared/ipc';
+import type {
+  ImportedAsset,
+  ImportProgress,
+  OpenResult,
+  PowerPointReport,
+  SessionInfo,
+} from '../shared/ipc';
 
 /** What an import of slides brought in and left behind (P11.2 part B), for the author. */
 export interface SlideImportSummary {
@@ -104,6 +110,8 @@ export interface EditorState {
   importReport: PowerPointReport | null;
   /** Which importer the report is from, for its wording. */
   importSource: 'powerpoint' | 'storyline';
+  /** An import under way (B7): the cover over the window shows while this is set. */
+  importing: ImportProgress | null;
   /** File → New from Template… (P11.2). */
   templatesOpen: boolean;
   /** File → Save as Template… (P11.2). */
@@ -165,6 +173,7 @@ let state: EditorState = {
   translationOpen: false,
   importReport: null,
   importSource: 'powerpoint',
+  importing: null,
   templatesOpen: false,
   saveTemplateOpen: false,
   slideSource: null,
@@ -189,6 +198,24 @@ let stopWatchingHistory: (() => void) | undefined;
 let sendAfterGesture: (() => void) | undefined;
 /** Gestures begun while one was already open; each commit closes one of them first. */
 let nestedGestures = 0;
+
+/** An import call is waiting on main, from its file dialog to its end (B7). */
+let importInFlight = false;
+
+/**
+ * Run an import call, one at a time: a second asked for meanwhile does nothing (null). The
+ * cover goes when it ends, however it ends, and progress arriving late cannot bring it back.
+ */
+async function whileImporting<T>(run: () => Promise<T>): Promise<T | null> {
+  if (importInFlight) return null;
+  importInFlight = true;
+  try {
+    return await run();
+  } finally {
+    importInFlight = false;
+    setState({ importing: null });
+  }
+}
 
 function setState(next: Partial<EditorState>): void {
   state = { ...state, ...next };
@@ -281,16 +308,26 @@ export const editor = {
   openProject: async () => settle(await window.vedraopus.project.open()),
   /** File → Import PowerPoint… (P11.1): a new project from a deck, then its report. */
   importPowerPoint: async () => {
-    const { result, report } = await window.vedraopus.project.importPowerPoint();
-    settle(result);
-    if (result.status === 'opened') setState({ importReport: report, importSource: 'powerpoint' });
+    const outcome = await whileImporting(() => window.vedraopus.project.importPowerPoint());
+    if (!outcome) return;
+    settle(outcome.result);
+    if (outcome.result.status === 'opened')
+      setState({ importReport: outcome.report, importSource: 'powerpoint' });
   },
   /** File → Import Articulate Storyline Course… (B5): a new project from a course, then its report. */
   importStoryline: async () => {
-    const { result, report } = await window.vedraopus.project.importStoryline();
-    settle(result);
-    if (result.status === 'opened') setState({ importReport: report, importSource: 'storyline' });
+    const outcome = await whileImporting(() => window.vedraopus.project.importStoryline());
+    if (!outcome) return;
+    settle(outcome.result);
+    if (outcome.result.status === 'opened')
+      setState({ importReport: outcome.report, importSource: 'storyline' });
   },
+  /** How far the import under way is (B7); ignored unless one is. */
+  showImportProgress: (progress: ImportProgress) => {
+    if (importInFlight) setState({ importing: progress });
+  },
+  /** Whether an import is under way, from its file dialog to its end (B7). */
+  isImporting: () => importInFlight,
   closeImportReport: () => setState({ importReport: null }),
   /** File → New from Template… (P11.2): the chooser, over the Welcome screen or the editor. */
   setTemplatesOpen: (templatesOpen: boolean) => setState({ templatesOpen }),

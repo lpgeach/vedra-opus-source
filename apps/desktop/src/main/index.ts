@@ -237,6 +237,9 @@ if (!app.requestSingleInstanceLock()) {
     } else {
       console.warn('ffmpeg was not found: imported media are kept as they are.');
     }
+    // An import's progress, for the cover over the window (B7).
+    sessions.onImportProgress = (progress) =>
+      sendToRenderer(getWindow(), 'event:importProgress', progress);
     // Templates (P11.2): the author's own in the user data folder; the built-in ones beside
     // the app when packaged, or in the app's resources folder in development.
     sessions.templates = {

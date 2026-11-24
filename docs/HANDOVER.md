@@ -63,6 +63,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - **`lpgeach/vedra-opus-feedback`, private:** the feedback website (Next.js, Vercel Hobby, private Blob store, password-protected inbox). It is built and tested, but **not deployed**: Luke signs up to Vercel and follows its README.
   - **B6** (`wp/b6-feedback-link`): Help → Send Feedback… opens that site with the version and computer filled in.
 - **B5 part B, first slice** (`wp/b5b-story-motion-paths`, session 115): motion paths, sliders, dials and tables from `.story` courses, and better media matching. The NATS sample now reports only one group it splits up. Brief: `docs/briefs/B5b-storyline-motion-paths.md`.
+- **B7, a cover while importing** (`wp/b7-import-progress`, session 115): Luke asked for a full-window overlay with progress, as nothing showed during a 3–4 minute import and the Welcome screen stayed usable. Brief: `docs/briefs/B7-import-progress.md`.
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
 - **Questions waiting for Luke:**

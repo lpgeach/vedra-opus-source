@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importAsset, readImageSize } from '../../project/assets';
 import type { MediaOptions } from '../../project/assets';
+import type { ImportStep } from '../progress';
 import { PatentedFormatError } from '../../media/normalise';
 import { convertStoryline } from './convert';
 import type { ConvertResult, PlacedMedia } from './convert';
@@ -30,7 +31,10 @@ export async function importStorylineFile(
   fileName: string,
   /** The media pipeline (P6.3); without it, sound and video are reported and left out. */
   media?: MediaOptions,
+  /** Each stage as it starts, and each media file as it is brought in (B7). */
+  onProgress?: (step: ImportStep) => void,
 ): Promise<ConvertResult> {
+  onProgress?.({ stage: 'reading', done: 0, total: 0 });
   const pkg = await readStorylinePackage(path);
   const resolved = resolveMedia(pkg);
   // Closed captions are files too (`.vtt`), each a video's or sound's; they belong on their
@@ -74,9 +78,22 @@ export async function importStorylineFile(
     }
     // One stored asset for each file, however many items share it.
     const byPart = new Map<string, PlacedMedia | null>();
+    const total = new Set(resolved.files.values()).size;
+    onProgress?.({ stage: 'media', done: 0, total });
     for (const [g, part] of resolved.files) {
       const item = resolved.items.get(g)!;
       if (!byPart.has(part)) {
+        const done = byPart.size;
+        const shown = item.name || part.slice(part.lastIndexOf('/') + 1);
+        onProgress?.({ stage: 'media', done, total, file: shown, fraction: 0 });
+        // The pipeline's own progress through this file, passed on to the cover too.
+        const tracked: MediaOptions | undefined = media && {
+          ...media,
+          onProgress: (converting, fraction) => {
+            media.onProgress?.(converting, fraction);
+            onProgress?.({ stage: 'media', done, total, file: shown, fraction });
+          },
+        };
         const file = extracted.get(part);
         let result: PlacedMedia | null = null;
         if (file) {
@@ -91,7 +108,7 @@ export async function importStorylineFile(
               const asset = await importAsset(
                 workspaceDir,
                 named,
-                item.kind === 'picture' ? undefined : media,
+                item.kind === 'picture' ? undefined : tracked,
               );
               result = {
                 hash: asset.hash,
@@ -121,6 +138,7 @@ export async function importStorylineFile(
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+  onProgress?.({ stage: 'slides', done: 0, total: 0 });
   const result = convertStoryline(pkg, { fileName, media: (g) => placed.get(g) ?? null });
   result.project.assets = Object.fromEntries(assets);
   for (const problem of problems)
@@ -140,6 +158,7 @@ export async function importStorylineFile(
     });
   }
   // As any project: whatever the converter made must be valid, or the import fails here.
+  onProgress?.({ stage: 'checking', done: 0, total: 0 });
   result.project = parseProject(JSON.parse(serializeProject(result.project)));
   return result;
 }

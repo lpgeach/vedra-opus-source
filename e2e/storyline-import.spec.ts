@@ -103,3 +103,98 @@ test('File → Import Articulate Storyline Course… says so when a file is not 
     await app.close();
   }
 });
+
+interface CoverSighting {
+  text: string;
+  fillsWindow: boolean;
+  hasFocus: boolean;
+  overNewProject: boolean;
+}
+
+test('while a course imports, a cover over the whole window shows its progress, and the menu waits (B7)', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'vo-e2e-storyline-cover-'));
+  const course = join(work, 'Safety basics.story');
+  await writeTestStory(course);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { open: [[course]], message: [DONT_SAVE] });
+    // As the file is chosen, a menu command arrives, as if the author used the menu: while
+    // the import runs it is ignored, so the notices never open.
+    await app.evaluate(({ dialog, BrowserWindow }) => {
+      const choose = dialog.showOpenDialog;
+      dialog.showOpenDialog = ((...args: Parameters<typeof choose>) => {
+        BrowserWindow.getAllWindows()[0]!.webContents.send(
+          'event:menuCommand',
+          'thirdPartyNotices',
+        );
+        return choose(...args);
+      }) as typeof choose;
+    });
+    // The cover comes and goes within the import: note it the moment it appears.
+    await page.evaluate(() => {
+      const seen: CoverSighting[] = [];
+      (window as unknown as { voCover: CoverSighting[] }).voCover = seen;
+      new MutationObserver(() => {
+        const cover = document.querySelector<HTMLElement>('[data-testid="import-cover"]');
+        if (!cover || seen.length > 0) return;
+        const box = cover.getBoundingClientRect();
+        const button = [...document.querySelectorAll('button')].find(
+          (each) => each.textContent === 'New Project',
+        );
+        const at = button?.getBoundingClientRect();
+        const top = at
+          ? document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)
+          : null;
+        seen.push({
+          text: cover.textContent ?? '',
+          fillsWindow:
+            box.left <= 0 && box.top <= 0 && box.right >= innerWidth && box.bottom >= innerHeight,
+          hasFocus: cover.contains(document.activeElement),
+          overNewProject: !!top && cover.contains(top),
+        });
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    await page.getByRole('button', { name: 'Import Storyline Course…', exact: true }).click();
+    await expect(page.getByTestId('import-report')).toBeVisible({ timeout: 60_000 });
+
+    const seen = await page.evaluate(
+      () => (window as unknown as { voCover: CoverSighting[] }).voCover,
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.text).toContain('Importing a Storyline course');
+    expect(seen[0]!.text).toContain('Safety basics.story');
+    expect(seen[0]!.text).toContain('Reading the course…');
+    expect(seen[0]).toMatchObject({ fillsWindow: true, hasFocus: true, overNewProject: true });
+    // It has gone, and the menu command sent meanwhile did nothing.
+    await expect(page.getByTestId('import-cover')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Third-Party Notices' })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a second import asked for while one runs is refused (B7)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'vo-e2e-storyline-twice-'));
+  const course = join(work, 'Safety basics.story');
+  await writeTestStory(course);
+  const { app, page } = await launchApp();
+  try {
+    // One file to choose: a second dialog would be an error. Closing then asks about the
+    // imported, unsaved project: Don't Save.
+    await answerDialogs(app, { open: [[course]], message: [DONT_SAVE] });
+    const statuses = await page.evaluate(async () => {
+      const project = (
+        window as unknown as {
+          vedraopus: { project: { importStoryline(): Promise<{ result: { status: string } }> } };
+        }
+      ).vedraopus.project;
+      const both = await Promise.all([project.importStoryline(), project.importStoryline()]);
+      return both.map((each) => each.result.status);
+    });
+    expect(statuses).toEqual(['opened', 'cancelled']);
+  } finally {
+    await app.close();
+  }
+});

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ImportStep } from '../progress';
 import { importStorylineFile } from './import-file';
 import { StorylineError } from './package';
 import { PIXEL_PNG, testStoryParts, writeTestStory } from './test-story';
@@ -78,6 +79,24 @@ describe('importing a .story file', () => {
     if (pic.type !== 'image') return;
     expect(project.assets[pic.props.asset]).toMatchObject({ width: 2, height: 1 });
     expect(report.filter((item) => /identical-looking/.test(item.what))).toEqual([]);
+  });
+
+  it('reports its stages in order, and each media file as it comes in (B7)', async () => {
+    const dir = scratch();
+    const file = join(dir, 'course.story');
+    await writeTestStory(file);
+    const steps: ImportStep[] = [];
+    await importStorylineFile(file, join(dir, 'workspace'), 'course', undefined, (step) =>
+      steps.push(step),
+    );
+    // The test course has one picture.
+    expect(steps).toEqual([
+      { stage: 'reading', done: 0, total: 0 },
+      { stage: 'media', done: 0, total: 1 },
+      { stage: 'media', done: 0, total: 1, file: 'dot.png', fraction: 0 },
+      { stage: 'slides', done: 0, total: 0 },
+      { stage: 'checking', done: 0, total: 0 },
+    ]);
   });
 
   it('refuses a file that is not a course, saying so', async () => {

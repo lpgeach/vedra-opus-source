@@ -16,6 +16,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import type {
   ImportedAsset,
+  ImportProgress,
   ImportResult,
   WebFolderResult,
   OpenResult,
@@ -181,7 +182,11 @@ export class ProjectSessions {
    * File → Import PowerPoint… (docs/briefs/P11.1-pptx-import.md): a new,
    * unsaved project made from a deck, and the report of what came across.
    */
-  async importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+  importPowerPoint(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+    return this.oneImportAtATime(() => this.importPowerPointNow());
+  }
+
+  private async importPowerPointNow(): Promise<{ result: OpenResult; report: PowerPointReport }> {
     const window = this.getWindow();
     const options = {
       title: t('dialog.importPowerPoint.title'),
@@ -202,6 +207,8 @@ export class ProjectSessions {
         workspace.dir,
         this.media,
         this.libreOffice,
+        (step) =>
+          this.onImportProgress?.({ source: 'powerpoint', name: basename(filePath), ...step }),
       );
       const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
       return { result, report };
@@ -218,7 +225,11 @@ export class ProjectSessions {
    * File → Import Articulate Storyline Course… (docs/briefs/B5-storyline-import.md):
    * a new, unsaved project made from a `.story` course, and the report of what came across.
    */
-  async importStoryline(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+  importStoryline(): Promise<{ result: OpenResult; report: PowerPointReport }> {
+    return this.oneImportAtATime(() => this.importStorylineNow());
+  }
+
+  private async importStorylineNow(): Promise<{ result: OpenResult; report: PowerPointReport }> {
     const window = this.getWindow();
     const options = {
       title: t('dialog.importStoryline.title'),
@@ -239,6 +250,8 @@ export class ProjectSessions {
         workspace.dir,
         basename(filePath, extname(filePath)),
         this.media,
+        (step) =>
+          this.onImportProgress?.({ source: 'storyline', name: basename(filePath), ...step }),
       );
       const result = await this.adopt({ workspace, sourcePath: null, dirty: true, project });
       return { result, report };
@@ -649,6 +662,25 @@ export class ProjectSessions {
    * PowerPoint deck's charts and SmartArt as pictures. Null without it.
    */
   libreOffice: string | null = null;
+
+  /** Where an import's progress goes (B7): main sends it on to the window's cover. */
+  onImportProgress: ((progress: ImportProgress) => void) | undefined;
+
+  /** An import is under way, from its file dialog to its end: a second is refused (B7). */
+  private importing = false;
+
+  /** Run one import at a time; a second asked for meanwhile is cancelled. */
+  private async oneImportAtATime(
+    run: () => Promise<{ result: OpenResult; report: PowerPointReport }>,
+  ): Promise<{ result: OpenResult; report: PowerPointReport }> {
+    if (this.importing) return { result: { status: 'cancelled' }, report: [] };
+    this.importing = true;
+    try {
+      return await run();
+    } finally {
+      this.importing = false;
+    }
+  }
 
   // ------------------------------------------------------------ closing
 
