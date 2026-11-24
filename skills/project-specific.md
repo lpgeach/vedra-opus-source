@@ -510,6 +510,14 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **How**: the full Vedra Opus rename (session 66) changed the display name, packages, executable, protocols, bridge, environment variables and CSS prefix, but not the saved JSON schema or its version. `FILE_EXTENSION` is `vedraopus`; `LEGACY_FILE_EXTENSION` is `eloquent`. Command-line project detection, the open/save dialog filter and the open path accept both, `.gitattributes` marks both binary, and both are registered as openable. Save As replaces any chosen extension with `.vedraopus`; plain Save in place keeps an existing file's path. `e2e/project-files.spec.ts` proves an old `.eloquent` file opens and Save As writes `.vedraopus`. The GitHub repository URL and clone directory were deliberately left alone.
 **Watch**: do not add a model migration for the extension change. A file's extension is packaging, not format; compatibility belongs in the desktop project layer.
 
+### 165. A canvas keeps the first kind of context it gives out (B3)
+**Issue**: the 360° image's flat fallback drew nothing from `file://`. WebGL had been tried on the canvas first, so `getContext('2d')` was null.
+**Solution**: `paint()` in `packages/player/src/panorama.ts` swaps in a fresh copy of the canvas before drawing flat.
+**Watch**:
+- Any fallback from WebGL to 2D needs a canvas WebGL never touched.
+- Test what a canvas draws, not just which painter was chosen.
+- From `file://` a drawn course picture taints the canvas, so "reading it back throws SecurityError" is the proof it was drawn (`e2e/panoramas.spec.ts`).
+
 ### 164. A packaged app checks the real update feed: give it a local one in tests
 **Issue**: in a package (`app.isPackaged`), Help → Check for Updates asks the configured feed, this repository's GitHub releases. Session 111 ran `e2e/updates.spec.ts` against the package. Its first test expects a development build's answer, so it failed, and it most likely sent one request to github.com.
 **Watch**:
