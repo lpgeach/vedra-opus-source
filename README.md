@@ -1,21 +1,81 @@
-# Project Vedra Opus
+<div align="center">
 
-A desktop eLearning authoring tool for Linux, macOS and Windows. Authors build slide-based interactive courses — objects, states, triggers, variables, timelines, quizzes — and publish self-contained HTML5 packages that report to an LMS over SCORM, xAPI or cmi5.
+# 🎬 Vedra Opus
 
-Vedra Opus is local-first: no server, no account. A project is a single `.vedraopus` file on your disk.
+### Build interactive eLearning on your own desktop — and publish it anywhere.
 
-**Status:** early development. The application shell runs; the editor does not exist yet. See [docs/PLAN.md](docs/PLAN.md) for the full build plan and current progress.
+Slides, states, triggers, timelines, quizzes and media, in one app for **Windows, macOS and Linux**.<br>
+Courses come out as self-contained HTML5 that reports to any LMS over **SCORM, xAPI or cmi5**.
 
-## Quick start
+![Status: alpha](https://img.shields.io/badge/status-alpha%202-ff5a5f?style=for-the-badge)
+![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge)
+![Local-first](https://img.shields.io/badge/local--first-no%20account%2C%20no%20server-10b981?style=for-the-badge)
+![No telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6?style=for-the-badge)
 
-Requires Node.js 22.12 or newer.
+**[⬇️ Download](https://github.com/lpgeach/project-eloquent/releases)** ·
+**[✨ Features](#-what-you-can-make)** ·
+**[🛠️ Build from source](#%EF%B8%8F-build-from-source)** ·
+**[📚 Docs](#-documentation)**
+
+<img src="docs/images/editor-light.png" alt="The Vedra Opus editor: slides on the left, the slide on the stage, its timeline below and the Format panel on the right" width="920">
+
+</div>
+
+---
+
+## 💡 Why Vedra Opus
+
+- **🖥️ Yours, on your machine.** No server, no sign-in, no subscription. A project is a single `.vedraopus` file you can keep, copy and back up.
+- **🔒 Private by design.** Nothing about you or your work leaves the computer. A test walks through editing, previewing and publishing and fails if a single request leaves the machine.
+- **🚀 Publish once, run anywhere.** A course is plain HTML5 that plays in any modern browser, on desktop or phone, offline or inside your LMS.
+- **♿ Accessible from the start.** Real roles and focus order, keyboard dragging, a built-in accessibility checker, and a text view for screen-reader users.
+
+## ✨ What you can make
+
+|                             |                                                                                                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **🧱 Slides and objects**   | Text, shapes, pictures, buttons, icons and illustrations, tables, 360° images, web objects, scrolling panels, hotspots and markers, text fields, checkboxes, sliders and dials, and drag-and-drop. |
+| **⚡ Interactivity**        | States, layers, triggers with conditions, and variables, with a runtime that behaves the same in the editor's preview and in the published course.                                                 |
+| **🎞️ Timeline and media**   | Audio, video and narration recorded in the app; captions, animations, motion paths, transitions, zoom regions and cue points; text-to-speech; screen recording.                                    |
+| **📝 Quizzes**              | Graded, survey and freeform questions; correct, incorrect and try-again feedback; question banks with random draws; result slides with scores and review.                                          |
+| **🎨 The course player**    | Its menu, tabs, look and labels, lightbox slides, resume, and a layout that adapts to phones and tablets.                                                                                          |
+| **🌍 Translation**          | Export to XLIFF or a two-column Word document and back again, with right-to-left languages.                                                                                                        |
+| **📦 Publishing**           | Web, SCORM 1.2, SCORM 2004, xAPI and cmi5 packages, a WebM video of the course, and handouts as PDF or Word.                                                                                       |
+| **📥 Getting started fast** | Import PowerPoint decks (charts and SmartArt included), start from built-in templates, or save your own.                                                                                           |
+
+<div align="center">
+<img src="docs/images/editor-dark.png" alt="The editor in its dark theme" width="49%">
+<img src="docs/images/player.png" alt="A quiz question playing in the course player" width="49%">
+</div>
+
+## ⬇️ Download
+
+Installers are on the **[Releases](https://github.com/lpgeach/project-eloquent/releases)** page.
+
+| System                            | What to get                    | Notes                                                                                               |
+| --------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| 🪟 **Windows 10 and 11** (64-bit) | `Vedra Opus-<version>-x64.exe` | The alpha is not signed yet: on **"Windows protected your PC"**, choose **More info → Run anyway**. |
+| 🍎 **macOS**                      | Build from source for now      | Packages for macOS come with signing and notarisation in the beta.                                  |
+| 🐧 **Linux**                      | Build from source for now      | AppImage and deb packages come in the beta.                                                         |
+
+> [!NOTE]
+> **This is an alpha.** Everything in the [build plan](docs/PLAN.md) is built and tested, but it is early: expect rough edges, and keep copies of projects you care about. The app's own icon and branding come in the beta ([release stages](docs/release-stages.md)).
+
+## 🛠️ Build from source
+
+You need **Node.js 22.12 or newer**.
 
 ```bash
 npm install
-npm run dev
+npm run fetch:ffmpeg        # once: the media tools (our own LGPL ffmpeg build)
+npm run fetch:libreoffice   # once: what PowerPoint import draws charts with
+npm run dev                 # run the app with hot reload
 ```
 
-## Commands
+To make an installer for the system you are on: `npm run package` (into `apps/desktop/release`).
+
+<details>
+<summary><b>All the commands</b></summary>
 
 | Command                     | What it does                                                                            |
 | --------------------------- | --------------------------------------------------------------------------------------- |
@@ -28,13 +88,17 @@ npm run dev
 | `npm run test:visual`       | Compare how objects are drawn in Chromium, Firefox and WebKit                           |
 | `npm run test:player`       | The course player in Chromium, Firefox and WebKit                                       |
 | `npm run test:lms`          | Published SCORM, xAPI and cmi5 packages against in-repo mock LMSs                       |
-| `npm run fetch:ffmpeg`      | Download the pinned LGPL ffmpeg the media pipeline uses (once)                          |
+| `npm run fetch:ffmpeg`      | Build or download the pinned LGPL ffmpeg the media pipeline uses (once)                 |
 | `npm run fetch:libreoffice` | Download and trim the pinned LibreOffice PowerPoint import draws charts with (once)     |
 | `npm run package`           | Build installers for the current OS into `apps/desktop/release`                         |
 | `npm run check:signing`     | Package signed with a throwaway certificate and check it (Windows; `docs/releasing.md`) |
+| `npm run collect:sources`   | Gather the source of the ffmpeg and LibreOffice we ship, for a release                  |
 | `npm run format`            | Format with Prettier                                                                    |
 
-## Layout
+</details>
+
+<details>
+<summary><b>How the code is laid out</b></summary>
 
 ```
 apps/desktop/        Electron app
@@ -57,19 +121,26 @@ logs/                Session logs
 
 Packages depend on each other in one direction only: `model ← engine ← render ← player ← publish ← apps/desktop`. Lint enforces it.
 
-## Documentation
+</details>
 
-- [AGENTS.md](AGENTS.md) — start here if you are an AI agent picking up work
-- [docs/PLAN.md](docs/PLAN.md) — architecture, runtime rules, and the ordered list of work packages
-- [docs/development.md](docs/development.md) — day-to-day development guide
-- [skills/project-specific.md](skills/project-specific.md) — known issues and conventions
+## 📚 Documentation
 
-## Privacy
+- [docs/PLAN.md](docs/PLAN.md): architecture, runtime rules, and the ordered list of work packages
+- [docs/development.md](docs/development.md): the day-to-day development guide
+- [docs/player-api.md](docs/player-api.md): the JavaScript API courses can use
+- [docs/release-stages.md](docs/release-stages.md): what the alpha holds, and what the beta adds
+- [docs/licences.md](docs/licences.md): the third-party software we ship, and its licences
+- [AGENTS.md](AGENTS.md): start here if you are an AI agent picking up work
+- [skills/project-specific.md](skills/project-specific.md): known issues and conventions
+
+## 🔒 Privacy
 
 Vedra Opus has no telemetry and sends nothing about you or your work anywhere. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
 
 Crash reports are off unless you turn on Help → Keep Crash Reports. They are then kept on this computer, never sent; Help → Show Crash Reports opens their folder, so you can choose to share one.
 
-## License
+Updates are checked only when you choose Help → Check for Updates…, or once you turn on automatic checks.
 
-MIT
+## 📄 License
+
+MIT. The third-party software in the app keeps its own licences: see Help → Third-Party Notices… in the app, and [docs/licences.md](docs/licences.md).

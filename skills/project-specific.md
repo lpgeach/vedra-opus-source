@@ -510,6 +510,13 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **How**: the full Vedra Opus rename (session 66) changed the display name, packages, executable, protocols, bridge, environment variables and CSS prefix, but not the saved JSON schema or its version. `FILE_EXTENSION` is `vedraopus`; `LEGACY_FILE_EXTENSION` is `eloquent`. Command-line project detection, the open/save dialog filter and the open path accept both, `.gitattributes` marks both binary, and both are registered as openable. Save As replaces any chosen extension with `.vedraopus`; plain Save in place keeps an existing file's path. `e2e/project-files.spec.ts` proves an old `.eloquent` file opens and Save As writes `.vedraopus`. The GitHub repository URL and clone directory were deliberately left alone.
 **Watch**: do not add a model migration for the extension change. A file's extension is packaging, not format; compatibility belongs in the desktop project layer.
 
+### 164. A packaged app checks the real update feed: give it a local one in tests
+**Issue**: in a package (`app.isPackaged`), Help → Check for Updates asks the configured feed, this repository's GitHub releases. Session 111 ran `e2e/updates.spec.ts` against the package. Its first test expects a development build's answer, so it failed, and it most likely sent one request to github.com.
+**Watch**:
+- Never run `updates.spec.ts` against a package (`VEDRAOPUS_E2E_EXECUTABLE`).
+- For any packaged test that may check for updates, pass `VEDRAOPUS_UPDATE_FEED=http://127.0.0.1:9/`, as `phase11-course.spec.ts` does.
+- While the repository is private, installed copies cannot read its releases, so their update check reports an error.
+
 ### 163. What is past the slide is masked over, not clipped (B2)
 **How**: View → Off the Slide (`view.offSlide`, Dim by default, Luke) draws `.stage-off-slide` over the slide. Its spread `box-shadow` is in the pasteboard's colour (`--bg`): half strength for Dim, solid for Hide. The objects themselves are untouched, so they are still picked and dragged by their off-slide parts, and the selection is drawn over the mask.
 **Watch**:

@@ -22,7 +22,18 @@ Luke, 2026-11-23: what is built now is **our first alpha**. Icons, branding and 
 - tried by anyone but us;
 - given its own icon or branding.
 
-The app's version stays `0.1.0` until a release is published (below).
+The app's version stayed `0.1.0` for alpha 1, which was not published.
+
+## Alpha 2 (published 2026-11-24)
+
+**What it is:** alpha 1, plus what Luke asked for while testing it:
+
+- one title bar (B1);
+- video playing in Preview and with the editor's timeline;
+- Space to play;
+- objects past the slide dimmed (B2).
+
+**Where:** `v0.1.0-alpha.2`, a pre-release on GitHub. It holds the unsigned Windows installer and the third-party sources (`logs/2026-11-24-session-111.md`). No macOS or Linux package.
 
 ## Beta (to come)
 
