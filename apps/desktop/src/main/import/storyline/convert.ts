@@ -6,6 +6,7 @@
  */
 import {
   createAudioObject,
+  createDialObject,
   createEffect,
   createEmptyProject,
   createGroupObject,
@@ -16,8 +17,13 @@ import {
   createScene,
   createShapeObject,
   createSlide,
+  createSliderObject,
+  createTableObject,
   createTextObject,
   createVideoObject,
+  emptyRichText,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
   effectDirections,
   notesFromText,
   plainRichText,
@@ -239,9 +245,6 @@ const HOTSPOTS: Record<string, 'rect' | 'ellipse'> = {
 };
 /** What other objects are, for the report. */
 const LEFT_OUT: Record<string, string> = {
-  slider: 'a slider',
-  dial: 'a dial',
-  table: 'a table',
   webObj: 'a web object',
   scrollPanel: 'a scrolling panel',
   marker: 'a marker',
@@ -463,6 +466,149 @@ const cleanName = (name: string | undefined, fallback: string) =>
  * One object, or null when it has no counterpart yet (reported). `parts` collects
  * it, and any children, by GUID.
  */
+/**
+ * A slider or a dial, as ours: its range and step, the number variable it is bound to, and
+ * which way it lies. A slider's range is `track start/end` and its step `ticks step`; a dial's
+ * are in `dialData` (`values start/end`, `increment`), and its picture face is not kept.
+ */
+function controlOf(
+  element: XmlElement,
+  type: 'slider' | 'dial',
+  frame: ReturnType<typeof frameOf>,
+  name: string,
+  context: Context,
+): SceneObject {
+  const data = kid(element, 'dialData');
+  const range = type === 'slider' ? kid(element, 'track') : kid(data, 'values');
+  const min = num(range?.attrs['start'], 0);
+  let max = num(range?.attrs['end'], 10);
+  if (!(max > min)) {
+    note(context, 'approximated', `“${name}” had no range, so it runs from ${min} to ${min + 10}`);
+    max = min + 10;
+  }
+  const rawStep = num(
+    type === 'slider' ? kid(element, 'ticks')?.attrs['step'] : data?.attrs['increment'],
+    1,
+  );
+  const step = rawStep > 0 ? rawStep : 1;
+  const bound = context.variables.get(
+    (type === 'slider' ? element.attrs['varG'] : data?.attrs['varG']) ?? '',
+  );
+  const variable = bound?.type === 'number' ? bound : undefined;
+  if (bound && !variable)
+    note(
+      context,
+      'approximated',
+      `“${name}” was bound to “${bound.name}”, which is not a number, so it is not bound`,
+    );
+  const start = typeof variable?.default === 'number' ? variable.default : min;
+  const props = {
+    variable: variable?.id ?? null,
+    min,
+    max,
+    step,
+    initial: Math.min(max, Math.max(min, start)),
+  };
+  if (type === 'dial') {
+    const dial = createDialObject(frame, name);
+    dial.props = { ...dial.props, ...props };
+    note(context, 'approximated', `The dial “${name}” is drawn as our dial, without its own face`);
+    return dial;
+  }
+  const slider = createSliderObject(frame, name);
+  const track = colourIn(kid(kid(kid(element, 'track'), 'bg'), 'solidFill'), context.palette);
+  slider.props = {
+    ...slider.props,
+    ...props,
+    orientation: frame.width >= frame.height ? 'horizontal' : 'vertical',
+    ...(track ? { trackColor: track } : {}),
+  };
+  return slider;
+}
+
+/**
+ * A table, as ours: column widths and row heights as shares, each cell's rich text (the same
+ * document a text box holds, in its `text` attribute) and fill, the header row, the padding and
+ * the border. Merged cells, which ours do not have, are reported.
+ */
+function tableOf(
+  element: XmlElement,
+  frame: ReturnType<typeof frameOf>,
+  name: string,
+  context: Context,
+): SceneObject {
+  const inner = kid(element, 'table');
+  let columns = kids(kid(inner, 'columns'), 'tableColumn').map((column) =>
+    Math.max(1, num(column.attrs['width'], 1)),
+  );
+  let rows = kids(kid(inner, 'rows'), 'tableRow');
+  if (columns.length > MAX_TABLE_COLUMNS || rows.length > MAX_TABLE_ROWS) {
+    note(
+      context,
+      'approximated',
+      `The table “${name}” is cut to ${MAX_TABLE_COLUMNS} columns and ${MAX_TABLE_ROWS} rows`,
+    );
+    columns = columns.slice(0, MAX_TABLE_COLUMNS);
+    rows = rows.slice(0, MAX_TABLE_ROWS);
+  }
+  if (columns.length === 0) columns = [1];
+  const table = createTableObject(columns.length, Math.max(1, rows.length), frame);
+  table.name = name;
+  const styleOf = (cell: XmlElement | undefined) => kid(cell, 'style');
+  let merged = false;
+  const madeRows = rows.map((row) => {
+    const cells = kids(kid(row, 'cells'), 'tableCell');
+    if (
+      cells.some(
+        (cell) =>
+          num(cell.attrs['rowSpan'], 1) > 1 ||
+          num(cell.attrs['columnSpan'], 1) > 1 ||
+          cell.attrs['verticalMerge'] === 'true' ||
+          cell.attrs['horizontalMerge'] === 'true',
+      )
+    )
+      merged = true;
+    return {
+      height: Math.max(1, num(row.attrs['height'], 1)),
+      cells: columns.map((_, at) => {
+        const cell = cells[at];
+        const document = cell?.attrs['text'] ?? '';
+        const text = document
+          ? storylineText(document, '', { palette: context.palette, colour: context.textColour })
+          : emptyRichText();
+        const fill = readColour(
+          kid(kid(styleOf(cell), 'background'), 'fillColor'),
+          context.palette,
+        );
+        return { text, fill };
+      }),
+    };
+  });
+  if (merged)
+    note(context, 'approximated', `The table “${name}” has merged cells, which are shown unmerged`);
+  const first = styleOf(
+    kids(kid(kids(kid(inner, 'rows'), 'tableRow')[0], 'cells'), 'tableCell')[0],
+  );
+  const border = kid(first, 'bottomBorder');
+  const borderColour = readColour(
+    kid(border, 'themeColor') ?? kid(border, 'color'),
+    context.palette,
+  );
+  table.props = {
+    ...table.props,
+    columns,
+    rows: madeRows.length > 0 ? madeRows : table.props.rows,
+    headerRow: kid(element, 'table')?.attrs['headerRow'] === 'true',
+    headerColumn: kid(element, 'table')?.attrs['firstColumn'] === 'true',
+    // Each cell keeps its own fill, so no banding over them.
+    bandFill: null,
+    ...(borderColour ? { borderColor: borderColour } : {}),
+    borderWidth: Math.min(8, Math.max(0, num(border?.attrs['weight'], 1))),
+    padding: Math.min(40, Math.max(0, num(kid(first, 'margins')?.attrs['l'], 8))),
+  };
+  return table;
+}
+
 function convertObject(
   element: XmlElement,
   context: Context,
@@ -561,9 +707,25 @@ function convertObject(
         'approximated',
         `The group “${name}” is ungrouped, so its parts keep their animations`,
       );
+      // The group's own entrance and exit go to each part that has none of its own.
+      const effects = kid(element, 'animEffect');
+      const entrance = readEffect(kid(effects, 'entr'));
+      const exit = readEffect(kid(effects, 'exit'));
+      for (const child of children) {
+        if (child.type === 'audio') continue;
+        child.animations = {
+          ...child.animations,
+          entrance: child.animations.entrance ?? (entrance && { ...entrance }),
+          exit: child.animations.exit ?? (exit && { ...exit }),
+        };
+      }
       return children;
     }
     made = createGroupObject(children, name);
+  } else if (type === 'table' && kid(element, 'table')) {
+    made = tableOf(element, frame, name, context);
+  } else if (type === 'slider' || type === 'dial') {
+    made = controlOf(element, type, frame, name, context);
   } else if (HOTSPOTS[type]) {
     made = createHotspotObject(frame, HOTSPOTS[type], name);
   } else {
@@ -858,6 +1020,9 @@ function eventOf(
     }
     case 'OnMediaComplete':
       return onObject ? { type: 'mediaCompletes', object: onObject } : null;
+    case 'OnSliderMoves':
+    case 'OnDialTurns':
+      return onObject ? { type: 'controlMoves', object: onObject } : null;
     default:
       return null;
   }

@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { convertStoryline, isoSeconds, readMotionPath } from './convert';
 import type { PlacedMedia } from './convert';
 import { resolveMedia } from './media';
-import { IDS, testStoryPackage } from './test-story';
+import { IDS, testStoryPackage, testStoryParts } from './test-story';
 
 const HASH = 'a'.repeat(64);
 
-function convert() {
-  const pkg = testStoryPackage();
+function convert(parts = testStoryParts()) {
+  const pkg = testStoryPackage(parts);
   const media = (g: string): PlacedMedia | null =>
     g === IDS.picture ? { hash: HASH, kind: 'image' } : null;
   const result = convertStoryline(pkg, { fileName: 'Test course', media });
@@ -205,9 +205,8 @@ describe('converting a .story course', () => {
     const { project, report } = convert();
     expect(JSON.stringify(slides(project)[0]!.notes)).toContain('Say hello.');
     expect(JSON.stringify(slides(project)[0]!.notes)).toContain('Then go on.');
-    expect(report).toEqual([
-      { slide: 2, outcome: 'skipped', what: '“Volume slider” (a slider) is not imported yet' },
-    ]);
+    // Sliders come across since B5 part B, so nothing on the test course is left out.
+    expect(report).toEqual([]);
   });
 
   it('reads the format’s durations', () => {
@@ -382,5 +381,235 @@ describe('motion paths (B5 part B)', () => {
     expect(odd.approximated.join('\n')).toMatch(/comes back/);
     expect(odd.approximated.join('\n')).toMatch(/60 s instead of 90 s/);
     expect(readMotionPath(pathElement('circlePath', {}, [0, 0, 10, 10]))).toBeNull();
+  });
+});
+
+describe('sliders and dials (B5 part B)', () => {
+  it('keeps a slider’s range, step, variable, way and track colour, and its move trigger', () => {
+    const { project } = convert();
+    const slide = slides(project)[1]!;
+    const slider = named(slide, 'Volume slider');
+    const score = project.variables.find((variable) => variable.name === 'Score')!;
+    const seen = project.variables.find((variable) => variable.name === 'Seen')!;
+    expect(slider.type).toBe('slider');
+    if (slider.type !== 'slider') return;
+    // Score's default is 0, below the range 1–5, so it starts at 1.
+    expect(slider.props).toMatchObject({
+      variable: score.id,
+      min: 1,
+      max: 5,
+      step: 1,
+      initial: 1,
+      orientation: 'horizontal',
+      trackColor: { theme: 'accent2' },
+    });
+    expect(slide.triggers).toContainEqual(
+      expect.objectContaining({
+        owner: { kind: 'object', id: slider.id },
+        event: { type: 'controlMoves', object: slider.id },
+        action: expect.objectContaining({ type: 'setVariable', variable: seen.id }),
+      }),
+    );
+  });
+
+  it('keeps a dial’s range, increment and variable, and reports its face', () => {
+    const parts = testStoryParts();
+    const slide2 = parts.get('story/slides/slide2.xml')!.toString('utf8');
+    const dial =
+      `<dial g="10000000-0000-4000-8000-000000000073" name="Speed dial" zOrder="5"><sldSz w="960" h="540" /><loc l="600" t="100" r="750" b="250" />` +
+      `<dialData dialType="BuiltInDial" varG="${IDS.score}" updateAction="drag" increment="5"><values start="-50" end="50" /></dialData>` +
+      `<trigLst><trig type="user"><data enabled="true" event="OnDialTurns" action="adjustVar" actSubType="next"><other varG="${IDS.seen}" op="ass" dblVal="0" boolVal="True" useVar="false" /></data><condLst /></trig></trigLst></dial>`;
+    parts.set(
+      'story/slides/slide2.xml',
+      Buffer.from(slide2.replace('</shapeLst>', `${dial}</shapeLst>`)),
+    );
+    const { project, report } = convert(parts);
+    const slide = slides(project)[1]!;
+    const made = named(slide, 'Speed dial');
+    expect(made.type).toBe('dial');
+    if (made.type !== 'dial') return;
+    // Score's default 0 is inside −50…50, so the dial starts there.
+    expect(made.props).toMatchObject({ min: -50, max: 50, step: 5, initial: 0 });
+    expect(made.props.variable).toBe(project.variables.find((v) => v.name === 'Score')!.id);
+    expect(
+      slide.triggers.some((t) => t.event.type === 'controlMoves' && t.event.object === made.id),
+    ).toBe(true);
+    expect(report).toEqual([
+      {
+        slide: 2,
+        outcome: 'approximated',
+        what: 'The dial “Speed dial” is drawn as our dial, without its own face',
+      },
+    ]);
+    expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
+  });
+});
+
+describe('tables (B5 part B)', () => {
+  it('keeps the grid, each cell’s words and fill, the header row, the padding and the border', () => {
+    const { project } = convert();
+    const table = named(slides(project)[1]!, 'Prices');
+    expect(table.type).toBe('table');
+    if (table.type !== 'table') return;
+    expect(table.frame).toMatchObject({ x: 500, y: 300, width: 300, height: 120 });
+    // Shares as stored: columns 200 and 100, rows 40 and 80.
+    expect(table.props.columns).toEqual([200, 100]);
+    expect(table.props.rows.map((row) => row.height)).toEqual([40, 80]);
+    expect(table.props.rows.map((row) => row.cells.map((c) => JSON.stringify(c.text)))).toEqual([
+      [expect.stringContaining('Item'), expect.stringContaining('Price')],
+      [expect.stringContaining('Tea'), expect.stringContaining('£2')],
+    ]);
+    expect(JSON.stringify(table.props.rows[0]!.cells[0]!.text)).toContain('"bold"');
+    expect(table.props.rows[0]!.cells[0]!.fill).toBe('#ffcc00');
+    expect(table.props.rows[1]!.cells[0]!.fill).toBeNull();
+    expect(table.props).toMatchObject({
+      headerRow: true,
+      headerColumn: false,
+      bandFill: null,
+      borderColor: { theme: 'accent2' },
+      borderWidth: 2,
+      padding: 6,
+    });
+  });
+
+  it('reports merged cells, which ours show unmerged', () => {
+    const parts = testStoryParts();
+    const slide2 = parts.get('story/slides/slide2.xml')!.toString('utf8');
+    parts.set(
+      'story/slides/slide2.xml',
+      Buffer.from(slide2.replace('columnSpan="1"', 'columnSpan="2"')),
+    );
+    const { report } = convert(parts);
+    expect(report).toEqual([
+      {
+        slide: 2,
+        outcome: 'approximated',
+        what: 'The table “Prices” has merged cells, which are shown unmerged',
+      },
+    ]);
+  });
+});
+
+describe('a group whose parts move, and copies of one file (B5 part B)', () => {
+  it('gives the group’s own entrance to each part it ungroups that has none', () => {
+    const parts = testStoryParts();
+    const slide2 = parts.get('story/slides/slide2.xml')!.toString('utf8');
+    // A group that flies in, of a still shape and one that fades out on its own.
+    const group =
+      `<group g="20000000-0000-4000-8000-000000000001" name="Pair" zOrder="9"><sldSz w="960" h="540" /><loc l="0" t="0" r="200" b="100" />` +
+      `<animEffect><entr><fly dur="PT2S" dir="b" /></entr></animEffect>` +
+      `<childLst><g>20000000-0000-4000-8000-000000000002</g><g>20000000-0000-4000-8000-000000000003</g></childLst></group>` +
+      `<rect g="20000000-0000-4000-8000-000000000002" parentG="20000000-0000-4000-8000-000000000001" name="Still" zOrder="10"><sldSz w="960" h="540" /><loc l="0" t="0" r="90" b="100" /></rect>` +
+      `<rect g="20000000-0000-4000-8000-000000000003" parentG="20000000-0000-4000-8000-000000000001" name="Fading" zOrder="11"><sldSz w="960" h="540" /><loc l="110" t="0" r="200" b="100" />` +
+      `<animEffect><exit><fade dur="PT1S" /></exit></animEffect></rect>`;
+    parts.set(
+      'story/slides/slide2.xml',
+      Buffer.from(slide2.replace('</shapeLst>', `${group}</shapeLst>`)),
+    );
+    const { project } = convert(parts);
+    const slide = slides(project)[1]!;
+    const still = named(slide, 'Still');
+    const fading = named(slide, 'Fading');
+    expect(still.animations.entrance).toMatchObject({ kind: 'fly', duration: 2 });
+    expect(fading.animations.entrance).toMatchObject({ kind: 'fly', duration: 2 });
+    expect(fading.animations.exit).toMatchObject({ kind: 'fade', duration: 1 });
+    expect(still.animations.exit).toBeNull();
+    // Each its own copy.
+    expect(still.animations.entrance).not.toBe(fading.animations.entrance);
+  });
+
+  it('counts no guess where the files that fit are copies of the same bytes', () => {
+    const story =
+      '<story><media g="11111111-1111-4111-8111-111111111111" type="Png" displayName="a.png" bytes="10" /></story>';
+    const pkg = (crcs: Map<string, number>) => ({
+      xml: new Map([
+        ['story/story.xml', story],
+        [
+          'story/slides/slide.xml',
+          '<sld><pic assetG="11111111-1111-4111-8111-111111111111" /></sld>',
+        ],
+        [
+          'story/slides/_rels/slide.xml.rels',
+          '<Relationships><Relationship Type="media" Target="/story/media/Rx.png" Id="R1" /><Relationship Type="media" Target="/story/media/Ry.png" Id="R2" /></Relationships>',
+        ],
+      ]),
+      media: new Map([
+        ['story/media/Rx.png', 10],
+        ['story/media/Ry.png', 10],
+      ]),
+      crcs,
+    });
+    const same = new Map([
+      ['story/media/Rx.png', 1234],
+      ['story/media/Ry.png', 1234],
+    ]);
+    const differ = new Map([
+      ['story/media/Rx.png', 1234],
+      ['story/media/Ry.png', 5678],
+    ]);
+    expect(resolveMedia(pkg(same)).guessed).toBe(0);
+    expect(resolveMedia(pkg(differ)).guessed).toBe(1);
+    // Without CRCs, same-sized files may differ: still a guess.
+    expect(resolveMedia({ ...pkg(same), crcs: undefined }).guessed).toBe(1);
+  });
+});
+
+describe('finding media files: ties and unknown sizes (B5 part B)', () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+  const B = '22222222-2222-4222-8222-222222222222';
+  const C = '33333333-3333-4333-8333-333333333333';
+  const rels = (...targets: string[]) =>
+    `<Relationships>${targets.map((t, i) => `<Relationship Type="media" Target="/story/media/${t}" Id="R${i}" />`).join('')}</Relationships>`;
+
+  it('gives n items sharing the same n same-sized files each its own, in the order the slide uses and lists them', () => {
+    const pkg = {
+      xml: new Map([
+        [
+          'story/story.xml',
+          `<story><media g="${A}" type="Png" displayName="frame6.png" bytes="10" /><media g="${B}" type="Png" displayName="frame22.png" bytes="10" /></story>`,
+        ],
+        // The slide uses A first, then B; its relationships list Rq before Rp.
+        ['story/slides/slide.xml', `<sld><pic assetG="${A}" /><pic assetG="${B}" /></sld>`],
+        ['story/slides/_rels/slide.xml.rels', rels('Rq.png', 'Rp.png')],
+      ]),
+      media: new Map([
+        ['story/media/Rp.png', 10],
+        ['story/media/Rq.png', 10],
+      ]),
+      crcs: new Map([
+        ['story/media/Rp.png', 1],
+        ['story/media/Rq.png', 2],
+      ]),
+    };
+    const resolved = resolveMedia(pkg);
+    expect(resolved.files.get(A)).toBe('story/media/Rq.png');
+    expect(resolved.files.get(B)).toBe('story/media/Rp.png');
+    expect(resolved.guessed).toBe(0);
+  });
+
+  it('gives an item with no recorded size the one file no other item could be, and ignores thumbnails', () => {
+    const pkg = {
+      xml: new Map([
+        [
+          'story/story.xml',
+          `<story><media g="${A}" type="Png" displayName="logo.png" bytes="10" /><media g="${B}" type="Jpeg" displayName="" bytes="0" /><media g="${C}" type="Jpeg" displayName="" bytes="0" /></story>`,
+        ],
+        // C is only the slide's thumbnail.
+        [
+          'story/slides/slide.xml',
+          `<sld thumbG="${C}"><pic assetG="${A}" /><pic assetG="${B}" /></sld>`,
+        ],
+        ['story/slides/_rels/slide.xml.rels', rels('Rlogo.png', 'Rphoto.jpg')],
+      ]),
+      media: new Map([
+        ['story/media/Rlogo.png', 10],
+        ['story/media/Rphoto.jpg', 5000],
+      ]),
+    };
+    const resolved = resolveMedia(pkg);
+    expect(resolved.files.get(A)).toBe('story/media/Rlogo.png');
+    expect(resolved.files.get(B)).toBe('story/media/Rphoto.jpg');
+    expect(resolved.files.has(C)).toBe(false);
+    expect(resolved.guessed).toBe(0);
   });
 });

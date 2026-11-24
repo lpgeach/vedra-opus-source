@@ -31,6 +31,8 @@ export const IDS = {
   seen: '10000000-0000-4000-8000-000000000061',
   score: '10000000-0000-4000-8000-000000000062',
   back: '10000000-0000-4000-8000-000000000071',
+  slider: '10000000-0000-4000-8000-000000000072',
+  table: '10000000-0000-4000-8000-000000000074',
   rocket: '10000000-0000-4000-8000-000000000081',
   rocketLine: '10000000-0000-4000-8000-000000000082',
   rocketFree: '10000000-0000-4000-8000-000000000083',
@@ -66,6 +68,12 @@ function trigger(event: string, action: string, inner: string, conditions = '') 
     `<condLst>${conditions}</condLst></trig>`
   );
 }
+
+/** A table cell: its rich text in `text`, and a fill in its style. */
+const cell = (words: string, fillColour: string, bold = false) =>
+  `<tableCell rowSpan="1" columnSpan="1" verticalMerge="false" horizontalMerge="false" text="${richText([{ text: words, bold }])}">` +
+  `<style>${fillColour ? `<background><fillColor><srgbClr val="${fillColour.slice(1)}" /></fillColor></background>` : ''}` +
+  `<bottomBorder dashType="Solid" weight="2"><themeColor><schemeClr val="accent2" /></themeColor></bottomBorder><margins l="6" t="0" r="6" b="0" /></style></tableCell>`;
 
 /** Every part of the test course, by name. */
 export function testStoryParts(): Map<string, Buffer> {
@@ -156,7 +164,17 @@ export function testStoryParts(): Map<string, Buffer> {
       `<trigLst>${trigger('OnClick', 'jumpToSlide', `<slide jumpG="${IDS.slide1}" />`).replace('actSubType="next"', 'actSubType="spec"')}` +
       // Hidden, a built-in state the oval never defined.
       `${trigger('OnClick', 'changeShapeState', `<shape setStateG="${IDS.back}" setStateName="Hidden" />`)}</trigLst></oval>` +
-      `<slider g="${randomUUID()}" name="Volume slider" zOrder="1">${timing()}${loc(10, 10, 110, 40)}</slider>` +
+      // A slider from 1 to 5, bound to Score (0, so it starts at 1), that sets Seen when it moves.
+      `<slider g="${IDS.slider}" name="Volume slider" zOrder="1" varG="${IDS.score}" defVarG="${IDS.score}" action="drag">${timing()}${loc(10, 10, 210, 40)}` +
+      `<track start="1" end="5"><bg><solidFill><clr><schemeClr val="accent2" /></clr></solidFill></bg></track><ticks step="1" style="none" />` +
+      `<trigLst>${trigger('OnSliderMoves', 'adjustVar', `<other varG="${IDS.seen}" op="ass" dblVal="0" boolVal="True" useVar="false" />`)}</trigLst></slider>` +
+      // A table of two columns (2 : 1) and two rows (1 : 2), the first a header row; one cell
+      // filled, one bold.
+      `<table g="${IDS.table}" name="Prices" zOrder="5">${timing()}${loc(500, 300, 800, 420)}` +
+      `<table headerRow="true" bandedRows="true"><columns><tableColumn width="200" /><tableColumn width="100" /></columns><rows>` +
+      `<tableRow height="40"><cells>${cell('Item', '#FFCC00', true)}${cell('Price', '#FFCC00', true)}</cells></tableRow>` +
+      `<tableRow height="80"><cells>${cell('Tea', '')}${cell('£2', '')}</cells></tableRow>` +
+      `</rows></table></table>` +
       // A rocket that rises along a line when the timeline starts, and two paths of its own: the
       // line (with "when it ends" setting Seen), and a freeform hop run backwards.
       `<rect g="${IDS.rocket}" name="Rocket" zOrder="2">${timing()}${fill('accent1')}${loc(100, 400, 160, 460)}` +

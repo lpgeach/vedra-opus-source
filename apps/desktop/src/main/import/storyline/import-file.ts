@@ -5,10 +5,10 @@
  */
 import { parseProject, serializeProject } from '@vedraopus/model';
 import type { AssetMeta } from '@vedraopus/model';
-import { mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importAsset } from '../../project/assets';
+import { importAsset, readImageSize } from '../../project/assets';
 import type { MediaOptions } from '../../project/assets';
 import { PatentedFormatError } from '../../media/normalise';
 import { convertStoryline } from './convert';
@@ -42,7 +42,36 @@ export async function importStorylineFile(
   const problems: string[] = [];
   const work = mkdtempSync(join(tmpdir(), 'vedraopus-storyline-'));
   try {
-    const extracted = await pkg.extractAll(new Set(resolved.files.values()), work);
+    // A guessed picture whose course recorded its pixel size is settled by the candidates' own:
+    // they come out of the zip with the rest, and the one of that size is it.
+    const sized = resolved.guesses.filter((g) => resolved.items.get(g)?.size);
+    const extracted = await pkg.extractAll(
+      new Set([
+        ...resolved.files.values(),
+        ...sized.flatMap((g) => resolved.candidates.get(g) ?? []),
+      ]),
+      work,
+    );
+    for (const g of sized) {
+      const want = resolved.items.get(g)!.size!;
+      const matching = (resolved.candidates.get(g) ?? []).filter((part) => {
+        const file = extracted.get(part);
+        if (!file) return false;
+        const header = Buffer.alloc(64 * 1024);
+        const fd = openSync(file, 'r');
+        try {
+          const size = readImageSize(header.subarray(0, readSync(fd, header, 0, header.length, 0)));
+          return size?.width === want.width && size.height === want.height;
+        } finally {
+          closeSync(fd);
+        }
+      });
+      if (matching.length === 1) {
+        resolved.files.set(g, matching[0]!);
+        resolved.guesses = resolved.guesses.filter((each) => each !== g);
+        resolved.guessed = resolved.guesses.length;
+      }
+    }
     // One stored asset for each file, however many items share it.
     const byPart = new Map<string, PlacedMedia | null>();
     for (const [g, part] of resolved.files) {

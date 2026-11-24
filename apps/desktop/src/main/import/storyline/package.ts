@@ -27,6 +27,8 @@ export interface StorylinePackage {
   xml: Map<string, string>;
   /** Every other part's size, by name: the media, still in the zip. */
   media: Map<string, number>;
+  /** The CRC-32 the zip records for each of those parts: same size and CRC, same bytes. */
+  crcs: Map<string, number>;
   /** Write one part to `target`. */
   extract(name: string, target: string): Promise<void>;
   /** Write these parts into `folder`, in one pass over the zip; their paths, by name. */
@@ -61,6 +63,7 @@ export async function readStorylinePackage(path: string): Promise<StorylinePacka
   const zip = await open(path);
   const xml = new Map<string, string>();
   const media = new Map<string, number>();
+  const crcs = new Map<string, number>();
   const entries = new Map<string, Entry>();
   let total = 0;
   try {
@@ -85,6 +88,7 @@ export async function readStorylinePackage(path: string): Promise<StorylinePacka
             xml.set(name, (await readEntry(zip, entry)).toString('utf8').replace(LEADING_BOM, ''));
           } else {
             media.set(name, entry.uncompressedSize);
+            crcs.set(name, entry.crc32);
           }
           zip.readEntry();
         })().catch(reject);
@@ -103,6 +107,7 @@ export async function readStorylinePackage(path: string): Promise<StorylinePacka
   return {
     xml,
     media,
+    crcs,
     async extract(name, target) {
       const entry = entries.get(name);
       if (!entry) throw new StorylineError(`The course has no part ${name}.`);
