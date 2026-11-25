@@ -297,7 +297,8 @@ describe('captions, shapes and triggers (B5 part C)', () => {
       slide.triggers.some((t) => t.owner.id === threeId && t.event.type === 'animationCompletes'),
     ).toBe(false);
     expect(report.map((item) => item.what)).toEqual([
-      'A trigger that opens “external_files/notes.pdf”, a file outside the course, is not imported',
+      // Opened beside the published course since B15, as Storyline did.
+      'The link to “external_files/notes.pdf” opens it beside the published course, as Storyline did: put the file there, or beside the .story file before importing to bring it in',
     ]);
     expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
   });
