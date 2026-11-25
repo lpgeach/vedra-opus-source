@@ -560,6 +560,7 @@ export function createDialObject(frame: FrameInput = {}, name = 'Dial'): DialObj
       initial: 0,
       color: { theme: 'accent1' },
       trackColor: '#d6dbe1',
+      look: null,
     },
   };
 }

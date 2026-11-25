@@ -55,6 +55,15 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  39: (doc) => {
+    // v40 (docs/briefs/B16-dial-looks-and-paths.md): a dial may be drawn its own way; every
+    // older one is drawn as ours, as before.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (object['type'] === 'dial' && isRecord(object['props'])) object['props']['look'] ??= null;
+    });
+    return copy;
+  },
   // v39 (docs/briefs/B13-path-shapes.md) added path shapes: a v38 file is valid as it is.
   38: (doc) => structuredCloneJson(doc),
   37: (doc) => structuredCloneJson(doc),

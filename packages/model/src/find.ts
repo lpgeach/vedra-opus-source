@@ -119,6 +119,8 @@ export function assetsOfObject(object: SceneObject): string[] {
         : [object.props.asset, object.props.poster];
     case 'web':
       return object.props.source.kind === 'folder' ? Object.values(object.props.source.files) : [];
+    case 'dial':
+      return object.props.look?.face ? [object.props.look.face.asset] : [];
     default:
       return [];
   }

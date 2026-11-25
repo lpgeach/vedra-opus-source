@@ -67,6 +67,13 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         }
       });
     }
+    if (object.type === 'dial' && object.props.look?.face) {
+      // A dial's face is a picture (B16).
+      const at = [...path, 'props', 'look', 'face', 'asset'];
+      checkAsset(object.props.look.face.asset, at);
+      const kind = kindOf(object.props.look.face.asset);
+      if (kind && kind !== 'image') report(at, 'a dial’s face must be a picture');
+    }
     if (object.type === 'panorama') {
       // A picture, and spots with ids of their own (P9.10).
       const kind = kindOf(object.props.asset);
