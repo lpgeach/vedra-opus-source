@@ -46,7 +46,7 @@
 
 ## Done when
 
-- [ ] The look validates and migrates; its errors are refused (model unit).
-- [ ] The pointer is drawn turned about its pivot over its round face (render unit), and looks right in Chromium and Firefox (visual test).
-- [ ] The player turns it by keys and by a press, about its pivot, on a dial turned upside down (player browser test, Chromium and Firefox).
-- [ ] The importer gives DHL's dial its look, its arc and turns their published points (unit, against the published numbers). DHL's report loses the arc and dial lines, and the project validates (scratch import).
+- [x] The look validates and migrates; its errors are refused (model unit).
+- [x] The pointer is drawn turned about its pivot over its round face (render unit), and looks right in Chromium and Firefox (visual test).
+- [x] The player turns it by keys and by a press, about its pivot, on a dial turned upside down (player browser test, Chromium and Firefox).
+- [x] The importer gives DHL's dial its look, its arc and turns their published points (unit, against the published numbers). DHL's report loses the arc and dial lines, and the project validates (scratch import).
