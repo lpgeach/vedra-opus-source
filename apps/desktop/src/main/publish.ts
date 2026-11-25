@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { renameWithRetry } from './fs-retry';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { publishCourse, PublishCancelled } from '@vedraopus/publish';
@@ -154,11 +155,11 @@ export async function publishProject(
       await writeZip(staging, report.files, stagingZip);
       if (options.signal?.aborted) throw new PublishCancelled();
       await rm(target, { force: true });
-      await rename(stagingZip, target);
+      await renameWithRetry(stagingZip, target);
       await rm(staging, { recursive: true, force: true });
     } else {
       await rm(target, { recursive: true, force: true });
-      await rename(staging, target);
+      await renameWithRetry(staging, target);
     }
     return {
       status: 'done',
