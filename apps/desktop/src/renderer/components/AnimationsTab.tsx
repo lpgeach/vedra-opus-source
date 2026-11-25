@@ -7,7 +7,14 @@ import type {
   SceneObject,
 } from '@vedraopus/model';
 import { addMotionPath, defaultPathPoints, setAnimations } from '../animations-edit';
-import { editedSlide, editor, getEditorState, selectedObjects, useEditor } from '../project-store';
+import {
+  editedSlide,
+  editor,
+  getEditorState,
+  partOf,
+  selectedObjects,
+  useEditor,
+} from '../project-store';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
 import { Group } from './ribbon-parts';
@@ -47,6 +54,42 @@ const EASING_NAMES: Record<MotionPath['easing'], string> = {
   easeInOut: 'Speed up, slow down',
 };
 
+/** Indents a member in the Part list by its depth in the group. */
+const EM_SPACE = String.fromCodePoint(0x2003);
+
+/** The group itself, or one of its members at any depth, to animate (B8). */
+function PartChooser({ group, part }: { group: SceneObject; part: string }) {
+  const members: { object: SceneObject; depth: number }[] = [];
+  if (group.type === 'group') {
+    const walk = (children: readonly SceneObject[], depth: number) => {
+      for (const child of children) {
+        members.push({ object: child, depth });
+        if (child.type === 'group') walk(child.children, depth + 1);
+      }
+    };
+    walk(group.children, 1);
+  }
+  return (
+    <Group label="Part">
+      <select
+        className="ribbon-select"
+        aria-label="Part to animate"
+        value={part}
+        onChange={(event) =>
+          editor.chooseGroupPart(event.target.value === group.id ? null : event.target.value)
+        }
+      >
+        <option value={group.id}>{group.name} (the whole group)</option>
+        {members.map(({ object, depth }) => (
+          <option key={object.id} value={object.id}>
+            {`${EM_SPACE.repeat(depth)}${object.name}`}
+          </option>
+        ))}
+      </select>
+    </Group>
+  );
+}
+
 const hasText = (object: SceneObject) =>
   object.type === 'text' ||
   object.type === 'button' ||
@@ -57,13 +100,23 @@ const hasText = (object: SceneObject) =>
  * exit and motion paths of the one selected object.
  */
 export function AnimationsTab() {
-  const { open, view, selectedSlideId, masterTargetId, selection, motionPath, drawingPathFor } =
-    useEditor();
+  const {
+    open,
+    view,
+    selectedSlideId,
+    masterTargetId,
+    selection,
+    motionPath,
+    drawingPathFor,
+    groupPart,
+  } = useEditor();
   const current = open
     ? editedSlide(open.history.project, view, selectedSlideId, masterTargetId)
     : undefined;
   const selected = selectedObjects(current?.slide, selection);
-  const object = selected.length === 1 ? selected[0]! : null;
+  const top = selected.length === 1 ? selected[0]! : null;
+  // A group's member, chosen here or in the timeline, has animations of its own (B8).
+  const object = partOf(top ?? undefined, groupPart) ?? null;
   if (!open || !current || !object || current.isMaster || getEditorState().stateEdit) {
     return (
       <Group label="Animation">
@@ -93,6 +146,7 @@ export function AnimationsTab() {
 
   return (
     <>
+      {top?.type === 'group' && <PartChooser group={top} part={object.id} />}
       {(['entrance', 'exit'] as const).map((phase) => (
         <EffectGroup
           key={phase}

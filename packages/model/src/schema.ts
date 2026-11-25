@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 35;
+export const FORMAT_VERSION = 36;
 
 // ---------------------------------------------------------------- primitives
 

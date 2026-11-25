@@ -13,6 +13,7 @@ import {
   createSlide,
   findObject,
   findSlide,
+  forEachObject,
   resolveObjectState,
   serializeProject,
   createQuestionSlide,
@@ -150,6 +151,11 @@ export interface EditorState {
   questionView: 'form' | 'slide';
   /** The motion path chosen for editing on the selected object (docs/briefs/P6.5-animations.md). */
   motionPath: string | null;
+  /**
+   * The member of the selected group whose timing and animations are being edited (B8), chosen
+   * in the timeline or the Animations tab; null, or one not in the group, means the group itself.
+   */
+  groupPart: string | null;
   /** The object a freeform motion path is being drawn for on the stage, if any. */
   drawingPathFor: string | null;
   zoom: Zoom;
@@ -189,6 +195,7 @@ let state: EditorState = {
   editingCell: null,
   questionView: 'form',
   motionPath: null,
+  groupPart: null,
   drawingPathFor: null,
   zoom: 'fit',
   error: null,
@@ -494,6 +501,8 @@ export const editor = {
 
   setPlayhead: (playhead: number) => setState({ playhead: Math.max(0, playhead) }),
   chooseMotionPath: (motionPath: string | null) => setState({ motionPath }),
+  /** Edit a group's member, or (null) the group itself (B8). */
+  chooseGroupPart: (groupPart: string | null) => setState({ groupPart, motionPath: null }),
   /** Wait for the author to draw a freeform path for this object on the stage (null: stop). */
   drawPathFor: (drawingPathFor: string | null) => setState({ drawingPathFor }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),
@@ -987,6 +996,19 @@ export function slideNumbers(project: Project): Map<string, number> {
 }
 
 /** The selected objects that still exist on the slide, in z-order (back to front). */
+/**
+ * The part of the selected object being edited (B8): the group's member chosen as `groupPart`,
+ * at any depth, or the object itself.
+ */
+export function partOf(object: SceneObject | undefined, groupPart: string | null) {
+  if (!object || object.type !== 'group' || !groupPart) return object;
+  let found: SceneObject | undefined;
+  forEachObject(object.children, (each) => {
+    if (each.id === groupPart) found = each;
+  });
+  return found ?? object;
+}
+
 export function selectedObjects(
   slide: Slide | undefined,
   selection: readonly string[],

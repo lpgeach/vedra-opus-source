@@ -1,5 +1,4 @@
 import { findLayer, findObject, idsInObject, pruneFocusOrder, triggerReferencesAny } from '../find';
-import { noAnimations } from '../factory';
 import { withoutObjects } from '../questions';
 import { objectStateSchema, sceneObjectSchema } from '../schema';
 import type { Animations, Trigger } from '../schema';
@@ -59,9 +58,6 @@ export const objectCommands: ObjectCommands = {
         throw new CommandError('Animations belong to the object, not to one of its states');
       }
       const { entrance, exit, motionPaths } = changes.animations;
-      if (siblings !== layer.objects && (entrance || exit || motionPaths.length > 0)) {
-        throw new CommandError('An object inside a group cannot have animations');
-      }
       if (object.type === 'zoomRegion' && (entrance || exit || motionPaths.length > 0)) {
         throw new CommandError('A zoom region cannot have animations');
       }
@@ -228,22 +224,9 @@ export const objectCommands: ObjectCommands = {
       throw new CommandError('Only objects in the same layer or group can be grouped');
     }
 
-    // Animations belong to top-level objects only: the members lose theirs, and
-    // the triggers that ran them or waited for them go too.
-    for (const member of members) {
-      const { motionPaths } = member.object.animations;
-      if (member.slide) {
-        member.slide.triggers = withoutAnimationTriggers(
-          member.slide.triggers,
-          member.object.id,
-          noAnimations(),
-          new Set(motionPaths.map((motion) => motion.id)),
-        );
-      }
-      member.object.animations = noAnimations();
-      // A dragged object inside a group would leave it behind (P9.7).
-      member.object.drag = null;
-    }
+    // Members keep their own timing and animations (B8); only dragging is for objects at
+    // the top of a layer, as a dragged object inside a group would leave it behind (P9.7).
+    for (const member of members) member.object.drag = null;
 
     // Keep the members' z-order, and put the group where the topmost one was.
     members.sort((a, b) => a.index - b.index);

@@ -118,7 +118,14 @@ export type EngineListener = (event: EngineEvent) => void;
  */
 export interface ObjectPart {
   state: string;
+  /** Its group is shown and on stage, and so is it, by its own time (B8). */
   visible: boolean;
+  /** The playhead is inside its own time, and its group's (B8). */
+  onStage: boolean;
+  /** Its own entrance or exit under way (B8), as for an object at the top of a layer. */
+  effect?: { phase: 'entrance' | 'exit'; time: number };
+  /** Where its own motion paths have moved it, in stage units, when not zero (B8). */
+  offset?: { x: number; y: number };
   value?: string;
   options?: string[];
   controlValue?: number;

@@ -200,13 +200,6 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         if (child.type === 'zoomRegion') {
           report([...path, 'children', index, 'type'], 'a zoom region cannot be in a group');
         }
-        const { entrance, exit, motionPaths } = child.animations;
-        if (entrance || exit || motionPaths.length > 0) {
-          report(
-            [...path, 'children', index, 'animations'],
-            'an object inside a group cannot have animations',
-          );
-        }
       });
     }
     if (object.type === 'shape' || object.type === 'button') {

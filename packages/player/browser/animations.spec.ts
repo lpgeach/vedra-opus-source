@@ -1,6 +1,7 @@
 import {
   createEffect,
   createEmptyProject,
+  createGroupObject,
   createId,
   createMotionPath,
   createShapeObject,
@@ -237,4 +238,91 @@ test('a motion path moves the object, stops while paused, and its end runs a tri
   await tick(browserPage, 4200); // 1.2 s more: the path is done
   expect(await moved()).toBe(200);
   expect(await complete()).toBe(true);
+});
+
+test('a group’s members show by their own time, with their own entrance, exit and path, inside a moving group (B8)', async ({
+  page: browserPage,
+}) => {
+  // Two boxes in a group: one from 2 s, fading in over 1 s and out over its last 1 s (to 6 s);
+  // the other the whole time, running its own path down while the group runs its path across.
+  const timed = createShapeObject({ kind: 'rect' }, { x: 100, y: 100, width: 100, height: 100 });
+  timed.timing = { start: 2, duration: 4 };
+  timed.animations.entrance = createEffect('fade', 1);
+  timed.animations.exit = createEffect('fade', 1);
+  const mover = createShapeObject({ kind: 'rect' }, { x: 300, y: 100, width: 100, height: 100 });
+  const down = {
+    ...createMotionPath('line', 'Down', [
+      { x: 0, y: 0 },
+      { x: 0, y: 100 },
+    ]),
+    easing: 'linear' as const,
+    duration: 1,
+  };
+  mover.animations.motionPaths = [down];
+  const group = createGroupObject([timed, mover]);
+  const across = {
+    ...createMotionPath('line', 'Across', [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ]),
+    easing: 'linear' as const,
+    duration: 1,
+  };
+  group.animations.motionPaths = [across];
+  const project = course([group]);
+  const slide = project.scenes[0]!.slides[0]!;
+  const runAt = (object: string, path: string): Trigger => ({
+    id: createId('trigger'),
+    owner: { kind: 'slide', id: slide.id },
+    event: { type: 'timelineStart', layer: slide.baseLayer.id },
+    action: { type: 'moveAlongPath', object, path },
+    conditions: null,
+    otherwise: null,
+    enabled: true,
+  });
+  slide.triggers.push(runAt(mover.id, down.id), runAt(group.id, across.id));
+  await mount(browserPage, project);
+  const stage = browserPage.getByTestId('player-stage');
+  const scale = Number(await stage.getAttribute('data-scale'));
+  const origin = await stage.evaluate((each) => {
+    const box = each.getBoundingClientRect();
+    return { x: box.left, y: box.top };
+  });
+  /** Where an object is drawn, in stage units. */
+  const at = async (id: string) => {
+    const box = (await element(browserPage, id).boundingBox())!;
+    return {
+      x: Math.round((box.x - origin.x) / scale),
+      y: Math.round((box.y - origin.y) / scale),
+    };
+  };
+  const shown = (id: string) =>
+    element(browserPage, id).evaluate((each) => getComputedStyle(each).display !== 'none');
+
+  await tick(browserPage, 0);
+  // Before 2 s the timed box is not shown.
+  expect(await shown(timed.id)).toBe(false);
+  await tick(browserPage, 500);
+  // Half-way along both paths: the group 100 across, the mover 50 down as well.
+  expect(await at(mover.id)).toEqual({ x: 400, y: 150 });
+  await tick(browserPage, 1500);
+  // Both paths done: the mover 200 across with its group, and 100 down on its own.
+  expect(await at(mover.id)).toEqual({ x: 500, y: 200 });
+
+  await tick(browserPage, 2500); // 2.5 s: half-way into the timed box's fade in
+  expect(await shown(timed.id)).toBe(true);
+  const fadingIn = await opacity(browserPage, `[data-object-id="${timed.id}"]`);
+  expect(fadingIn).toBeGreaterThan(0);
+  expect(fadingIn).toBeLessThan(1);
+  // It moved with its group too.
+  expect(await at(timed.id)).toEqual({ x: 300, y: 100 });
+  await tick(browserPage, 4000);
+  expect(await opacity(browserPage, `[data-object-id="${timed.id}"]`)).toBe(1);
+  await tick(browserPage, 5500); // half-way into its fade out
+  const fadingOut = await opacity(browserPage, `[data-object-id="${timed.id}"]`);
+  expect(fadingOut).toBeGreaterThan(0);
+  expect(fadingOut).toBeLessThan(1);
+  await tick(browserPage, 6500);
+  expect(await shown(timed.id)).toBe(false);
+  expect(await shown(mover.id)).toBe(true);
 });

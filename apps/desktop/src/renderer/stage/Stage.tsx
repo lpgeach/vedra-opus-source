@@ -25,6 +25,7 @@ import {
   editorAssetUrl,
   editor,
   getEditorState,
+  partOf,
   selectedObjects,
   useEditor,
   ZOOM_MAX,
@@ -268,6 +269,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     [current?.slide.baseLayer.objects],
   );
   const selected = selectedObjects(current?.slide, selection);
+  // A group's member chosen in the Animations tab or the timeline shows its own paths (B8).
+  const pathsOf = partOf(selected[0], getEditorState().groupPart);
   const box = boxAround(selected);
   const handles = selected.length === 1 && isLine(selected[0]!) ? LINE_HANDLES : HANDLES;
 
@@ -1153,7 +1156,7 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
                 <MotionPaths
                   open={open}
                   slide={current.slide}
-                  object={selected[0]!}
+                  object={pathsOf ?? selected[0]!}
                   zoom={zoom}
                   canvas={canvasRef}
                 />

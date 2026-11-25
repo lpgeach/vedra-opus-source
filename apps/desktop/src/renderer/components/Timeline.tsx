@@ -1,7 +1,7 @@
 import { effectLength } from '@vedraopus/engine';
 import { createId } from '@vedraopus/model';
 import type { SceneObject, Timing } from '@vedraopus/model';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { Fragment, useEffect, useEffectEvent, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useAudioAnalysis, waveformPath } from '../audio-analysis';
 import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
@@ -63,13 +63,26 @@ function Waveform({ url, seconds }: { url: string; seconds: number }) {
   );
 }
 
+/** A group's members at any depth, each with how deep it is (B8). */
+function membersOf(group: SceneObject): { member: SceneObject; depth: number }[] {
+  const found: { member: SceneObject; depth: number }[] = [];
+  const walk = (children: readonly SceneObject[], depth: number) => {
+    for (const child of [...children].reverse()) {
+      found.push({ member: child, depth });
+      if (child.type === 'group') walk(child.children, depth + 1);
+    }
+  };
+  if (group.type === 'group') walk(group.children, 1);
+  return found;
+}
+
 /**
  * The slide's timeline: a row per object (top row = front), each with a bar for
  * when it is on stage; a ruler with the playhead and cue points. Dragging the
  * playhead or pressing Play shows the stage as the engine would at that time.
  */
 export function Timeline({ open, current }: { open: OpenProject; current: CurrentSlide }) {
-  const { selection, playhead: rawPlayhead, timelinePreview } = useEditor();
+  const { selection, playhead: rawPlayhead, timelinePreview, groupPart } = useEditor();
   const { history } = open;
   const layer = current.slide.baseLayer;
   const duration = layer.timeline.duration;
@@ -177,6 +190,8 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
     event: ReactPointerEvent,
     object: SceneObject,
     part: 'body' | 'start' | 'end',
+    /** A click without a drag: selects the object, unless the row says otherwise. */
+    onClick: () => void = () => editor.select([object.id]),
   ) => {
     if (event.button !== 0) return;
     const original = object.timing;
@@ -218,8 +233,62 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
       },
       (moved) => {
         if (began) editor.commitGesture();
-        if (!moved) editor.select([object.id]);
+        if (!moved) onClick();
       },
+    );
+  };
+
+  /** An object's bar on the timeline: its time on stage, its effects and its handles. */
+  const barFor = (object: SceneObject, onClick?: () => void) => {
+    const end = endOf(object.timing);
+    return (
+      <div className="timeline-track" style={{ width }}>
+        <div
+          className="timeline-bar"
+          data-testid="timeline-bar"
+          data-start={object.timing.start}
+          data-duration={object.timing.duration}
+          style={{
+            left: object.timing.start * pps,
+            width: Math.max(4, (end - object.timing.start) * pps),
+          }}
+          onPointerDown={(event) => dragBar(event, object, 'body', onClick)}
+        >
+          {object.type === 'audio' && (
+            <Waveform
+              url={assetUrl(open.session, object.props.asset)}
+              seconds={end - object.timing.start}
+            />
+          )}
+          {(['entrance', 'exit'] as const).map((phase) => {
+            const effect = object.animations[phase];
+            if (!effect) return null;
+            // As long as it plays, within the bar (the exit finishes at its end).
+            const span = end - object.timing.start;
+            const seconds = Math.min(span, effectLength(object, effect));
+            return (
+              <span
+                key={phase}
+                className={`timeline-effect timeline-effect-${phase}`}
+                data-testid={`timeline-${phase}`}
+                data-seconds={seconds}
+                title={`${phase === 'entrance' ? 'Entrance' : 'Exit'}: ${effect.kind}, ${seconds} s`}
+                style={{ width: `${(seconds / Math.max(span, 0.001)) * 100}%` }}
+              />
+            );
+          })}
+          <span
+            className="timeline-handle timeline-handle-start"
+            data-testid="timeline-bar-start"
+            onPointerDown={(event) => dragBar(event, object, 'start', onClick)}
+          />
+          <span
+            className="timeline-handle timeline-handle-end"
+            data-testid="timeline-bar-end"
+            onPointerDown={(event) => dragBar(event, object, 'end', onClick)}
+          />
+        </div>
+      </div>
     );
   };
 
@@ -425,133 +494,117 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
           {rows.length === 0 && <p className="placeholder">No objects on this slide yet.</p>}
           {rows.map((object, rowIndex) => {
             const index = layer.objects.length - 1 - rowIndex;
-            const end = endOf(object.timing);
             return (
-              <div
-                key={object.id}
-                className="timeline-row"
-                data-testid="timeline-row"
-                data-object-id={object.id}
-                aria-current={selection.includes(object.id) ? 'true' : undefined}
-              >
-                <div className="timeline-label" onClick={() => editor.select([object.id])}>
-                  <button
-                    aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
-                    aria-pressed={object.hiddenInEditor}
-                    title={object.hiddenInEditor ? 'Show in editor' : 'Hide in editor'}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      update(object.id, { hiddenInEditor: !object.hiddenInEditor });
-                    }}
-                  >
-                    {object.hiddenInEditor ? '○' : '●'}
-                  </button>
-                  <button
-                    aria-label={`${object.locked ? 'Unlock' : 'Lock'} ${object.name}`}
-                    aria-pressed={object.locked}
-                    title={object.locked ? 'Unlock' : 'Lock'}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      update(object.id, { locked: !object.locked });
-                    }}
-                  >
-                    {object.locked ? '🔒' : '🔓'}
-                  </button>
-                  {renaming === object.id ? (
-                    <input
-                      className="overview-rename"
-                      aria-label="Object name"
-                      defaultValue={object.name}
-                      autoFocus
-                      onFocus={(event) => event.currentTarget.select()}
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => {
+              <Fragment key={object.id}>
+                <div
+                  className="timeline-row"
+                  data-testid="timeline-row"
+                  data-object-id={object.id}
+                  aria-current={selection.includes(object.id) ? 'true' : undefined}
+                >
+                  <div className="timeline-label" onClick={() => editor.select([object.id])}>
+                    <button
+                      aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
+                      aria-pressed={object.hiddenInEditor}
+                      title={object.hiddenInEditor ? 'Show in editor' : 'Hide in editor'}
+                      onClick={(event) => {
                         event.stopPropagation();
-                        if (event.key === 'Enter') finishRename(object, event.currentTarget.value);
-                        else if (event.key === 'Escape') finishRename(object, null);
+                        update(object.id, { hiddenInEditor: !object.hiddenInEditor });
                       }}
-                      onBlur={(event) => finishRename(object, event.currentTarget.value)}
-                    />
-                  ) : (
-                    <span
-                      className="timeline-name"
-                      title="Double-click to rename"
-                      onDoubleClick={() => setRenaming(object.id)}
                     >
-                      {object.name}
-                    </span>
-                  )}
-                  <button
-                    aria-label={`Bring ${object.name} forward`}
-                    title="Bring forward"
-                    disabled={index >= layer.objects.length - 1}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      history.execute('object.reorder', { objectId: object.id, index: index + 1 });
-                    }}
-                  >
-                    ▲
-                  </button>
-                  <button
-                    aria-label={`Send ${object.name} backward`}
-                    title="Send backward"
-                    disabled={index <= 0}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      history.execute('object.reorder', { objectId: object.id, index: index - 1 });
-                    }}
-                  >
-                    ▼
-                  </button>
-                </div>
-                <div className="timeline-track" style={{ width }}>
-                  <div
-                    className="timeline-bar"
-                    data-testid="timeline-bar"
-                    data-start={object.timing.start}
-                    data-duration={object.timing.duration}
-                    style={{
-                      left: object.timing.start * pps,
-                      width: Math.max(4, (end - object.timing.start) * pps),
-                    }}
-                    onPointerDown={(event) => dragBar(event, object, 'body')}
-                  >
-                    {object.type === 'audio' && (
-                      <Waveform
-                        url={assetUrl(open.session, object.props.asset)}
-                        seconds={end - object.timing.start}
+                      {object.hiddenInEditor ? '○' : '●'}
+                    </button>
+                    <button
+                      aria-label={`${object.locked ? 'Unlock' : 'Lock'} ${object.name}`}
+                      aria-pressed={object.locked}
+                      title={object.locked ? 'Unlock' : 'Lock'}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        update(object.id, { locked: !object.locked });
+                      }}
+                    >
+                      {object.locked ? '🔒' : '🔓'}
+                    </button>
+                    {renaming === object.id ? (
+                      <input
+                        className="overview-rename"
+                        aria-label="Object name"
+                        defaultValue={object.name}
+                        autoFocus
+                        onFocus={(event) => event.currentTarget.select()}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => {
+                          event.stopPropagation();
+                          if (event.key === 'Enter')
+                            finishRename(object, event.currentTarget.value);
+                          else if (event.key === 'Escape') finishRename(object, null);
+                        }}
+                        onBlur={(event) => finishRename(object, event.currentTarget.value)}
                       />
+                    ) : (
+                      <span
+                        className="timeline-name"
+                        title="Double-click to rename"
+                        onDoubleClick={() => setRenaming(object.id)}
+                      >
+                        {object.name}
+                      </span>
                     )}
-                    {(['entrance', 'exit'] as const).map((phase) => {
-                      const effect = object.animations[phase];
-                      if (!effect) return null;
-                      // As long as it plays, within the bar (the exit finishes at its end).
-                      const span = end - object.timing.start;
-                      const seconds = Math.min(span, effectLength(object, effect));
-                      return (
-                        <span
-                          key={phase}
-                          className={`timeline-effect timeline-effect-${phase}`}
-                          data-testid={`timeline-${phase}`}
-                          data-seconds={seconds}
-                          title={`${phase === 'entrance' ? 'Entrance' : 'Exit'}: ${effect.kind}, ${seconds} s`}
-                          style={{ width: `${(seconds / Math.max(span, 0.001)) * 100}%` }}
-                        />
-                      );
-                    })}
-                    <span
-                      className="timeline-handle timeline-handle-start"
-                      data-testid="timeline-bar-start"
-                      onPointerDown={(event) => dragBar(event, object, 'start')}
-                    />
-                    <span
-                      className="timeline-handle timeline-handle-end"
-                      data-testid="timeline-bar-end"
-                      onPointerDown={(event) => dragBar(event, object, 'end')}
-                    />
+                    <button
+                      aria-label={`Bring ${object.name} forward`}
+                      title="Bring forward"
+                      disabled={index >= layer.objects.length - 1}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        history.execute('object.reorder', {
+                          objectId: object.id,
+                          index: index + 1,
+                        });
+                      }}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      aria-label={`Send ${object.name} backward`}
+                      title="Send backward"
+                      disabled={index <= 0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        history.execute('object.reorder', {
+                          objectId: object.id,
+                          index: index - 1,
+                        });
+                      }}
+                    >
+                      ▼
+                    </button>
                   </div>
+                  {barFor(object)}
                 </div>
-              </div>
+                {selection.length === 1 &&
+                  selection[0] === object.id &&
+                  object.type === 'group' &&
+                  membersOf(object).map(({ member, depth }) => (
+                    <div
+                      key={member.id}
+                      className="timeline-row timeline-member"
+                      data-testid="timeline-member-row"
+                      data-object-id={member.id}
+                      aria-current={groupPart === member.id ? 'true' : undefined}
+                    >
+                      <div
+                        className="timeline-label"
+                        style={{ paddingLeft: depth * 16 }}
+                        onClick={() => editor.chooseGroupPart(member.id)}
+                      >
+                        <span className="timeline-name" title={`In ${object.name}`}>
+                          {member.name}
+                        </span>
+                      </div>
+                      {barFor(member, () => editor.chooseGroupPart(member.id))}
+                    </div>
+                  ))}
+              </Fragment>
             );
           })}
         </div>

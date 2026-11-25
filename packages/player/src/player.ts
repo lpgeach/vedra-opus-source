@@ -951,6 +951,30 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
    * contents and styling replaced: a press and its release must land on the
    * same element for the browser to call it a click.
    */
+  /** Play a group's members' own effects and paths on their elements (B8). */
+  const animateParts = (element: HTMLElement, group: SceneObject, parts: Parts | undefined) => {
+    for (const [id, part] of Object.entries(parts ?? {})) {
+      if (!part.effect && !part.offset && !animated.has(id)) continue;
+      const inner = element.querySelector<HTMLElement>(`[data-object-id="${CSS.escape(id)}"]`);
+      const member = memberOf(group, id);
+      if (!inner || !member) continue;
+      animator.apply(inner, resolveObjectState(member, part.state), part);
+      if (part.effect || part.offset) animated.add(id);
+      else animated.delete(id);
+    }
+  };
+
+  /** The object with this id inside a group, at any depth. */
+  const memberOf = (object: SceneObject, id: string): SceneObject | undefined => {
+    if (object.type !== 'group') return undefined;
+    for (const child of object.children) {
+      if (child.id === id) return child;
+      const deeper = memberOf(child, id);
+      if (deeper) return deeper;
+    }
+    return undefined;
+  };
+
   /** A group as drawn: each thing inside it in its own state. */
   const resolveTree = (object: SceneObject, state: string, parts?: Parts): SceneObject => {
     const resolved = resolveObjectState(object, state);
@@ -996,6 +1020,19 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     applyTextAutofit(element);
   };
 
+  /**
+   * A group's parts without what moves every frame (B8): members' effects and paths are
+   * played by the animator, as top-level objects' are, not by drawing the group again.
+   */
+  const stillParts = (parts: Parts | undefined) =>
+    parts &&
+    Object.fromEntries(
+      Object.entries(parts).map(([id, part]) => {
+        const { effect: _effect, offset: _offset, ...rest } = part;
+        return [id, rest];
+      }),
+    );
+
   const signature = (view: EngineView) =>
     JSON.stringify([
       view.slideId,
@@ -1008,7 +1045,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
       view.timer?.left,
       view.layers.map((l) => [
         l.id,
-        l.objects.map((o) => [o.visible ? 1 : 0, o.state, o.parts, o.text, o.review]),
+        l.objects.map((o) => [o.visible ? 1 : 0, o.state, stillParts(o.parts), o.text, o.review]),
       ]),
     ]);
 
@@ -1103,16 +1140,19 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     sliders.sync(live, elements);
     panoramas.sync(live, elements);
     drawMark(view, dom);
-    // Entrances, exits and motion paths move with the engine's time on every frame.
+    // Entrances, exits and motion paths move with the engine's time on every frame: a
+    // group's members' too (B8), inside their group as it moves.
     for (const layer of view.layers) {
       for (const object of layer.objects) {
         const element = dom.objects.get(object.id);
         const drawn = dom.drawn.get(object.id);
         if (!element || !drawn) continue;
-        if (!object.effect && !object.offset && !animated.has(object.id)) continue;
-        animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
-        if (object.effect || object.offset) animated.add(object.id);
-        else animated.delete(object.id);
+        if (object.effect || object.offset || animated.has(object.id)) {
+          animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
+          if (object.effect || object.offset) animated.add(object.id);
+          else animated.delete(object.id);
+        }
+        animateParts(element, drawn.object, object.parts);
       }
     }
     // Drag questions' tiles: which can be picked up, and the one being carried.
@@ -1151,7 +1191,8 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
         const element = dom.objects.get(object.id);
         if (!element) continue;
         const drawn = dom.drawn.get(object.id);
-        const parts = object.parts ? JSON.stringify(object.parts) : '';
+        // Members' effects and paths are played by the animator, not by drawing again (B8).
+        const parts = object.parts ? JSON.stringify(stillParts(object.parts)) : '';
         const textChanged = (drawnText.get(object.id) ?? null) !== (object.text ?? null);
         if (textChanged) {
           if (object.text === undefined) drawnText.delete(object.id);
@@ -1163,6 +1204,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
           drawn.parts = parts;
           if (object.parts) drawnParts.set(object.id, object.parts);
           element.dataset['state'] = object.state;
+          // Drawing again rewrote its style and made its members' elements new: its own
+          // effect and path go back on, and its members' go on the new elements (B8).
+          if (object.effect || object.offset || animated.has(object.id)) {
+            animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
+          }
+          if (object.parts) animateParts(element, drawn.object, object.parts);
         }
         element.style.display = object.visible ? '' : 'none';
         if (object.review) element.dataset['review'] = object.review;

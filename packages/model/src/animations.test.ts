@@ -100,7 +100,7 @@ describe('effects and paths in the saved format', () => {
     expect(motionPathSchema.safeParse(freeform).success).toBe(true);
   });
 
-  it('allows by paragraph only with text, and animations only outside groups', () => {
+  it('allows by paragraph only with text, and animations inside groups as well (B8)', () => {
     const text = createTextObject('One\nTwo');
     text.animations.entrance = { ...createEffect('fade'), byParagraph: true };
     const picture = createImageObject(HASH);
@@ -108,14 +108,12 @@ describe('effects and paths in the saved format', () => {
     expect(issues(projectWith([text]))).toEqual([]);
     expect(issues(projectWith([picture]))).toEqual(['only text can animate by paragraph']);
 
+    // Until B8 a group's members could not animate; now they can, alongside the group.
     const inner = createShapeObject({ kind: 'rect' });
     inner.animations.entrance = createEffect('grow');
     const group = createGroupObject([inner, createShapeObject({ kind: 'ellipse' })]);
-    expect(issues(projectWith([group]))).toEqual([
-      'an object inside a group cannot have animations',
-    ]);
+    expect(issues(projectWith([group]))).toEqual([]);
     group.animations.entrance = createEffect('grow');
-    inner.animations.entrance = null;
     expect(issues(projectWith([group]))).toEqual([]);
   });
 
@@ -135,6 +133,31 @@ describe('effects and paths in the saved format', () => {
     // Path ids are unique across the project.
     other.animations.motionPaths = [{ ...path }];
     expect(issues(projectWith([one, other]))[0]).toContain('duplicate id');
+  });
+
+  it('gives a group’s members in an older project the whole timeline, as they played (B8)', () => {
+    // Before format 36 a member's own timing was ignored: it showed whenever its group did.
+    const inner = createShapeObject({ kind: 'rect' });
+    inner.timing = { start: 2, duration: 3 };
+    const outer = createShapeObject({ kind: 'ellipse' });
+    outer.timing = { start: 2, duration: 3 };
+    const nested = createGroupObject([inner]);
+    nested.timing = { start: 1, duration: 4 };
+    const group = createGroupObject([nested]);
+    const v35 = { ...JSON.parse(JSON.stringify(projectWith([group, outer]))), formatVersion: 35 };
+    const loaded = parseProject(v35);
+    const members = loaded.scenes[0]!.slides[0]!.baseLayer.objects;
+    const loadedGroup = members[0]!;
+    expect(loadedGroup.type).toBe('group');
+    if (loadedGroup.type !== 'group') return;
+    const loadedNested = loadedGroup.children[0]!;
+    expect(loadedNested.timing).toEqual({ start: 0, duration: 'untilEnd' });
+    expect(loadedNested.type === 'group' && loadedNested.children[0]!.timing).toEqual({
+      start: 0,
+      duration: 'untilEnd',
+    });
+    // An object at the top of its layer keeps its own.
+    expect(members[1]!.timing).toEqual({ start: 2, duration: 3 });
   });
 
   it('gives every object in an older project no animations, wherever it is', () => {
@@ -203,7 +226,7 @@ describe('commands and copies', () => {
     expect(slide().triggers).toHaveLength(3);
   });
 
-  it('refuses animations inside a group, and drops them when grouping', () => {
+  it('keeps members’ animations and the triggers that run them when grouping, and lets members animate (B8)', () => {
     const one = createShapeObject({ kind: 'rect' });
     const two = createShapeObject({ kind: 'ellipse' });
     const path = createMotionPath('line', 'Across');
@@ -212,15 +235,21 @@ describe('commands and copies', () => {
     const group = createGroupObject([]);
     group.children = [];
     history.execute('object.group', { objectIds: [one.id, two.id], group });
+    // Until B8 grouping dropped them; now the member keeps its animations and its trigger.
     const grouped = findObject(history.project, one.id)!.object;
-    expect(grouped.animations).toEqual({ entrance: null, exit: null, motionPaths: [] });
-    expect(slide().triggers).toEqual([]);
-    expect(() =>
-      history.execute('object.update', {
-        objectId: one.id,
-        changes: { animations: { entrance: createEffect('fade'), exit: null, motionPaths: [] } },
-      }),
-    ).toThrow('An object inside a group cannot have animations');
+    expect(grouped.animations).toEqual(one.animations);
+    expect(slide().triggers).toHaveLength(1);
+    history.execute('object.update', {
+      objectId: two.id,
+      changes: { animations: { entrance: null, exit: createEffect('fade'), motionPaths: [] } },
+    });
+    expect(findObject(history.project, two.id)!.object.animations.exit).toMatchObject({
+      kind: 'fade',
+    });
+    // Undoing both puts the member back as grouped: still with its animations.
+    history.undo();
+    history.undo();
+    expect(findObject(history.project, one.id)!.object.animations).toEqual(one.animations);
   });
 
   it('gives copies new path and caption ids, with their triggers following', () => {
