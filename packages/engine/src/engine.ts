@@ -159,6 +159,32 @@ export function isOnStage(object: SceneObject, t: number): boolean {
   return t >= start && (duration === 'untilEnd' || t < start + duration);
 }
 
+/**
+ * The objects on stage at `t`, at any depth (docs/briefs/B8-group-member-animations.md): a
+ * group's member is on stage while its group is and its own time has started and not ended.
+ */
+export function onStageAt(objects: readonly SceneObject[], t: number): Set<string> {
+  const on = new Set<string>();
+  const walk = (list: readonly SceneObject[]) => {
+    for (const object of list) {
+      if (!isOnStage(object, t)) continue;
+      on.add(object.id);
+      if (object.type === 'group') walk(object.children);
+    }
+  };
+  walk(objects);
+  return on;
+}
+
+/** Every object in a list, groups' members after their group, at any depth. */
+function everyObjectIn(objects: readonly SceneObject[]): SceneObject[] {
+  const all: SceneObject[] = [];
+  forEachObject(objects, (object) => {
+    all.push(object);
+  });
+  return all;
+}
+
 export function createEngine(project: Project, options: EngineOptions = {}): Engine {
   // The course order (docs/briefs/P7.6-banks-and-draws.md): the scenes' slides, each
   // draw slide replaced by the bank questions drawn for it this session.
@@ -263,30 +289,29 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       (time > from || (starting && time === from)) && time <= layer.playhead;
     const slideId = rt.slide.id;
     const layerId = layer.layer.id;
-    const now = new Set<string>();
-    for (const object of layer.layer.objects) {
-      if (isOnStage(object, layer.playhead)) now.add(object.id);
-    }
+    // At any depth (B8): a group's member is on stage while its group is and its own time is.
+    const now = onStageAt(layer.layer.objects, layer.playhead);
+    const everything = everyObjectIn(layer.layer.objects);
     const duration = layer.layer.timeline.duration;
     const finished = (objectId: string, animation: 'entrance' | 'exit', time: number) =>
       emit({ type: 'animationComplete', slideId, objectId, animation, layerId, time });
     if (announce) {
       // An exit finishes as its object's time ends, just before it leaves.
-      for (const object of layer.layer.objects) {
+      for (const object of everything) {
         const end = objectEnd(object, duration);
         if (object.animations.exit && passed(end)) finished(object.id, 'exit', end);
       }
-      for (const object of layer.layer.objects) {
+      for (const object of everything) {
         if (layer.onStage.has(object.id) && !now.has(object.id)) {
           emit({ type: 'objectLeave', slideId, layerId, objectId: object.id });
         }
       }
-      for (const object of layer.layer.objects) {
+      for (const object of everything) {
         if (!layer.onStage.has(object.id) && now.has(object.id)) {
           emit({ type: 'objectEnter', slideId, layerId, objectId: object.id });
         }
       }
-      for (const object of layer.layer.objects) {
+      for (const object of everything) {
         const { entrance } = object.animations;
         if (!entrance) continue;
         const done = object.timing.start + effectLength(object, entrance);
@@ -444,8 +469,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
    * (the playhead passed that point during this tick or seek).
    */
   const startRun = (rt: SlideRuntime, objectId: string, pathId: string, credit: number) => {
-    const layer = rt.layerOfObject.get(objectId);
-    const path = layer?.layer.objects
+    // A group's member runs its own paths too (B8).
+    const layer = treeOf(rt).layer.get(objectId);
+    const path = objectsOf(rt)
       .find((object) => object.id === objectId)
       ?.animations.motionPaths.find((each) => each.id === pathId);
     if (!layer || !path) return;
@@ -557,7 +583,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     }
     if (Object.keys(t).length > 0) result.t = t;
     const m: Record<string, [number, number]> = {};
-    for (const object of rt.layerOfObject.keys()) {
+    for (const object of treeOf(rt).layer.keys()) {
       const at = offsetOf(rt, object);
       if (at && (Math.round(at.x) !== 0 || Math.round(at.y) !== 0)) {
         m[object] = [Math.round(at.x), Math.round(at.y)];
@@ -661,7 +687,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
       for (const id of memory.h ?? []) if (known.has(id)) rt.scriptHidden.add(id);
       for (const [id, [x, y]] of Object.entries(memory.m ?? {})) {
-        if (rt.layerOfObject.has(id)) rt.offsets.set(id, { x, y });
+        if (treeOf(rt).layer.has(id)) rt.offsets.set(id, { x, y });
       }
       for (const [id, opened] of Object.entries(memory.p ?? {})) {
         const panorama = objectsOf(rt).find((each) => each.id === id);
@@ -1021,7 +1047,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const chain = chainOf(rt, object);
     const top = chain[chain.length - 1]!;
     const layer = treeOf(rt).layer.get(object.id);
-    if (!layer?.shown || !layer.onStage.has(top.id) || hasExited(layer, top)) return false;
+    if (!layer?.shown || !layer.onStage.has(top.id)) return false;
+    // It and every group around it on stage, and none whose exit has played out (B8).
+    if (chain.some((each) => !layer.onStage.has(each.id) || hasExited(layer, each))) return false;
     if (layer.isBase && rt.overlays.some((l) => l.shown && l.layer.properties.hideBaseObjects)) {
       return false;
     }
@@ -1044,10 +1072,15 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       dx = carrying.x - middle.x;
       dy = carrying.y - middle.y;
     } else {
-      const moved = offsetOf(rt, top.id);
+      // Paths move the object and each group around it (B8); a question's placing moves the top.
       const placed = shuffleOffset(rt, top.id) ?? placeOffset(rt, top.id);
-      dx = (moved?.x ?? 0) + (placed?.x ?? 0);
-      dy = (moved?.y ?? 0) + (placed?.y ?? 0);
+      dx = placed?.x ?? 0;
+      dy = placed?.y ?? 0;
+      for (const each of chain) {
+        const moved = offsetOf(rt, each.id);
+        dx += moved?.x ?? 0;
+        dy += moved?.y ?? 0;
+      }
     }
     const { x, y, width, height } = object.frame;
     return { x: x + dx, y: y + dy, width, height };
@@ -2195,11 +2228,11 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       layer.ended = false;
       layer.onStage = new Set();
       for (const media of rt.media.values()) if (media.layer === layer) resetMedia(media);
-      // Its objects start again from their own places.
-      for (const object of layer.layer.objects) {
+      // Its objects, groups' members too, start again from their own places.
+      forEachObject(layer.layer.objects, (object) => {
         rt.runs.delete(object.id);
         rt.offsets.delete(object.id);
-      }
+      });
     }
     startLayerTransition(layer, 'in');
     layer.shown = true;
@@ -2322,8 +2355,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const outermost = chain[chain.length - 1]!;
     const layer = treeOf(rt).layer.get(object.id);
     if (!layer || !layer.shown || !layer.onStage.has(outermost.id)) return false;
-    // After an exit has played out it is gone, though its time has not ended (`untilEnd`).
-    if (hasExited(layer, outermost)) return false;
+    // It and every group around it on stage (B8). After an exit has played out it is gone,
+    // though its time has not ended (`untilEnd`).
+    if (chain.some((each) => !layer.onStage.has(each.id) || hasExited(layer, each))) return false;
     // A finished question's answer can no longer be changed.
     if (questionClosed(rt) && answerObjects(rt.slide.question!).has(outermost.id)) return false;
     // A disabled or hidden group takes the input of everything inside it.
@@ -2540,7 +2574,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'printResults':
         return printResults(rt);
       case 'moveAlongPath': {
-        const layer = rt.layerOfObject.get(action.object);
+        const layer = treeOf(rt).layer.get(action.object);
         if (!layer) return false;
         const at = runningEvent ? eventTime(runningEvent, layer) : null;
         startRun(
@@ -2941,8 +2975,21 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         const walk = (children: readonly SceneObject[], shown: boolean) => {
           for (const child of children) {
             const childState = shownState(rt, child);
-            const childShown = shown && childState !== 'hidden' && !rt.scriptHidden.has(child.id);
-            const part: ObjectPart = { state: childState, visible: childShown };
+            // Its own time counts as well as its group's (B8).
+            const childOnStage = layer.onStage.has(child.id) || (leaving?.has(child.id) ?? false);
+            const childShown =
+              shown && childOnStage && childState !== 'hidden' && !rt.scriptHidden.has(child.id);
+            const part: ObjectPart = {
+              state: childState,
+              visible: childShown,
+              onStage: childOnStage,
+            };
+            const childEffect = childOnStage
+              ? effectAt(child, layer.playhead, layer.layer.timeline.duration)
+              : null;
+            if (childEffect) part.effect = childEffect;
+            const childMoved = shownOffsetOf(rt, child.id);
+            if (childMoved && (childMoved.x !== 0 || childMoved.y !== 0)) part.offset = childMoved;
             // A field, control or 360° image inside a group works as one outside it.
             const { value, options } = inputView(rt, child);
             if (value !== undefined) part.value = value;

@@ -695,32 +695,7 @@ function convertObject(
       (member) => convertObject(member, context, parts, layerId, pool) ?? [],
     );
     if (children.length === 0) return null;
-    // Our groups' members cannot be animated: a group whose members are keeps them as
-    // separate objects, so their animations still play.
-    const animated = (object: SceneObject) =>
-      !!object.animations.entrance ||
-      !!object.animations.exit ||
-      object.animations.motionPaths.length > 0;
-    if (children.some(animated)) {
-      note(
-        context,
-        'approximated',
-        `The group “${name}” is ungrouped, so its parts keep their animations`,
-      );
-      // The group's own entrance and exit go to each part that has none of its own.
-      const effects = kid(element, 'animEffect');
-      const entrance = readEffect(kid(effects, 'entr'));
-      const exit = readEffect(kid(effects, 'exit'));
-      for (const child of children) {
-        if (child.type === 'audio') continue;
-        child.animations = {
-          ...child.animations,
-          entrance: child.animations.entrance ?? (entrance && { ...entrance }),
-          exit: child.animations.exit ?? (exit && { ...exit }),
-        };
-      }
-      return children;
-    }
+    // A group's members keep their own timing and animations (B8): the group stays whole.
     made = createGroupObject(children, name);
   } else if (type === 'table' && kid(element, 'table')) {
     made = tableOf(element, frame, name, context);

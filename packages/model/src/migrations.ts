@@ -54,6 +54,19 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  35: (doc) => {
+    // v36 (docs/briefs/B8-group-member-animations.md): a group's members keep their own timing
+    // and animations. Until now a member's timing was ignored and it showed whenever its group
+    // did, so each member of an older project spans the whole timeline, and plays as it did.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (object['type'] !== 'group' || !Array.isArray(object['children'])) return;
+      for (const child of object['children']) {
+        if (isRecord(child)) child['timing'] = { start: 0, duration: 'untilEnd' };
+      }
+    });
+    return copy;
+  },
   34: (doc) => {
     // v35 (docs/briefs/P10.1-accessibility.md): slides may set a Tab order; none do yet.
     const copy = structuredCloneJson(doc);

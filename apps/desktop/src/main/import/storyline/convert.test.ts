@@ -491,7 +491,7 @@ describe('tables (B5 part B)', () => {
 });
 
 describe('a group whose parts move, and copies of one file (B5 part B)', () => {
-  it('gives the group’s own entrance to each part it ungroups that has none', () => {
+  it('keeps a group whose parts animate whole, each with its own timing and animations (B8)', () => {
     const parts = testStoryParts();
     const slide2 = parts.get('story/slides/slide2.xml')!.toString('utf8');
     // A group that flies in, of a still shape and one that fades out on its own.
@@ -500,22 +500,26 @@ describe('a group whose parts move, and copies of one file (B5 part B)', () => {
       `<animEffect><entr><fly dur="PT2S" dir="b" /></entr></animEffect>` +
       `<childLst><g>20000000-0000-4000-8000-000000000002</g><g>20000000-0000-4000-8000-000000000003</g></childLst></group>` +
       `<rect g="20000000-0000-4000-8000-000000000002" parentG="20000000-0000-4000-8000-000000000001" name="Still" zOrder="10"><sldSz w="960" h="540" /><loc l="0" t="0" r="90" b="100" /></rect>` +
-      `<rect g="20000000-0000-4000-8000-000000000003" parentG="20000000-0000-4000-8000-000000000001" name="Fading" zOrder="11"><sldSz w="960" h="540" /><loc l="110" t="0" r="200" b="100" />` +
+      `<rect g="20000000-0000-4000-8000-000000000003" parentG="20000000-0000-4000-8000-000000000001" name="Fading" zOrder="11"><tmCtxLst version="2"><tmCtx start="4000" dur="2000" untilEnd="false" /></tmCtxLst><sldSz w="960" h="540" /><loc l="110" t="0" r="200" b="100" />` +
       `<animEffect><exit><fade dur="PT1S" /></exit></animEffect></rect>`;
     parts.set(
       'story/slides/slide2.xml',
       Buffer.from(slide2.replace('</shapeLst>', `${group}</shapeLst>`)),
     );
-    const { project } = convert(parts);
+    const { project, report } = convert(parts);
     const slide = slides(project)[1]!;
-    const still = named(slide, 'Still');
-    const fading = named(slide, 'Fading');
-    expect(still.animations.entrance).toMatchObject({ kind: 'fly', duration: 2 });
-    expect(fading.animations.entrance).toMatchObject({ kind: 'fly', duration: 2 });
-    expect(fading.animations.exit).toMatchObject({ kind: 'fade', duration: 1 });
-    expect(still.animations.exit).toBeNull();
-    // Each its own copy.
-    expect(still.animations.entrance).not.toBe(fading.animations.entrance);
+    const pair = named(slide, 'Pair');
+    expect(pair.type).toBe('group');
+    if (pair.type !== 'group') return;
+    expect(pair.children.map((child) => child.name)).toEqual(['Still', 'Fading']);
+    // The group flies in; one part fades out on its own, by its own time (4 s to 6 s).
+    expect(pair.animations.entrance).toMatchObject({ kind: 'fly', duration: 2 });
+    const [still, fading] = pair.children;
+    expect(still!.animations.entrance).toBeNull();
+    expect(fading!.animations.exit).toMatchObject({ kind: 'fade', duration: 1 });
+    expect(fading!.timing).toEqual({ start: 4, duration: 2 });
+    expect(report).toEqual([]);
+    expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
   });
 
   it('counts no guess where the files that fit are copies of the same bytes', () => {
