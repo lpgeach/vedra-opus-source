@@ -3,12 +3,21 @@
  * its media found and stored (sound and video through the media pipeline), then
  * the course converted, and checked as any project is.
  */
-import { parseProject, serializeProject } from '@vedraopus/model';
-import type { AssetMeta } from '@vedraopus/model';
-import { closeSync, mkdtempSync, openSync, readSync, renameSync, rmSync } from 'node:fs';
+import { parseCaptions, parseProject, serializeProject } from '@vedraopus/model';
+import type { AssetMeta, ParsedCaptions } from '@vedraopus/model';
+import {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importAsset, readImageSize } from '../../project/assets';
+import { IMPORTABLE_EXTENSIONS, importAsset, readImageSize } from '../../project/assets';
+import { runFfmpeg } from '../../media/ffmpeg';
 import type { MediaOptions } from '../../project/assets';
 import type { ImportStep } from '../progress';
 import { PatentedFormatError } from '../../media/normalise';
@@ -37,10 +46,13 @@ export async function importStorylineFile(
   onProgress?.({ stage: 'reading', done: 0, total: 0 });
   const pkg = await readStorylinePackage(path);
   const resolved = resolveMedia(pkg);
-  // Closed captions are files too (`.vtt`), each a video's or sound's; they belong on their
-  // media, which part B does. Until then they are left out, said once.
-  const captions = [...resolved.files].filter(([g]) => resolved.items.get(g)?.type === 'vtt');
-  for (const [g] of captions) resolved.files.delete(g);
+  // Closed captions are files too (`.vtt`), each named by its video's or sound's `ccG`
+  // (B5 part C): they are read here, and go onto their media as it is converted.
+  const captionParts = new Map(
+    [...resolved.files].filter(([g]) => resolved.items.get(g)?.type === 'vtt'),
+  );
+  for (const g of captionParts.keys()) resolved.files.delete(g);
+  const captions = new Map<string, ParsedCaptions>();
   const placed = new Map<string, PlacedMedia>();
   const assets = new Map<string, AssetMeta>();
   const problems: string[] = [];
@@ -52,10 +64,15 @@ export async function importStorylineFile(
     const extracted = await pkg.extractAll(
       new Set([
         ...resolved.files.values(),
+        ...captionParts.values(),
         ...sized.flatMap((g) => resolved.candidates.get(g) ?? []),
       ]),
       work,
     );
+    for (const [g, part] of captionParts) {
+      const file = extracted.get(part);
+      if (file) captions.set(g, parseCaptions(readFileSync(file, 'utf8')));
+    }
     for (const g of sized) {
       const want = resolved.items.get(g)!.size!;
       const matching = (resolved.candidates.get(g) ?? []).filter((part) => {
@@ -105,9 +122,18 @@ export async function importStorylineFile(
                 `“${item.name}” could not be imported: the media tools are not installed`,
               );
             } else {
+              // A picture of a type the app does not take (TIFF, BMP) comes in as a PNG,
+              // converted by ffmpeg (B5 part C).
+              let source = named;
+              const ext = named.slice(named.lastIndexOf('.') + 1).toLowerCase();
+              if (item.kind === 'picture' && !IMPORTABLE_EXTENSIONS.includes(ext)) {
+                if (!media) throw new Error(`${ext.toUpperCase()} pictures need the media tools`);
+                source = `${file}.png`;
+                await runFfmpeg(media.tools, named, ['-frames:v', '1'], source);
+              }
               const asset = await importAsset(
                 workspaceDir,
-                named,
+                source,
                 item.kind === 'picture' ? undefined : tracked,
               );
               result = {
@@ -139,17 +165,14 @@ export async function importStorylineFile(
     rmSync(work, { recursive: true, force: true });
   }
   onProgress?.({ stage: 'slides', done: 0, total: 0 });
-  const result = convertStoryline(pkg, { fileName, media: (g) => placed.get(g) ?? null });
+  const result = convertStoryline(pkg, {
+    fileName,
+    media: (g) => placed.get(g) ?? null,
+    captions: (g) => captions.get(g) ?? null,
+  });
   result.project.assets = Object.fromEntries(assets);
   for (const problem of problems)
     result.report.unshift({ slide: null, outcome: 'skipped', what: problem });
-  if (captions.length > 0) {
-    result.report.unshift({
-      slide: null,
-      outcome: 'skipped',
-      what: `${captions.length} closed-caption file${captions.length > 1 ? 's are' : ' is'} not imported yet`,
-    });
-  }
   if (resolved.guessed > 0) {
     result.report.unshift({
       slide: null,

@@ -27,9 +27,11 @@ import {
   effectDirections,
   notesFromText,
   plainRichText,
+  shapePreset,
 } from '@vedraopus/model';
 import type {
   Appearance,
+  ParsedCaptions,
   Color,
   Condition,
   Effect,
@@ -67,6 +69,8 @@ export interface ConvertOptions {
   fileName: string;
   /** A media item by GUID, once stored; null when it could not be. */
   media: (g: string) => PlacedMedia | null;
+  /** A caption file by GUID, read (B5 part C); a video or sound names its own with `ccG`. */
+  captions?: (g: string) => ParsedCaptions | null;
 }
 
 export interface ConvertResult {
@@ -235,6 +239,110 @@ const SHAPES: Record<string, ShapeGeometry> = {
   line: { kind: 'line' },
   arrow: { kind: 'arrow' },
 };
+type Pt = { x: number; y: number };
+const polygonOf = (...flat: number[]): ShapeGeometry => {
+  const points: Pt[] = [];
+  for (let at = 0; at < flat.length; at += 2) {
+    points.push({ x: round4(flat[at]!), y: round4(flat[at + 1]!) });
+  }
+  return { kind: 'polygon', points };
+};
+const round4 = (value: number) => Math.round(value * 1e4) / 1e4;
+const clampShare = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+
+/**
+ * Shapes with a polygon of their own (B5 part C), in a 0–1 box, by the proportions the course
+ * stores in `prstGeom` where it does (a polygon's sides and how far in its corners sit; a
+ * trapezoid's, a chevron's and arrows' insets), and our presets' otherwise.
+ */
+function polygonShape(type: string, element: XmlElement): ShapeGeometry | null {
+  const geometry = kids(kid(element, 'prstGeom'))[0]?.attrs ?? {};
+  const share = (key: string, fallback: number) => clampShare(num(geometry[key], fallback), 0, 1);
+  switch (type) {
+    case 'diamond':
+    case 'pentagon':
+    case 'hexagon':
+    case 'octagon':
+    case 'parallelogram':
+    case 'plus':
+      return shapePreset(type);
+    case 'star5':
+      return shapePreset('star');
+    case 'rtTriangle':
+      return shapePreset('rightTriangle');
+    case 'rightArrow':
+      return shapePreset('blockArrow');
+    case 'polygon': {
+      const sides = Math.round(num(geometry['sides'], 6));
+      if (sides === 6) {
+        const o = clampShare(num(geometry['offset'], 0.25), 0, 0.5);
+        return polygonOf(o, 0, 1 - o, 0, 1, 0.5, 1 - o, 1, o, 1, 0, 0.5);
+      }
+      if (sides < 3 || sides > 64) return null;
+      const corners = Array.from({ length: sides }, (_, at) => {
+        const angle = (at / sides) * 2 * Math.PI - Math.PI / 2;
+        return { x: Math.cos(angle), y: Math.sin(angle) };
+      });
+      const xs = corners.map((c) => c.x);
+      const ys = corners.map((c) => c.y);
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+      return polygonOf(...corners.flatMap((c) => [(c.x - left) / width, (c.y - top) / height]));
+    }
+    case 'trapezoid': {
+      const o = clampShare(num(geometry['offset'], 0.2), 0, 0.5);
+      return polygonOf(o, 0, 1 - o, 0, 1, 1, 0, 1);
+    }
+    case 'chevron': {
+      const c = share('cx', 0.7);
+      return polygonOf(0, 0, c, 0, 1, 0.5, c, 1, 0, 1, 1 - c, 0.5);
+    }
+    case 'pentagonArrow':
+    case 'homePlate': {
+      const c = 1 - share('cx', 0.25);
+      return polygonOf(0, 0, c, 0, 1, 0.5, c, 1, 0, 1);
+    }
+    case 'upArrow':
+    case 'downArrow':
+    case 'leftArrow': {
+      // An arrow pointing up: the shaft `cx` of the width, the head `cy` of the height; turned.
+      const shaft = share('cx', 0.5) / 2;
+      const head = share('cy', 0.5);
+      const up: Pt[] = [
+        { x: 0.5, y: 0 },
+        { x: 1, y: head },
+        { x: 0.5 + shaft, y: head },
+        { x: 0.5 + shaft, y: 1 },
+        { x: 0.5 - shaft, y: 1 },
+        { x: 0.5 - shaft, y: head },
+        { x: 0, y: head },
+      ];
+      const turned = up.map((point) =>
+        type === 'upArrow'
+          ? point
+          : type === 'downArrow'
+            ? { x: point.x, y: 1 - point.y }
+            : { x: point.y, y: point.x },
+      );
+      return polygonOf(...turned.flatMap((point) => [point.x, point.y]));
+    }
+    case 'multiply': {
+      // An X, its arms a quarter of the box across.
+      const a = 0.18;
+      return polygonOf(
+        ...[a, 0, 0.5, 0.5 - a, 1 - a, 0, 1, a, 0.5 + a, 0.5, 1, 1 - a],
+        ...[1 - a, 1, 0.5, 0.5 + a, a, 1, 0, 1 - a, 0.5 - a, 0.5, 0, a],
+      );
+    }
+    case 'corner':
+      // An L, its arms half the box thick.
+      return polygonOf(0, 0, 0.5, 0, 0.5, 0.5, 1, 0.5, 1, 1, 0, 1);
+    default:
+      return null;
+  }
+}
+
 /** Shapes of other kinds, drawn as rectangles (rounded for callouts), and reported. */
 const OTHER_SHAPE =
   /^(rightArrow|leftArrow|upArrow|downArrow|pentagonArrow|chevron|trapezoid|parallelogram|diamond|hexagon|octagon|pentagon|plus|multiply|star\d*|cloudCallout|roundRectCallout|rectCallout|ovalCallout|wedgeRectCallout|lnCall\w*|polygon|freeform|donut|cube|can|heart|frame|halfFrame|corner|plaque|bevel|foldedCorner|smileyFace|sun|moon|lightningBolt|teardrop|pie|chord|arc|blockArc|snip\w*|round\w*Rect)$/;
@@ -312,6 +420,8 @@ interface Context {
   variables: Map<string, Variable>;
   /** Slides by Storyline GUID, once made. */
   slides: Map<string, string>;
+  /** Each scene's first slide, by the scene's Storyline GUID (B5 part C). */
+  sceneFirst: Map<string, string>;
   /** The colour of text that sets none, and whose object sets none: the master's. */
   textColour: Color | null;
 }
@@ -645,11 +755,12 @@ function convertObject(
     made = createTextObject('', frame, name);
     made.props.text = text;
     made.props.padding = 4;
-  } else if (SHAPES[type] || OTHER_SHAPE.test(type)) {
+  } else if (SHAPES[type] || OTHER_SHAPE.test(type) || polygonShape(type, element)) {
+    const own = SHAPES[type] ?? polygonShape(type, element);
     const geometry: ShapeGeometry =
-      SHAPES[type] ??
+      own ??
       (/callout|roundRect/i.test(type) ? { kind: 'roundRect', radius: 12 } : { kind: 'rect' });
-    if (!SHAPES[type])
+    if (!own)
       note(
         context,
         'approximated',
@@ -687,6 +798,19 @@ function convertObject(
       made.props.volume = Math.min(1, Math.max(0, num(props?.attrs['volume'], 100) / 100));
     }
     made.timing = { start: timingOf(element).start, duration: length };
+    // Its closed captions, from the caption file it names (B5 part C).
+    const read = isId(element.attrs['ccG'])
+      ? context.options.captions?.(element.attrs['ccG'])
+      : null;
+    if (read) {
+      made.props.captions = read.cues.filter((cue) => cue.end > cue.start);
+      if (read.problems.length > 0)
+        note(
+          context,
+          'approximated',
+          `Some of the captions of “${name}” could not be read and were left off`,
+        );
+    }
   } else if (type === 'group') {
     const members = kids(kid(element, 'childLst'), 'g').flatMap(
       (ref) => pool?.get(textOf(ref).trim()) ?? [],
@@ -901,6 +1025,8 @@ function conditionsOf(
   const items: Condition[] = [];
   let ok = true;
   let combine: 'and' | 'or' = 'and';
+  let between = false;
+  let ignoringCase = false;
   kids(kid(trig, 'condLst'), 'trigCond').forEach((cond, index) => {
     if (index > 0 && cond.attrs['andOr'] === 'or') combine = 'or';
     const type = cond.attrs['dataType'];
@@ -918,7 +1044,24 @@ function conditionsOf(
       return;
     }
     const variable = context.variables.get(cond.attrs['varG'] ?? '');
-    const operator = OPERATORS[cond.attrs['op'] ?? ''];
+    const op = cond.attrs['op'] ?? '';
+    // "Between" is two comparisons, joined with "and" (B5 part C).
+    if (variable?.type === 'number' && op === 'btw' && type !== 'var') {
+      const low = num(cond.attrs['floatVal1']);
+      const high = num(cond.attrs['floatVal2']);
+      const compare = (operator: '>=' | '<=', value: number): Condition => ({
+        subject: 'variable',
+        variable: variable.id,
+        operator,
+        value: { kind: 'literal', value },
+      });
+      items.push(compare('>=', Math.min(low, high)), compare('<=', Math.max(low, high)));
+      between = true;
+      return;
+    }
+    // "Equal, ignoring case": ours compares text exactly (B5 part C).
+    if (op === 'eqIgnore' && variable) ignoringCase = true;
+    const operator = OPERATORS[op === 'eqIgnore' ? 'eq' : op];
     if (!variable || !operator) return void (ok = false);
     const other = type === 'var' ? context.variables.get(cond.attrs['varG2'] ?? '') : undefined;
     items.push({
@@ -930,6 +1073,14 @@ function conditionsOf(
         : { kind: 'literal', value: literalFor(variable, cond, 'test') },
     });
   });
+  // A "between" joined with others by "or" would need a nested condition, which ours have not.
+  if (between && (combine as 'and' | 'or') === 'or') return { conditions: null, ok: false };
+  if (ignoringCase)
+    note(
+      context,
+      'approximated',
+      'A condition that compared text without regard to case now compares it exactly',
+    );
   return { conditions: items.length > 0 ? { combine, items } : null, ok };
 }
 
@@ -1077,6 +1228,13 @@ function actionOf(
         .find((object) => object && (object.type === 'audio' || object.type === 'video'));
       return media ? { type: action, object: media.id } : null;
     }
+    case 'jumpToScene': {
+      // The slide it lands on is named too, or else the scene's first (B5 part C).
+      const slide =
+        context.slides.get(kid(data, 'slide')?.attrs['jumpG'] ?? '') ??
+        context.sceneFirst.get(kid(data, 'scene')?.attrs['jumpG'] ?? '');
+      return slide ? { type: 'jumpToSlide', target: { kind: 'slide', slide } } : null;
+    }
     case 'jumpToFileUrl': {
       const url = other?.attrs['open'] ?? '';
       return /^https?:\/\//i.test(url) ? { type: 'openUrl', url } : null;
@@ -1099,7 +1257,7 @@ const ACTION_WORDS: Record<string, string> = {
   submitInteraction: 'submits a question',
   SubmitQuizSL: 'submits a quiz',
   ResetQuizSL: 'resets a quiz',
-  jumpToScene: 'jumps to a scene',
+  jumpToScene: 'jumps to a scene whose slide is not known',
   lightbox: 'opens a lightbox',
   closeLightbox: 'closes a lightbox',
 };
@@ -1115,9 +1273,23 @@ function readTriggers(
   for (const trig of kids(list, 'trig')) {
     const data = kid(trig, 'data');
     if (!data) continue;
-    const event = eventOf(data, owner, parts, context, ownerG);
+    // Waiting for an animation the course no longer has: Storyline never runs it either.
+    if (waitsForNothing(data, parts, ownerG)) continue;
+    const events =
+      data.attrs['event'] === 'OnStateChange'
+        ? stateChangeEvents(data, owner, parts, ownerG)
+        : [{ event: eventOf(data, owner, parts, context, ownerG), also: [] as Condition[] }];
     const action = actionOf(data, owner, parts, context);
-    if (!event || !action) {
+    const url = kid(data, 'other')?.attrs['open'] ?? '';
+    if (!action && data.attrs['action'] === 'jumpToFileUrl' && url) {
+      note(
+        context,
+        'skipped',
+        `A trigger that opens “${url}”, a file outside the course, is not imported`,
+      );
+      continue;
+    }
+    if (events.length === 0 || events.some(({ event }) => !event) || !action) {
       const why = !action
         ? (ACTION_WORDS[data.attrs['action'] ?? ''] ?? `does “${data.attrs['action']}”`)
         : `waits for “${data.attrs['event']}”`;
@@ -1127,16 +1299,82 @@ function readTriggers(
     const { conditions, ok } = conditionsOf(trig, context, parts);
     if (!ok)
       note(context, 'approximated', 'A trigger’s condition could not be read and was left off');
-    slide.triggers.push({
-      id: createId('trigger'),
-      owner: { kind: owner.kind, id: owner.id },
-      event,
-      action,
-      conditions,
-      otherwise: null,
-      enabled: data.attrs['enabled'] !== 'false',
-    });
+    for (const { event, also } of events) {
+      let joined = conditions;
+      if (also.length > 0) {
+        if (!conditions) joined = { combine: 'and', items: also };
+        else if (conditions.combine === 'and')
+          joined = { combine: 'and', items: [...conditions.items, ...also] };
+        else
+          note(
+            context,
+            'approximated',
+            'A trigger waiting for several objects’ states could not keep its own “or” conditions',
+          );
+      }
+      slide.triggers.push({
+        id: createId('trigger'),
+        owner: { kind: owner.kind, id: owner.id },
+        event: event!,
+        action,
+        conditions: joined,
+        otherwise: null,
+        enabled: data.attrs['enabled'] !== 'false',
+      });
+    }
   }
+}
+
+/**
+ * A trigger waiting for an animation that is not in the course (B5 part C): its `animationG`
+ * names no path, and its object has no entrance or exit. A deleted animation leaves these
+ * behind; they can never run.
+ */
+function waitsForNothing(data: XmlElement, parts: SlideParts, ownerG: string): boolean {
+  if (data.attrs['event'] !== 'OnAnimationComplete') return false;
+  const animation = kid(data, 'other')?.attrs['animationG'];
+  if (!isId(animation) || parts.paths.has(animation)) return false;
+  const object = parts.objects.get(ownerG)?.object;
+  return !!object && !object.animations.entrance && !object.animations.exit;
+}
+
+/**
+ * "When the state of … changes" (B5 part C): the objects to watch are in `shape/stateLst/g`, or
+ * the trigger's own object. Ours watches one object, so it becomes one trigger per object; with
+ * `stateInclude="all"`, each also needs the others in that state. An empty list means one that
+ * could not be read.
+ */
+function stateChangeEvents(
+  data: XmlElement,
+  owner: Owner,
+  parts: SlideParts,
+  ownerG: string,
+): { event: TriggerEvent | null; also: Condition[] }[] {
+  const shape = kid(data, 'shape');
+  const name = shape?.attrs['stateName'];
+  if (shape?.attrs['statesNot'] && shape.attrs['statesNot'] !== 'are') return [];
+  const listed = kids(kid(shape, 'stateLst'), 'g').map((g) => textOf(g).trim());
+  const watched = listed.length > 0 ? listed : owner.kind === 'object' ? [ownerG] : [];
+  const targets = watched.map((g) => ({
+    g,
+    object: parts.objects.get(g)?.object,
+    state: stateFor(parts, g, name),
+  }));
+  if (targets.length === 0 || targets.some((each) => !each.object || !each.state)) return [];
+  const all = shape?.attrs['stateInclude'] !== 'any';
+  return targets.map((each) => ({
+    event: { type: 'stateChange', object: each.object!.id, state: each.state! },
+    also: all
+      ? targets
+          .filter((other) => other !== each)
+          .map((other) => ({
+            subject: 'objectState' as const,
+            object: other.object!.id,
+            operator: '==' as const,
+            state: other.state!,
+          }))
+      : [],
+  }));
 }
 
 /** Every object element with triggers, with the GUID of each, anywhere in a shape list. */
@@ -1247,6 +1485,7 @@ export function convertStoryline(
     slide: null,
     variables: readVariables(story),
     slides: new Map(),
+    sceneFirst: new Map(),
     textColour: masterTextColour(masters[0], palette),
   };
   project.variables = [...context.variables.values()];
@@ -1256,6 +1495,7 @@ export function convertStoryline(
     relationshipsOf(pkg, 'story/story.xml').map((rel) => [rel.id, rel.target]),
   );
   const scenes = kids(kid(story, 'sceneLst'), 'scene').map((scene) => ({
+    g: scene.attrs['g'] ?? '',
     title: scene.attrs['name'] || 'Scene',
     slides: kids(kid(scene, 'sldIdLst'), 'sldId')
       .map((id) => readXml(pkg, storyRels.get(textOf(id).trim()) ?? ''))
@@ -1274,6 +1514,12 @@ export function convertStoryline(
     if (element.attrs['g']) context.slides.set(element.attrs['g'], slide.id);
     return slide;
   });
+  // Each scene's first slide, for jumps to a scene (B5 part C).
+  let first = 0;
+  for (const scene of scenes) {
+    if (scene.g && scene.slides.length > 0) context.sceneFirst.set(scene.g, made[first]!.id);
+    first += scene.slides.length;
+  }
   const notes = readNotes(pkg);
 
   all.forEach((element, index) => {

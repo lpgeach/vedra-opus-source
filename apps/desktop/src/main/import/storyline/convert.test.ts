@@ -552,9 +552,13 @@ describe('a group whose parts move, and copies of one file (B5 part B)', () => {
       ['story/media/Ry.png', 5678],
     ]);
     expect(resolveMedia(pkg(same)).guessed).toBe(0);
-    expect(resolveMedia(pkg(differ)).guessed).toBe(1);
-    // Without CRCs, same-sized files may differ: still a guess.
-    expect(resolveMedia({ ...pkg(same), crcs: undefined }).guessed).toBe(1);
+    // Same-sized files that differ, with or without CRCs: since B5 part C the slide's order
+    // settles it (it uses the picture once, and lists Rx first), so no guess is left.
+    expect(resolveMedia(pkg(differ)).guessed).toBe(0);
+    expect(resolveMedia(pkg(differ)).files.get('11111111-1111-4111-8111-111111111111')).toBe(
+      'story/media/Rx.png',
+    );
+    expect(resolveMedia({ ...pkg(same), crcs: undefined }).guessed).toBe(0);
   });
 });
 
