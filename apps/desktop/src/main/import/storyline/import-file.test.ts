@@ -1,11 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { findMediaTools, vendorFolder } from '../../media/ffmpeg';
 import type { ImportStep } from '../progress';
 import { importStorylineFile } from './import-file';
 import { StorylineError } from './package';
 import { PIXEL_PNG, testStoryParts, writeTestStory } from './test-story';
+
+const tools = findMediaTools([
+  process.env['VEDRAOPUS_FFMPEG_DIR'],
+  vendorFolder(resolve(import.meta.dirname, '../../../../../..')),
+]);
 
 const folders: string[] = [];
 const scratch = () => {
@@ -98,6 +104,48 @@ describe('importing a .story file', () => {
       { stage: 'checking', done: 0, total: 0 },
     ]);
   });
+
+  it.skipIf(!tools)(
+    'brings a TIFF picture in as a PNG, converted by ffmpeg (B5 part C)',
+    async () => {
+      // A 3 × 2 TIFF in place of the test course's dot.
+      const tiff = Buffer.from(
+        'SUkqAAgAAAAKAAABBAABAAAAAwAAAAEBBAABAAAAAgAAAAIBAwADAAAAhgAAAAMBAwABAAAAAQAAAAYBAwABAAAAAgAAABEBBAABAAAAjAAAABUBAwABAAAAAwAAABYBBAABAAAAAgAAABcBBAABAAAAEgAAABwBAwABAAAAAQAAAAAAAAAIAAgACAAAgP8AgP8AgP8AgP8AgP8AgP8=',
+        'base64',
+      );
+      const parts = testStoryParts();
+      const story = parts.get('story/story.xml')!.toString('utf8');
+      parts.set(
+        'story/story.xml',
+        Buffer.from(
+          story.replace(
+            /type="Png" displayName="dot.png" bytes="\d+"/,
+            `type="Tiff" displayName="dot.tif" bytes="${tiff.length}"`,
+          ),
+        ),
+      );
+      const rels = parts.get('story/slides/_rels/slide.xml.rels')!.toString('utf8');
+      parts.set(
+        'story/slides/_rels/slide.xml.rels',
+        Buffer.from(rels.replace('R1picture.png', 'R1picture.tiff')),
+      );
+      parts.delete('story/media/R1picture.png');
+      parts.set('story/media/R1picture.tiff', tiff);
+      const dir = scratch();
+      const file = join(dir, 'course.story');
+      await writeTestStory(file, parts);
+      const { project, report } = await importStorylineFile(
+        file,
+        join(dir, 'workspace'),
+        'course',
+        { tools: tools! },
+      );
+      expect(Object.values(project.assets)).toEqual([
+        expect.objectContaining({ kind: 'image', ext: 'png', width: 3, height: 2 }),
+      ]);
+      expect(report).toEqual([]);
+    },
+  );
 
   it('refuses a file that is not a course, saying so', async () => {
     const dir = scratch();

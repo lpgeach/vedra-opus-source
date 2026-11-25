@@ -39,6 +39,13 @@ export interface ResolvedMedia {
   candidates: Map<string, string[]>;
 }
 
+/**
+ * Types that are video or sound wherever they are listed (B5 part C): a course can list an MP4
+ * under `<media>`, the element pictures use.
+ */
+const VIDEO_TYPES = new Set(['mp4', 'mpeg', 'mpg', 'mov', 'm4v', 'flv', 'wmv', 'avi', 'webm']);
+const SOUND_TYPES = new Set(['mp3', 'wav', 'm4a', 'aac', 'ogg', 'wma']);
+
 const KINDS: Record<string, MediaItem['kind']> = {
   media: 'picture',
   audio: 'sound',
@@ -82,7 +89,11 @@ export function mediaItems(storyXml: string): Map<string, MediaItem> {
     const size = /\((\d+)x(\d+)\)/.exec(attrs['source'] ?? '');
     items.set(g, {
       g,
-      kind: KINDS[match[1]!]!,
+      kind: VIDEO_TYPES.has((attrs['type'] ?? '').toLowerCase())
+        ? 'video'
+        : SOUND_TYPES.has((attrs['type'] ?? '').toLowerCase())
+          ? 'sound'
+          : KINDS[match[1]!]!,
       type: (attrs['type'] ?? '').toLowerCase(),
       name: decode(attrs['displayName'] ?? ''),
       bytes: Number(attrs['bytes'] ?? 0),
@@ -111,22 +122,32 @@ export function resolveMedia(
   // The order items are first used in, and files first listed in, across the parts.
   const useOrder = new Map<string, number>();
   const fileOrder = new Map<string, number>();
+  // A part lists a relationship for each use of a medium, in the order it uses them, with
+  // others (its sound, captions, its thumbnail) among them: walking the uses and the list
+  // together, each use votes for the next listed file that could be it (B5 part C).
+  const votes = new Map<string, Map<string, number>>();
   for (const [part, text] of pkg.xml) {
     if (!PLACING.test(part)) continue;
-    const files = [
-      ...new Set(
-        relationshipsOf(pkg, part)
-          .filter((each) => each.type === 'media' && pkg.media.has(each.target))
-          .map((each) => each.target),
-      ),
-    ];
+    const listed = relationshipsOf(pkg, part)
+      .filter((each) => each.type === 'media' && pkg.media.has(each.target))
+      .map((each) => each.target);
+    const files = [...new Set(listed)];
     for (const file of files) if (!fileOrder.has(file)) fileOrder.set(file, fileOrder.size);
     const used = new Set<string>();
+    let next = 0;
     for (const match of text.matchAll(ATTRIBUTE)) {
       // A slide's thumbnail (`thumbG`) is never imported: it is not looked for.
       if (/^thumb/i.test(match[1]!) || !items.has(match[2]!)) continue;
       used.add(match[2]!);
       if (!useOrder.has(match[2]!)) useOrder.set(match[2]!, useOrder.size);
+      const item = items.get(match[2]!)!;
+      while (next < listed.length && !fits(item.type, listed[next]!)) next++;
+      if (next < listed.length) {
+        const tally = votes.get(item.g) ?? new Map<string, number>();
+        tally.set(listed[next]!, (tally.get(listed[next]!) ?? 0) + 1);
+        votes.set(item.g, tally);
+        next++;
+      }
     }
     for (const g of used) {
       const item = items.get(g)!;
@@ -156,6 +177,20 @@ export function resolveMedia(
       }
     }
   };
+  settle();
+  // Where the files that fit still tie, the uses' votes decide, if one file has the most. A
+  // picture whose course recorded its pixel size is left for that, which is surer.
+  for (const [g, list] of candidates) {
+    if (list.length < 2 || items.get(g)!.size) continue;
+    const tally = votes.get(g);
+    if (!tally) continue;
+    const ranked = list
+      .map((file) => ({ file, count: tally.get(file) ?? 0 }))
+      .sort((a, b) => b.count - a.count);
+    if (ranked[0]!.count > 0 && ranked[0]!.count > (ranked[1]?.count ?? 0)) {
+      candidates.set(g, [ranked[0]!.file]);
+    }
+  }
   settle();
   // n items sharing the same n files (frames of one size, say): a part lists its files in the
   // order it uses them, so the first used takes the first listed.
