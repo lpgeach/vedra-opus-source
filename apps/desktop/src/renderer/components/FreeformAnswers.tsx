@@ -295,6 +295,29 @@ export function FreeDragAnswers({ open, slide, question }: Props<FreeDrag>) {
         />
         Return an item to its start when dropped off every target
       </label>
+      <label className="question-inline">
+        <input
+          type="checkbox"
+          checked={question.onePerTarget}
+          onChange={(event) =>
+            set({ ...question, onePerTarget: event.target.checked }, 'Change one item per target')
+          }
+        />
+        One item on each target: the one already there goes back
+      </label>
+      <label className="question-inline">
+        <input
+          type="checkbox"
+          checked={question.dropStatesAfterSubmit}
+          onChange={(event) =>
+            set(
+              { ...question, dropStatesAfterSubmit: event.target.checked },
+              'Change when drop states show',
+            )
+          }
+        />
+        Show Drop Correct and Drop Incorrect only after Submit
+      </label>
       <p className="muted">
         A target is drawn in its Drag Over state while an item is carried over it, and an item on a
         target in its Drop Correct or Drop Incorrect state. Add those states in the States panel.

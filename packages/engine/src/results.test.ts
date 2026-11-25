@@ -248,6 +248,29 @@ describe('review, retry and print from a result slide', () => {
     expect(engine.getState().q![c.slides.q1.id]).toMatchObject({ r: 'i' });
   });
 
+  it('retries only the wrong answers, keeping the right ones and the draw (B11)', () => {
+    const c = course((result) => {
+      result.result!.retryIncorrectOnly = true;
+    });
+    const { engine } = c.start();
+    // q1 right, the drawn true/false wrong.
+    answerThrough(c, engine);
+    const drawn = engine.getState().d;
+    press(c, engine, 'retryQuiz');
+    // Back to the first question answered wrongly: the drawn one, still the same.
+    expect(engine.getView().slideId).toBe(c.slides.banked.id);
+    expect(engine.getState().d).toEqual(drawn);
+    expect(engine.getState().q![c.slides.q1.id]).toMatchObject({ r: 'c' });
+    expect(engine.getState().q?.[c.slides.banked.id]).toBeUndefined();
+    expect(engine.getState().res).toBeUndefined();
+    // Answered right this time, the result is the whole score.
+    engine.pointer('click', c.banked.choices[0]!.object);
+    engine.pointer('click', c.banked.submit!);
+    engine.jumpToSlide(c.slides.result.id);
+    expect(engine.getState().q![c.slides.banked.id]).toMatchObject({ r: 'c' });
+    expect(engine.getVariable('ResultPercent')).toBe(100);
+  });
+
   it('gives a printable summary of the result', () => {
     const c = course();
     const { engine, events } = c.start();

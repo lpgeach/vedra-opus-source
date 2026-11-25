@@ -699,7 +699,16 @@ export function freeformQuestion(kind: FreeformKind, submit: string | null): Que
     case 'freeText':
       return { kind, ...common, entry: null, answers: [], caseSensitive: false };
     case 'freeDrag':
-      return { kind, ...common, items: [], targets: [], snap: true, returnToStart: true };
+      return {
+        kind,
+        ...common,
+        items: [],
+        targets: [],
+        snap: true,
+        returnToStart: true,
+        onePerTarget: false,
+        dropStatesAfterSubmit: false,
+      };
     case 'freeHotspot':
       return { kind, ...common, spots: [] };
     case 'freeKey':
@@ -1664,6 +1673,7 @@ export function createResultSlide(
     passPercent: 80,
     timer: null,
     layers: { passed: passed.id, failed: failed.id },
+    retryIncorrectOnly: false,
   };
   return slide;
 }

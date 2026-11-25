@@ -164,6 +164,20 @@ export function ResultForm({ open, slide }: { open: OpenProject; slide: Slide })
           </label>
         )}
       </Row>
+      {result.kind === 'graded' && (
+        <Row label="Retry">
+          <label className="question-inline">
+            <input
+              type="checkbox"
+              checked={result.retryIncorrectOnly}
+              onChange={(event) =>
+                set({ ...result, retryIncorrectOnly: event.target.checked }, 'Change retry')
+              }
+            />
+            Retry only the questions answered wrongly; the rest keep their answers
+          </label>
+        </Row>
+      )}
       <Row label="Feedback">
         {passed && (
           <Words
