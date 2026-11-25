@@ -1721,6 +1721,17 @@ button.link {
   white-space: nowrap;
 }
 
+/* Donate, to the Ko-fi page (B9): in the accent colour, on the Welcome screen and in the editor. */
+.top-bar-button.donate-button {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.top-bar-button.donate-button:hover {
+  filter: brightness(1.08);
+}
+
 /* ---------- Timeline ---------- */
 
 .timeline {

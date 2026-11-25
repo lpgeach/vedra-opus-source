@@ -229,6 +229,8 @@ export const ipcChannels = {
   },
   /** Help → Third-Party Notices… (R2). */
   'app:thirdPartyNotices': { args: none },
+  /** Open the Ko-fi page in the browser (B9); one fixed address, so no arguments. */
+  'app:donate': { args: none },
   /** Open a component's larger notice file outside the app; by its id, never a path. */
   'app:openNotice': {
     args: z.tuple([
@@ -476,6 +478,7 @@ export interface IpcResults {
   'app:showMenu': void;
   'app:setTitleBarColours': void;
   'app:thirdPartyNotices': ThirdPartyNotices;
+  'app:donate': void;
   'app:openNotice': boolean;
   'project:new': OpenResult;
   'project:open': OpenResult;
@@ -587,6 +590,7 @@ export interface VedraOpusApi {
     getInfo(): Promise<AppInfo>;
     getLaunchPath(): Promise<string | null>;
     thirdPartyNotices(): Promise<ThirdPartyNotices>;
+    donate(): Promise<void>;
     openNotice(id: NoticeComponent['id']): Promise<boolean>;
     showMenu(at: { x: number; y: number }): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
