@@ -116,6 +116,15 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
         <span />
       )}
       <div className="title-bar-right">
+        {/* On the Welcome screen and in the editor alike (B9). */}
+        <button
+          className="top-bar-button donate-button"
+          data-testid="donate"
+          title={t('titleBar.donateHint')}
+          onClick={() => void window.vedraopus.app.donate()}
+        >
+          {t('titleBar.donate')}
+        </button>
         {open && (
           <>
             <button className="top-bar-button" onClick={() => editor.setPublishOpen(true)}>

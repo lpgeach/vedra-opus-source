@@ -122,6 +122,9 @@ export const en = {
   'welcome.demo': 'Explore the Demo Course',
   'menu.help.demo': 'Open Demo Course',
   'menu.help.sendFeedback': 'Send Feedback…',
+  'menu.help.donate': 'Donate…',
+  'titleBar.donate': 'Donate',
+  'titleBar.donateHint': 'Support Vedra Opus on Ko-fi',
   'dialog.demo.missing': 'The demo course is not included in this copy of Vedra Opus.',
 
   // Templates (P11.2).

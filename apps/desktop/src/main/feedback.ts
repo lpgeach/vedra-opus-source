@@ -7,6 +7,9 @@
 
 export const FEEDBACK_URL = 'https://vedra-opus-feedback.vercel.app/';
 
+/** Luke's Ko-fi page, for Donate in the title bar and Help → Donate… (B9). */
+export const DONATE_URL = 'https://ko-fi.com/lukegeach';
+
 /**
  * The computer, as the form's "Computer" field shows it. `systemVersion` is Electron's
  * `process.getSystemVersion()`: "10.0.26100" on Windows, "15.2.0" on macOS.
