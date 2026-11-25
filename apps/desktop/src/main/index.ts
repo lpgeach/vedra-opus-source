@@ -30,6 +30,7 @@ import { ProjectSessions } from './project/session';
 import { PREVIEW_PARTITION, Previews } from './preview';
 import { PublishFolders } from './publish-folders';
 import { SettingsStore } from './settings';
+import { RELEASES_URL } from './third-party';
 import { loadWindowState, trackWindowState } from './window-state';
 
 // The editor's words (P10.4): English, or the pseudo-locale for finding words not yet in the catalogue.
@@ -346,8 +347,7 @@ if (!app.requestSingleInstanceLock()) {
           : await dialog.showMessageBox(options);
         return response;
       },
-      openDownloads: () =>
-        void shell.openExternal('https://github.com/lpgeach/project-eloquent/releases'),
+      openDownloads: () => void shell.openExternal(RELEASES_URL),
     });
     setMenu();
     updates.startAutomatic((run, everyMs) => setInterval(run, everyMs));

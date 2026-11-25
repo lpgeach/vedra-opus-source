@@ -32,7 +32,11 @@ case "$TARGET" in
     ;;
   mac)
     command -v swiftc > /dev/null || { echo "Building vo-decode on macOS needs the Xcode Command Line Tools: xcode-select --install" >&2; exit 1; }
-    MACOSX_DEPLOYMENT_TARGET=11.0 swiftc -O -o "$OUT/vo-decode" "$SRC/macos/main.swift"
+    # VEDRAOPUS_MAC_ARCH (arm64 or x86_64) chooses the architecture; this Mac's by default.
+    MAC_ARCH=${VEDRAOPUS_MAC_ARCH:-$(uname -m)}
+    MACOSX_DEPLOYMENT_TARGET=11.0 swiftc -O -target "$MAC_ARCH-apple-macos11" \
+      -o "$OUT/vo-decode" "$SRC/macos/main.swift"
+    [ "$(lipo -archs "$OUT/vo-decode")" = "$MAC_ARCH" ] || { echo "vo-decode is not for $MAC_ARCH" >&2; exit 1; }
     ;;
   *)
     echo "usage: build-decoder.sh <mac|win> <bin folder>" >&2

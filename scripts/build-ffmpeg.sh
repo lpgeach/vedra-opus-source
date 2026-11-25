@@ -12,6 +12,9 @@
 #   bash scripts/build-ffmpeg.sh linux <output folder>   on Linux (build-essential)
 #   bash scripts/build-ffmpeg.sh win   <output folder>   on Linux, cross-compiled (mingw-w64)
 #
+# On a Mac, VEDRAOPUS_MAC_ARCH (arm64 or x86_64) chooses the architecture; an arm64 build on an
+# Intel Mac is cross-compiled, and checked by its architecture and links rather than run.
+#
 # Writes <output>/bin/{ffmpeg,ffprobe} (with the DLLs, for Windows), <output>/lib/ (Linux and
 # macOS), LICENSE.txt and SOURCE.txt. VEDRAOPUS_FFMPEG_SOURCES may name a folder of the sources,
 # already downloaded.
@@ -55,8 +58,18 @@ CROSS=""
 # A plain word, not an array: macOS's bash 3.2 calls an empty array unbound under set -u.
 HOST=""
 DEP_CFLAGS="-O2"
+# An Apple Silicon build on an Intel Mac (alpha 4): every library and ffmpeg for arm64.
+MAC_ARCH=${VEDRAOPUS_MAC_ARCH:-$(uname -m)}
+MAC_CROSS=false
 case "$TARGET" in
-  mac) export MACOSX_DEPLOYMENT_TARGET=11.0 ;;
+  mac)
+    export MACOSX_DEPLOYMENT_TARGET=11.0
+    if [ "$MAC_ARCH" = arm64 ] && [ "$(uname -m)" != arm64 ]; then
+      MAC_CROSS=true
+      DEP_CFLAGS="-O2 -arch arm64"
+      HOST="--host=aarch64-apple-darwin"
+    fi
+    ;;
   linux) DEP_CFLAGS="-O2 -fPIC" ;;
   win)
     CROSS=x86_64-w64-mingw32-
@@ -105,6 +118,8 @@ export PKG_CONFIG_PATH="$DEPS/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 
 echo "Building zlib, LAME, Opus and libvpx (static) for $TARGET …"
+# The tools above run here; from now on, a cross build compiles for arm64.
+$MAC_CROSS && export CC="clang -arch arm64"
 if [ "$TARGET" = win ]; then
   step zlib "cd zlib-1.3.1 && make -f win32/Makefile.gcc PREFIX=$CROSS BINARY_PATH='$DEPS/bin' \
     INCLUDE_PATH='$DEPS/include' LIBRARY_PATH='$DEPS/lib' -j$JOBS install"
@@ -120,6 +135,7 @@ step opus "cd opus-1.5.2 && CFLAGS='$DEP_CFLAGS' ./configure $HOST --prefix='$DE
   && make -j$JOBS && make install"
 VPX_TARGET=""
 [ "$TARGET" = win ] && VPX_TARGET="--target=x86_64-win64-gcc"
+$MAC_CROSS && VPX_TARGET="--target=arm64-darwin20-gcc"
 step libvpx "cd libvpx-1.15.2 && CROSS=$CROSS ./configure $VPX_TARGET --prefix='$DEPS' --disable-shared \
   --enable-static --enable-pic --disable-examples --disable-tools --disable-docs --disable-unit-tests \
   && make -j$JOBS && make install"
@@ -148,6 +164,9 @@ case "$TARGET" in
     # nothing using them (no VideoToolbox); -dead_strip_dylibs leaves out what is not used.
     CONFIGURE+=(--install-name-dir='@rpath'
       --extra-ldflags="-L$DEPS/lib -Wl,-rpath,@loader_path/../lib -Wl,-dead_strip_dylibs")
+    if $MAC_CROSS; then
+      CONFIGURE+=(--enable-cross-compile --arch=arm64 --target-os=darwin --cc="clang -arch arm64")
+    fi
     ;;
   linux)
     # The programs find the libraries in ../lib, and the libraries each other beside themselves.
@@ -200,7 +219,7 @@ case "$TARGET" in
 esac
 cp ffmpeg-8.1.3/COPYING.LGPLv2.1 "$OUT/LICENSE.txt"
 {
-  echo "ffmpeg 8.1.3 for $TARGET, built from source by scripts/build-ffmpeg.sh on $(uname -s) $(uname -m)."
+  echo "ffmpeg 8.1.3 for $TARGET ($([ "$TARGET" = mac ] && echo "$MAC_ARCH" || uname -m)), built from source by scripts/build-ffmpeg.sh on $(uname -s) $(uname -m)."
   echo "LGPL 2.1 or later (LICENSE.txt). Libraries: libvpx 1.15.2 (BSD), Opus 1.5.2 (BSD), LAME 3.100 (LGPL), zlib 1.3.1 (zlib)."
   echo "No H.264, H.265 or AAC; nothing of the build machine's own (configured with --disable-autodetect)."
   echo "Sources (nasm and pkgconf are tools for the build, not part of it):"
@@ -247,6 +266,19 @@ fi
 run_check=true
 if [ "$TARGET" = win ] && ! (cd "$WORK" && "$OUT/bin/ffmpeg.exe" -hide_banner -version > /dev/null 2>&1); then
   echo "(The Windows build cannot be run here, so it was not tried: run it on Windows to check it.)"
+  run_check=false
+fi
+if $MAC_CROSS; then
+  # Every program and library for Apple Silicon, and nothing else.
+  wrong=$(for f in "$OUT"/bin/* "$OUT"/lib/*.dylib; do
+    [ "$(lipo -archs "$f")" = arm64 ] || echo "$f: $(lipo -archs "$f")"
+  done)
+  if [ -n "$wrong" ]; then
+    echo "The Apple Silicon build has files for another architecture:" >&2
+    echo "$wrong" >&2
+    exit 1
+  fi
+  echo "(The Apple Silicon build cannot be run on this Intel Mac, so it was not tried: run it on one to check it.)"
   run_check=false
 fi
 if $run_check; then

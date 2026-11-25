@@ -317,7 +317,15 @@ function mac(file, folder, sha256) {
 }
 
 const os = { linux: 'linux', win32: 'win', darwin: 'mac' }[process.platform] ?? process.platform;
-const target = `${os}-${process.arch}`;
+// On an Intel Mac, VEDRAOPUS_TARGET_ARCH=arm64 fetches the Apple Silicon build (alpha 4). It
+// cannot run there, so its smoke test is left out; its libraries are still checked.
+const arch = process.env['VEDRAOPUS_TARGET_ARCH'] ?? process.arch;
+const cross = arch !== process.arch;
+if (cross && os !== 'mac') {
+  console.error(`LibreOffice for ${arch} is fetched only on a Mac.`);
+  process.exit(1);
+}
+const target = `${os}-${arch}`;
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'vendor', 'libreoffice', target);
 const force = process.argv.includes('--force');
@@ -673,8 +681,14 @@ try {
     run('codesign', ['--verify', '--deep', '--strict', bundle]);
   }
 
-  console.log('Drawing the smoke deck …');
-  smokeTest(staging, work);
+  if (cross) {
+    console.log(
+      `(LibreOffice for ${arch} cannot run on this Mac, so the smoke deck was not drawn.)`,
+    );
+  } else {
+    console.log('Drawing the smoke deck …');
+    smokeTest(staging, work);
+  }
 
   const fullSize = sizeOf(full);
   const size = sizeOf(staging);
