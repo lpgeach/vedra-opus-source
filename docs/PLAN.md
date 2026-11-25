@@ -223,7 +223,7 @@ Trigger {
 
 **Actions** (the "what"): change state of object · show layer · hide layer · jump to slide / scene / next / previous · open lightbox slide · close lightbox · set variable (assign, add, subtract, multiply, divide, toggle, concatenate) · play / pause / stop media · pause / resume / seek timeline · move object along motion path · submit interaction · submit / review / reset / print results · complete course · exit course · open URL or file · send email · set focus · restart course · execute JavaScript.
 
-**Conditions:** compare a variable, an object's state, or a window property against a literal, a variable, or a state, with `==, !=, <, <=, >, >=, between, contains`.
+**Conditions:** compare a variable, an object's state, or a window property against a literal, a variable, or a state, with `==, !=, <, <=, >, >=, between, contains`, and `==` and `!=` ignoring case (B12).
 
 ### 4.3 Commands
 

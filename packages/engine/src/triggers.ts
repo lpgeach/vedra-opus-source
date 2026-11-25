@@ -136,6 +136,11 @@ export function compare(
   if (operator === 'contains') {
     return variableValueText(left).toLowerCase().includes(variableValueText(right).toLowerCase());
   }
+  // As text, ignoring case (B12).
+  if (operator === '==i' || operator === '!=i') {
+    const same = variableValueText(left).toLowerCase() === variableValueText(right).toLowerCase();
+    return operator === '==i' ? same : !same;
+  }
   const [a, b] = [asNumber(left), asNumber(right)];
   const numeric =
     a !== null && b !== null && typeof left !== 'boolean' && typeof right !== 'boolean';

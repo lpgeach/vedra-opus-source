@@ -95,6 +95,8 @@ const COMPARISONS = [
   ['>', 'is more than'],
   ['>=', 'is at least'],
   ['contains', 'contains'],
+  ['==i', 'is, ignoring case,'],
+  ['!=i', 'is not, ignoring case,'],
 ] as const;
 
 /** Everything on the slide a trigger can point at. */

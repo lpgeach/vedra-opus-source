@@ -1005,8 +1005,10 @@ function background(
 
 // ------------------------------------------------------------------ triggers
 
-const OPERATORS: Record<string, '==' | '!=' | '<' | '<=' | '>' | '>='> = {
+const OPERATORS: Record<string, '==' | '!=' | '<' | '<=' | '>' | '>=' | '==i'> = {
   eq: '==',
+  // "Equal, ignoring case" (B12).
+  eqIgnore: '==i',
   noteq: '!=',
   lt: '<',
   lte: '<=',
@@ -1055,7 +1057,6 @@ function conditionsOf(
   let ok = true;
   let combine: 'and' | 'or' = 'and';
   let between = false;
-  let ignoringCase = false;
   kids(kid(trig, 'condLst'), 'trigCond').forEach((cond, index) => {
     if (index > 0 && cond.attrs['andOr'] === 'or') combine = 'or';
     const type = cond.attrs['dataType'];
@@ -1088,9 +1089,7 @@ function conditionsOf(
       between = true;
       return;
     }
-    // "Equal, ignoring case": ours compares text exactly (B5 part C).
-    if (op === 'eqIgnore' && variable) ignoringCase = true;
-    const operator = OPERATORS[op === 'eqIgnore' ? 'eq' : op];
+    const operator = OPERATORS[op];
     if (!variable || !operator) return void (ok = false);
     const other = type === 'var' ? context.variables.get(cond.attrs['varG2'] ?? '') : undefined;
     items.push({
@@ -1104,12 +1103,6 @@ function conditionsOf(
   });
   // A "between" joined with others by "or" would need a nested condition, which ours have not.
   if (between && (combine as 'and' | 'or') === 'or') return { conditions: null, ok: false };
-  if (ignoringCase)
-    note(
-      context,
-      'approximated',
-      'A condition that compared text without regard to case now compares it exactly',
-    );
   return { conditions: items.length > 0 ? { combine, items } : null, ok };
 }
 
@@ -1306,6 +1299,8 @@ function readTriggers(
   for (const trig of kids(list, 'trig')) {
     const data = kid(trig, 'data');
     if (!data || parts.quiet.has(trig.attrs['g'] ?? '')) continue;
+    // One Storyline makes for itself, not the author's (B12).
+    if (trig.attrs['type'] === 'internal' && trig.attrs['name'] === 'fakeTrigger') continue;
     // Waiting for an animation the course no longer has: Storyline never runs it either.
     if (waitsForNothing(data, parts, ownerG)) continue;
     const events =
@@ -1387,6 +1382,7 @@ function stateChangeEvents(
 ): { event: TriggerEvent | null; also: Condition[] }[] {
   const shape = kid(data, 'shape');
   const name = shape?.attrs['stateName'];
+  if (shape?.attrs['statesNot'] === 'not') return notStateEvents(data, owner, parts, ownerG);
   if (shape?.attrs['statesNot'] && shape.attrs['statesNot'] !== 'are') return [];
   const listed = kids(kid(shape, 'stateLst'), 'g').map((g) => textOf(g).trim());
   const watched = listed.length > 0 ? listed : owner.kind === 'object' ? [ownerG] : [];
@@ -1430,6 +1426,54 @@ function dropEvents(
     event: { type: 'droppedOn', object: owner.id, target: target!.id },
     also: [],
   }));
+}
+
+/**
+ * "When the state of … is not …" (B12): ours waits for an object to take a state, so it becomes
+ * one trigger for each other state each watched object has; with `stateInclude="all"`, each also
+ * needs the other objects out of the named state.
+ */
+function notStateEvents(
+  data: XmlElement,
+  owner: Owner,
+  parts: SlideParts,
+  ownerG: string,
+): { event: TriggerEvent | null; also: Condition[] }[] {
+  const shape = kid(data, 'shape');
+  const listed = kids(kid(shape, 'stateLst'), 'g').map((g) => textOf(g).trim());
+  const watched = listed.length > 0 ? listed : owner.kind === 'object' ? [ownerG] : [];
+  const targets = watched.map((g) => ({
+    object: parts.objects.get(g)?.object,
+    state: stateFor(parts, g, shape?.attrs['stateName']),
+  }));
+  if (targets.length === 0 || targets.some((each) => !each.object || !each.state)) return [];
+  const all = shape?.attrs['stateInclude'] !== 'any';
+  const events = targets.flatMap((each) =>
+    each
+      .object!.states.filter((state) => state.id !== each.state)
+      .map((state) => ({
+        event: { type: 'stateChange' as const, object: each.object!.id, state: state.id },
+        also: all
+          ? targets
+              .filter((other) => other !== each)
+              .map((other) => ({
+                subject: 'objectState' as const,
+                object: other.object!.id,
+                operator: '!=' as const,
+                state: other.state!,
+              }))
+          : [],
+      })),
+  );
+  return events;
+}
+
+/** Every element named `name` inside `element`, at any depth. */
+function descendants(element: XmlElement, name: string): XmlElement[] {
+  return kids(element).flatMap((child) => [
+    ...(child.name === name ? [child] : []),
+    ...descendants(child, name),
+  ]);
 }
 
 /** Every object element with triggers, with the GUID of each, anywhere in a shape list. */
@@ -1869,6 +1913,13 @@ export function convertStoryline(
     const counted = readResult(element, slide, parts, context);
     if (counted) pendingResults.push({ slide, counted, number: index + 1 });
     resultButtonTriggers(ownLists, slide, parts, context);
+
+    // Every state the slide's triggers set, so a trigger read earlier can wait for it (B12).
+    for (const data of descendants(element, 'data')) {
+      if (data.attrs['action'] !== 'changeShapeState') continue;
+      const shape = kid(data, 'shape');
+      stateFor(parts, shape?.attrs['setStateG'] ?? '', shape?.attrs['setStateName']);
+    }
 
     // Triggers: the slide's, each layer's, and each object's.
     readTriggers(
