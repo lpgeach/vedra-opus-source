@@ -6,7 +6,8 @@ import { parseProject, serializeProject } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { renameWithRetry } from '../fs-retry';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
@@ -260,7 +261,7 @@ export async function packContainer(
     } finally {
       await handle.close();
     }
-    await rename(tempPath, targetPath);
+    await renameWithRetry(tempPath, targetPath);
   } catch (error) {
     await rm(tempPath, { force: true });
     throw error;

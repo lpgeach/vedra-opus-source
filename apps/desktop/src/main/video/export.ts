@@ -8,7 +8,8 @@ import type { GraphicLibrary } from '@vedraopus/publish';
 import type { Project } from '@vedraopus/model';
 import { BrowserWindow } from 'electron';
 import { spawn } from 'node:child_process';
-import { readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { renameWithRetry } from '../fs-retry';
 import { PREVIEW_PARTITION } from '../preview';
 import type { Previews } from '../preview';
 import { assetPath } from '../project/paths';
@@ -169,7 +170,7 @@ export async function exportVideo(request: VideoRequest): Promise<{ seconds: num
         `ffmpeg could not make the video${errors.trim() ? `: ${errors.trim().split('\n')[0]}` : ''}`,
       );
     }
-    await rename(partial, request.output);
+    await renameWithRetry(partial, request.output);
     return { seconds: length };
   } catch (error) {
     ffmpeg?.kill();

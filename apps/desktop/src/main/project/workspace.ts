@@ -11,7 +11,8 @@
 import { parseProject, serializeProject } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { renameWithRetry } from '../fs-retry';
 import { join } from 'node:path';
 import { ASSETS_DIR, PROJECT_FILE, WORKSPACE_FILE, WORKSPACE_ID } from './paths';
 
@@ -36,7 +37,7 @@ export interface RecoverableWorkspace extends Workspace, WorkspaceInfo {
 async function writeFileAtomic(filePath: string, data: string): Promise<void> {
   const temp = `${filePath}.tmp-${randomBytes(4).toString('hex')}`;
   await writeFile(temp, data);
-  await rename(temp, filePath);
+  await renameWithRetry(temp, filePath);
 }
 
 export async function createWorkspace(root: string): Promise<Workspace> {
