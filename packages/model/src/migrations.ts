@@ -54,6 +54,29 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v4 added how the course reports to an LMS, with the defaults a new project gets.
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
+  36: (doc) => {
+    // v37 (docs/briefs/B11-drag-and-retry-options.md): drag-and-drop questions may keep one
+    // item on each target and hold their drop states until Submit, and a result may retry
+    // only the wrong answers. Older projects do none of these, as before.
+    const copy = structuredCloneJson(doc);
+    for (const key of ['scenes', 'banks']) {
+      const groups = copy[key];
+      if (!Array.isArray(groups)) continue;
+      for (const group of groups) {
+        const slides = isRecord(group) && Array.isArray(group['slides']) ? group['slides'] : [];
+        for (const slide of slides) {
+          if (!isRecord(slide)) continue;
+          const question = slide['question'];
+          if (isRecord(question) && question['kind'] === 'freeDrag') {
+            question['onePerTarget'] ??= false;
+            question['dropStatesAfterSubmit'] ??= false;
+          }
+          if (isRecord(slide['result'])) slide['result']['retryIncorrectOnly'] ??= false;
+        }
+      }
+    }
+    return copy;
+  },
   35: (doc) => {
     // v36 (docs/briefs/B8-group-member-animations.md): a group's members keep their own timing
     // and animations. Until now a member's timing was ignored and it showed whenever its group

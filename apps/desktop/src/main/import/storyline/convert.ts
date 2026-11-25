@@ -1312,7 +1312,7 @@ function readTriggers(
       data.attrs['event'] === 'OnStateChange'
         ? stateChangeEvents(data, owner, parts, ownerG)
         : data.attrs['event'] === 'OnDrop'
-          ? dropEvents(data, owner, parts, slide, context)
+          ? dropEvents(data, owner, parts)
           : [{ event: eventOf(data, owner, parts, context, ownerG), also: [] as Condition[] }];
     const action = actionOf(data, owner, parts, context, slide);
     const url = kid(data, 'other')?.attrs['open'] ?? '';
@@ -1420,21 +1420,12 @@ function dropEvents(
   data: XmlElement,
   owner: Owner,
   parts: SlideParts,
-  slide: Slide,
-  context: Context,
 ): { event: TriggerEvent | null; also: Condition[] }[] {
   if (owner.kind !== 'object') return [];
   const targets = kids(kid(kid(data, 'shape'), 'dropLst'), 'g').map(
     (g) => parts.objects.get(textOf(g).trim())?.object,
   );
   if (targets.length === 0 || targets.some((target) => !target)) return [];
-  const question = slide.question;
-  if (question?.kind === 'freeDrag' && question.items.some((item) => item.object === owner.id))
-    note(
-      context,
-      'approximated',
-      'A “dropped on” trigger of a question’s item does not run yet: ours runs them for objects dragged outside a question',
-    );
   return targets.map((target) => ({
     event: { type: 'droppedOn', object: owner.id, target: target!.id },
     also: [],
@@ -1574,21 +1565,6 @@ function readQuestion(
     return null;
   }
   const options = kid(intr, 'dragDrop')?.attrs ?? {};
-  if (options['onlyOne'] === 'true')
-    note(
-      context,
-      'approximated',
-      'A drop target of a question can now hold several items; the course allowed one',
-    );
-  const dropStates = items.some(({ object }) =>
-    object.states.some((state) => state.id === 'dropCorrect' || state.id === 'dropIncorrect'),
-  );
-  if (options['delay'] === 'true' && dropStates)
-    note(
-      context,
-      'approximated',
-      'A question’s items now show Drop Correct or Drop Incorrect when dropped, not after Submit',
-    );
   const question: Extract<Question, { kind: 'freeDrag' }> = {
     kind: 'freeDrag',
     ...common,
@@ -1596,6 +1572,8 @@ function readQuestion(
     targets,
     snap: options['snapTarget'] !== 'false',
     returnToStart: options['returnStart'] !== 'false',
+    onePerTarget: options['onlyOne'] === 'true',
+    dropStatesAfterSubmit: options['delay'] === 'true',
   };
   return question;
 }
@@ -1628,6 +1606,7 @@ function readResult(
       ? { seconds: clamp(Math.round(isoSeconds(quiz?.attrs['timeLimit'])), 10, 86400) }
       : null,
     layers: { passed: layer('success'), failed: layer('failure') },
+    retryIncorrectOnly: quiz?.attrs['resetincorrectquestionsonly'] === 'true',
   };
   return quiz ? kids(kid(quiz, 'questionIdLst'), 'item').map((item) => textOf(item).trim()) : null;
 }
@@ -1638,8 +1617,6 @@ function resultButtonTriggers(
   slide: Slide,
   parts: SlideParts,
   context: Context,
-  /** The quiz whose result slide this is, if it is one. */
-  quiz: XmlElement | undefined,
 ) {
   for (const button of lists.flatMap((list) => kids(list, 'rsltBtn'))) {
     const placed = parts.objects.get(button.attrs['g'] ?? '');
@@ -1654,12 +1631,6 @@ function resultButtonTriggers(
       );
       continue;
     }
-    if (action.type === 'retryQuiz' && quiz?.attrs['resetincorrectquestionsonly'] === 'true')
-      note(
-        context,
-        'approximated',
-        `“${placed.object.name}” now retries every question, not only the ones answered wrongly`,
-      );
     slide.triggers.push({
       id: createId('trigger'),
       owner: { kind: 'object', id: placed.object.id },
@@ -1897,13 +1868,7 @@ export function convertStoryline(
     slide.question = readQuestion(element, slide, parts, context);
     const counted = readResult(element, slide, parts, context);
     if (counted) pendingResults.push({ slide, counted, number: index + 1 });
-    resultButtonTriggers(
-      ownLists,
-      slide,
-      parts,
-      context,
-      context.quizzes.get(element.attrs['g'] ?? ''),
-    );
+    resultButtonTriggers(ownLists, slide, parts, context);
 
     // Triggers: the slide's, each layer's, and each object's.
     readTriggers(

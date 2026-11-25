@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 36;
+export const FORMAT_VERSION = 37;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1385,6 +1385,10 @@ export const questionSchema = z
       snap: z.boolean(),
       /** An item dropped off every target goes home; otherwise it stays where it was let go. */
       returnToStart: z.boolean(),
+      /** A target holds one item: the one already there goes home (B11). */
+      onePerTarget: z.boolean(),
+      /** Drop Correct and Drop Incorrect show only once the answer has been submitted (B11). */
+      dropStatesAfterSubmit: z.boolean(),
     }),
     z.strictObject({
       kind: z.literal('freeHotspot'),
@@ -1521,6 +1525,8 @@ export const resultSchema = z.strictObject({
   timer: z.strictObject({ seconds: finite.int().min(10).max(86400) }).nullable(),
   /** Overlay layers of this slide shown with the result. */
   layers: z.strictObject({ passed: idSchema.nullable(), failed: idSchema.nullable() }),
+  /** Retry answers only the questions not answered correctly; the others keep their answers (B11). */
+  retryIncorrectOnly: z.boolean(),
 });
 export type Result = z.infer<typeof resultSchema>;
 

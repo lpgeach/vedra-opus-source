@@ -221,6 +221,9 @@ describe('questions and results (B5 part D)', () => {
     expect(question.targets).toEqual([target1, target2]);
     expect(question.snap).toBe(true);
     expect(question.returnToStart).toBe(false);
+    // One item on each target, and drop states held until Submit (B11).
+    expect(question.onePerTarget).toBe(true);
+    expect(question.dropStatesAfterSubmit).toBe(true);
     // "unlimited" attempts, no feedback.
     expect(question.attempts).toBeNull();
     expect(question.feedback).toEqual({
@@ -234,11 +237,7 @@ describe('questions and results (B5 part D)', () => {
       { type: 'droppedOn', object: item1, target: target1 },
       { type: 'droppedOn', object: item1, target: target2 },
     ]);
-    expect(reportOn(report, 4)).toEqual([
-      'A drop target of a question can now hold several items; the course allowed one',
-      'A question’s items now show Drop Correct or Drop Incorrect when dropped, not after Submit',
-      'A “dropped on” trigger of a question’s item does not run yet: ours runs them for objects dragged outside a question',
-    ]);
+    expect(reportOn(report, 4)).toEqual([]);
   });
 
   it('imports a result slide with its questions, pass mark, timer, layers and Retry button', () => {
@@ -255,6 +254,8 @@ describe('questions and results (B5 part D)', () => {
       passPercent: 75,
       timer: { seconds: 600 },
       layers: { passed: layerNamed('Success'), failed: layerNamed('Failure') },
+      // The quiz retries only the wrong answers (B11).
+      retryIncorrectOnly: true,
     });
     // The triggers that showed the layers are left out: ours shows them itself.
     const retry = objectNamed(slide, 'Retry');
@@ -269,7 +270,6 @@ describe('questions and results (B5 part D)', () => {
       }),
     ]);
     expect(reportOn(report, 5)).toEqual([
-      '“Retry” now retries every question, not only the ones answered wrongly',
       '1 of the questions this result counts was not imported, so it counts the others',
     ]);
   });
@@ -285,6 +285,7 @@ describe('questions and results (B5 part D)', () => {
     expect(result.include).toEqual({ kind: 'all' });
     expect(result.passPercent).toBe(80);
     expect(result.timer).toBeNull();
+    expect(result.retryIncorrectOnly).toBe(false);
     expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
   });
 });

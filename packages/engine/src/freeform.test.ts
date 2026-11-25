@@ -1,5 +1,6 @@
 import {
   createEmptyProject,
+  createId,
   createQuestionSlide,
   createScene,
   createSlide,
@@ -252,6 +253,79 @@ describe('freeform drag and drop', () => {
     engine.drop(carrot, 50, 600);
     expect(view(carrot)!.state).toBe('normal');
     void fruit;
+  });
+
+  it('keeps one item on each target when asked: the one there goes home (B11)', () => {
+    const { quiz, fruit, apple, carrot, start } = setup((q) => {
+      q.onePerTarget = true;
+    });
+    const { engine, view } = start();
+    engine.drop(apple, 750, 296);
+    engine.drop(carrot, 750, 296);
+    expect(engine.getState().q![quiz.id]!.v).toEqual(['', `${fruit}|750|296`, '']);
+    expect(view(apple)!.offset).toBeUndefined();
+  });
+
+  it('holds the drop states until Submit when asked (B11)', () => {
+    const { quiz, question, apple, carrot, withStates, start } = setup((q) => {
+      q.dropStatesAfterSubmit = true;
+      q.attempts = 2;
+    });
+    withStates(apple, 'dropCorrect', 'dropIncorrect');
+    withStates(carrot, 'dropCorrect', 'dropIncorrect');
+    const { engine, view, events } = start();
+    engine.drop(apple, 750, 296);
+    engine.drop(carrot, 750, 296);
+    expect(view(apple)!.state).toBe('normal');
+    expect(view(carrot)!.state).toBe('normal');
+    engine.pointer('click', question.submit!);
+    expect(view(apple)!.state).toBe('dropCorrect');
+    expect(view(carrot)!.state).toBe('dropIncorrect');
+    // The change is told, as any state change is.
+    expect(events).toContainEqual({
+      type: 'objectStateChange',
+      slideId: quiz.id,
+      objectId: carrot,
+      state: 'dropIncorrect',
+    });
+    // Kept on resume: the answer was submitted.
+    expect(start(engine.getState()).view(apple)!.state).toBe('dropCorrect');
+  });
+
+  it('runs a question item’s "dragged over" and "dropped on" triggers (B11)', () => {
+    const { project, quiz, fruit, veg, apple, start } = setup();
+    const count = { id: createId('var'), name: 'Count', type: 'number' as const, default: 0 };
+    project.variables.push(count);
+    const add = (value: number) => ({
+      type: 'setVariable' as const,
+      variable: count.id,
+      operator: 'add' as const,
+      operand: { kind: 'literal' as const, value },
+    });
+    for (const [type, value] of [
+      ['draggedOver', 10],
+      ['droppedOn', 1],
+    ] as const) {
+      quiz.triggers.push({
+        id: createId('trigger'),
+        owner: { kind: 'object', id: apple },
+        event: { type, object: apple, target: fruit },
+        action: add(value),
+        conditions: null,
+        otherwise: null,
+        enabled: true,
+      });
+    }
+    const { engine } = start();
+    engine.carry(apple, 700, 250);
+    expect(engine.getVariable('Count')).toBe(10);
+    engine.drop(apple, 700, 250);
+    expect(engine.getVariable('Count')).toBe(11);
+    // Dropped on the other target, or nowhere: its triggers name the Fruit bin only.
+    engine.drop(apple, 1010, 296);
+    engine.drop(apple, 50, 600);
+    expect(engine.getVariable('Count')).toBe(11);
+    void veg;
   });
 
   it('is right only with every item where it belongs, the decoy on none', () => {

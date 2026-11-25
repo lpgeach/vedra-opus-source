@@ -927,6 +927,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       );
     };
     const now = placements(rt, question);
+    /** The freeform target the item was dropped on, for its "dropped on" triggers (B11). */
+    let landed: string | null = null;
     switch (question.kind) {
       case 'wordBank':
       case 'whichWord':
@@ -951,6 +953,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         const index = question.items.findIndex((item) => item.object === objectId);
         const target = targetUnder(rt, question, x, y);
         if (target) {
+          landed = target;
+          // One item on each target: the one already there goes home (B11).
+          if (question.onePerTarget) {
+            now.forEach((place, other) => {
+              if (other !== index && freePlace(place)?.target === target) now[other] = '';
+            });
+          }
           const at = question.snap
             ? middleOf(objects.find((each) => each.id === target)!)
             : { x, y };
@@ -974,6 +983,10 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     const record = questions.get(rt.slide.id) ?? { a: 0 };
     // A drop can change drawn states: a freeform item's Drop Correct or Incorrect (P7.4).
     changeStates(rt, () => questions.set(rt.slide.id, { ...record, v: now }));
+    // Its "dropped on" triggers run, as a free-dragged object's do (B11).
+    if (landed !== null) {
+      emit({ type: 'droppedOn', slideId: rt.slide.id, objectId, targetId: landed });
+    }
     return true;
   };
 
@@ -1015,9 +1028,14 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (next?.target === carriedOver?.target && next?.slideId === carriedOver?.slideId) {
       return false;
     }
-    return changeStates(rt, () => {
+    const changed = changeStates(rt, () => {
       carriedOver = next;
     });
+    // Its "dragged over" triggers run, as a free-dragged object's do (B11).
+    if (next !== null && objectId !== null) {
+      emit({ type: 'draggedOver', slideId: rt.slide.id, objectId, targetId: next.target });
+    }
+    return changed || next !== null;
   };
 
   // ------------------------------------------------- free dragging (P9.7)
@@ -1218,6 +1236,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (question?.kind !== 'freeDrag') return null;
     const index = question.items.findIndex((item) => item.object === object.id);
     if (index < 0) return null;
+    // Held until the answer has been submitted, when the question says so (B11).
+    if (question.dropStatesAfterSubmit && !((questions.get(rt.slide.id)?.a ?? 0) > 0)) return null;
     const place = freePlace(placements(rt, question)[index] ?? '');
     if (!place || place.target === '') return null;
     return place.target === question.items[index]!.target ? 'dropCorrect' : 'dropIncorrect';
@@ -1414,7 +1434,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       if (choiceMarks(question).length > 0) next.c = chosenIndexes;
     }
     if (values.length > 0) next.v = values;
-    questions.set(rt.slide.id, next);
+    // Submitting can show a drag question's held drop states (B11).
+    if (question.kind === 'freeDrag') changeStates(rt, () => questions.set(rt.slide.id, next));
+    else questions.set(rt.slide.id, next);
     emit({
       type: 'questionSubmit',
       slideId: rt.slide.id,
@@ -1506,12 +1528,16 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   /**
    * The `retryQuiz` action (P7.7): the result's draws drawn again, its
    * questions, their slides' memory, its result and its timer cleared, and the
-   * learner taken to its first question.
+   * learner taken to its first question. With `retryIncorrectOnly` (B11), the
+   * questions answered correctly keep their answers, the draws are kept, and the
+   * learner is taken to the first question to answer again.
    */
   const retryQuiz = (rt: SlideRuntime): boolean => {
-    if (!rt.slide.result) return false;
+    const result = rt.slide.result;
+    if (!result) return false;
+    const onlyWrong = result.kind === 'graded' && result.retryIncorrectOnly;
     const before = new Set(resultQuestions(rt.slide));
-    for (const [drawId, drawn] of draws) {
+    for (const [drawId, drawn] of onlyWrong ? [] : draws) {
       if (!drawn.some((id) => before.has(id))) continue;
       const drawSlide = sceneSlideById.get(drawId)!;
       const bank = project.banks.find((each) => each.id === drawSlide.draw!.bank);
@@ -1530,7 +1556,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     }
     rebuildOrder();
     const after = resultQuestions(rt.slide);
+    const kept = new Set(onlyWrong ? after.filter((id) => questions.get(id)?.r === 'c') : []);
     for (const id of [...before, ...after]) {
+      if (kept.has(id)) continue;
       questions.delete(id);
       saved.delete(id);
     }
@@ -1538,7 +1566,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     timers.delete(rt.slide.id);
     reviewing = false;
     reviewScope = null;
-    const first = after[0];
+    const first = after.find((id) => !kept.has(id));
     if (!first) return false;
     return perform(rt, { type: 'jumpToSlide', target: { kind: 'slide', slide: first } });
   };

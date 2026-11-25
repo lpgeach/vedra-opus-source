@@ -157,3 +157,30 @@ describe('question branches (the Phase 7 review)', () => {
     ).toEqual({ kind: 'slide', slide: q2.id });
   });
 });
+
+describe('drag and retry options (format 37, docs/briefs/B11-drag-and-retry-options.md)', () => {
+  it('migrates a v36 project: its drag questions and results keep behaving as before', () => {
+    const project = createEmptyProject('Older');
+    const drag = createQuestionSlide('freeDrag', project.stage);
+    const result = createResultSlide(project.stage);
+    project.scenes[0]!.slides = [drag, result];
+    const raw = JSON.parse(JSON.stringify(project));
+    raw.formatVersion = 36;
+    delete raw.scenes[0].slides[0].question.onePerTarget;
+    delete raw.scenes[0].slides[0].question.dropStatesAfterSubmit;
+    delete raw.scenes[0].slides[1].result.retryIncorrectOnly;
+    const loaded = parseProject(raw);
+    const question = loaded.scenes[0]!.slides[0]!.question;
+    expect(question).toMatchObject({ onePerTarget: false, dropStatesAfterSubmit: false });
+    expect(loaded.scenes[0]!.slides[1]!.result!.retryIncorrectOnly).toBe(false);
+  });
+
+  it('gives a new drag question and result none of them', () => {
+    const project = createEmptyProject('New');
+    expect(createQuestionSlide('freeDrag', project.stage).question).toMatchObject({
+      onePerTarget: false,
+      dropStatesAfterSubmit: false,
+    });
+    expect(createResultSlide(project.stage).result!.retryIncorrectOnly).toBe(false);
+  });
+});
