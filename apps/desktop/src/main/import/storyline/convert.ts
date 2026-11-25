@@ -73,7 +73,18 @@ export interface ConvertOptions {
   media: (g: string) => PlacedMedia | null;
   /** A caption file by GUID, read (B5 part C); a video or sound names its own with `ccG`. */
   captions?: (g: string) => ParsedCaptions | null;
+  /**
+   * A file a trigger opens by a path relative to the course (B15), brought in from beside the
+   * `.story` file: its asset's hash, or null when it was not there.
+   */
+  externalFile?: (path: string) => string | null;
 }
+
+/**
+ * A path a trigger may open beside the published course (B15): relative, its parts joined by
+ * `/`, with no `..`, no drive or scheme, and nothing a browser would take for an address of its own.
+ */
+export const RELATIVE_FILE = /^(?![/\\])(?!.*(?:^|[/\\])\.\.(?:[/\\]|$))[^:?#*"<>|]+$/;
 
 export interface ConvertResult {
   project: Project;
@@ -1267,7 +1278,18 @@ function actionOf(
     }
     case 'jumpToFileUrl': {
       const url = other?.attrs['open'] ?? '';
-      return /^https?:\/\//i.test(url) ? { type: 'openUrl', url } : null;
+      if (/^https?:\/\//i.test(url)) return { type: 'openUrl', url };
+      // A file beside the course (B15): brought in if it was beside the `.story`, or else opened
+      // where Storyline opened it, beside the published course.
+      if (!RELATIVE_FILE.test(url)) return null;
+      const hash = context.options.externalFile?.(url);
+      if (hash) return { type: 'openFile', asset: hash };
+      note(
+        context,
+        'placeholder',
+        `The link to “${url}” opens it beside the published course, as Storyline did: put the file there, or beside the .story file before importing to bring it in`,
+      );
+      return { type: 'openUrl', url: url.replace(/\\/g, '/') };
     }
     case 'Move': {
       const placed = parts.paths.get(other?.attrs['motionPathG'] ?? '');
@@ -1322,7 +1344,7 @@ function readTriggers(
       note(
         context,
         'skipped',
-        `A trigger that opens “${url}”, a file outside the course, is not imported`,
+        `A trigger that opens “${url}”, a file outside the course that cannot be reached from it, is not imported`,
       );
       continue;
     }
