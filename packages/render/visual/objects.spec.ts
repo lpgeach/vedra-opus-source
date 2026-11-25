@@ -388,6 +388,27 @@ test('sliders-dials', async ({ page }) => {
   await expect(page).toHaveScreenshot('sliders-dials.png');
 });
 
+test('dial-looked', async ({ page }) => {
+  // A dial drawn its own way (B16): a needle turning about its pivot over a round face, the
+  // whole dial turned, as DHL's imported one is.
+  const dial = createDialObject({ x: 140, y: 40, width: 26, height: 141, rotation: 160 });
+  Object.assign(dial.props, { min: -122, max: 121, initial: 60, color: '#f5a524' });
+  dial.props.look = {
+    pointer: 'M0.5 0L0.0769 0.74L0.5 1L0.9231 0.74Z',
+    pivot: { x: 0.5, y: 0.74 },
+    from: -50.4,
+    to: 46.8,
+    face: { asset: IMAGE, size: 40 },
+  };
+  await page.setContent(
+    `<!doctype html><html><body style="margin:0;background:#ffffff">${toMarkup(renderObject(dial, context))}</body></html>`,
+  );
+  await page.evaluate(() =>
+    Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))),
+  );
+  await expect(page).toHaveScreenshot('dial-looked.png');
+});
+
 test('graphics', async ({ page }) => {
   // Library icons and an illustration (P9.8): theme ink, a fixed colour, a thin line, and two colours.
   const library = (file: string) =>

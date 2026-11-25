@@ -34,6 +34,7 @@ import type {
   ParsedCaptions,
   Color,
   Condition,
+  DialObject,
   Effect,
   EffectKind,
   Layer,
@@ -134,11 +135,24 @@ const EASING: Record<string, MotionPath['easing']> = {
   out: 'easeOut',
   inOut: 'easeInOut',
 };
-/** Ours puts an arc's middle point 0.4 of its length off the line between its ends. */
-const ARC_BULGE = 0.4;
 const MAX_PATH_POINTS = 500;
-/** A turn path's quarter ellipse is followed through this many steps (B14). */
-const TURN_POINTS = 32;
+/** A quarter circle's curve controls are this far along its tangents, in radii. */
+const KAPPA = 0.5522847498;
+/**
+ * An arc path's points, as fractions across its chord and of its depth (B16): those Storyline's
+ * published courses move through, from one end to the other.
+ */
+const ARC_POINTS: [number, number][] = [
+  [0, 0],
+  [0.2681, 0.7424],
+  [0.3243, 0.9097],
+  [0.4042, 1],
+  [0.5, 1],
+  [0.5958, 1],
+  [0.6757, 0.9097],
+  [0.7319, 0.7424],
+  [1, 0],
+];
 
 /** A motion path element as ours, with what could not be kept exactly, or null if its shape is unknown. */
 export function readMotionPath(
@@ -178,46 +192,46 @@ export function readMotionPath(
       break;
     }
     case 'turnPath': {
-      // A quarter turn from (l, t) to (r, b), setting off along `dir`'s first letter: a quarter
-      // of an ellipse, as points close enough together to follow it (B14).
+      // A turn from (l, t) to (r, b), setting off along `dir`'s first letter: straight for half
+      // the way, round a corner, then straight on. These are the points Storyline's published
+      // courses move through (B16): the corner's two are a curve's controls (KAPPA), and the
+      // object moves straight from point to point, as ours does along a freeform path.
       shape = 'freeform';
-      const vertical = /^[ud]/.test(dir);
       const dx = r - l;
       const dy = b - t;
-      points = Array.from({ length: TURN_POINTS + 1 }, (_, i) => {
-        const angle = ((Math.PI / 2) * i) / TURN_POINTS;
-        // Setting off up or down, it ends going across; setting off across, it ends going up or down.
-        return vertical
-          ? { x: r - dx * Math.cos(angle), y: t + dy * Math.sin(angle) }
-          : { x: l + dx * Math.sin(angle), y: b - dy * Math.cos(angle) };
-      });
+      const corner = (1 + KAPPA) / 2;
+      const across = /^[ud]/.test(dir)
+        ? [
+            [0, 0],
+            [0, 0.5],
+            [0, corner],
+            [1 - corner, 1],
+            [0.5, 1],
+            [1, 1],
+          ]
+        : [
+            [0, 0],
+            [0.5, 0],
+            [corner, 0],
+            [1, 1 - corner],
+            [1, 0.5],
+            [1, 1],
+          ];
+      points = across.map(([u, v]) => ({ x: l + u! * dx, y: t + v! * dy }));
       break;
     }
     case 'arcPath': {
-      // From (l, t) to (r, b), bowing towards `dir` (u, d, l or r).
-      shape = 'arc';
-      const dx = r - l;
-      const dy = b - t;
-      const length = Math.hypot(dx, dy) || 1;
-      let nx = -dy / length;
-      let ny = dx / length;
-      const towards = {
-        u: { x: 0, y: -1 },
-        d: { x: 0, y: 1 },
-        l: { x: -1, y: 0 },
-        r: { x: 1, y: 0 },
-      }[dir.charAt(0) as 'u' | 'd' | 'l' | 'r'] ?? { x: 0, y: 1 };
-      if (nx * towards.x + ny * towards.y < 0) {
-        nx = -nx;
-        ny = -ny;
-      }
-      const bulge = length * ARC_BULGE;
-      points = [
-        { x: l, y: t },
-        { x: (l + r) / 2 + nx * bulge, y: (t + b) / 2 + ny * bulge },
-        { x: r, y: b },
-      ];
-      approximated.push(`The arc motion path “${name}” may curve more or less than it did`);
+      // From (l, t) across to (r, t), rising or falling to b in the middle, then turned by `rot`
+      // about the middle of that box (B16): the points Storyline's published courses move through.
+      shape = 'freeform';
+      const turn = num(element.attrs['rot'], -1);
+      const angle = turn === -1 ? 0 : (turn * Math.PI) / 180;
+      const [cx, cy] = [(l + r) / 2, (t + b) / 2];
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      points = ARC_POINTS.map(([u, v]) => {
+        const [x, y] = [l + u * (r - l) - cx, t + v * (b - t) - cy];
+        return { x: cx + x * cos - y * sin, y: cy + x * sin + y * cos };
+      });
       break;
     }
     default:
@@ -600,6 +614,55 @@ const cleanName = (name: string | undefined, fallback: string) =>
  * it, and any children, by GUID.
  */
 /**
+ * A Storyline dial with its built-in pointer, drawn its own way (B16), as its published courses
+ * draw it: a diamond-shaped pointer, widest at the pivot, turning about the pivot (`rotationPoint`,
+ * an offset from the middle) through `rotation` hundredths of a degree. It is drawn at its starting
+ * value, so the turn runs from before that to after it. The face is the round picture of its
+ * `face`, or of its Normal state's, the dial's width across. Null for other dials.
+ */
+function dialLook(
+  element: XmlElement,
+  data: XmlElement | undefined,
+  frame: ReturnType<typeof frameOf>,
+  props: { min: number; max: number; initial: number },
+  context: Context,
+): { look: NonNullable<DialObject['props']['look']>; color: Color | null } | null {
+  if (kids(kid(element, 'prstGeom'))[0]?.name !== 'dial') return null;
+  const sweep = num(data?.attrs['rotation'], 0) / 100;
+  if (!(sweep > 0) || !(frame.width > 0) || !(frame.height > 0)) return null;
+  const offset = kid(data, 'rotationPoint')?.attrs ?? {};
+  const pivot = {
+    x: round4(0.5 + num(offset['xOffset']) / frame.width),
+    y: round4(0.5 + num(offset['yOffset']) / frame.height),
+  };
+  const from = round(-sweep * ((props.initial - props.min) / (props.max - props.min)));
+  // The Normal state's copy carries the dial's look where the dial itself does not.
+  const normal = kids(kid(element, 'stateLst'), 'state').find(
+    (state) => state.attrs['name']?.toLowerCase() === 'normal',
+  );
+  const copy = kids(kid(normal, 'shapeLst'))[0];
+  const faceFill = [element, copy]
+    .map((each) => kid(kid(kid(each, 'face'), 'bg'), 'picFill'))
+    .find((fill) => isId(fill?.attrs['assetG']));
+  const placed = faceFill ? context.options.media(faceFill.attrs['assetG']!) : null;
+  const color =
+    colourIn(kid(kid(element, 'bG'), 'solidFill'), context.palette) ??
+    colourIn(kid(kid(copy, 'bG'), 'solidFill'), context.palette);
+  // The pointer's edges meet at the pivot's height, 2/26 of the width in from its sides.
+  const side = 2 / 26;
+  return {
+    look: {
+      pointer: `M0.5 0L${round4(side)} ${pivot.y}L0.5 1L${round4(1 - side)} ${pivot.y}Z`,
+      pivot,
+      from,
+      to: round(from + sweep),
+      face: placed?.kind === 'image' ? { asset: placed.hash, size: round(frame.width) } : null,
+    },
+    color,
+  };
+}
+
+/**
  * A slider or a dial, as ours: its range and step, the number variable it is bound to, and
  * which way it lies. A slider's range is `track start/end` and its step `ticks step`; a dial's
  * are in `dialData` (`values start/end`, `increment`), and its picture face is not kept.
@@ -645,7 +708,17 @@ function controlOf(
   if (type === 'dial') {
     const dial = createDialObject(frame, name);
     dial.props = { ...dial.props, ...props };
-    note(context, 'approximated', `The dial “${name}” is drawn as our dial, without its own face`);
+    const look = dialLook(element, data, frame, props, context);
+    if (look) {
+      dial.props.look = look.look;
+      if (look.color) dial.props.color = look.color;
+    } else {
+      note(
+        context,
+        'approximated',
+        `The dial “${name}” is drawn as our dial, without its own face`,
+      );
+    }
     return dial;
   }
   const slider = createSliderObject(frame, name);

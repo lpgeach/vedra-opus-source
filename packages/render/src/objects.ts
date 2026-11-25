@@ -1182,8 +1182,93 @@ const DIAL_ARC = 'M21.716 78.284A40 40 0 1 1 78.284 78.284';
  * In a course it is a slider to the keyboard and screen readers, and the
  * player moves the filled arc (`.vo-dial-value`) and pointer (`.vo-dial-pointer`).
  */
+/**
+ * The turn of a dial drawn its own way (B16), for a value: between its look's two angles, as
+ * the value is between its least and most.
+ */
+export function dialLookAngle(
+  props: { min: number; max: number; look: { from: number; to: number } },
+  value: number,
+): number {
+  const fraction = controlFraction(props, value);
+  return props.look.from + fraction * (props.look.to - props.look.from);
+}
+
+/**
+ * A dial drawn its own way (B16): its face, a round picture centred on the pivot, and its
+ * pointer over it, turned about the pivot. `.vo-dial-pivot` marks the pivot for the player.
+ */
+function renderLookedDial(
+  object: DialObject,
+  look: NonNullable<DialObject['props']['look']>,
+  context: RenderContext,
+): RenderNode {
+  const { props } = object;
+  const { width, height } = object.frame;
+  const [px, py] = [look.pivot.x * width, look.pivot.y * height];
+  const angle = dialLookAngle({ ...props, look }, props.initial);
+  const clip = `${context.idPrefix}${object.id}-face`;
+  const face = look.face;
+  const node = wrapper(object, {}, [
+    canvas(width, height, [
+      face &&
+        h('defs', {}, [
+          h('clipPath', { attrs: { id: clip } }, [
+            h('circle', { attrs: { cx: num(px), cy: num(py), r: num(face.size / 2) } }),
+          ]),
+        ]),
+      face &&
+        h('image', {
+          attrs: {
+            href: context.assetUrl(face.asset),
+            x: num(px - face.size / 2),
+            y: num(py - face.size / 2),
+            width: num(face.size),
+            height: num(face.size),
+            preserveAspectRatio: 'xMidYMid slice',
+            'clip-path': `url(#${clip})`,
+          },
+        }),
+      h(
+        'g',
+        {
+          attrs: {
+            class: 'vo-dial-pointer',
+            'data-pivot': `${num(px)} ${num(py)}`,
+            transform: `rotate(${num(angle)} ${num(px)} ${num(py)})`,
+          },
+        },
+        [
+          h('path', {
+            attrs: {
+              d: scaledPath(look.pointer, width, height),
+              fill: resolveColor(props.color, context),
+            },
+          }),
+        ],
+      ),
+      h('circle', {
+        attrs: { class: 'vo-dial-pivot', cx: num(px), cy: num(py), r: 0.5, fill: 'none' },
+      }),
+    ]),
+  ]);
+  if (context.liveMedia) {
+    node.attrs = {
+      ...node.attrs,
+      role: 'slider',
+      tabindex: '0',
+      'aria-label': object.a11y.altText || object.name,
+      'aria-valuemin': String(props.min),
+      'aria-valuemax': String(props.max),
+      'aria-valuenow': String(props.initial),
+    };
+  }
+  return node;
+}
+
 function renderDial(object: DialObject, context: RenderContext): RenderNode {
   const { props } = object;
+  if (props.look) return renderLookedDial(object, props.look, context);
   const color = resolveColor(props.color, context);
   const track = resolveColor(props.trackColor, context);
   const fraction = controlFraction(props, props.initial);

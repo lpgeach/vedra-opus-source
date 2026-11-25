@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialValue, keyedValue } from './controls';
+import { dialValue, keyedValue, lookedDialValue } from './controls';
 
 /** Sliders and dials (docs/briefs/P9.4-sliders-dials.md). */
 
@@ -16,6 +16,18 @@ describe('dials and keys', () => {
     // The gap at the bottom goes to the nearer end: just right of bottom is the greatest.
     expect(dialValue(range, 1, 10)).toBe(100);
     expect(dialValue(range, -1, 10)).toBe(0);
+  });
+
+  it('read a dial drawn its own way from its pointer’s turn, between its two angles (B16)', () => {
+    // DHL's dial: -122 to 121, turning from -50.4° to 46.8°.
+    const dhl = { min: -122, max: 121, look: { from: -50.4, to: 46.8 } };
+    expect(lookedDialValue(dhl, 0)).toBeCloseTo(4, 5);
+    expect(lookedDialValue(dhl, -50.4)).toBeCloseTo(-122);
+    expect(lookedDialValue(dhl, 46.8)).toBeCloseTo(121);
+    // Past an end, the nearer end; the same direction a whole turn round is the same.
+    expect(lookedDialValue(dhl, 90)).toBeCloseTo(121);
+    expect(lookedDialValue(dhl, -170)).toBeCloseTo(-122);
+    expect(lookedDialValue(dhl, 360)).toBeCloseTo(4, 5);
   });
 
   it('move a value a step, ten steps or to an end by key, and ignore other keys', () => {

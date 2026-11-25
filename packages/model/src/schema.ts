@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 39;
+export const FORMAT_VERSION = 40;
 
 // ---------------------------------------------------------------- primitives
 
@@ -623,10 +623,34 @@ export const webObjectSchema = z.strictObject({
 export type WebObject = z.infer<typeof webObjectSchema>;
 
 /** A knob turned through three quarters of a circle (P9.4). */
+/**
+ * A dial drawn its own way (docs/briefs/B16-dial-looks-and-paths.md): a pointer turning about a
+ * pivot between two angles, over a round picture if it has one. A dial without one is drawn as
+ * ours: a track, its value along it, and a pointer.
+ */
+export const dialLookSchema = z
+  .strictObject({
+    /** The pointer: path data in the dial's 0–1 box, as it is at no turn, filled with its colour. */
+    pointer: z
+      .string()
+      .min(1)
+      .max(20000)
+      .refine(isPathData, 'path data with only absolute M, L, C and Z'),
+    /** The point it turns about, in the same box. */
+    pivot: pointSchema,
+    /** Its turn at the least value and at the most: degrees, clockwise. */
+    from: finite.min(-3600).max(3600),
+    to: finite.min(-3600).max(3600),
+    /** A round picture centred on the pivot, `size` stage units across; it does not turn. */
+    face: z.strictObject({ asset: assetHashSchema, size: finite.positive().max(10000) }).nullable(),
+  })
+  .refine((look) => look.from !== look.to, 'a dial turns between two different angles');
+export type DialLook = z.infer<typeof dialLookSchema>;
+
 export const dialObjectSchema = z.strictObject({
   ...objectBase,
   type: z.literal('dial'),
-  props: z.strictObject(controlProps),
+  props: z.strictObject({ ...controlProps, look: dialLookSchema.nullable() }),
 });
 export type DialObject = z.infer<typeof dialObjectSchema>;
 

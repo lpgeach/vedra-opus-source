@@ -919,6 +919,31 @@ describe('sliders and dials (P9.4)', () => {
     expect(upright.attrs['aria-orientation']).toBe('vertical');
   });
 
+  it('a dial drawn its own way turns its pointer about its pivot, over its round face (B16)', () => {
+    const dial = createDialObject({ x: 0, y: 0, width: 26, height: 141 });
+    Object.assign(dial.props, { min: -122, max: 121, step: 1, initial: 4 });
+    dial.props.look = {
+      pointer: 'M0.5 0L0.08 0.74L0.5 1L0.92 0.74Z',
+      pivot: { x: 0.5, y: 0.74 },
+      from: -50.4,
+      to: 46.8,
+      face: { asset: HASH, size: 26 },
+    };
+    const nodes = all(renderObject(dial, context()));
+    // At 4, (4 + 122) / 243 of the way from -50.4° to 46.8°: 0°, about the pivot (13, 104.34).
+    const pointer = nodes.find((node) => node.attrs['class'] === 'vo-dial-pointer')!;
+    expect(pointer.attrs['transform']).toBe('rotate(0 13 104.34)');
+    expect(pointer.attrs['data-pivot']).toBe('13 104.34');
+    expect(find(pointer, 'path')[0]!.attrs['d']).toBe('M13 0L2.08 104.34L13 141L23.92 104.34Z');
+    // The face: the picture, 26 across, centred on the pivot and clipped round.
+    const image = nodes.find((node) => node.tag === 'image')!;
+    expect(image.attrs).toMatchObject({ href: `asset://${HASH}`, x: '0', y: '91.34', width: '26' });
+    expect(nodes.find((node) => node.tag === 'clipPath')).toBeDefined();
+    expect(nodes.find((node) => node.attrs['class'] === 'vo-dial-pivot')).toBeDefined();
+    // No track or value arc.
+    expect(nodes.find((node) => node.attrs['class'] === 'vo-dial-value')).toBeUndefined();
+  });
+
   it('a dial draws its arc filled to its value and a pointer, and is a slider in a course', () => {
     const project = createEmptyProject();
     const dial = createDialObject();

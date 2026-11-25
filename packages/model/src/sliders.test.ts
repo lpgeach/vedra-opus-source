@@ -38,6 +38,53 @@ function course() {
 }
 const at = (index: number) => `scenes[0].slides[0].baseLayer.objects[${index}].props`;
 
+describe('a dial drawn its own way (B16)', () => {
+  const PICTURE = 'd'.repeat(64);
+  const looked = () => {
+    const made = course();
+    made.project.assets[PICTURE] = {
+      kind: 'image',
+      fileName: 'knob.png',
+      ext: 'png',
+      mimeType: 'image/png',
+      byteLength: 10,
+    };
+    made.dial.props.look = {
+      pointer: 'M0.5 0L0.08 0.74L0.5 1L0.92 0.74Z',
+      pivot: { x: 0.5, y: 0.74 },
+      from: -50.4,
+      to: 46.8,
+      face: { asset: PICTURE, size: 26 },
+    };
+    return made;
+  };
+
+  it('validates with its pointer, pivot, angles and face picture', () => {
+    expect(issues(looked().project)).toEqual([]);
+  });
+
+  it('refuses a pointer that is not path data, equal angles, and a face that is not a picture', () => {
+    const bad = looked();
+    bad.dial.props.look!.pointer = 'M0 0A1 1 0 0 1 1 1';
+    expect(issues(bad.project)).toEqual([`${at(1)}.look.pointer`]);
+    const still = looked();
+    still.dial.props.look!.to = -50.4;
+    expect(issues(still.project)).toEqual([`${at(1)}.look`]);
+    const sound = looked();
+    sound.project.assets[PICTURE]!.kind = 'audio';
+    expect(issues(sound.project)).toEqual([`${at(1)}.look.face.asset`]);
+  });
+
+  it('migrates a v39 dial to ours: no look of its own', () => {
+    const { project } = course();
+    const raw = JSON.parse(JSON.stringify(project));
+    raw.formatVersion = 39;
+    delete raw.scenes[0].slides[0].baseLayer.objects[1].props.look;
+    const dial = parseProject(raw).scenes[0]!.slides[0]!.baseLayer.objects[1] as DialObject;
+    expect(dial.props.look).toBeNull();
+  });
+});
+
 describe('sliders and dials in the model', () => {
   it('snap a value to a step within the range, without floating-point dust', () => {
     const props = { min: 0, max: 1, step: 0.1 };

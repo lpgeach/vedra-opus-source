@@ -332,41 +332,59 @@ describe('motion paths (B5 part B)', () => {
     expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
   });
 
-  it('draws a turn as a quarter of an ellipse, setting off the way it says (B14)', () => {
-    // Down then right, from (0, 0) to (33.25, 21.5): halfway round, the turn is at
-    // (33.25 × (1 − √½), 21.5 × √½) = (33.25 × 0.29289, 21.5 × 0.70711) = (9.74, 15.2).
+  it('moves along a turn through the points Storyline’s published course does (B16)', () => {
+    // DHL slide 8: down then right, from (0, 0) to (33.25, 21.5). Published, the object goes
+    // straight down to half the height, round the corner through its curve's two controls, and
+    // straight on: (0, 10.75), (0, 16.6871), (7.4433, 21.5), (16.625, 21.5), (33.25, 21.5).
     const down = readMotionPath(pathElement('turnPath', { dir: 'dr' }, [0, 0, 33.25, 21.5]))!;
     expect(down.path.shape).toBe('freeform');
-    expect(down.path.points).toHaveLength(33);
-    expect(down.path.points[0]).toEqual({ x: 0, y: 0 });
-    expect(down.path.points[16]).toEqual({ x: 9.74, y: 15.2 });
-    expect(down.path.points[32]).toEqual({ x: 33.25, y: 21.5 });
-    // It sets off downward: its first step is down, not across.
-    expect(down.path.points[1]!.y).toBeGreaterThan(down.path.points[1]!.x * 10);
-    expect(down.approximated).toEqual([]);
-    // Right then down: halfway is (33.25 × √½, 21.5 × (1 − √½)) = (23.51, 6.3).
-    const right = readMotionPath(pathElement('turnPath', { dir: 'rd' }, [0, 0, 33.25, 21.5]))!;
-    expect(right.path.points[16]).toEqual({ x: 23.51, y: 6.3 });
-    expect(right.path.points[1]!.x).toBeGreaterThan(right.path.points[1]!.y * 10);
-  });
-
-  it('bows an arc 0.4 of its length towards its direction, as ours do', () => {
-    // From (0, 0) to (100, 0): the middle (50, 0), moved 0.4 × 100 = 40 down, or up.
-    const down = readMotionPath(pathElement('arcPath', { dir: 'd' }, [0, 0, 100, 0]))!;
     expect(down.path.points).toEqual([
       { x: 0, y: 0 },
-      { x: 50, y: 40 },
-      { x: 100, y: 0 },
+      { x: 0, y: 10.75 },
+      { x: 0, y: 16.69 },
+      { x: 7.44, y: 21.5 },
+      { x: 16.63, y: 21.5 },
+      { x: 33.25, y: 21.5 },
     ]);
-    const up = readMotionPath(
-      pathElement('arcPath', { dir: 'u', reverse: 'true' }, [0, 0, 100, 0]),
-    )!;
-    expect(up.path.points).toEqual([
-      { x: 100, y: 0 },
-      { x: 50, y: -40 },
+    expect(down.approximated).toEqual([]);
+    // Right then down: across first.
+    const right = readMotionPath(pathElement('turnPath', { dir: 'rd' }, [0, 0, 33.25, 21.5]))!;
+    expect(right.path.points.slice(0, 3)).toEqual([
       { x: 0, y: 0 },
+      { x: 16.63, y: 0 },
+      { x: 25.81, y: 0 },
     ]);
-    expect(up.approximated.join()).toMatch(/may curve/);
+  });
+
+  it('moves along an arc through Storyline’s points, turned by its rot (B16)', () => {
+    // DHL slide 14: the published course moves its picture, backwards, from (791.1, 289.6565)
+    // through 7 points to (822.1111, 187.6694), measured from where it puts the picture,
+    // (822, 186): the course has it at 822.1539, which the published course rounds.
+    const arc = readMotionPath(
+      pathElement(
+        'arcPath',
+        { dir: 'd', rot: '106.912872', reverse: 'true' },
+        [-62.9279175, 60.4420776, 43.6698, 48.3899841],
+      ),
+    )!;
+    expect(arc.path.shape).toBe('freeform');
+    expect(arc.approximated).toEqual([]);
+    const published = [
+      [791.1, 289.6565],
+      [807.9728, 264.9206],
+      [811.647, 259.7707],
+      [815.1646, 251.9425],
+      [818.1364, 242.1691],
+      [821.1082, 232.3957],
+      [822.5438, 223.9344],
+      [822.3583, 217.6108],
+      [822.1111, 187.6694],
+    ];
+    expect(arc.path.points).toHaveLength(published.length);
+    arc.path.points.forEach((point, i) => {
+      expect(Math.abs(822 + point.x - published[i]![0]!)).toBeLessThan(0.05);
+      expect(Math.abs(186 + point.y - published[i]![1]!)).toBeLessThan(0.05);
+    });
   });
 
   it('reports what ours cannot do, keeps the duration in range, and leaves unknown shapes', () => {
