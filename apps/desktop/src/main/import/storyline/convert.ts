@@ -40,6 +40,7 @@ import type {
   MotionPath,
   ObjectState,
   Project,
+  Question,
   SceneObject,
   ShapeGeometry,
   Slide,
@@ -424,6 +425,10 @@ interface Context {
   sceneFirst: Map<string, string>;
   /** The colour of text that sets none, and whose object sets none: the master's. */
   textColour: Color | null;
+  /** The course's quizzes, by result slide GUID (B5 part D). */
+  quizzes: Map<string, XmlElement>;
+  /** What the course's result slides add up: graded questions, or survey ones. */
+  quizKind: 'graded' | 'survey';
 }
 
 /** The colour a master's objects most often give their text by default. */
@@ -457,6 +462,8 @@ interface SlideParts {
   motion: Map<string, XmlElement[]>;
   /** Our motion paths by Storyline GUID, with the object each is on. */
   paths: Map<string, { object: string; path: string }>;
+  /** Triggers to leave out, by GUID: a result slide's own, which ours does itself (B5 part D). */
+  quiet: Set<string>;
 }
 
 const newParts = (): SlideParts => ({
@@ -465,6 +472,7 @@ const newParts = (): SlideParts => ({
   states: new Map(),
   motion: new Map(),
   paths: new Map(),
+  quiet: new Set(),
 });
 
 function note(context: Context, outcome: PowerPointReportItem['outcome'], what: string) {
@@ -755,8 +763,18 @@ function convertObject(
     made = createTextObject('', frame, name);
     made.props.text = text;
     made.props.padding = 4;
-  } else if (SHAPES[type] || OTHER_SHAPE.test(type) || polygonShape(type, element)) {
-    const own = SHAPES[type] ?? polygonShape(type, element);
+  } else if (
+    SHAPES[type] ||
+    OTHER_SHAPE.test(type) ||
+    type === 'rsltBtn' ||
+    polygonShape(type, element)
+  ) {
+    // A result slide's button (B5 part D) is drawn as a rounded rectangle with its words; its
+    // click trigger is added with the slide's result.
+    const own =
+      type === 'rsltBtn'
+        ? ({ kind: 'roundRect', radius: 6 } as const)
+        : (SHAPES[type] ?? polygonShape(type, element));
     const geometry: ShapeGeometry =
       own ??
       (/callout|roundRect/i.test(type) ? { kind: 'roundRect', radius: 12 } : { kind: 'rect' });
@@ -777,6 +795,14 @@ function convertObject(
       };
     }
     made.props.text = textIn(element, context);
+    // A result button keeps its words on its states only: its Normal state's are its own.
+    if (type === 'rsltBtn' && !made.props.text) {
+      const normal = kids(kid(element, 'stateLst'), 'state').find(
+        (state) => state.attrs['name']?.toLowerCase() === 'normal',
+      );
+      const copy = kids(kid(normal, 'shapeLst'))[0];
+      if (copy) made.props.text = textIn(copy, context);
+    }
   } else if (type === 'sound' || type === 'video') {
     const placed = isId(element.attrs['assetG'])
       ? context.options.media(element.attrs['assetG'])
@@ -827,6 +853,9 @@ function convertObject(
     made = controlOf(element, type, frame, name, context);
   } else if (HOTSPOTS[type]) {
     made = createHotspotObject(frame, HOTSPOTS[type], name);
+  } else if (QUESTION_PARTS.has(type)) {
+    // A question's or result's own object is not drawn; the slide reads it (B5 part D).
+    return null;
   } else {
     note(context, 'skipped', `“${name}” (${LEFT_OUT[type] ?? `a ${type}`}) is not imported yet`);
     return null;
@@ -1159,6 +1188,7 @@ function actionOf(
   owner: Owner,
   parts: SlideParts,
   context: Context,
+  slide: Slide,
 ): TriggerAction | null {
   const action = data.attrs['action'] ?? '';
   const sub = data.attrs['actSubType'] ?? '';
@@ -1245,6 +1275,9 @@ function actionOf(
     }
     case 'exitProject':
       return { type: 'exitCourse' };
+    case 'submitInteraction':
+      // The slide's own question (B5 part D); ours has one question to a slide.
+      return slide.question ? { type: 'submitInteraction' } : null;
     case 'executeJavaScript':
       return { type: 'executeJavaScript', code: other?.attrs['js'] ?? '' };
     default:
@@ -1272,14 +1305,16 @@ function readTriggers(
 ) {
   for (const trig of kids(list, 'trig')) {
     const data = kid(trig, 'data');
-    if (!data) continue;
+    if (!data || parts.quiet.has(trig.attrs['g'] ?? '')) continue;
     // Waiting for an animation the course no longer has: Storyline never runs it either.
     if (waitsForNothing(data, parts, ownerG)) continue;
     const events =
       data.attrs['event'] === 'OnStateChange'
         ? stateChangeEvents(data, owner, parts, ownerG)
-        : [{ event: eventOf(data, owner, parts, context, ownerG), also: [] as Condition[] }];
-    const action = actionOf(data, owner, parts, context);
+        : data.attrs['event'] === 'OnDrop'
+          ? dropEvents(data, owner, parts, slide, context)
+          : [{ event: eventOf(data, owner, parts, context, ownerG), also: [] as Condition[] }];
+    const action = actionOf(data, owner, parts, context, slide);
     const url = kid(data, 'other')?.attrs['open'] ?? '';
     if (!action && data.attrs['action'] === 'jumpToFileUrl' && url) {
       note(
@@ -1377,12 +1412,273 @@ function stateChangeEvents(
   }));
 }
 
+/**
+ * "When … is dropped on" (B5 part D): owned by the dragged object, with the targets in
+ * `shape/dropLst`. Ours names one target, so it becomes one trigger for each.
+ */
+function dropEvents(
+  data: XmlElement,
+  owner: Owner,
+  parts: SlideParts,
+  slide: Slide,
+  context: Context,
+): { event: TriggerEvent | null; also: Condition[] }[] {
+  if (owner.kind !== 'object') return [];
+  const targets = kids(kid(kid(data, 'shape'), 'dropLst'), 'g').map(
+    (g) => parts.objects.get(textOf(g).trim())?.object,
+  );
+  if (targets.length === 0 || targets.some((target) => !target)) return [];
+  const question = slide.question;
+  if (question?.kind === 'freeDrag' && question.items.some((item) => item.object === owner.id))
+    note(
+      context,
+      'approximated',
+      'A “dropped on” trigger of a question’s item does not run yet: ours runs them for objects dragged outside a question',
+    );
+  return targets.map((target) => ({
+    event: { type: 'droppedOn', object: owner.id, target: target!.id },
+    also: [],
+  }));
+}
+
 /** Every object element with triggers, with the GUID of each, anywhere in a shape list. */
 function objectsWithTriggers(list: XmlElement | undefined): XmlElement[] {
   return kids(list).flatMap((element) => [
     ...(kids(kid(element, 'trigLst'), 'trig').length > 0 ? [element] : []),
     ...objectsWithTriggers(kid(element, 'childLst')),
   ]);
+}
+
+// ---------------------------------------------------------------- questions
+
+/** A question's own object, and a result slide's (B5 part D): read by the slide, not drawn. */
+const QUESTION_PARTS = new Set(['freePickManyIntr', 'dragDropIntr', 'rsltsIntr']);
+
+/** Storyline gives a question's attempts as a word; any other is unlimited. */
+const ATTEMPTS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+
+/** What a result button does, by its `btnType` (B5 part D). */
+const RESULT_BUTTONS: Record<string, TriggerAction> = {
+  retryQuiz: { type: 'retryQuiz' },
+  rvwQuiz: { type: 'reviewQuiz' },
+};
+
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/**
+ * The slide's freeform question (B5 part D): pick many, or drag and drop. Its parts are
+ * objects on the base layer; its feedback layers are the slide's, already made.
+ */
+function readQuestion(
+  element: XmlElement,
+  slide: Slide,
+  parts: SlideParts,
+  context: Context,
+): Question | null {
+  const intr = kids(kid(element, 'shapeLst')).find(
+    (each) => each.name === 'freePickManyIntr' || each.name === 'dragDropIntr',
+  );
+  if (!intr) return null;
+  const props = kid(intr, 'intrProps');
+  const onBase = (g: string | undefined) => {
+    const placed = isId(g) ? parts.objects.get(g) : undefined;
+    return placed && slide.baseLayer.objects.includes(placed.object) ? placed.object : undefined;
+  };
+  const by: 'none' | 'question' = props?.attrs['feedbk'] === 'none' ? 'none' : 'question';
+  const layer = (key: string, shown: string) => {
+    const g = props?.attrs[key];
+    const id = by === 'question' && props?.attrs[shown] !== 'false' && isId(g) ? g : '';
+    const found = parts.layers.get(id);
+    return found ? { layer: found, message: null, button: null } : null;
+  };
+  if (props?.attrs['branch'] && props.attrs['branch'] !== 'none')
+    note(
+      context,
+      'approximated',
+      'A question’s branches were not imported, so it goes on to the next slide',
+    );
+  const common = {
+    prompt: null,
+    submit: null,
+    attempts: ATTEMPTS[props?.attrs['attempts'] ?? ''] ?? null,
+    branch: { correct: null, incorrect: null },
+    required: false,
+    scoring: {
+      by: 'question' as const,
+      points:
+        props?.attrs['score'] === 'none' ? 0 : clamp(num(props?.attrs['corPts'], 10), 0, 1000),
+    },
+    feedback: {
+      by,
+      correct: layer('corFbG', 'showCorFb'),
+      incorrect: layer('incFbG', 'showIncFb'),
+      tryAgain: layer('tryFbG', 'showTryFb'),
+    },
+  };
+  const choices = kids(kid(intr, 'choices'), 'intrFreeChoice');
+  const used = new Set<string>();
+  const unused = (object: SceneObject | undefined) => {
+    if (!object || used.has(object.id)) return undefined;
+    used.add(object.id);
+    return object;
+  };
+  if (intr.name === 'freePickManyIntr') {
+    const picked = choices
+      .flatMap((choice) => {
+        const object = unused(onBase(choice.attrs['shpG']));
+        if (!object) return [];
+        // Picked by its Selected state, as ours are (P7.4).
+        stateFor(parts, choice.attrs['shpG']!, 'Selected');
+        const correct = kid(choice, 'scoringData')?.attrs['correct'] === 'true';
+        return [{ id: createId('choice'), object: object.id, correct }];
+      })
+      .slice(0, 20);
+    if (picked.length === 0) {
+      note(context, 'skipped', 'A pick-many question with none of its choices is not imported');
+      return null;
+    }
+    const question: Extract<Question, { kind: 'freePickMany' }> = {
+      kind: 'freePickMany',
+      ...common,
+      choices: picked,
+    };
+    return question;
+  }
+  const items = choices
+    .flatMap((choice) => {
+      const object = unused(onBase(choice.attrs['shpG']));
+      return object ? [{ choice, object }] : [];
+    })
+    .slice(0, 20);
+  const itemIds = new Set(items.map(({ object }) => object.id));
+  const targets: string[] = [];
+  const placed = items.map(({ choice, object }) => {
+    const target = onBase(choice.attrs['matchShpG']);
+    const id = target && !itemIds.has(target.id) ? target.id : null;
+    if (id && !targets.includes(id)) targets.push(id);
+    return { id: createId('choice'), object: object.id, target: id };
+  });
+  if (placed.length === 0) {
+    note(context, 'skipped', 'A drag-and-drop question with none of its items is not imported');
+    return null;
+  }
+  const options = kid(intr, 'dragDrop')?.attrs ?? {};
+  if (options['onlyOne'] === 'true')
+    note(
+      context,
+      'approximated',
+      'A drop target of a question can now hold several items; the course allowed one',
+    );
+  const dropStates = items.some(({ object }) =>
+    object.states.some((state) => state.id === 'dropCorrect' || state.id === 'dropIncorrect'),
+  );
+  if (options['delay'] === 'true' && dropStates)
+    note(
+      context,
+      'approximated',
+      'A question’s items now show Drop Correct or Drop Incorrect when dropped, not after Submit',
+    );
+  const question: Extract<Question, { kind: 'freeDrag' }> = {
+    kind: 'freeDrag',
+    ...common,
+    items: placed,
+    targets,
+    snap: options['snapTarget'] !== 'false',
+    returnToStart: options['returnStart'] !== 'false',
+  };
+  return question;
+}
+
+/**
+ * The slide's result (B5 part D), from its `rsltsIntr` and the course's quiz that names the
+ * slide. The triggers that show its layers are left out, as ours shows them. Returns the
+ * GUIDs of the slides it counts, which are only known as questions once every slide is made.
+ */
+function readResult(
+  element: XmlElement,
+  slide: Slide,
+  parts: SlideParts,
+  context: Context,
+): string[] | null {
+  const intr = kids(kid(element, 'shapeLst')).find((each) => each.name === 'rsltsIntr');
+  if (!intr) return null;
+  const quiz = context.quizzes.get(element.attrs['g'] ?? '');
+  const layer = (which: string) => {
+    const part = kid(intr, which);
+    if (isId(part?.attrs['trigG'])) parts.quiet.add(part.attrs['trigG']);
+    return parts.layers.get(part?.attrs['g'] ?? '') ?? null;
+  };
+  const timed = quiz?.attrs['timed'] === 'true';
+  slide.result = {
+    kind: context.quizKind,
+    include: { kind: 'all' },
+    passPercent: clamp(num(quiz?.attrs['passScore'], 80), 0, 100),
+    timer: timed
+      ? { seconds: clamp(Math.round(isoSeconds(quiz?.attrs['timeLimit'])), 10, 86400) }
+      : null,
+    layers: { passed: layer('success'), failed: layer('failure') },
+  };
+  return quiz ? kids(kid(quiz, 'questionIdLst'), 'item').map((item) => textOf(item).trim()) : null;
+}
+
+/** A result button's click trigger, by what it does (B5 part D). */
+function resultButtonTriggers(
+  lists: (XmlElement | undefined)[],
+  slide: Slide,
+  parts: SlideParts,
+  context: Context,
+  /** The quiz whose result slide this is, if it is one. */
+  quiz: XmlElement | undefined,
+) {
+  for (const button of lists.flatMap((list) => kids(list, 'rsltBtn'))) {
+    const placed = parts.objects.get(button.attrs['g'] ?? '');
+    if (!placed) continue;
+    const kind = button.attrs['btnType'] ?? '';
+    const action = RESULT_BUTTONS[kind];
+    if (!action) {
+      note(
+        context,
+        'skipped',
+        `What the result button “${placed.object.name}” does (“${kind}”) is not imported yet`,
+      );
+      continue;
+    }
+    if (action.type === 'retryQuiz' && quiz?.attrs['resetincorrectquestionsonly'] === 'true')
+      note(
+        context,
+        'approximated',
+        `“${placed.object.name}” now retries every question, not only the ones answered wrongly`,
+      );
+    slide.triggers.push({
+      id: createId('trigger'),
+      owner: { kind: 'object', id: placed.object.id },
+      event: { type: 'click', object: placed.object.id },
+      action,
+      conditions: null,
+      otherwise: null,
+      enabled: true,
+    });
+  }
+}
+
+/** The course's quizzes, by the GUID of each one's result slide. */
+function readQuizzes(story: XmlElement): Map<string, XmlElement> {
+  const quizzes = new Map<string, XmlElement>();
+  for (const quiz of kids(kid(kid(story, 'quizMgr'), 'quizLst'), 'quiz')) {
+    if (isId(quiz.attrs['resultSldG'])) quizzes.set(quiz.attrs['resultSldG'], quiz);
+  }
+  return quizzes;
 }
 
 // ------------------------------------------------------------------- slides
@@ -1487,6 +1783,8 @@ export function convertStoryline(
     slides: new Map(),
     sceneFirst: new Map(),
     textColour: masterTextColour(masters[0], palette),
+    quizzes: readQuizzes(story),
+    quizKind: kid(story, 'quizMgr')?.attrs['type'] === 'survey' ? 'survey' : 'graded',
   };
   project.variables = [...context.variables.values()];
 
@@ -1522,28 +1820,23 @@ export function convertStoryline(
   }
   const notes = readNotes(pkg);
 
+  const pendingResults: { slide: Slide; counted: string[]; number: number }[] = [];
   all.forEach((element, index) => {
     const slide = made[index]!;
     context.slide = index + 1;
     const parts = newParts();
     // Its layers first, so triggers anywhere can name them.
+    // A question's feedback layers are layers like the others (B5 part D).
     const layerElements = kids(kid(element, 'sldLayerLst')).filter(
-      (layer) => layer.name === 'sldLayer',
+      (layer) => layer.name === 'sldLayer' || layer.name === 'feedBackLayer',
     );
     const layers: Layer[] = layerElements.map((layerElement) => {
-      const layer = createLayer(layerElement.attrs['name'] || 'Layer');
+      const layer = createLayer(
+        layerElement.attrs['name'] || layerElement.attrs['defaultName'] || 'Layer',
+      );
       if (layerElement.attrs['g']) parts.layers.set(layerElement.attrs['g'], layer.id);
       return layer;
     });
-    const skippedFeedback = kids(kid(element, 'sldLayerLst')).filter(
-      (layer) => layer.name === 'feedBackLayer',
-    ).length;
-    if (skippedFeedback > 0)
-      note(
-        context,
-        'skipped',
-        `${skippedFeedback} question feedback layer${skippedFeedback > 1 ? 's are' : ' is'} not imported yet`,
-      );
 
     // Motion paths, by the object each moves, so each object picks up its own as it is made.
     const ownLists = [
@@ -1600,6 +1893,18 @@ export function convertStoryline(
             `“${cleanName(pathElement.attrs['name'], 'Motion path')}” moves an object that was not imported, so it is left out`,
           );
 
+    // The slide's question or result (B5 part D), before the triggers that submit or show it.
+    slide.question = readQuestion(element, slide, parts, context);
+    const counted = readResult(element, slide, parts, context);
+    if (counted) pendingResults.push({ slide, counted, number: index + 1 });
+    resultButtonTriggers(
+      ownLists,
+      slide,
+      parts,
+      context,
+      context.quizzes.get(element.attrs['g'] ?? ''),
+    );
+
     // Triggers: the slide's, each layer's, and each object's.
     readTriggers(
       kid(element, 'trigLst'),
@@ -1641,6 +1946,30 @@ export function convertStoryline(
     const words = notes.get(element.attrs['g'] ?? '');
     if (words) slide.notes = notesFromText(words);
   });
+
+  // What each result slide counts: the quiz's slides that are questions or results here.
+  const byId = new Map(made.map((slide) => [slide.id, slide]));
+  for (const { slide, counted, number } of pendingResults) {
+    const ids = [
+      ...new Set(
+        counted.flatMap((g) => {
+          const id = context.slides.get(g);
+          const named = id ? byId.get(id) : undefined;
+          return named && named !== slide && (named.question || named.result) ? [id!] : [];
+        }),
+      ),
+    ];
+    slide.result!.include = { kind: 'chosen', slides: ids.slice(0, 500) };
+    if (ids.length < counted.length) {
+      context.slide = number;
+      const missing = counted.length - ids.length;
+      note(
+        context,
+        'approximated',
+        `${missing} of the questions this result counts ${missing > 1 ? 'were' : 'was'} not imported, so it counts the others`,
+      );
+    }
+  }
 
   let at = 0;
   project.scenes = scenes.map((scene) => ({

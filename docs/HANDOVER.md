@@ -65,7 +65,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **B5 part B, first slice** (`wp/b5b-story-motion-paths`, session 115): motion paths, sliders, dials and tables from `.story` courses, and better media matching. The NATS sample now reports only one group it splits up. Brief: `docs/briefs/B5b-storyline-motion-paths.md`.
 - **B7, a cover while importing** (`wp/b7-import-progress`, session 115): Luke asked for a full-window overlay with progress, as nothing showed during a 3–4 minute import and the Welcome screen stayed usable. Brief: `docs/briefs/B7-import-progress.md`.
 - **B8, group members with their own timing and animations** (`wp/b8-group-member-animations`, session 115, format 36): Luke chose it so imported groups play exactly. The NATS sample now imports with an empty report. Brief: `docs/briefs/B8-group-member-animations.md`.
-- **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from the DHL sample's report. **Part D (quiz questions) waits for Luke to agree it.**
+- **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from the DHL sample's report.
+- **B9, a Donate button** (title bar and Help, and the feedback site's header), and **B10, renames Windows briefly refuses** retried (session 116).
+- **B5 part D** (`wp/b5d-story-questions`, session 116): quiz questions, feedback layers and result slides from `.story` courses. DHL's report is 75 → 33 lines.
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
 - **Questions waiting for Luke:**
@@ -76,6 +78,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build;
   - real signing certificates and accounts for P11.4, when the time comes;
   - whether the next release points the update feed, the notices' source link and Help → Project Repository at the public `vedra-opus-releases` (session 115; `docs/releasing.md`);
+  - whether to add to drag-and-drop questions "one item on each target", "drop states after Submit" and "dropped on" triggers for their items (a format change and the engine; B5 part D's log);
   - the feedback site's address, once Vercel gives one: if it isn't `vedra-opus-feedback.vercel.app`, change `FEEDBACK_URL` in `apps/desktop/src/main/feedback.ts`.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
