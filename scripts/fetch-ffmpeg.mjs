@@ -14,19 +14,27 @@
  * Does nothing when they are already there; builds only the helper when only it is missing.
  *
  *   node scripts/fetch-ffmpeg.mjs [--force]
+ *
+ * On an Intel Mac, VEDRAOPUS_TARGET_ARCH=arm64 builds for Apple Silicon instead, cross-compiled
+ * (alpha 4): it cannot be run there, so it is checked by its architecture and what it links.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const os = { linux: 'linux', win32: 'win', darwin: 'mac' }[process.platform] ?? process.platform;
-const target = `${os}-${process.arch}`;
+// Another architecture only for macOS, where clang and swiftc build for either.
+const arch = process.env['VEDRAOPUS_TARGET_ARCH'] ?? process.arch;
+const target = `${os}-${arch}`;
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'vendor', 'ffmpeg', target);
 const force = process.argv.includes('--force');
 
 // macOS and Linux build natively for this machine; Windows is cross-compiled for x64.
-const supported = os === 'mac' || os === 'linux' || (os === 'win' && process.arch === 'x64');
+const supported =
+  (os === 'mac' && (arch === 'x64' || arch === 'arm64')) ||
+  (os === 'linux' && arch === process.arch) ||
+  (os === 'win' && arch === 'x64' && process.arch === 'x64');
 if (!supported) {
   console.log(`No ffmpeg build for ${target}; the media pipeline stays off here.`);
   process.exit(0);
@@ -77,7 +85,12 @@ function runScript(name, args, env = {}) {
       },
     );
   }
-  return spawnSync('bash', [path, ...args], { stdio: 'inherit', env: { ...process.env, ...env } });
+  // The Mac architecture to build for, as clang and the build scripts name it.
+  const macArch = os === 'mac' ? { VEDRAOPUS_MAC_ARCH: arch === 'arm64' ? 'arm64' : 'x86_64' } : {};
+  return spawnSync('bash', [path, ...args], {
+    stdio: 'inherit',
+    env: { ...process.env, ...macArch, ...env },
+  });
 }
 
 if (os === 'mac' && spawnSync('xcode-select', ['-p']).status !== 0) {
