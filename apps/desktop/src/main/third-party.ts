@@ -11,8 +11,14 @@ import type { NoticeComponent, NoticePackage, ThirdPartyNotices } from '../share
 /** The list the build writes beside each bundle (scripts/third-party-notices.mjs). */
 export const NOTICES_FILE = 'third-party-notices.json';
 
+/**
+ * The public downloads repository (Luke, 2026-11-25, alpha 4): its releases are the update feed,
+ * and where each release's installers and source code are published.
+ */
+export const PUBLIC_REPOSITORY = 'https://github.com/lpgeach/vedra-opus-releases';
+
 /** Where each release's source code is published, and kept for at least three years. */
-export const RELEASES_URL = 'https://github.com/lpgeach/project-eloquent/releases';
+export const RELEASES_URL = `${PUBLIC_REPOSITORY}/releases`;
 
 /** The SCORM schema files' credit, as their licence (CC BY 3.0) asks. */
 const SCORM_CREDIT = `The SCORM 1.2 and SCORM 2004 XML schema files that Vedra Opus writes into LMS packages come from Rustici Software's schema bundles (https://scorm.com), licensed under the Creative Commons Attribution 3.0 licence (https://creativecommons.org/licenses/by/3.0/). The schemas themselves are ADL's and IMS Global's, and their copyright notices are kept inside them.`;

@@ -4,6 +4,7 @@ import type { IpcEvents } from '../shared/ipc';
 import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
 import { describeSystem, DONATE_URL, feedbackUrl } from './feedback';
+import { PUBLIC_REPOSITORY } from './third-party';
 
 const isMac = process.platform === 'darwin';
 
@@ -236,7 +237,7 @@ export function buildApplicationMenu(
         { type: 'separator' },
         {
           label: t('menu.help.repository'),
-          click: () => void shell.openExternal('https://github.com/lpgeach/project-eloquent'),
+          click: () => void shell.openExternal(PUBLIC_REPOSITORY),
         },
         {
           id: 'help.demo',

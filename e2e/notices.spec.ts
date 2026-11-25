@@ -38,7 +38,7 @@ test('Help → Third-Party Notices… shows the source offer, what ships, and th
     await chooseMenuItem(app, 'help.thirdPartyNotices');
     const dialog = page.getByTestId('notices-dialog');
     await expect(dialog.getByTestId('source-offer')).toContainText(
-      'Their complete source code, exactly as built for this version, with the scripts that build them, is published with each release of Vedra Opus at https://github.com/lpgeach/project-eloquent/releases',
+      'Their complete source code, exactly as built for this version, with the scripts that build them, is published with each release of Vedra Opus at https://github.com/lpgeach/vedra-opus-releases/releases',
     );
 
     const components = dialog.getByTestId('notice-components').getByTestId('notice');
