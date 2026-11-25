@@ -54,6 +54,7 @@ import type { PowerPointReport, PowerPointReportItem } from '../../../shared/ipc
 import { readColour, readPalette, themeColours } from './colour';
 import type { Palette } from './colour';
 import { readXml, relationshipsOf } from './package';
+import { pathShape } from './path-shapes';
 import type { StorylinePackage } from './package';
 import { hasWords, storylineText } from './text';
 
@@ -774,7 +775,10 @@ function convertObject(
     const own =
       type === 'rsltBtn'
         ? ({ kind: 'roundRect', radius: 6 } as const)
-        : (SHAPES[type] ?? polygonShape(type, element));
+        : (SHAPES[type] ??
+          polygonShape(type, element) ??
+          // Callouts, the cloud, the can, the frame (B13).
+          pathShape(type, element, frame.width, frame.height));
     const geometry: ShapeGeometry =
       own ??
       (/callout|roundRect/i.test(type) ? { kind: 'roundRect', radius: 12 } : { kind: 'rect' });

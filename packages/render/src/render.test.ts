@@ -43,6 +43,7 @@ import {
   renderObject,
   renderSlide,
   roundRectPath,
+  scaledPath,
   toMarkup,
 } from './index';
 import type { RenderChild, RenderNode } from './index';
@@ -93,6 +94,25 @@ describe('paths', () => {
       'M0 50A100 50 0 1 1 200 50A100 50 0 1 1 0 50Z',
     );
     expect(closedPath(shapePreset('diamond'), 200, 100)).toBe('M100 0L200 50L100 100L0 50Z');
+  });
+
+  it('stretches a path shape’s outlines from the 0–1 box to the object’s (B13)', () => {
+    expect(scaledPath('M0 0L1 0.5C0.5 1 0 1 -0.1 1.2Z', 200, 100)).toBe(
+      'M0 0L200 50C100 100 0 100 -20 120Z',
+    );
+    expect(
+      closedPath(
+        {
+          kind: 'path',
+          paths: [
+            { d: 'M0 0L1 1', fill: false, stroke: true },
+            { d: 'M0 1L1 0Z', fill: true, stroke: false },
+          ],
+        },
+        200,
+        100,
+      ),
+    ).toBe('M0 0L200 100M0 100L200 0Z');
   });
 
   it('rounds corners, never by more than half the shorter side', () => {
@@ -220,6 +240,28 @@ describe('shapes', () => {
     );
     expect(only(themed, 'path').attrs['fill']).toBe('#12a594');
     expect(find(themed, 'defs')).toHaveLength(0);
+  });
+
+  it('draws each outline of a path shape filled, outlined or both, as it says (B13)', () => {
+    const object = createShapeObject(
+      {
+        kind: 'path',
+        paths: [
+          { d: 'M0 0L1 0L1 1Z', fill: true, stroke: true },
+          { d: 'M0 0L1 1', fill: false, stroke: true },
+          { d: 'M0 1L1 1L0 0Z', fill: true, stroke: false },
+        ],
+      },
+      { x: 10, y: 20, width: 200, height: 100 },
+    );
+    object.props.appearance.fill = { kind: 'solid', color: '#ff0000' };
+    object.props.appearance.stroke = { color: '#112233', width: 2, dash: 'solid' };
+    const paths = find(renderObject(object, context()), 'path').map((path) => path.attrs);
+    expect(paths.map((path) => [path['d'], path['fill'], path['stroke']])).toEqual([
+      ['M0 0L200 0L200 100Z', '#ff0000', '#112233'],
+      ['M0 0L200 100', 'none', '#112233'],
+      ['M0 100L200 100L0 0Z', '#ff0000', 'none'],
+    ]);
   });
 
   it('draws no outline when there is none or its width is zero', () => {

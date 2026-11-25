@@ -55,6 +55,8 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  // v39 (docs/briefs/B13-path-shapes.md) added path shapes: a v38 file is valid as it is.
+  38: (doc) => structuredCloneJson(doc),
   37: (doc) => structuredCloneJson(doc),
   36: (doc) => {
     // v37 (docs/briefs/B11-drag-and-retry-options.md): drag-and-drop questions may keep one
