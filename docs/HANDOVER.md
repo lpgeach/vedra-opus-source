@@ -68,6 +68,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from the DHL sample's report.
 - **B9, a Donate button** (title bar and Help, and the feedback site's header), and **B10, renames Windows briefly refuses** retried (session 116).
 - **B5 part D** (`wp/b5d-story-questions`, session 116): quiz questions, feedback layers and result slides from `.story` courses. DHL's report is 75 → 34 lines.
+- **B13, path shapes** (`wp/b13-path-shapes`, session 116, format 39): imported callouts, clouds, cans and frames drawn as they were.
 - **B12, the DHL report's behaviour leftovers** (`wp/b12-story-leftovers`, session 116, format 38): case-insensitive comparisons, "is not" state changes, Storyline's own triggers left out.
 - **B11, drag-and-drop and retry options** (`wp/b11-drag-and-retry-options`, session 116, format 37): what part D could not import, which Luke asked for ("if we need to add more features and functions to make it work do it").
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.

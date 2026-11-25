@@ -112,6 +112,25 @@ const cases: Record<string, () => SceneObject> = {
       { fill: { kind: 'none' }, stroke: outline(12, 'solid', '#8e4ec6') },
       { y: 120, height: 0, rotation: -35 },
     ),
+  // A path shape (B13): a box with a hole and a tail past its edge, outlined; a filled band
+  // with no outline; and an outlined line with no fill.
+  'shape-path-hole-tail-and-line': () =>
+    shape(
+      {
+        kind: 'path',
+        paths: [
+          {
+            d: 'M0 0L1 0L1 1L0.6 1L0.9 1.25L0.35 1L0 1ZM0.2 0.2L0.2 0.8L0.8 0.8L0.8 0.2Z',
+            fill: true,
+            stroke: true,
+          },
+          { d: 'M0.3 0.4L0.7 0.4L0.7 0.6L0.3 0.6Z', fill: true, stroke: false },
+          { d: 'M0.05 0.05C0.3 -0.2 0.7 -0.2 0.95 0.05', fill: false, stroke: true },
+        ],
+      },
+      { fill: solid('#2f6fed'), stroke: outline(3) },
+      { y: 30, height: 150 },
+    ),
   ...Object.fromEntries(
     shapePresetNames.map((name) => [
       `preset-${name}`,

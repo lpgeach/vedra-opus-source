@@ -2,6 +2,7 @@
  * Outlines of shapes as SVG path data, in the object's own box: (0, 0) at its
  * top-left corner, `width` × `height` pixels.
  */
+import { parsePathData } from '@vedraopus/model';
 import type { ShapeGeometry } from '@vedraopus/model';
 import { num } from './node';
 
@@ -45,7 +46,23 @@ export function closedPath(geometry: ClosedGeometry, width: number, height: numb
           )
           .join('') + 'Z'
       );
+    case 'path':
+      return geometry.paths.map((path) => scaledPath(path.d, width, height)).join('');
   }
+}
+
+/**
+ * A path shape's outline (B13), from its 0–1 box to the object's: every value is
+ * an x, y pair, so each is stretched by the width or the height in turn.
+ */
+export function scaledPath(d: string, width: number, height: number): string {
+  return (parsePathData(d) ?? [])
+    .map(
+      ({ op, values }) =>
+        op +
+        values.map((value, index) => num(value * (index % 2 === 0 ? width : height))).join(' '),
+    )
+    .join('');
 }
 
 export interface LineParts {

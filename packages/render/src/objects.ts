@@ -39,6 +39,7 @@ import type { RenderContext } from './context';
 import {
   closedPath,
   coverPlacement,
+  scaledPath,
   cropPlacement,
   gradientLine,
   isOpen,
@@ -202,7 +203,7 @@ function canvas(
 
 /** A filled, outlined path with whatever definitions its fill needs. */
 function paintedPath(
-  d: string,
+  d: string | { d: string; fill: boolean; stroke: boolean }[],
   appearance: Appearance,
   object: SceneObject,
   context: RenderContext,
@@ -215,10 +216,21 @@ function paintedPath(
     height,
     context,
   );
-  return canvas(width, height, [
-    def ? h('defs', {}, [def]) : null,
-    h('path', { attrs: { d, fill, ...strokeAttrs(appearance.stroke, context) } }),
-  ]);
+  const stroke = strokeAttrs(appearance.stroke, context);
+  // A path shape's outlines (B13) are each filled, outlined or both.
+  const paths =
+    typeof d === 'string'
+      ? [h('path', { attrs: { d, fill, ...stroke } })]
+      : d.map((path) =>
+          h('path', {
+            attrs: {
+              d: path.d,
+              fill: path.fill ? fill : 'none',
+              ...(path.stroke ? stroke : { stroke: 'none' }),
+            },
+          }),
+        );
+  return canvas(width, height, [def ? h('defs', {}, [def]) : null, ...paths]);
 }
 
 // --------------------------------------------------------------------- types
@@ -229,8 +241,12 @@ function renderShape(object: ShapeObject, context: RenderContext): RenderNode {
   const label = text && renderTextBlock(text, context, { padding: 8, align: 'center' });
 
   if (!isOpen(geometry)) {
+    const outline =
+      geometry.kind === 'path'
+        ? geometry.paths.map((path) => ({ ...path, d: scaledPath(path.d, width, height) }))
+        : closedPath(geometry, width, height);
     return wrapper(object, appearanceStyle(appearance, context), [
-      paintedPath(closedPath(geometry, width, height), appearance, object, context),
+      paintedPath(outline, appearance, object, context),
       label,
     ]);
   }

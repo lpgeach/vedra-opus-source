@@ -140,7 +140,7 @@ describe('captions, shapes and triggers (B5 part C)', () => {
     expect(report).toEqual([]);
   });
 
-  it('draws shapes it has polygons for by their stored proportions, and reports the rest', () => {
+  it('draws shapes it has polygons for by their stored proportions', () => {
     const shape = (tag: string, name: string, geometry: string) =>
       `<${tag} g="${randomUUID()}" name="${name}" zOrder="31"><sldSz w="960" h="540" />` +
       `<loc l="0" t="0" r="100" b="50" /><prstGeom>${geometry}</prstGeom></${tag}>`;
@@ -196,10 +196,9 @@ describe('captions, shapes and triggers (B5 part C)', () => {
       [0.25, 0.4],
       [0, 0.4],
     ]);
-    expect(points('Frame')).toBe('rect');
-    expect(report.map((item) => item.what)).toEqual([
-      '“Frame” (a frame shape) is drawn as a rectangle',
-    ]);
+    // A frame is a path shape since B13 (convert-b13.test.ts).
+    expect(points('Frame')).toBe('path');
+    expect(report.map((item) => item.what)).toEqual([]);
   });
 
   it('brings scene jumps, state changes over several objects, “between” and file links across', () => {

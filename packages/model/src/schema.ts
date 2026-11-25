@@ -12,8 +12,9 @@
 import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
+import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 38;
+export const FORMAT_VERSION = 39;
 
 // ---------------------------------------------------------------- primitives
 
@@ -170,6 +171,27 @@ export const shapeGeometrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('arrow') }),
   // Points are in a 0–1 box that is stretched to the object's frame.
   z.strictObject({ kind: z.literal('polygon'), points: z.array(pointSchema).min(3) }),
+  /**
+   * Outlines in the same 0–1 box (docs/briefs/B13-path-shapes.md), each filled,
+   * outlined or both, drawn in order. A hole is an outline wound the other way.
+   */
+  z.strictObject({
+    kind: z.literal('path'),
+    paths: z
+      .array(
+        z.strictObject({
+          d: z
+            .string()
+            .min(1)
+            .max(20000)
+            .refine(isPathData, 'path data with only absolute M, L, C and Z'),
+          fill: z.boolean(),
+          stroke: z.boolean(),
+        }),
+      )
+      .min(1)
+      .max(16),
+  }),
 ]);
 export type ShapeGeometry = z.infer<typeof shapeGeometrySchema>;
 

@@ -15,6 +15,7 @@ export {
   gradientLine,
   linePath,
   roundRectPath,
+  scaledPath,
 } from './geometry';
 export { h, styleText, toDom, toMarkup } from './node';
 export type { RenderChild, RenderNode } from './node';
