@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 
-export const FORMAT_VERSION = 37;
+export const FORMAT_VERSION = 38;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1002,7 +1002,18 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 
-export const comparisonOperators = ['==', '!=', '<', '<=', '>', '>=', 'contains'] as const;
+/** `==i` and `!=i` compare text ignoring case (B12); `contains` always has. */
+export const comparisonOperators = [
+  '==',
+  '!=',
+  '<',
+  '<=',
+  '>',
+  '>=',
+  'contains',
+  '==i',
+  '!=i',
+] as const;
 
 export const conditionSchema = z.discriminatedUnion('subject', [
   z.strictObject({

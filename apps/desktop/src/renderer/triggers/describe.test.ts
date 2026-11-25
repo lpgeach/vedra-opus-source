@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeEvent } from './describe';
+import { describeAction, describeCondition, describeEvent } from './describe';
 import type { Names } from './describe';
 
 const names = { object: (id: string) => (id === 'a' ? 'Narration' : id) } as unknown as Names;
@@ -39,5 +39,19 @@ describe('animation trigger sentences', () => {
         animated,
       ),
     ).toBe('when Ball finishes its entrance');
+  });
+});
+
+describe('condition sentences', () => {
+  const named = { variable: () => 'Answer' } as unknown as Names;
+
+  it('says when a comparison ignores case (B12)', () => {
+    const condition = (operator: '==i' | '!=i') =>
+      describeCondition(
+        { subject: 'variable', variable: 'v', operator, value: { kind: 'literal', value: 'yes' } },
+        named,
+      );
+    expect(condition('==i')).toBe('Answer is, ignoring case, “yes”');
+    expect(condition('!=i')).toBe('Answer is not, ignoring case, “yes”');
   });
 });

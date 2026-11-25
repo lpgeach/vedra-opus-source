@@ -357,6 +357,14 @@ describe('conditions and else', () => {
     expect(compare(true, '==', 'true')).toBe(true);
     expect(compare(5, '!=', 5)).toBe(false);
   });
+
+  it('compares text ignoring case with ==i and !=i (B12)', () => {
+    expect(compare('Correct', '==i', 'correct')).toBe(true);
+    expect(compare('Correct', '==', 'correct')).toBe(false);
+    expect(compare('Correct', '!=i', 'CORRECT')).toBe(false);
+    expect(compare('Correct', '!=i', 'incorrect')).toBe(true);
+    expect(compare(5, '==i', '5')).toBe(true);
+  });
 });
 
 describe('cascades', () => {

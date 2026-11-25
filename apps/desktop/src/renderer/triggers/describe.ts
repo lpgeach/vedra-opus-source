@@ -235,6 +235,8 @@ const OPERATOR_WORDS: Record<string, string> = {
   '>': 'is more than',
   '>=': 'is at least',
   contains: 'contains',
+  '==i': 'is, ignoring case,',
+  '!=i': 'is not, ignoring case,',
 };
 
 export function describeCondition(condition: Condition, names: Names): string {
