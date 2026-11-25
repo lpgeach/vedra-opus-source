@@ -61,6 +61,25 @@ Until real certificates are added, builds are unsigned. Windows and macOS warn a
 
 **Check:** `codesign --verify --deep --strict --verbose=2 "Vedra Opus.app"` and `spctl --assess --type execute --verbose "Vedra Opus.app"` ("accepted, source=Notarized Developer ID").
 
+### Without a Developer ID: both Macs, ad-hoc signed (alpha 4)
+
+The VM in `skills/macos-vm.md` (the `full` instance) is an Intel Mac. It builds both macOS installers:
+
+1. `node scripts/fetch-ffmpeg.mjs` and `node scripts/fetch-libreoffice.mjs` for Intel.
+2. The same with `VEDRAOPUS_TARGET_ARCH=arm64` for Apple Silicon.
+   - ffmpeg, its libraries and `vo-decode` are cross-compiled; LibreOffice's arm64 build is fetched.
+   - They cannot run on the Intel Mac, so they are checked by architecture (`lipo -archs`) and what they link (`otool -L`). LibreOffice's smoke deck is not drawn.
+3. `npx electron-builder --config electron-builder.yml --mac --x64 --arm64 --publish never -c.mac.identity=-` in `apps/desktop`, after `npm run build`.
+
+**`-c.mac.identity=-` signs both apps ad hoc,** with the hardened runtime and the entitlements.
+
+- Without it, the Intel app is unsigned, and the Apple Silicon app keeps Electron's own ad-hoc signature, broken by packaging ("code has no resources but signature indicates they must be present").
+- Apple Silicon refuses to run code without a valid signature, so that app would be "damaged".
+- Check with `codesign --verify --deep --strict "Vedra Opus.app"`.
+- Pass it on the command line only: in `electron-builder.yml` it would stop a real Developer ID from being used.
+
+People still see Gatekeeper's warning for an app that is not notarised: they open it with **System Settings → Privacy & Security → Open Anyway**.
+
 ## Linux
 
 AppImage and deb packages are not signed; this is usual for both. Updates to the AppImage come through the updater (P11.4 part B).
@@ -69,19 +88,20 @@ AppImage and deb packages are not signed; this is usual for both. Updates to the
 
 **The public downloads repository** (Luke, 2026-11-24) is `lpgeach/vedra-opus-releases`: https://github.com/lpgeach/vedra-opus-releases. This repository is private, so that is the one to send people. It holds a README with download steps and no code.
 
-For each release, copy both GitHub releases there: the installer's (`v…`) and the third-party sources' (`sources-…`), with notes whose links point at the public repository. The sources must be public wherever the installer is: they are how the LGPL and MPL source offer is kept (see "The source code we offer" below).
+Each release is published there: the installers' (`v…`) and the third-party sources' (`sources-…`). The sources must be public wherever the installers are: they are how the LGPL and MPL source offer is kept (see "The source code we offer" below).
 
-**Still pointing at this private repository** in alpha 3, so they do not work for people outside it: the update feed (`publish` in `apps/desktop/electron-builder.yml`), `RELEASES_URL` in `apps/desktop/src/main/third-party.ts` (the notices' source link), Help → Project Repository, and the updater's releases link in `apps/desktop/src/main/index.ts`. Pointing them at `vedra-opus-releases` is for Luke to decide before the next release; the public release notes say where to look meanwhile.
+**From alpha 4 the app points there too** (Luke, 2026-11-25): the update feed (`publish` in `apps/desktop/electron-builder.yml`), `PUBLIC_REPOSITORY` and `RELEASES_URL` in `apps/desktop/src/main/third-party.ts` (Help → Project Repository, the notices' source link, the updater's releases link). Alpha 3 and earlier still point at this private repository, so they cannot see new versions: people get alpha 4 by downloading it.
 
 ## Updates
 
-The update feed is this repository's GitHub releases (`publish` in `apps/desktop/electron-builder.yml`).
+The update feed is the public `vedra-opus-releases` repository's GitHub releases (`publish` in `apps/desktop/electron-builder.yml`), from alpha 4.
 
 **To publish a release:**
 
 - Set `GH_TOKEN` (a token that can write releases), and run `npx electron-builder --config electron-builder.yml --publish always` in `apps/desktop` after `npm run build`.
 - It uploads the installers and `latest.yml`, `latest-mac.yml` and `latest-linux.yml`, which installed copies read.
-- **While the repository is private,** installed copies cannot read its releases anyway. So alpha 2 carries only its installer, without `latest.yml` or the `.blockmap` (Luke asked for one file). Once updates are served for real, the release needs `latest.yml` again, and the `.blockmap` for smaller downloads. Ask Luke then, since it means more than one file in the release.
+- **Windows:** from alpha 4 the release carries `latest.yml` and the installer's `.blockmap` beside it, so installed copies can update.
+- **macOS:** updates in place need a `.zip` beside the `.dmg` (electron-updater installs from it) and a real Developer ID signature (macOS will not replace an app with an ad-hoc one). Until then the macOS release carries only its two `.dmg`s, without `latest-mac.yml`, and macOS users update by downloading. Help → Check for Updates on macOS reports that it cannot find an update.
 - Publish a release marked "pre-release" for the Beta channel.
 
 **In the app** (Help menu), updates are checked only when the author chooses Check for Updates…, or once they tick Check for Updates Automatically (at start, then daily).

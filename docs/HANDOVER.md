@@ -68,6 +68,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from the DHL sample's report.
 - **B9, a Donate button** (title bar and Help, and the feedback site's header), and **B10, renames Windows briefly refuses** retried (session 116).
 - **B5 part D** (`wp/b5d-story-questions`, session 116): quiz questions, feedback layers and result slides from `.story` courses. DHL's report is 75 → 34 lines.
+- **Alpha 4** (`wp/alpha-4`, session 116): Windows and macOS (Intel and Apple Silicon) installers, published on `vedra-opus-releases`, whose releases are now the update feed. The Apple Silicon build has not run on an Apple Silicon Mac.
 - **B16, dial looks and Storyline's path points** (`wp/b16-dial-looks-and-path-shapes`, session 116, format 40): checked against DHL's published course, which Luke put at `lpgeach/dhlgogreen`.
 - **B15, linked files and proportions** (`wp/b15-last-import-lines`, session 116).
 - **B14, turn paths** (`wp/b14-turn-paths`, session 116): followed along their own curve.
