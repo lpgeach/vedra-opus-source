@@ -126,6 +126,8 @@ const EASING: Record<string, MotionPath['easing']> = {
 /** Ours puts an arc's middle point 0.4 of its length off the line between its ends. */
 const ARC_BULGE = 0.4;
 const MAX_PATH_POINTS = 500;
+/** A turn path's quarter ellipse is followed through this many steps (B14). */
+const TURN_POINTS = 32;
 
 /** A motion path element as ours, with what could not be kept exactly, or null if its shape is unknown. */
 export function readMotionPath(
@@ -165,18 +167,19 @@ export function readMotionPath(
       break;
     }
     case 'turnPath': {
-      // A quarter turn from (l, t) to (r, b), setting off along `dir`'s first letter: drawn as
-      // our arc, through the turn's middle.
-      shape = 'arc';
-      const k = Math.SQRT1_2;
+      // A quarter turn from (l, t) to (r, b), setting off along `dir`'s first letter: a quarter
+      // of an ellipse, as points close enough together to follow it (B14).
+      shape = 'freeform';
       const vertical = /^[ud]/.test(dir);
       const dx = r - l;
       const dy = b - t;
-      const middle = vertical
-        ? { x: l + dx * (1 - k), y: t + dy * k }
-        : { x: l + dx * k, y: t + dy * (1 - k) };
-      points = [{ x: l, y: t }, middle, { x: r, y: b }];
-      approximated.push(`The turn motion path “${name}” is drawn as an arc`);
+      points = Array.from({ length: TURN_POINTS + 1 }, (_, i) => {
+        const angle = ((Math.PI / 2) * i) / TURN_POINTS;
+        // Setting off up or down, it ends going across; setting off across, it ends going up or down.
+        return vertical
+          ? { x: r - dx * Math.cos(angle), y: t + dy * Math.sin(angle) }
+          : { x: l + dx * Math.sin(angle), y: b - dy * Math.cos(angle) };
+      });
       break;
     }
     case 'arcPath': {

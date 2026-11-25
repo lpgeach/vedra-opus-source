@@ -332,20 +332,22 @@ describe('motion paths (B5 part B)', () => {
     expect(() => parseProject(JSON.parse(serializeProject(project)))).not.toThrow();
   });
 
-  it('draws a turn as an arc through its middle, and reports it', () => {
-    // Down then right, from (0, 0) to (33.25, 21.5): the middle of the quarter turn is
+  it('draws a turn as a quarter of an ellipse, setting off the way it says (B14)', () => {
+    // Down then right, from (0, 0) to (33.25, 21.5): halfway round, the turn is at
     // (33.25 × (1 − √½), 21.5 × √½) = (33.25 × 0.29289, 21.5 × 0.70711) = (9.74, 15.2).
     const down = readMotionPath(pathElement('turnPath', { dir: 'dr' }, [0, 0, 33.25, 21.5]))!;
-    expect(down.path.shape).toBe('arc');
-    expect(down.path.points).toEqual([
-      { x: 0, y: 0 },
-      { x: 9.74, y: 15.2 },
-      { x: 33.25, y: 21.5 },
-    ]);
-    expect(down.approximated.join()).toMatch(/drawn as an arc/);
-    // Right then down: (33.25 × √½, 21.5 × (1 − √½)) = (23.51, 6.3).
+    expect(down.path.shape).toBe('freeform');
+    expect(down.path.points).toHaveLength(33);
+    expect(down.path.points[0]).toEqual({ x: 0, y: 0 });
+    expect(down.path.points[16]).toEqual({ x: 9.74, y: 15.2 });
+    expect(down.path.points[32]).toEqual({ x: 33.25, y: 21.5 });
+    // It sets off downward: its first step is down, not across.
+    expect(down.path.points[1]!.y).toBeGreaterThan(down.path.points[1]!.x * 10);
+    expect(down.approximated).toEqual([]);
+    // Right then down: halfway is (33.25 × √½, 21.5 × (1 − √½)) = (23.51, 6.3).
     const right = readMotionPath(pathElement('turnPath', { dir: 'rd' }, [0, 0, 33.25, 21.5]))!;
-    expect(right.path.points[1]).toEqual({ x: 23.51, y: 6.3 });
+    expect(right.path.points[16]).toEqual({ x: 23.51, y: 6.3 });
+    expect(right.path.points[1]!.x).toBeGreaterThan(right.path.points[1]!.y * 10);
   });
 
   it('bows an arc 0.4 of its length towards its direction, as ours do', () => {
