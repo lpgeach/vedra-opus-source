@@ -506,6 +506,17 @@ button.link {
   overflow: auto;
 }
 
+.right-part {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-lower {
+  flex: none;
+}
+
 .panel-section {
   flex: 1;
   min-height: 0;
@@ -906,6 +917,8 @@ button.link {
 
 .zoom-control {
   position: absolute;
+  /* Above the stage, its objects and the rulers; placed clear of the scrollbars by Stage (B17). */
+  z-index: 6;
   right: 16px;
   bottom: 16px;
   display: flex;

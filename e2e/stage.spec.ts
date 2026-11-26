@@ -866,8 +866,11 @@ test('zoom changes the size on screen but not the document; Ctrl+wheel zooms abo
       (element) => element.scrollWidth - element.clientWidth,
     );
     expect(furthest).toBeGreaterThan(scrollBefore);
-    expect(await viewport.evaluate((element) => element.scrollLeft)).toBe(
+    // Scroll offsets can be fractional where the display is scaled, and are kept in single
+    // precision, so to within a hundredth of a pixel.
+    expect(await viewport.evaluate((element) => element.scrollLeft)).toBeCloseTo(
       Math.min(scrollBefore + 80, furthest),
+      2,
     );
     // Panning is not editing.
     expect(await frameOf(objects(page).first())).toEqual({ ...RECT, x: 600, y: 340 });

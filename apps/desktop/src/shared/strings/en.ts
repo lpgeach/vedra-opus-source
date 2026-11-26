@@ -100,9 +100,11 @@ export const en = {
 
   // The right panel's tabs.
   'rightPanel.tabs': 'Right panel',
+  'rightPanel.lowerTabs': 'Lower right panel',
   'rightPanel.format': 'Format',
   'rightPanel.triggers': 'Triggers',
-  'rightPanel.layers': 'Layers',
+  'rightPanel.layers': 'Slide Layers',
+  'rightPanel.properties': 'Slide Properties',
   'rightPanel.check': 'Check',
 
   // The Welcome screen.

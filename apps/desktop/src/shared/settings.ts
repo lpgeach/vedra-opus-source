@@ -54,7 +54,15 @@ export interface ViewSettings {
 
 export interface Settings {
   theme: ThemeChoice;
-  layout: Record<PanelName, PanelState> & { leftTab: LeftTab; bottomTab: BottomTab };
+  layout: Record<PanelName, PanelState> & {
+    leftTab: LeftTab;
+    bottomTab: BottomTab;
+    /**
+     * Height of the lower of the right side's two panels (Slide Layers, Slide Properties), in
+     * CSS pixels; the upper one (Triggers, Format, Check) has the rest (B17).
+     */
+    rightSplit: number;
+  };
   view: ViewSettings;
   /** Saved looks for the course player (P8.3), for any project on this machine. */
   playerPresets: PlayerPreset[];
@@ -75,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
     bottom: { size: 220, collapsed: false },
     leftTab: 'slides',
     bottomTab: 'timeline',
+    rightSplit: 260,
   },
   view: {
     rulers: false,
@@ -104,6 +113,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     bottom: panel,
     leftTab: z.enum(LEFT_TABS),
     bottomTab: z.enum(BOTTOM_TABS),
+    rightSplit: z.number().int().min(0).max(10_000),
   }),
   view: z.object({
     rulers: z.boolean(),
@@ -141,6 +151,8 @@ const lenientSchema = z.object({
       bottom: panel.catch(defaults.bottom),
       leftTab: z.enum(LEFT_TABS).catch(defaults.leftTab),
       bottomTab: z.enum(BOTTOM_TABS).catch(defaults.bottomTab),
+      // Settings from before B17 have none.
+      rightSplit: z.number().int().min(0).max(10_000).catch(defaults.rightSplit),
     })
     .catch(defaults),
   view: lenientView.catch(viewDefaults),
@@ -176,11 +188,18 @@ export function parseSettings(raw: unknown): Settings {
 }
 
 function structuredDefaults(): Settings {
-  const { left, right, bottom, leftTab, bottomTab } = defaults;
+  const { left, right, bottom, leftTab, bottomTab, rightSplit } = defaults;
   const { guideX, guideY } = viewDefaults;
   return {
     theme: DEFAULT_SETTINGS.theme,
-    layout: { left: { ...left }, right: { ...right }, bottom: { ...bottom }, leftTab, bottomTab },
+    layout: {
+      left: { ...left },
+      right: { ...right },
+      bottom: { ...bottom },
+      leftTab,
+      bottomTab,
+      rightSplit,
+    },
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
     playerPresets: [],
     keepCrashReports: DEFAULT_SETTINGS.keepCrashReports,

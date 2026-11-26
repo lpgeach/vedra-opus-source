@@ -59,6 +59,12 @@ export const ui = {
 
   commitLayout: persist,
 
+  /** Set the height of the lower right panel while its divider is dragged (B17). */
+  resizeRightSplit(rightSplit: number): void {
+    if (settings.layout.rightSplit === rightSplit) return;
+    setLayout({ rightSplit });
+  },
+
   setCollapsed(panel: PanelName, collapsed: boolean): void {
     if (settings.layout[panel].collapsed === collapsed) return;
     setLayout({ [panel]: { ...settings.layout[panel], collapsed } });

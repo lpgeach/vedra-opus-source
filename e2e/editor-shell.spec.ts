@@ -91,7 +91,7 @@ test('every part of the layout is present with its placeholder content', async (
     await expect(panel(page, 'bottom').getByLabel('Slide notes', { exact: true })).toHaveValue('');
 
     await expect(page.getByTestId('triggers')).toContainText('No triggers on this slide');
-    await tab(page, 'Layers').click();
+    await tab(page, 'Slide Layers').click();
     await expect(page.getByTestId('slide-layers')).toContainText('Base Layer');
     await expect(page.getByTestId('project-status')).toContainText('Slide 1 of 1');
   } finally {

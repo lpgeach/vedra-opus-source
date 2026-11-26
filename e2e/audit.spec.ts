@@ -103,7 +103,7 @@ for (const theme of ['Dark', 'Light'] as const) {
       await follows('.menu-panel');
       await page.keyboard.press('Escape');
 
-      await page.getByRole('tab', { name: 'Layers', exact: true }).click();
+      await page.getByRole('tab', { name: 'Slide Layers', exact: true }).click();
       await page.getByRole('button', { name: 'New layer' }).click();
       await follows('[data-testid="layers-panel"] select');
       await page

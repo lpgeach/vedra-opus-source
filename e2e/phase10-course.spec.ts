@@ -27,10 +27,7 @@ const DONT_SAVE = 1;
 const ribbon = (page: Page, name: string) =>
   page.getByTestId('ribbon').getByRole('tab', { name, exact: true }).click();
 const rightTab = (page: Page, name: string) =>
-  page
-    .getByRole('tablist', { name: 'Right panel' })
-    .getByRole('tab', { name, exact: true })
-    .click();
+  page.getByTestId('panel-right').getByRole('tab', { name, exact: true }).click();
 const canvas = (page: Page) => page.getByTestId('stage-canvas');
 const alt = (page: Page) => page.getByTestId('format-a11y').getByLabel('Alt text', { exact: true });
 
@@ -83,7 +80,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
 
     // The author's Tab order: the right-hand button first.
     await canvas(page).click({ position: { x: 4, y: 4 } });
-    await rightTab(page, 'Format');
+    await rightTab(page, 'Slide Properties');
     await page.getByLabel('Tab order', { exact: true }).selectOption('own');
     const rows = page.getByTestId('tab-order').getByTestId('tab-order-item');
     await expect(rows).toHaveCount(2);
@@ -123,7 +120,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
     await expect(canvas(page)).toBeVisible();
 
     // Everything came back.
-    await rightTab(page, 'Format');
+    await rightTab(page, 'Slide Properties');
     await expect(page.getByLabel('Tab order', { exact: true })).toHaveValue('own');
     await expect(page.getByTestId('tab-order').getByTestId('tab-order-item').first()).toContainText(
       'Right',

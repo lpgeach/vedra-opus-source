@@ -199,6 +199,16 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       )
     : 1;
   const zoom = zoomSetting === 'fit' ? fit : zoomSetting;
+  /** The viewport's scrollbars, so the zoom bar sits clear of them (B17): they come and go with the zoom and the window's size. */
+  const [scrollbars, setScrollbars] = useState({ x: 0, y: 0 });
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (!element) return;
+    const x = element.offsetWidth - element.clientWidth;
+    const y = element.offsetHeight - element.clientHeight;
+    // Only when they change, so measuring does not render the stage again for nothing.
+    setScrollbars((was) => (was.x === x && was.y === y ? was : { x, y }));
+  }, [zoom, viewport]);
   const canvas = { width: size.width * zoom, height: size.height * zoom };
   // The scrolled content is at least the viewport, so a small stage sits centred.
   const content = {
@@ -1178,7 +1188,13 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         />
       )}
 
-      <div className="zoom-control" role="group" aria-label="Zoom">
+      <div
+        className="zoom-control"
+        role="group"
+        aria-label="Zoom"
+        data-testid="zoom-control"
+        style={{ right: 12 + scrollbars.x, bottom: 12 + scrollbars.y }}
+      >
         <button className="icon-button" aria-label="Zoom out" onClick={() => zoomStep(-1)}>
           −
         </button>
