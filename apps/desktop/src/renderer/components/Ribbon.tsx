@@ -7,7 +7,7 @@ import {
   shapePresetLabel,
   shapePresetNames,
 } from '@vedraopus/model';
-import type { FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
+import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -1474,6 +1474,165 @@ function SlidesTab() {
   );
 }
 
+/**
+ * Design → Background (B17, format 41): the current slide's own background — the theme's,
+ * a colour, a gradient or a picture from the project's media — and Hide Layout Objects.
+ */
+function BackgroundGroup() {
+  const { open, view, selectedSlideId } = useEditor();
+  const current =
+    open && view === 'slide' ? currentSlide(open.project, selectedSlideId) : undefined;
+  if (!open || !current) {
+    return (
+      <Group label="Background">
+        <p className="ribbon-hint">Backgrounds belong to slides, in Slide View.</p>
+      </Group>
+    );
+  }
+  const { slide } = current;
+  const { background, hideLayoutObjects } = slide.properties;
+  const set = (properties: { background?: Fill | null; hideLayoutObjects?: boolean }) =>
+    open.history.execute('slide.setProperties', { slideId: slide.id, properties });
+  const pictures = Object.entries(open.project.assets).filter(([, meta]) => meta.kind === 'image');
+  const kind = background?.kind ?? 'theme';
+  const literal = (color: unknown, fallback: string) =>
+    typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
+  const solid = background?.kind === 'solid' ? literal(background.color, '#ffffff') : '#ffffff';
+  const stops =
+    background?.kind === 'gradient'
+      ? [
+          literal(background.stops[0]?.color, '#ffffff'),
+          literal(background.stops.at(-1)?.color, '#000000'),
+        ]
+      : ['#ffffff', '#c8d3e6'];
+  const angle = background?.kind === 'gradient' ? background.angle : 90;
+  const gradient = (from: string, to: string, degrees: number): Fill => ({
+    kind: 'gradient',
+    angle: degrees,
+    stops: [
+      { offset: 0, color: from },
+      { offset: 1, color: to },
+    ],
+  });
+  return (
+    <Group label="Background">
+      <IconPopover label="Background" icon="palette" large>
+        {() => (
+          <div className="background-popover" role="group" aria-label="Slide background">
+            <label className="field">
+              <span>Fill</span>
+              <select
+                aria-label="Background fill"
+                value={kind === 'solid' ? 'solid' : kind === 'none' ? 'theme' : kind}
+                onChange={(event) => {
+                  const choice = event.target.value;
+                  if (choice === 'theme') set({ background: null });
+                  else if (choice === 'solid') set({ background: { kind: 'solid', color: solid } });
+                  else if (choice === 'gradient')
+                    set({ background: gradient(stops[0]!, stops[1]!, angle) });
+                  else if (choice === 'image' && pictures[0])
+                    set({ background: { kind: 'image', asset: pictures[0][0] } });
+                }}
+              >
+                <option value="theme">The theme’s</option>
+                <option value="solid">Colour</option>
+                <option value="gradient">Gradient</option>
+                <option value="image" disabled={pictures.length === 0}>
+                  Picture
+                </option>
+              </select>
+            </label>
+            {background?.kind === 'solid' && (
+              <label className="field">
+                <span>Colour</span>
+                <input
+                  type="color"
+                  aria-label="Background colour"
+                  value={solid}
+                  onChange={(event) =>
+                    set({ background: { kind: 'solid', color: event.target.value } })
+                  }
+                />
+              </label>
+            )}
+            {background?.kind === 'gradient' && (
+              <>
+                <label className="field">
+                  <span>From</span>
+                  <input
+                    type="color"
+                    aria-label="Gradient from"
+                    value={stops[0]}
+                    onChange={(event) =>
+                      set({ background: gradient(event.target.value, stops[1]!, angle) })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>To</span>
+                  <input
+                    type="color"
+                    aria-label="Gradient to"
+                    value={stops[1]}
+                    onChange={(event) =>
+                      set({ background: gradient(stops[0]!, event.target.value, angle) })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Direction</span>
+                  <select
+                    aria-label="Gradient direction"
+                    value={angle}
+                    onChange={(event) =>
+                      set({
+                        background: gradient(stops[0]!, stops[1]!, Number(event.target.value)),
+                      })
+                    }
+                  >
+                    <option value={0}>Left to right</option>
+                    <option value={90}>Top to bottom</option>
+                    <option value={45}>Diagonal</option>
+                  </select>
+                </label>
+              </>
+            )}
+            {background?.kind === 'image' && (
+              <label className="field">
+                <span>Picture</span>
+                <select
+                  aria-label="Background picture"
+                  value={background.asset}
+                  onChange={(event) =>
+                    set({ background: { kind: 'image', asset: event.target.value } })
+                  }
+                >
+                  {pictures.map(([hash, meta]) => (
+                    <option key={hash} value={hash}>
+                      {meta.fileName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {pictures.length === 0 && (
+              <p className="muted link-hint">
+                For a picture, bring one in first with Insert → Import Media.
+              </p>
+            )}
+          </div>
+        )}
+      </IconPopover>
+      <Command
+        icon="offSlideHide"
+        label="Hide Layout Objects"
+        pressed={hideLayoutObjects}
+        onClick={() => set({ hideLayoutObjects: !hideLayoutObjects })}
+      />
+    </Group>
+  );
+}
+
 function DesignTab() {
   const { open } = useEditor();
   const [showTheme, setShowTheme] = useState(false);
@@ -1522,6 +1681,7 @@ function DesignTab() {
         />
         <Command icon="fonts" label="Fonts" onClick={open ? () => setShowTheme(true) : undefined} />
       </Group>
+      <BackgroundGroup />
       <Group label="Course">
         <Command
           icon="tracking"

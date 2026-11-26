@@ -31,7 +31,7 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
       ['Home', ['Clipboard', 'Slides', 'Layout', 'Font', 'Paragraph', 'Editing', 'Arrange']],
       ['Insert', ['Slide', 'Media', 'Text', 'Interactive Objects']],
       ['Slides', ['Slide', 'Quizzing', 'Record']],
-      ['Design', ['Stage', 'Theme', 'Course']],
+      ['Design', ['Stage', 'Theme', 'Background', 'Course']],
     ];
     for (const [tab, wanted] of expected) {
       await ribbonTab(page, tab);

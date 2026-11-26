@@ -491,6 +491,14 @@ button.link {
   outline-offset: 1px;
 }
 
+/* Design → Background (B17). */
+.background-popover {
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+  padding: 8px;
+}
+
 /* Home → Find and Replace (B17). */
 .find-replace {
   width: 460px;

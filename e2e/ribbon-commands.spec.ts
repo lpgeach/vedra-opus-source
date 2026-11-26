@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 /**
  * The ribbon's new commands (docs/briefs/B17-ribbon-and-panels.md, part 1): Animation Painter,
@@ -139,6 +139,48 @@ test('Insert → Caption makes callouts, and Design applies a ready-made theme, 
       'aria-checked',
       'true',
     );
+  } finally {
+    await app.close();
+  }
+});
+
+test('Design → Background gives a slide its own fill, shown on the stage and in the course, and hides its layout objects (B17)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    const background = page.getByTestId('stage').locator('.vo-slide-background');
+    await expect(background).toHaveCount(0);
+
+    await ribbonTab(page, 'Design');
+    await page.getByRole('button', { name: 'Background', exact: true }).click();
+    await page.getByLabel('Background fill').selectOption('solid');
+    await page.getByLabel('Background colour').fill('#123456');
+    await expect(background.locator('rect')).toHaveAttribute('fill', '#123456');
+    await page.getByLabel('Background fill').selectOption('gradient');
+    await page.getByLabel('Gradient direction').selectOption('0');
+    await expect(background.locator('linearGradient')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    // In the course too.
+    const [preview] = await Promise.all([
+      app.waitForEvent('window'),
+      previewFrom(page, 'This Slide'),
+    ]);
+    await expect(preview.locator('.vo-slide-background linearGradient')).toHaveCount(1);
+    await preview.close();
+
+    // Hide Layout Objects is an on/off command, undoable like the background.
+    const hide = page.getByRole('button', { name: 'Hide Layout Objects', exact: true });
+    await expect(hide).toHaveAttribute('aria-pressed', 'false');
+    await hide.click();
+    await expect(hide).toHaveAttribute('aria-pressed', 'true');
+    await undo(page);
+    await expect(hide).toHaveAttribute('aria-pressed', 'false');
+    // Four steps set it (fill, colour, gradient, direction); undone, the theme's shows again.
+    for (let i = 0; i < 6 && (await background.count()) > 0; i++) await undo(page);
+    await expect(background).toHaveCount(0);
   } finally {
     await app.close();
   }
