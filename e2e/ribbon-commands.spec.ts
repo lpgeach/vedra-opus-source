@@ -105,3 +105,41 @@ test('Animation Painter, Hyperlink, Trigger, Symbol, Clear Formatting, and Find 
     await app.close();
   }
 });
+
+test('Insert → Caption makes callouts, and Design applies a ready-made theme, undoably (B17)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+
+    await ribbonTab(page, 'Insert');
+    for (const kind of ['Rounded', 'Square', 'Oval', 'Cloud']) {
+      await page.getByRole('button', { name: 'Caption', exact: true }).click();
+      await page.getByRole('menuitem', { name: `${kind} Callout`, exact: true }).click();
+      await expect(page.getByTestId('selection-name')).toHaveText(`${kind} Callout`);
+    }
+    await expect(objects(page)).toHaveCount(4);
+    // Drawn as path shapes, the cloud with its bubbles.
+    await expect(objects(page).last().locator('path')).toHaveCount(4);
+
+    await ribbonTab(page, 'Design');
+    const themes = page.getByRole('radiogroup', { name: 'Ready-made themes' });
+    await expect(themes.getByRole('radio', { name: 'Default theme' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await themes.getByRole('radio', { name: 'Harbour theme' }).click();
+    await expect(themes.getByRole('radio', { name: 'Harbour theme' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await undo(page);
+    await expect(themes.getByRole('radio', { name: 'Default theme' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  } finally {
+    await app.close();
+  }
+});

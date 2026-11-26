@@ -464,6 +464,33 @@ button.link {
   border-bottom-left-radius: 0;
 }
 
+/* Design → ready-made themes (B17): each a swatch of its background and first accents. */
+.theme-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 4px;
+  align-content: center;
+}
+
+.theme-preset {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.theme-preset span {
+  flex: 1;
+  border-radius: 1px;
+}
+
+.theme-preset[aria-checked='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* Home → Find and Replace (B17). */
 .find-replace {
   width: 460px;

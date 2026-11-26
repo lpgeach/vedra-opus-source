@@ -78,6 +78,7 @@ export const en = {
   'ribbon.slideLayer': 'Slide Layer',
   'ribbon.trigger': 'Trigger',
   'ribbon.symbol': 'Symbol',
+  'ribbon.caption': 'Caption',
   'ribbon.editing': 'Editing',
   'ribbon.findReplace': 'Find and Replace…',
   'ribbon.hyperlink': 'Hyperlink',

@@ -45,6 +45,7 @@ import { TransitionsTab } from './TransitionsTab';
 import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
+import { isPreset, THEME_PRESETS } from '../theme-presets';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
@@ -1313,6 +1314,16 @@ function InsertTab() {
           onClick={() => void stage.insertPictureFromFile()}
         />
         <ShapeGallery />
+        <CommandMenu
+          icon="caption"
+          label={t('ribbon.caption')}
+          items={[
+            { label: 'Rounded Callout', onClick: () => stage.insertCallout('rounded') },
+            { label: 'Square Callout', onClick: () => stage.insertCallout('square') },
+            { label: 'Oval Callout', onClick: () => stage.insertCallout('oval') },
+            { label: 'Cloud Callout', onClick: () => stage.insertCallout('cloud') },
+          ]}
+        />
         <Command
           icon="icons"
           label={t('ribbon.icons')}
@@ -1479,6 +1490,31 @@ function DesignTab() {
         />
       </Group>
       <Group label="Theme">
+        {open && (
+          <div className="theme-presets" role="radiogroup" aria-label="Ready-made themes">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                role="radio"
+                className="theme-preset"
+                aria-checked={isPreset(open.project.theme, preset)}
+                aria-label={`${preset.name} theme`}
+                title={`${preset.name}: ${preset.theme.fonts.heading} and ${preset.theme.fonts.body}`}
+                style={{ background: preset.theme.colors.background }}
+                onClick={() =>
+                  open.history.execute('project.updateTheme', {
+                    colors: { ...preset.theme.colors },
+                    fonts: { ...preset.theme.fonts },
+                  })
+                }
+              >
+                {(['accent1', 'accent2', 'accent3', 'accent4'] as const).map((slot) => (
+                  <span key={slot} style={{ background: preset.theme.colors[slot] }} />
+                ))}
+              </button>
+            ))}
+          </div>
+        )}
         <Command
           icon="palette"
           label="Colours"
