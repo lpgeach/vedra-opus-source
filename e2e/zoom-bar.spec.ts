@@ -3,29 +3,27 @@ import type { Page } from '@playwright/test';
 import { answerDialogs, launchApp } from './launch';
 
 /**
- * The zoom bar (docs/briefs/B17-ribbon-and-panels.md, part 3): visible and usable at every zoom,
- * above the stage's objects and clear of its scrollbars.
+ * The zoom (docs/briefs/B17-ribbon-and-panels.md, parts 3 and 4): visible and usable at every
+ * zoom. It once floated over the stage, where the scrollbars and objects past the slide covered
+ * it; it is now in the toolbar above the stage, so it never overlaps it.
  */
 
-/** Whether the zoom bar lies within the viewport's visible area, and is what is under its middle. */
+/** Whether the zoom lies above the stage's scrolling area, and is what is under its middle. */
 async function zoomBarClear(page: Page) {
   return page.evaluate(() => {
     const bar = document.querySelector<HTMLElement>('[data-testid="zoom-control"]')!;
     const viewport = document.querySelector<HTMLElement>('[data-testid="stage-viewport"]')!;
     const b = bar.getBoundingClientRect();
     const v = viewport.getBoundingClientRect();
-    // The viewport's visible area, without its scrollbars.
-    const right = v.left + viewport.clientLeft + viewport.clientWidth;
-    const bottom = v.top + viewport.clientTop + viewport.clientHeight;
     const under = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     return {
-      inside: b.right <= right + 0.5 && b.bottom <= bottom + 0.5,
+      inside: b.bottom <= v.top + 0.5 && b.right <= v.right + 0.5 && b.width > 0,
       onTop: !!under && bar.contains(under),
     };
   });
 }
 
-test('the zoom bar stays visible and on top, zoomed right out and right in, in a window zoomed out (B17)', async () => {
+test('the zoom stays visible and usable, zoomed right out and right in, in a window zoomed out (B17)', async () => {
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { message: [1] });
@@ -52,6 +50,12 @@ test('the zoom bar stays visible and on top, zoomed right out and right in, in a
     }
     await page.getByRole('button', { name: 'Fit', exact: true }).click();
     await expect(level).not.toHaveText('800%');
+    // The level's menu, and 100%.
+    await page.getByRole('button', { name: /^Zoom level/ }).click();
+    await page.getByRole('menuitemradio', { name: '200%', exact: true }).click();
+    await expect(level).toHaveText('200%');
+    await page.getByRole('button', { name: '100%', exact: true }).click();
+    await expect(level).toHaveText('100%');
   } finally {
     await app.close();
   }

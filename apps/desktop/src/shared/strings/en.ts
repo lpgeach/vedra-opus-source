@@ -44,6 +44,10 @@ export const en = {
 
   // The Home and Insert tabs: their groups and commands.
   'ribbon.preview': 'Preview',
+  'ribbon.previewChoices': 'Preview choices',
+  'ribbon.publish': 'Publish',
+  'ribbon.collapse': 'Collapse the ribbon',
+  'ribbon.expand': 'Expand the ribbon',
   'ribbon.thisSlide': 'This Slide',
   'ribbon.thisScene': 'This Scene',
   'ribbon.entireProject': 'Entire Project',
@@ -92,7 +96,6 @@ export const en = {
   'topBar.undo': 'Undo',
   'topBar.redo': 'Redo',
   'topBar.projectTitle': 'Project title',
-  'topBar.publish': 'Publish',
   'topBar.views': 'View',
   'topBar.overview': 'Overview',
   'topBar.slideView': 'Slide View',
@@ -274,7 +277,6 @@ export const en = {
 
   // The title bar (B1).
   'titleBar.menu': 'Menu',
-  'titleBar.preview': 'Preview',
 
   // Help → Third-Party Notices… (R2).
   'menu.help.thirdPartyNotices': 'Third-Party Notices…',

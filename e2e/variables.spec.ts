@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 async function start(): Promise<{ app: ElectronApplication; page: Page }> {
   const { app, page } = await launchApp();
@@ -136,7 +136,7 @@ test('preview shows variables’ values, built-in ones included', async () => {
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Home', exact: true }).click();
     const [preview] = await Promise.all([
       app.waitForEvent('window'),
-      page.getByRole('button', { name: 'This Slide', exact: true }).click(),
+      previewFrom(page, 'This Slide'),
     ]);
     await expect(preview.locator('[data-object-type="text"]')).toContainText('Ada1');
     await preview.close();

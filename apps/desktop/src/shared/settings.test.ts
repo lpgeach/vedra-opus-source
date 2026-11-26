@@ -20,6 +20,7 @@ describe('parseSettings', () => {
         bottomTab: 'notes',
         // Since B17.
         rightSplit: 333,
+        ribbonCollapsed: true,
       },
       view: {
         rulers: true,
@@ -84,11 +85,15 @@ describe('parseSettings', () => {
     expect(parseSettings({ view: { offSlide: 'show' } }).view.offSlide).toBe('show');
   });
 
-  it('gives the lower right panel its default height for a settings file from before B17, or a damaged value', () => {
+  it('gives the lower right panel its default height, and the ribbon its commands, for a settings file from before B17 or a damaged value', () => {
     const before = { left: { size: 333, collapsed: false }, leftTab: 'media' };
     expect(parseSettings({ layout: before }).layout).toMatchObject({
       leftTab: 'media',
       rightSplit: 260,
+      ribbonCollapsed: false,
+    });
+    expect(parseSettings({ layout: { ...before, ribbonCollapsed: 'yes' } }).layout).toMatchObject({
+      ribbonCollapsed: false,
     });
     expect(parseSettings({ layout: { ...before, rightSplit: 'tall' } }).layout.rightSplit).toBe(
       260,

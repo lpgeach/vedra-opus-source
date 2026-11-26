@@ -62,6 +62,8 @@ export interface Settings {
      * CSS pixels; the upper one (Triggers, Format, Check) has the rest (B17).
      */
     rightSplit: number;
+    /** The ribbon shows only its tab row until a tab is clicked (B17). */
+    ribbonCollapsed: boolean;
   };
   view: ViewSettings;
   /** Saved looks for the course player (P8.3), for any project on this machine. */
@@ -84,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
     leftTab: 'slides',
     bottomTab: 'timeline',
     rightSplit: 260,
+    ribbonCollapsed: false,
   },
   view: {
     rulers: false,
@@ -114,6 +117,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     leftTab: z.enum(LEFT_TABS),
     bottomTab: z.enum(BOTTOM_TABS),
     rightSplit: z.number().int().min(0).max(10_000),
+    ribbonCollapsed: z.boolean(),
   }),
   view: z.object({
     rulers: z.boolean(),
@@ -153,6 +157,7 @@ const lenientSchema = z.object({
       bottomTab: z.enum(BOTTOM_TABS).catch(defaults.bottomTab),
       // Settings from before B17 have none.
       rightSplit: z.number().int().min(0).max(10_000).catch(defaults.rightSplit),
+      ribbonCollapsed: z.boolean().catch(defaults.ribbonCollapsed),
     })
     .catch(defaults),
   view: lenientView.catch(viewDefaults),
@@ -188,7 +193,7 @@ export function parseSettings(raw: unknown): Settings {
 }
 
 function structuredDefaults(): Settings {
-  const { left, right, bottom, leftTab, bottomTab, rightSplit } = defaults;
+  const { left, right, bottom, leftTab, bottomTab, rightSplit, ribbonCollapsed } = defaults;
   const { guideX, guideY } = viewDefaults;
   return {
     theme: DEFAULT_SETTINGS.theme,
@@ -199,6 +204,7 @@ function structuredDefaults(): Settings {
       leftTab,
       bottomTab,
       rightSplit,
+      ribbonCollapsed,
     },
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
     playerPresets: [],

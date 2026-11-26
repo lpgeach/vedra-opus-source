@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 /**
  * The Phase 9 review: a course using the whole phase, built through the UI
@@ -216,7 +216,7 @@ test('a course using all of Phase 9 survives saving, plays in Preview and publis
     await ribbon(page, 'Home');
     const [preview] = await Promise.all([
       app.waitForEvent('window'),
-      page.getByRole('button', { name: 'Entire Project', exact: true }).click(),
+      previewFrom(page, 'Entire Project'),
     ]);
     const previewStage = preview.locator('.vo-player-stage');
     await expect(previewStage.getByRole('table')).toContainText('Level 2');

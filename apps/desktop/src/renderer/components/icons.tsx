@@ -406,6 +406,8 @@ const paths = {
   chevronRight: <path d="M6.25 3.75 10.5 8l-4.25 4.25" />,
   chevronDown: <path d="M3.75 6.25 8 10.5l4.25-4.25" />,
   chevronUp: <path d="M3.75 9.75 8 5.5l4.25 4.25" />,
+  // Publish (B17): an arrow rising out of a tray.
+  publish: <path d="M8 10.25V2.75M5 5.5l3-2.75 3 2.75M2.75 9.5v3.75h10.5V9.5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

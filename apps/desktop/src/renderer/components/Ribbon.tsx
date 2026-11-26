@@ -8,7 +8,7 @@ import {
 import type { FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { OFF_SLIDE, PANELS, THEMES } from '../../shared/settings';
 import { t } from '../../shared/strings';
 import type { OffSlide, PanelName, ThemeChoice } from '../../shared/settings';
@@ -35,6 +35,7 @@ import { Icon } from './icons';
 import type { IconName } from './icons';
 import { AnimationsTab } from './AnimationsTab';
 import { Command, Group } from './ribbon-parts';
+import { popupPlace, useDismiss } from './popover';
 import { Tabs } from './Tabs';
 import { TransitionsTab } from './TransitionsTab';
 import { PlayerDialog } from './PlayerDialog';
@@ -82,33 +83,121 @@ export function Ribbon() {
   const hasText = currentTextObject() !== null;
   const tab = ribbonTab === 'text' && !hasText ? ribbonReturnTab : ribbonTab;
   const tabs = [...RIBBON_TABS, ...(hasText ? (['text'] as const) : [])].map(tabWords);
+  const { ribbonCollapsed } = useSettings().layout;
+  // Collapsed, a tab clicked shows its commands over the stage until one is used (B17).
+  const [peek, setPeek] = useState(false);
+  const ribbon = useRef<HTMLDivElement>(null);
+  useDismiss(ribbon, peek, () => setPeek(false));
+  const showCommands = !ribbonCollapsed || peek;
   return (
-    <div className="ribbon" data-testid="ribbon">
-      <Tabs
-        label="Ribbon"
-        className="ribbon-tabs"
-        tabs={tabs}
-        active={tab}
-        onSelect={editor.setRibbonTab}
-      />
-      <div
-        className="ribbon-commands"
-        role="tabpanel"
-        aria-label={tab}
-        // In a narrow window the wheel scrolls the commands sideways (Phase 9 review).
-        onWheel={(event) => {
-          if (event.deltaX === 0 && event.deltaY !== 0)
-            event.currentTarget.scrollLeft += event.deltaY;
-        }}
-      >
-        {tab === 'home' && <HomeTab />}
-        {tab === 'insert' && <InsertTab />}
-        {tab === 'design' && <DesignTab />}
-        {tab === 'transitions' && <TransitionsTab />}
-        {tab === 'animations' && <AnimationsTab />}
-        {tab === 'view' && <ViewTab />}
-        {tab === 'text' && <TextTab />}
+    <div
+      className={`ribbon${ribbonCollapsed ? ' ribbon-collapsed' : ''}`}
+      data-testid="ribbon"
+      ref={ribbon}
+    >
+      <div className="ribbon-tab-row" data-testid="ribbon-tab-row">
+        <Tabs
+          label="Ribbon"
+          className="ribbon-tabs"
+          tabs={tabs}
+          active={tab}
+          onSelect={(id) => {
+            editor.setRibbonTab(id);
+            if (ribbonCollapsed) setPeek(id !== tab || !peek);
+          }}
+        />
+        {/* On every tab, in the same place (B17). */}
+        <PreviewButton />
+        <button
+          className="ribbon-publish"
+          onClick={() => editor.setPublishOpen(true)}
+          data-testid="publish-button"
+        >
+          <Icon name="publish" size={16} />
+          <span>{t('ribbon.publish')}</span>
+        </button>
+        <button
+          className="icon-button"
+          aria-label={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+          title={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+          aria-pressed={ribbonCollapsed}
+          data-testid="ribbon-collapse"
+          onClick={() => {
+            setPeek(false);
+            ui.setRibbonCollapsed(!ribbonCollapsed);
+          }}
+        >
+          <Icon name={ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
+        </button>
       </div>
+      {showCommands && (
+        <div
+          className={`ribbon-commands${ribbonCollapsed ? ' ribbon-commands-over' : ''}`}
+          role="tabpanel"
+          aria-label={tab}
+          onClick={(event) => {
+            // Over the stage, the commands go once one is used; a menu's button keeps them.
+            const button = (event.target as Element).closest('button, [role="menuitem"]');
+            if (peek && button && !button.hasAttribute('aria-haspopup')) setPeek(false);
+          }}
+          // In a narrow window the wheel scrolls the commands sideways (Phase 9 review).
+          onWheel={(event) => {
+            if (event.deltaX === 0 && event.deltaY !== 0)
+              event.currentTarget.scrollLeft += event.deltaY;
+          }}
+        >
+          {tab === 'home' && <HomeTab />}
+          {tab === 'insert' && <InsertTab />}
+          {tab === 'design' && <DesignTab />}
+          {tab === 'transitions' && <TransitionsTab />}
+          {tab === 'animations' && <AnimationsTab />}
+          {tab === 'view' && <ViewTab />}
+          {tab === 'text' && <TextTab />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Preview: the whole course, or this slide or scene from its menu (B17). */
+function PreviewButton() {
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const isOpen = place !== null;
+  useDismiss(container, isOpen, () => setPlace(null));
+  const choose = (scope: 'slide' | 'scene' | 'project') => {
+    setPlace(null);
+    void editor.preview(scope);
+  };
+  return (
+    <div className="gallery ribbon-preview" ref={container}>
+      <button className="ribbon-preview-main" onClick={() => void editor.preview('project')}>
+        <Icon name="play" size={16} />
+        <span>{t('ribbon.preview')}</span>
+      </button>
+      <button
+        className="ribbon-preview-more"
+        aria-label={t('ribbon.previewChoices')}
+        title={t('ribbon.previewChoices')}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={() => setPlace(isOpen ? null : popupPlace(container))}
+      >
+        <Icon name="chevronDown" size={12} />
+      </button>
+      {place && (
+        <div className="menu-panel" role="menu" aria-label={t('ribbon.preview')} style={place}>
+          <button role="menuitem" className="menu-item" onClick={() => choose('slide')}>
+            {t('ribbon.thisSlide')}
+          </button>
+          <button role="menuitem" className="menu-item" onClick={() => choose('scene')}>
+            {t('ribbon.thisScene')}
+          </button>
+          <button role="menuitem" className="menu-item" onClick={() => choose('project')}>
+            {t('ribbon.entireProject')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -748,23 +837,6 @@ function HomeTab() {
   };
   return (
     <>
-      <Group label={t('ribbon.preview')}>
-        <Command
-          icon="slide"
-          label={t('ribbon.thisSlide')}
-          onClick={() => void editor.preview('slide')}
-        />
-        <Command
-          icon="overview"
-          label={t('ribbon.thisScene')}
-          onClick={() => void editor.preview('scene')}
-        />
-        <Command
-          icon="overview"
-          label={t('ribbon.entireProject')}
-          onClick={() => void editor.preview('project')}
-        />
-      </Group>
       <Group label={t('ribbon.slides')}>
         <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
       </Group>
@@ -919,57 +991,6 @@ function CommandMenu({
       )}
     </div>
   );
-}
-
-/**
- * Where a ribbon popover opens: under its button, fixed to the window, so the
- * command row (which scrolls sideways when the window is narrow) does not cut
- * it off. Near the window's right edge it opens leftwards from the button.
- */
-function popupPlace(container: RefObject<HTMLElement | null>): CSSProperties {
-  const box = container.current?.getBoundingClientRect();
-  if (!box) return {};
-  return box.left + 300 > window.innerWidth
-    ? {
-        position: 'fixed',
-        top: box.bottom,
-        left: 'auto',
-        right: Math.max(4, window.innerWidth - box.right),
-      }
-    : { position: 'fixed', top: box.bottom, left: Math.max(4, box.left) };
-}
-
-/** Close a popover on a click elsewhere, Escape, or the ribbon scrolling under it. */
-function useDismiss(
-  container: RefObject<HTMLElement | null>,
-  open: boolean,
-  close: () => void,
-  /** The command row scrolled under the open popover: put it under its button again. */
-  follow?: () => void,
-) {
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!container.current?.contains(event.target as Node)) close();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
-    };
-    // A popover is fixed to the window: when the command row scrolls, it follows its button.
-    const onScroll = (event: Event) => {
-      if (event.target instanceof Element && event.target.classList.contains('ribbon-commands')) {
-        follow?.();
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('scroll', onScroll, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('scroll', onScroll, true);
-    };
-  }, [container, open, close, follow]);
 }
 
 function InsertTab() {

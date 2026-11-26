@@ -409,14 +409,71 @@ button.link {
 
 .ribbon {
   flex: none;
+  position: relative;
   background: var(--chrome);
   border-bottom: 1px solid var(--border);
 }
 
-.ribbon-tabs {
-  height: 28px;
-  padding: 0 8px;
+/* The tabs, then Preview, Publish and the collapse button at the row's end (B17). */
+.ribbon-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding-right: 8px;
   border-bottom: 1px solid var(--border);
+}
+
+.ribbon-collapsed .ribbon-tab-row {
+  border-bottom: none;
+}
+
+.ribbon-tabs {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+}
+
+.ribbon-preview {
+  display: flex;
+}
+
+.ribbon-preview-main,
+.ribbon-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.ribbon-preview-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ribbon-preview-more {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 4px;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Collapsed, a tab's commands show over the stage until one is used. */
+.ribbon-commands-over {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.15);
 }
 
 .ribbon-commands {
@@ -728,6 +785,9 @@ button.link {
   flex: 1;
   min-height: 0;
   position: relative;
+  /* The toolbar above, the stage's body (rulers and viewport) under it (B17). */
+  display: flex;
+  flex-direction: column;
 }
 
 .stage-viewport {
@@ -932,27 +992,57 @@ button.link {
   pointer-events: none;
 }
 
+/* The bar above the stage (B17): the slide, its layer, its size and the zoom. */
+.stage-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.stage-toolbar-slide {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.stage-toolbar-gap {
+  flex: 1;
+}
+
+.stage-toolbar-select {
+  max-width: 180px;
+  padding: 2px 4px;
+}
+
+.stage-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
 .zoom-control {
-  position: absolute;
-  /* Above the stage, its objects and the rulers; placed clear of the scrollbars by Stage (B17). */
-  z-index: 6;
-  right: 16px;
-  bottom: 16px;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
-.zoom-control span {
-  min-width: 40px;
-  text-align: center;
+.zoom-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  justify-content: center;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .zoom-fit {
@@ -963,6 +1053,28 @@ button.link {
 
 .zoom-fit[aria-pressed='true'] {
   background: var(--active);
+}
+
+/* The selection's name and size on the stage (B17): for the author only. */
+.selection-tag {
+  position: absolute;
+  z-index: 3;
+  transform: translateY(calc(-100% - 4px));
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.selection-size {
+  transform: translate(-100%, 4px);
+  background: var(--fg);
+  color: var(--surface);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Galleries ---------- */
