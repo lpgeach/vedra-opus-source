@@ -28,7 +28,7 @@ const rename = async (page: Page, row: number, name: string) => {
 async function boxShowing(page: Page, name: string) {
   await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
   await page.getByRole('button', { name: 'Text Box', exact: true }).click();
-  await page.getByTestId('ribbon').getByRole('tab', { name: 'Text Format', exact: true }).click();
+  await page.getByTestId('ribbon').getByRole('tab', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Insert variable', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: `%${name}%`, exact: true }).click();
   await expect(page.getByTestId('text-editor')).toContainText(`%${name}%`);
@@ -124,7 +124,7 @@ test('preview shows variables’ values, built-in ones included', async () => {
     await rows(page).first().getByLabel('Default value').press('Enter');
     await close(page);
     await boxShowing(page, 'Learner');
-    await page.getByTestId('ribbon').getByRole('tab', { name: 'Text Format', exact: true }).click();
+    await page.getByTestId('ribbon').getByRole('tab', { name: 'Home', exact: true }).click();
     await page.getByRole('button', { name: 'Insert variable', exact: true }).click();
     await page.getByRole('menuitemcheckbox', { name: '%SlideCount%', exact: true }).click();
     // As in `boxShowing`: the edit starts on the next render, so wait for it before Escape.

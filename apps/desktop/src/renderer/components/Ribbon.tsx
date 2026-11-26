@@ -1,5 +1,7 @@
 import {
   BUILT_IN_VARIABLES,
+  createId,
+  feedbackMasterOf,
   placeholdersMissingFrom,
   shapePreset,
   shapePresetLabel,
@@ -35,16 +37,20 @@ import { Icon } from './icons';
 import type { IconName } from './icons';
 import { AnimationsTab } from './AnimationsTab';
 import { Command, Group } from './ribbon-parts';
+import { addSlideLayer } from './LayersPanel';
+import { overview } from '../overview-actions';
 import { popupPlace, useDismiss } from './popover';
 import { Tabs } from './Tabs';
 import { TransitionsTab } from './TransitionsTab';
 import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
+import { FindReplaceDialog } from './FindReplaceDialog';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
   'home',
   'insert',
+  'slides',
   'design',
   'transitions',
   'animations',
@@ -77,12 +83,8 @@ const OFF_SLIDE_BUTTONS: Record<OffSlide, { label: string; title: string; icon: 
 
 /** The tabbed command area under the top bar. */
 export function Ribbon() {
-  const { ribbonTab, ribbonReturnTab } = useEditor();
-  // The Text Format tab exists only while something with text is selected or
-  // edited; when that ends, the ribbon goes back to the tab it came from.
-  const hasText = currentTextObject() !== null;
-  const tab = ribbonTab === 'text' && !hasText ? ribbonReturnTab : ribbonTab;
-  const tabs = [...RIBBON_TABS, ...(hasText ? (['text'] as const) : [])].map(tabWords);
+  const { ribbonTab: tab } = useEditor();
+  const tabs = RIBBON_TABS.map(tabWords);
   const { ribbonCollapsed } = useSettings().layout;
   // Collapsed, a tab clicked shows its commands over the stage until one is used (B17).
   const [peek, setPeek] = useState(false);
@@ -148,11 +150,11 @@ export function Ribbon() {
         >
           {tab === 'home' && <HomeTab />}
           {tab === 'insert' && <InsertTab />}
+          {tab === 'slides' && <SlidesTab />}
           {tab === 'design' && <DesignTab />}
           {tab === 'transitions' && <TransitionsTab />}
           {tab === 'animations' && <AnimationsTab />}
           {tab === 'view' && <ViewTab />}
-          {tab === 'text' && <TextTab />}
         </div>
       )}
     </div>
@@ -443,11 +445,19 @@ function IconPopover({
   label,
   icon,
   pressed,
+  large,
+  disabled,
+  hint,
   children,
 }: {
   label: string;
   icon: IconName;
   pressed?: boolean;
+  /** A full-size ribbon command with its words under the icon, not a small icon (B17). */
+  large?: boolean;
+  disabled?: boolean;
+  /** Why it is disabled, shown on hover. */
+  hint?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null);
@@ -462,15 +472,17 @@ function IconPopover({
   return (
     <div className="gallery" ref={container}>
       <button
-        className="ribbon-button small icon-only"
+        className={large ? 'ribbon-button' : 'ribbon-button small icon-only'}
         aria-label={label}
-        title={label}
+        title={disabled && hint ? hint : label}
         aria-haspopup="true"
         aria-expanded={open}
         aria-pressed={pressed}
+        disabled={disabled}
         onClick={() => setPlace(open ? null : popupPlace(container))}
       >
-        <Icon name={icon} />
+        <Icon name={icon} size={large ? 20 : 16} />
+        {large && <span>{label}</span>}
       </button>
       {place && (
         <div className="menu-panel" role="menu" aria-label={label} style={place}>
@@ -481,10 +493,195 @@ function IconPopover({
   );
 }
 
-/** The contextual Text Format tab: shown while an object with text is selected or edited. */
-function TextTab() {
+/** The characters Insert → Symbol offers (B17): punctuation, arrows, maths, currency and marks. */
+const SYMBOLS = [
+  '©',
+  '®',
+  '™',
+  '°',
+  '§',
+  '¶',
+  '†',
+  '‡',
+  '•',
+  '…',
+  '–',
+  '—',
+  '‘',
+  '’',
+  '“',
+  '”',
+  '«',
+  '»',
+  '‹',
+  '›',
+  '¿',
+  '¡',
+  '×',
+  '÷',
+  '±',
+  '≠',
+  '≈',
+  '≤',
+  '≥',
+  '∞',
+  '√',
+  '∑',
+  'π',
+  'µ',
+  'Ω',
+  '∆',
+  '½',
+  '¼',
+  '¾',
+  '²',
+  '³',
+  '€',
+  '£',
+  '¥',
+  '¢',
+  '←',
+  '→',
+  '↑',
+  '↓',
+  '↔',
+  '⇒',
+  '✓',
+  '✗',
+  '★',
+  '☆',
+  '♥',
+  '♦',
+  '♣',
+  '♠',
+  '☐',
+];
+
+/**
+ * Insert → Symbol (B17): a character from the grid, typed where the text cursor is, or at the
+ * end of a selected object's text (which opens for editing).
+ */
+function SymbolCommand() {
+  const { obj, editing, apply } = useTextTarget();
+  const type = (symbol: string) => {
+    if (editing) {
+      apply((chain) => chain.insertContent(symbol));
+      return;
+    }
+    if (!obj) return;
+    whenTextEditorOpens((ed) => ed.chain().focus('end').insertContent(symbol).run());
+    editor.startEditingText(obj.id);
+  };
+  return (
+    <IconPopover
+      label={t('ribbon.symbol')}
+      icon="symbol"
+      large
+      disabled={!obj}
+      hint="Select an object with text, or edit its text"
+    >
+      {(close) => (
+        <div className="symbol-grid" role="group" aria-label="Symbols">
+          {SYMBOLS.map((symbol) => (
+            <button
+              key={symbol}
+              className="symbol-cell"
+              aria-label={`Insert ${symbol}`}
+              onClick={() => {
+                close();
+                type(symbol);
+              }}
+            >
+              {symbol}
+            </button>
+          ))}
+        </div>
+      )}
+    </IconPopover>
+  );
+}
+
+/**
+ * Insert → Hyperlink (B17): while text is being edited, a link on the selected text; on a
+ * selected object, a trigger that opens the address when it is clicked.
+ */
+function HyperlinkCommand() {
+  const { ed, editing, apply, refocus } = useTextTarget();
+  const { open, view, selectedSlideId, masterTargetId, selection } = useEditor();
+  const current = open ? editedSlide(open.project, view, selectedSlideId, masterTargetId) : null;
+  const target =
+    !editing && current && !current.isMaster && selection.length === 1
+      ? current.slide.baseLayer.objects.find((each) => each.id === selection[0])
+      : undefined;
+  const onText = editing;
+  const href = onText && ed ? ((ed.getAttributes('link')['href'] as string) ?? '') : '';
+  const addClickTrigger = (url: string) => {
+    if (!open || !current || !target) return;
+    open.history.execute('trigger.add', {
+      slideId: current.slide.id,
+      trigger: {
+        id: createId('trigger'),
+        owner: { kind: 'object', id: target.id },
+        event: { type: 'click', object: target.id },
+        action: { type: 'openUrl', url },
+        conditions: null,
+        otherwise: null,
+        enabled: true,
+      },
+    });
+  };
+  return (
+    <IconPopover
+      label={t('ribbon.hyperlink')}
+      icon="link"
+      large
+      disabled={!onText && !target}
+      hint="Select text or an object to link"
+    >
+      {(close) => (
+        <div className="link-popover">
+          <RibbonField
+            label="Link address"
+            type="text"
+            value={href}
+            placeholder="https://… then Enter"
+            onCommit={(value) => {
+              if (onText) {
+                apply(
+                  (c) =>
+                    value === null
+                      ? c.extendMarkRange('link').unsetLink()
+                      : c.extendMarkRange('link').setLink({ href: value }),
+                  false,
+                );
+              } else if (value !== null) {
+                addClickTrigger(value);
+              }
+            }}
+            onDone={() => {
+              close();
+              refocus();
+            }}
+          />
+          {!onText && (
+            <p className="muted link-hint">
+              Opens the address when the object is clicked, as a trigger you can change in the
+              Triggers panel.
+            </p>
+          )}
+        </div>
+      )}
+    </IconPopover>
+  );
+}
+
+/**
+ * The Font, Paragraph and Fit groups, on Home (B17): for the text being edited, or the whole of
+ * a selected object's text; dimmed when nothing with text is selected.
+ */
+function TextGroups() {
   const { ed, obj, editing, apply, refocus } = useTextTarget();
-  if (!ed || !obj) return null;
+  if (!ed || !obj) return <DimmedTextGroups />;
   const textStyle = ed.getAttributes('textStyle');
   const para = ed.getAttributes('paragraph');
   const fontFamily = (textStyle['fontFamily'] as string) || '';
@@ -588,6 +785,22 @@ function TextTab() {
             >
               <u>U</u>
             </IconButton>
+            {/* Back to the theme's style: font, size, colour, bold, italic and underline go;
+                links stay (B17). */}
+            <IconButton
+              label="Clear formatting"
+              icon="clearFormat"
+              onClick={() =>
+                apply((c) =>
+                  c
+                    .unsetMark('bold')
+                    .unsetMark('italic')
+                    .unsetMark('strike')
+                    .unsetMark('underline')
+                    .unsetMark('textStyle'),
+                )
+              }
+            />
             <label className="ribbon-button small icon-only color-button" title="Text colour">
               <span aria-hidden="true">A</span>
               <span className="color-bar" style={{ background: color }} aria-hidden="true" />
@@ -812,7 +1025,10 @@ function LayoutGroup() {
 
 function HomeTab() {
   const painter = useFormatPainter();
-  const { selection } = useEditor();
+  const { selection, selectedSlideId, open } = useEditor();
+  const [finding, setFinding] = useState(false);
+  // The slide shown: the first, until another is chosen.
+  const shown = open ? currentSlide(open.project, selectedSlideId) : undefined;
   // Focus is on the ribbon button after arming, so Escape is watched on the window.
   useEffect(() => {
     if (!painter.armed) return;
@@ -831,34 +1047,58 @@ function HomeTab() {
       .find((x) => x.id === sel[0]);
   };
   const canPick = canPickFormat(selection.length === 1 ? selectedOne() : undefined);
+  // The Animation Painter shares the painter (B17); this button is for formatting.
+  const formatArmed = painter.armed && !painter.animations;
   const pick = (lock: boolean) => {
     const found = selectedOne();
     if (found) pickFormat(found, lock);
   };
   return (
     <>
-      <Group label={t('ribbon.slides')}>
-        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
-      </Group>
       <Group label={t('ribbon.clipboard')}>
         <Command icon="clipboard" label={t('ribbon.paste')} />
         <Command icon="cut" label={t('ribbon.cut')} />
         <Command icon="copy" label={t('ribbon.copy')} />
         <Command
           icon="copy"
-          label={painter.armed ? 'Cancel Painter' : 'Format Painter'}
+          label={formatArmed ? 'Cancel Painter' : 'Format Painter'}
           onClick={
             canPick
-              ? () => (painter.armed ? cancelFormatPainter() : pick(false))
-              : painter.armed
+              ? () => (formatArmed ? cancelFormatPainter() : pick(false))
+              : formatArmed
                 ? cancelFormatPainter
                 : undefined
           }
           onDoubleClick={canPick ? () => pick(true) : undefined}
-          pressed={painter.armed}
+          pressed={formatArmed}
+        />
+      </Group>
+      <Group label={t('ribbon.slides')}>
+        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
+        <Command
+          icon="copy"
+          label={t('ribbon.duplicateSlide')}
+          onClick={shown ? () => overview.duplicateSlide(shown.slide.id) : undefined}
+        />
+        <Command
+          icon="order"
+          label={t('ribbon.tabOrder')}
+          onClick={() => {
+            ui.setCollapsed('right', false);
+            editor.showSlidePanel('properties');
+          }}
         />
       </Group>
       <LayoutGroup />
+      <TextGroups />
+      <Group label={t('ribbon.editing')}>
+        <Command
+          icon="find"
+          label={t('ribbon.findReplace')}
+          onClick={open ? () => setFinding(true) : undefined}
+        />
+      </Group>
+      {finding && open && <FindReplaceDialog open={open} onClose={() => setFinding(false)} />}
       <Group label={t('ribbon.arrange')}>
         <Command icon="group" label={t('ribbon.group')} onClick={stage.group} />
         <Command icon="ungroup" label={t('ribbon.ungroup')} onClick={stage.ungroup} />
@@ -888,6 +1128,66 @@ function HomeTab() {
             { label: 'Send to Back', onClick: () => stage.reorder('back') },
           ]}
         />
+      </Group>
+    </>
+  );
+}
+
+/** Font and Paragraph with no text selected: in place, so the ribbon does not jump about, but dimmed. */
+function DimmedTextGroups() {
+  const hint = 'Select an object with text, or edit its text';
+  return (
+    <>
+      <Group label="Font">
+        <fieldset className="ribbon-fieldset" disabled title={hint}>
+          <div className="format-rows">
+            <div className="format-row">
+              <select className="ribbon-select" aria-label="Font">
+                <option>Font</option>
+              </select>
+              <input className="ribbon-input" aria-label="Font size" size={3} />
+            </div>
+            <div className="format-row">
+              <button className="ribbon-button small icon-only" aria-label="Bold">
+                <strong>B</strong>
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Italic">
+                <em>I</em>
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Underline">
+                <u>U</u>
+              </button>
+            </div>
+          </div>
+        </fieldset>
+      </Group>
+      <Group label="Paragraph">
+        <fieldset className="ribbon-fieldset" disabled title={hint}>
+          <div className="format-rows">
+            <div className="format-row">
+              <button className="ribbon-button small icon-only" aria-label="Align left">
+                <Icon name="alignLeft" />
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Centre">
+                <Icon name="alignCenter" />
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Align right">
+                <Icon name="alignRight" />
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Justify">
+                <Icon name="alignJustify" />
+              </button>
+            </div>
+            <div className="format-row">
+              <button className="ribbon-button small icon-only" aria-label="Bulleted list">
+                <Icon name="listBullet" />
+              </button>
+              <button className="ribbon-button small icon-only" aria-label="Numbered list">
+                <Icon name="listNumber" />
+              </button>
+            </div>
+          </div>
+        </fieldset>
       </Group>
     </>
   );
@@ -994,10 +1294,17 @@ function CommandMenu({
 }
 
 function InsertTab() {
+  const reportError = (error: unknown) =>
+    editor.showError(error instanceof Error ? error.message : String(error));
   return (
     <>
-      <Group label={t('ribbon.slides')}>
-        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
+      <Group label={t('ribbon.slide')}>
+        <Command icon="slidePlus" label={t('ribbon.slideLayer')} onClick={addSlideLayer} />
+        <Command
+          icon="zoomRegion"
+          label={t('ribbon.zoomRegion')}
+          onClick={stage.insertZoomRegion}
+        />
       </Group>
       <Group label={t('ribbon.media')}>
         <Command
@@ -1005,37 +1312,34 @@ function InsertTab() {
           label={t('ribbon.picture')}
           onClick={() => void stage.insertPictureFromFile()}
         />
+        <ShapeGallery />
         <Command
-          icon="audio"
-          label={t('ribbon.audio')}
-          onClick={() =>
-            void stage
-              .insertAudioFromFile()
-              .catch((error: unknown) =>
-                editor.showError(error instanceof Error ? error.message : String(error)),
-              )
-          }
+          icon="icons"
+          label={t('ribbon.icons')}
+          onClick={() => editor.setLibraryOpen(true)}
         />
         <Command
           icon="video"
           label={t('ribbon.video')}
-          onClick={() =>
-            void stage
-              .insertVideoFromFile()
-              .catch((error: unknown) =>
-                editor.showError(error instanceof Error ? error.message : String(error)),
-              )
-          }
+          onClick={() => void stage.insertVideoFromFile().catch(reportError)}
+        />
+        <Command
+          icon="audio"
+          label={t('ribbon.audio')}
+          onClick={() => void stage.insertAudioFromFile().catch(reportError)}
+        />
+        <CommandMenu
+          icon="web"
+          label={t('ribbon.webObject')}
+          items={[
+            { label: 'From a Web Address', onClick: stage.insertWebAddress },
+            { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
+          ]}
         />
         <Command
           icon="microphone"
           label={t('ribbon.recordAudio')}
           onClick={() => editor.setRecordingOpen(true)}
-        />
-        <Command
-          icon="screen"
-          label={t('ribbon.screenRecording')}
-          onClick={() => editor.setScreenRecordingOpen(true)}
         />
         <Command
           icon="speech"
@@ -1048,37 +1352,14 @@ function InsertTab() {
           onClick={() => void editor.importAssets()}
         />
       </Group>
-      <Group label={t('ribbon.objects')}>
+      <Group label={t('ribbon.text')}>
         <Command icon="text" label={t('ribbon.textBox')} onClick={stage.insertTextBox} />
-        <ShapeGallery />
-        <Command
-          icon="icons"
-          label={t('ribbon.icons')}
-          onClick={() => editor.setLibraryOpen(true)}
-        />
         <Command icon="table" label={t('ribbon.table')} onClick={stage.insertTable} />
-        <Command
-          icon="panorama"
-          label={t('ribbon.360Image')}
-          onClick={() => void stage.insertPanoramaFromFile()}
-        />
+        <SymbolCommand />
+        <HyperlinkCommand />
+      </Group>
+      <Group label={t('ribbon.interactiveObjects')}>
         <Command icon="button" label={t('ribbon.button')} onClick={stage.insertButton} />
-        <Command
-          icon="zoomRegion"
-          label={t('ribbon.zoomRegion')}
-          onClick={stage.insertZoomRegion}
-        />
-        <Command icon="hotspot" label={t('ribbon.hotspot')} onClick={stage.insertHotspot} />
-        <Command icon="marker" label={t('ribbon.marker')} onClick={stage.insertMarker} />
-        <Command icon="scroll" label={t('ribbon.scrollingPanel')} onClick={stage.scrollingPanel} />
-        <CommandMenu
-          icon="web"
-          label={t('ribbon.webObject')}
-          items={[
-            { label: 'From a Web Address', onClick: stage.insertWebAddress },
-            { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
-          ]}
-        />
         <CommandMenu
           icon="field"
           label={t('ribbon.dataEntry')}
@@ -1091,8 +1372,50 @@ function InsertTab() {
             { label: 'Dial', onClick: stage.insertDial },
           ]}
         />
+        <Command icon="hotspot" label={t('ribbon.hotspot')} onClick={stage.insertHotspot} />
+        <Command icon="marker" label={t('ribbon.marker')} onClick={stage.insertMarker} />
+        <Command icon="scroll" label={t('ribbon.scrollingPanel')} onClick={stage.scrollingPanel} />
+        <Command
+          icon="panorama"
+          label={t('ribbon.360Image')}
+          onClick={() => void stage.insertPanoramaFromFile()}
+        />
+        <Command
+          icon="transition"
+          label={t('ribbon.trigger')}
+          onClick={() => {
+            ui.setCollapsed('right', false);
+            editor.askNewTrigger();
+          }}
+        />
+        <Command
+          icon="variable"
+          label={t('ribbon.variables')}
+          onClick={() => editor.setVariablesOpen(true)}
+        />
       </Group>
-      <Group label={t('ribbon.questions')}>
+    </>
+  );
+}
+
+/** Slides: making them, quizzing, and recording the screen (B17). */
+function SlidesTab() {
+  return (
+    <>
+      <Group label={t('ribbon.slide')}>
+        <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
+        <Command
+          icon="slide"
+          label={t('ribbon.newFromTemplate')}
+          onClick={() => editor.setTemplatesOpen(true)}
+        />
+        <Command
+          icon="overview"
+          label={t('ribbon.importSlides')}
+          onClick={() => void editor.openSlideSource()}
+        />
+      </Group>
+      <Group label={t('ribbon.quizzing')}>
         <CommandMenu
           icon="question"
           label={t('ribbon.question')}
@@ -1108,14 +1431,6 @@ function InsertTab() {
           ]}
         />
         <CommandMenu
-          icon="convert"
-          label={t('ribbon.convertSlide')}
-          items={FREEFORM_KINDS.map(([kind, label]) => ({
-            label,
-            onClick: () => editor.convertSlide(kind),
-          }))}
-        />
-        <CommandMenu
           icon="survey"
           label={t('ribbon.survey')}
           items={SURVEY_KINDS.map(([kind, label]) => ({
@@ -1123,12 +1438,25 @@ function InsertTab() {
             onClick: () => editor.addQuestionSlide(kind),
           }))}
         />
-      </Group>
-      <Group label={t('ribbon.interactivity')}>
+        <CommandMenu
+          icon="convert"
+          label={t('ribbon.convertSlide')}
+          items={FREEFORM_KINDS.map(([kind, label]) => ({
+            label,
+            onClick: () => editor.convertSlide(kind),
+          }))}
+        />
         <Command
-          icon="variable"
-          label={t('ribbon.variables')}
-          onClick={() => editor.setVariablesOpen(true)}
+          icon="question"
+          label={t('ribbon.questionBank')}
+          onClick={() => editor.addBank()}
+        />
+      </Group>
+      <Group label={t('ribbon.record')}>
+        <Command
+          icon="screen"
+          label={t('ribbon.screenRecording')}
+          onClick={() => editor.setScreenRecordingOpen(true)}
         />
       </Group>
     </>
@@ -1143,6 +1471,13 @@ function DesignTab() {
   const [showPlayer, setShowPlayer] = useState(false);
   return (
     <>
+      <Group label="Stage">
+        <Command
+          icon="stageSize"
+          label="Stage Size"
+          onClick={open ? () => setShowStage(true) : undefined}
+        />
+      </Group>
       <Group label="Theme">
         <Command
           icon="palette"
@@ -1150,13 +1485,6 @@ function DesignTab() {
           onClick={open ? () => setShowTheme(true) : undefined}
         />
         <Command icon="fonts" label="Fonts" onClick={open ? () => setShowTheme(true) : undefined} />
-      </Group>
-      <Group label="Stage">
-        <Command
-          icon="stageSize"
-          label="Stage Size"
-          onClick={open ? () => setShowStage(true) : undefined}
-        />
       </Group>
       <Group label="Course">
         <Command
@@ -1339,8 +1667,18 @@ function StageSizeDialog({
 
 function ViewTab() {
   const { layout, theme, view } = useSettings();
+  const { open } = useEditor();
+  const feedbackMaster = open ? feedbackMasterOf(open.project) : undefined;
   return (
     <>
+      {/* Overview, Slide View and Master View are always in the title bar. */}
+      <Group label={t('ribbon.views')}>
+        <Command
+          icon="master"
+          label={t('ribbon.feedbackMaster')}
+          onClick={feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined}
+        />
+      </Group>
       <Group label="Show">
         <Command
           icon="rulers"

@@ -254,7 +254,9 @@ test('a damaged settings file is ignored and the app starts with the defaults', 
   try {
     await newProject(page);
     await expect(page.getByTestId('collapse-left')).toBeVisible();
-    await expect(tab(page, 'Slides')).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByTestId('panel-left').getByRole('tab', { name: 'Slides', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
     await expect(tab(page, 'Timeline')).toHaveAttribute('aria-selected', 'true');
     await tab(page, 'View').click();
     await expect(page.getByRole('radio', { name: 'System' })).toBeChecked();

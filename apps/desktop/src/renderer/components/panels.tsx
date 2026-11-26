@@ -546,9 +546,6 @@ export function BottomPanel({ open, current, size }: WithProject) {
   );
 }
 
-type RightTab = 'triggers' | 'format' | 'check';
-type LowerRightTab = 'layers' | 'properties';
-
 function readColorValue(color: unknown): { kind: 'theme' | 'literal'; value: string } {
   if (typeof color === 'string') return { kind: 'literal', value: color };
   if (color && typeof color === 'object' && 'theme' in (color as object)) {
@@ -1621,8 +1618,9 @@ function VideoProperties({
  */
 export function RightPanel({ open, current, size, height }: WithProject & { height: number }) {
   const label = 'Triggers, format and slide panel';
-  const [tab, setTab] = useState<RightTab>('triggers');
-  const [lowerTab, setLowerTab] = useState<LowerRightTab>('layers');
+  const { slidePanelTab: lowerTab, rightTab: tab } = useEditor();
+  const setTab = editor.showRightTab;
+  const setLowerTab = editor.showSlidePanel;
   const { rightSplit } = useSettings().layout;
   const lower = clampRightSplit(rightSplit, height);
   const max = clampRightSplit(Number.MAX_SAFE_INTEGER, height);
