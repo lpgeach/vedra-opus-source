@@ -567,7 +567,8 @@ button.link {
 
 .ribbon-commands {
   display: flex;
-  height: 76px;
+  /* Three stacked small commands and the group's name (B17). */
+  height: 86px;
   padding: 4px 8px;
   /*
    * A narrow window scrolls the commands sideways, not the whole window (Phase 9
@@ -583,7 +584,7 @@ button.link {
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 0 8px;
+  padding: 0 6px;
   border-right: 1px solid var(--border);
 }
 
@@ -610,8 +611,8 @@ button.link {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  min-width: 56px;
-  padding: 6px 8px;
+  min-width: 48px;
+  padding: 6px 6px;
   border-color: transparent;
   background: none;
   font-size: 12px;
@@ -620,6 +621,51 @@ button.link {
 
 .ribbon-button[aria-pressed='true'] {
   background: var(--active);
+}
+
+/*
+ * The compact ribbon (B17): a group's main command large, the rest small, three to a column,
+ * as authoring tools lay theirs out, so the ribbon fits the window.
+ */
+.ribbon-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  align-self: stretch;
+}
+
+.ribbon-button.compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 4px;
+}
+
+.ribbon-button.compact[aria-checked='true'] {
+  background: var(--active);
+}
+
+.ribbon-stack-select {
+  max-width: 150px;
+  height: 21px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+/* A group folded into a drop-down when the window is too narrow for the tab (B17). */
+.ribbon-group-panel {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+}
+
+.ribbon-group-panel .ribbon-stack {
+  align-self: center;
 }
 
 /* ---------- Slide View workspace ---------- */

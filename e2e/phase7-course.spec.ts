@@ -15,8 +15,10 @@ import { answerDialogs, launchApp, previewFrom } from './launch';
 
 const ribbon = (page: Page, name: string) =>
   page.getByTestId('ribbon').getByRole('tab', { name, exact: true }).click();
+/** Commands on the Slides tab (B17); the rest are on Insert. */
+const ON_SLIDES = ['Question', 'Survey', 'Convert Slide', 'Question Bank', 'Screen Recording…'];
 const insert = async (page: Page, menu: string, item: string) => {
-  await ribbon(page, 'Insert');
+  await ribbon(page, ON_SLIDES.includes(menu) ? 'Slides' : 'Insert');
   await page.getByRole('button', { name: menu, exact: true }).click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
 };

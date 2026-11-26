@@ -28,7 +28,7 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     ).toHaveText(['Home', 'Insert', 'Slides', 'Design', 'Transitions', 'Animations', 'View']);
 
     const expected: [string, string[]][] = [
-      ['Home', ['Clipboard', 'Slides', 'Layout', 'Font', 'Paragraph', 'Editing', 'Arrange']],
+      ['Home', ['Clipboard', 'Slides', 'Font', 'Paragraph', 'Editing', 'Arrange']],
       ['Insert', ['Slide', 'Media', 'Text', 'Interactive Objects']],
       ['Slides', ['Slide', 'Quizzing', 'Record']],
       ['Design', ['Stage', 'Theme', 'Background', 'Course']],
@@ -67,6 +67,54 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     await ribbonTab(page, 'View');
     await page.getByRole('button', { name: 'Feedback Master', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('Master View');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the ribbon never runs off the side: in a narrow window groups fold into drop-downs that still work (B17)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    const resize = (width: number) =>
+      app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setSize(w, 800),
+        width,
+      );
+    const commands = page.getByTestId('ribbon').getByRole('tabpanel');
+    const overflow = () => commands.evaluate((row) => row.scrollWidth - row.clientWidth);
+    const folded = page.getByTestId('ribbon').locator('.ribbon-group-folded');
+    const tabs = ['Home', 'Insert', 'Slides', 'Design', 'Transitions', 'Animations', 'View'];
+
+    // The narrowest the window goes: every tab fits, folding what it must.
+    await resize(960);
+    for (const tab of tabs) {
+      await ribbonTab(page, tab);
+      await expect.poll(overflow).toBeLessThanOrEqual(0);
+    }
+    await ribbonTab(page, 'Insert');
+    await expect(folded).not.toHaveCount(0);
+    // A folded group opens as a panel, and its commands work from there.
+    const group = folded.last();
+    const name = await group.getAttribute('aria-label');
+    expect(name).toBe('Interactive Objects');
+    await group.getByRole('button', { name: /Interactive Objects/ }).click();
+    await page
+      .getByRole('group', { name: 'Interactive Objects' })
+      .getByRole('button', { name: 'Button', exact: true })
+      .last()
+      .click();
+    await expect(page.getByTestId('selection-name')).toHaveText('Button');
+
+    // Wide again: everything unfolds.
+    await resize(1600);
+    for (const tab of tabs) {
+      await ribbonTab(page, tab);
+      await expect(folded).toHaveCount(0);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+    }
   } finally {
     await app.close();
   }

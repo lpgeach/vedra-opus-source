@@ -26,8 +26,11 @@ const ofType = (page: Page, type: string) => canvas(page).locator(`[data-object-
 const slides = (page: Page) => page.getByTestId('slide-list').locator('.slide-item');
 const format = (page: Page) => page.getByRole('tab', { name: 'Format', exact: true }).click();
 
+/** Commands on the Slides tab (B17); the rest are on Insert. */
+const ON_SLIDES = ['Question', 'Survey', 'Convert Slide', 'Question Bank', 'Screen Recording…'];
+
 async function insert(page: Page, button: string, item?: string) {
-  await ribbon(page, 'Insert');
+  await ribbon(page, ON_SLIDES.includes(button) ? 'Slides' : 'Insert');
   await page.getByRole('button', { name: button, exact: true }).click();
   if (item) await page.getByRole('menuitem', { name: item, exact: true }).click();
 }

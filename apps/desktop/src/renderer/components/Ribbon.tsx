@@ -9,7 +9,14 @@ import {
 } from '@vedraopus/model';
 import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { OFF_SLIDE, PANELS, THEMES } from '../../shared/settings';
 import { t } from '../../shared/strings';
@@ -36,7 +43,7 @@ import {
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { AnimationsTab } from './AnimationsTab';
-import { Command, Group } from './ribbon-parts';
+import { Command, FoldedGroups, Group, Stack } from './ribbon-parts';
 import { addSlideLayer } from './LayersPanel';
 import { overview } from '../overview-actions';
 import { popupPlace, useDismiss } from './popover';
@@ -92,6 +99,7 @@ export function Ribbon() {
   const ribbon = useRef<HTMLDivElement>(null);
   useDismiss(ribbon, peek, () => setPeek(false));
   const showCommands = !ribbonCollapsed || peek;
+  const [attachRow, foldedLabels] = useFolding(tab);
   return (
     <div
       className={`ribbon${ribbonCollapsed ? ' ribbon-collapsed' : ''}`}
@@ -135,6 +143,7 @@ export function Ribbon() {
       </div>
       {showCommands && (
         <div
+          ref={attachRow}
           className={`ribbon-commands${ribbonCollapsed ? ' ribbon-commands-over' : ''}`}
           role="tabpanel"
           aria-label={tab}
@@ -149,18 +158,88 @@ export function Ribbon() {
               event.currentTarget.scrollLeft += event.deltaY;
           }}
         >
-          {tab === 'home' && <HomeTab />}
-          {tab === 'insert' && <InsertTab />}
-          {tab === 'slides' && <SlidesTab />}
-          {tab === 'design' && <DesignTab />}
-          {tab === 'transitions' && <TransitionsTab />}
-          {tab === 'animations' && <AnimationsTab />}
-          {tab === 'view' && <ViewTab />}
+          <FoldedGroups.Provider value={foldedLabels}>
+            {tab === 'home' && <HomeTab />}
+            {tab === 'insert' && <InsertTab />}
+            {tab === 'slides' && <SlidesTab />}
+            {tab === 'design' && <DesignTab />}
+            {tab === 'transitions' && <TransitionsTab />}
+            {tab === 'animations' && <AnimationsTab />}
+            {tab === 'view' && <ViewTab />}
+          </FoldedGroups.Provider>
         </div>
       )}
     </div>
   );
 }
+
+/**
+ * Keeps the ribbon inside the window (B17): when a tab's groups are wider than the ribbon,
+ * they fold into drop-downs from the right until it fits, and unfold, from the left, as room
+ * comes back. Measured after every render and whenever the ribbon changes size.
+ */
+function useFolding(tab: RibbonTab) {
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  const [folding, setFolding] = useState<{ tab: RibbonTab; labels: ReadonlySet<string> }>({
+    tab,
+    labels: NOTHING_FOLDED,
+  });
+  // Another tab starts unfolded, and is measured afresh.
+  const labels = folding.tab === tab ? folding.labels : NOTHING_FOLDED;
+  const [measure, remeasure] = useReducer((n: number) => n + 1, 0);
+  // Each group's width unfolded, by tab and label, to know when there is room to unfold it.
+  const natural = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!row) return;
+    // The ribbon resized, or what is in it changed (a tab, a selection with text).
+    const resized = new ResizeObserver(() => remeasure());
+    const changed = new MutationObserver(() => remeasure());
+    resized.observe(row);
+    changed.observe(row, { childList: true, subtree: true });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+    };
+  }, [row]);
+  useLayoutEffect(() => {
+    if (!row) return;
+    const groups = [...row.querySelectorAll<HTMLElement>(':scope > .ribbon-group')];
+    const labelOf = (group: HTMLElement) => group.getAttribute('aria-label') ?? '';
+    const key = (group: HTMLElement) => `${tab}
+${labelOf(group)}`;
+    for (const group of groups) {
+      if (!labels.has(labelOf(group))) natural.current.set(key(group), group.offsetWidth);
+    }
+    // What the groups take, padding included: not `scrollWidth`, which is never less than the
+    // row's own width, so it cannot tell how much room is spare.
+    const style = getComputedStyle(row);
+    const room = row.clientWidth;
+    const used =
+      groups.reduce((sum, group) => sum + group.offsetWidth, 0) +
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.paddingRight);
+    // Too wide: fold the last group still open. Room again: unfold the first folded one, if
+    // it fits at its own width.
+    let next: ReadonlySet<string> | null = null;
+    if (used > room + 1) {
+      const last = [...groups].reverse().find((group) => !labels.has(labelOf(group)));
+      if (last) next = new Set([...labels, labelOf(last)]);
+    } else {
+      const first = groups.find((group) => labels.has(labelOf(group)));
+      const width = first && natural.current.get(key(first));
+      if (first && width !== undefined && used - first.offsetWidth + width <= room) {
+        next = new Set([...labels].filter((label) => label !== labelOf(first)));
+      }
+    }
+    if (next) {
+      const labelsNext = next;
+      setFolding(() => ({ tab, labels: labelsNext }));
+    }
+  }, [row, tab, labels, measure]);
+  return [setRow, labels] as const;
+}
+
+const NOTHING_FOLDED: ReadonlySet<string> = new Set();
 
 /** Preview: the whole course, or this slide or scene from its menu (B17). */
 function PreviewButton() {
@@ -447,6 +526,7 @@ function IconPopover({
   icon,
   pressed,
   large,
+  compact,
   disabled,
   hint,
   children,
@@ -456,6 +536,8 @@ function IconPopover({
   pressed?: boolean;
   /** A full-size ribbon command with its words under the icon, not a small icon (B17). */
   large?: boolean;
+  /** A row with a small icon and its words, to stack (B17). */
+  compact?: boolean;
   disabled?: boolean;
   /** Why it is disabled, shown on hover. */
   hint?: string;
@@ -473,7 +555,13 @@ function IconPopover({
   return (
     <div className="gallery" ref={container}>
       <button
-        className={large ? 'ribbon-button' : 'ribbon-button small icon-only'}
+        className={
+          compact
+            ? 'ribbon-button compact'
+            : large
+              ? 'ribbon-button'
+              : 'ribbon-button small icon-only'
+        }
         aria-label={label}
         title={disabled && hint ? hint : label}
         aria-haspopup="true"
@@ -483,7 +571,7 @@ function IconPopover({
         onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name={icon} size={large ? 20 : 16} />
-        {large && <span>{label}</span>}
+        {(large || compact) && <span>{label}</span>}
       </button>
       {place && (
         <div className="menu-panel" role="menu" aria-label={label} style={place}>
@@ -577,7 +665,7 @@ function SymbolCommand() {
     <IconPopover
       label={t('ribbon.symbol')}
       icon="symbol"
-      large
+      compact
       disabled={!obj}
       hint="Select an object with text, or edit its text"
     >
@@ -635,7 +723,7 @@ function HyperlinkCommand() {
     <IconPopover
       label={t('ribbon.hyperlink')}
       icon="link"
-      large
+      compact
       disabled={!onText && !target}
       hint="Select text or an object to link"
     >
@@ -985,7 +1073,7 @@ function TextGroups() {
 }
 
 /** Picks the layout the current slide uses, adding the placeholders it lacks. */
-function LayoutGroup() {
+function LayoutChooser() {
   const { open, view, selectedSlideId } = useEditor();
   if (!open || view !== 'slide') return null;
   const current = currentSlide(open.project, selectedSlideId);
@@ -997,30 +1085,28 @@ function LayoutGroup() {
       master.layouts.map((layout) => ({ layout, label: `${master.name} › ${layout.name}` })),
     );
   return (
-    <Group label="Layout">
-      <select
-        className="ribbon-select"
-        aria-label="Slide layout"
-        disabled={layouts.length === 0}
-        title={layouts.length === 0 ? 'Add a master in Master View first' : undefined}
-        value={current.slide.layoutId ?? ''}
-        onChange={(event) => {
-          const chosen = layouts.find((each) => each.layout.id === event.target.value);
-          open.history.execute('slide.setLayout', {
-            slideId: current.slide.id,
-            layoutId: chosen?.layout.id ?? null,
-            objects: chosen ? placeholdersMissingFrom(chosen.layout, current.slide) : [],
-          });
-        }}
-      >
-        <option value="">No layout</option>
-        {layouts.map(({ layout, label }) => (
-          <option key={layout.id} value={layout.id}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </Group>
+    <select
+      className="ribbon-select ribbon-stack-select"
+      aria-label="Slide layout"
+      disabled={layouts.length === 0}
+      title={layouts.length === 0 ? 'Add a master in Master View first' : undefined}
+      value={current.slide.layoutId ?? ''}
+      onChange={(event) => {
+        const chosen = layouts.find((each) => each.layout.id === event.target.value);
+        open.history.execute('slide.setLayout', {
+          slideId: current.slide.id,
+          layoutId: chosen?.layout.id ?? null,
+          objects: chosen ? placeholdersMissingFrom(chosen.layout, current.slide) : [],
+        });
+      }}
+    >
+      <option value="">No layout</option>
+      {layouts.map(({ layout, label }) => (
+        <option key={layout.id} value={layout.id}>
+          {label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -1056,79 +1142,95 @@ function HomeTab() {
   };
   return (
     <>
-      <Group label={t('ribbon.clipboard')}>
+      <Group label={t('ribbon.clipboard')} icon="clipboard">
         <Command icon="clipboard" label={t('ribbon.paste')} />
-        <Command icon="cut" label={t('ribbon.cut')} />
-        <Command icon="copy" label={t('ribbon.copy')} />
-        <Command
-          icon="copy"
-          label={formatArmed ? 'Cancel Painter' : 'Format Painter'}
-          onClick={
-            canPick
-              ? () => (formatArmed ? cancelFormatPainter() : pick(false))
-              : formatArmed
-                ? cancelFormatPainter
-                : undefined
-          }
-          onDoubleClick={canPick ? () => pick(true) : undefined}
-          pressed={formatArmed}
-        />
+        <Stack>
+          <Command small icon="cut" label={t('ribbon.cut')} />
+          <Command small icon="copy" label={t('ribbon.copy')} />
+          <Command
+            small
+            icon="copy"
+            label={formatArmed ? 'Cancel Painter' : 'Format Painter'}
+            onClick={
+              canPick
+                ? () => (formatArmed ? cancelFormatPainter() : pick(false))
+                : formatArmed
+                  ? cancelFormatPainter
+                  : undefined
+            }
+            onDoubleClick={canPick ? () => pick(true) : undefined}
+            pressed={formatArmed}
+          />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.slides')}>
+      <Group label={t('ribbon.slides')} icon="slidePlus">
         <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
-        <Command
-          icon="copy"
-          label={t('ribbon.duplicateSlide')}
-          onClick={shown ? () => overview.duplicateSlide(shown.slide.id) : undefined}
-        />
-        <Command
-          icon="order"
-          label={t('ribbon.tabOrder')}
-          onClick={() => {
-            ui.setCollapsed('right', false);
-            editor.showSlidePanel('properties');
-          }}
-        />
+        <Stack>
+          <Command
+            small
+            icon="copy"
+            label={t('ribbon.duplicateSlide')}
+            onClick={shown ? () => overview.duplicateSlide(shown.slide.id) : undefined}
+          />
+          <Command
+            small
+            icon="order"
+            label={t('ribbon.tabOrder')}
+            onClick={() => {
+              ui.setCollapsed('right', false);
+              editor.showSlidePanel('properties');
+            }}
+          />
+          <LayoutChooser />
+        </Stack>
       </Group>
-      <LayoutGroup />
       <TextGroups />
-      <Group label={t('ribbon.editing')}>
-        <Command
-          icon="find"
-          label={t('ribbon.findReplace')}
-          onClick={open ? () => setFinding(true) : undefined}
-        />
+      <Group label={t('ribbon.editing')} icon="find">
+        <Stack>
+          <Command
+            small
+            icon="find"
+            label={t('ribbon.findReplace')}
+            onClick={open ? () => setFinding(true) : undefined}
+          />
+        </Stack>
       </Group>
       {finding && open && <FindReplaceDialog open={open} onClose={() => setFinding(false)} />}
-      <Group label={t('ribbon.arrange')}>
-        <Command icon="group" label={t('ribbon.group')} onClick={stage.group} />
-        <Command icon="ungroup" label={t('ribbon.ungroup')} onClick={stage.ungroup} />
-        <Command icon="lock" label={t('ribbon.lock')} onClick={stage.lockSelection} />
-        <Command icon="unlock" label={t('ribbon.unlockAll')} onClick={stage.unlockAll} />
-        <CommandMenu
-          icon="align"
-          label={t('ribbon.align')}
-          items={[
-            { label: 'Align Left', onClick: () => stage.align('left') },
-            { label: 'Align Centre', onClick: () => stage.align('centre') },
-            { label: 'Align Right', onClick: () => stage.align('right') },
-            { label: 'Align Top', onClick: () => stage.align('top') },
-            { label: 'Align Middle', onClick: () => stage.align('middle') },
-            { label: 'Align Bottom', onClick: () => stage.align('bottom') },
-            { label: 'Distribute Horizontally', onClick: () => stage.distribute('horizontal') },
-            { label: 'Distribute Vertically', onClick: () => stage.distribute('vertical') },
-          ]}
-        />
-        <CommandMenu
-          icon="order"
-          label={t('ribbon.order')}
-          items={[
-            { label: 'Bring to Front', onClick: () => stage.reorder('front') },
-            { label: 'Bring Forward', onClick: () => stage.reorder('forward') },
-            { label: 'Send Backward', onClick: () => stage.reorder('backward') },
-            { label: 'Send to Back', onClick: () => stage.reorder('back') },
-          ]}
-        />
+      <Group label={t('ribbon.arrange')} icon="align">
+        <Stack>
+          <Command small icon="group" label={t('ribbon.group')} onClick={stage.group} />
+          <Command small icon="ungroup" label={t('ribbon.ungroup')} onClick={stage.ungroup} />
+          <Command small icon="lock" label={t('ribbon.lock')} onClick={stage.lockSelection} />
+        </Stack>
+        <Stack>
+          <Command small icon="unlock" label={t('ribbon.unlockAll')} onClick={stage.unlockAll} />
+          <CommandMenu
+            small
+            icon="align"
+            label={t('ribbon.align')}
+            items={[
+              { label: 'Align Left', onClick: () => stage.align('left') },
+              { label: 'Align Centre', onClick: () => stage.align('centre') },
+              { label: 'Align Right', onClick: () => stage.align('right') },
+              { label: 'Align Top', onClick: () => stage.align('top') },
+              { label: 'Align Middle', onClick: () => stage.align('middle') },
+              { label: 'Align Bottom', onClick: () => stage.align('bottom') },
+              { label: 'Distribute Horizontally', onClick: () => stage.distribute('horizontal') },
+              { label: 'Distribute Vertically', onClick: () => stage.distribute('vertical') },
+            ]}
+          />
+          <CommandMenu
+            small
+            icon="order"
+            label={t('ribbon.order')}
+            items={[
+              { label: 'Bring to Front', onClick: () => stage.reorder('front') },
+              { label: 'Bring Forward', onClick: () => stage.reorder('forward') },
+              { label: 'Send Backward', onClick: () => stage.reorder('backward') },
+              { label: 'Send to Back', onClick: () => stage.reorder('back') },
+            ]}
+          />
+        </Stack>
       </Group>
     </>
   );
@@ -1241,10 +1343,13 @@ function CommandMenu({
   icon,
   label,
   items,
+  small,
 }: {
   icon: IconName;
   label: string;
   items: readonly MenuItem[];
+  /** A row with a small icon, to stack (B17). */
+  small?: boolean;
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const open = place !== null;
@@ -1259,12 +1364,12 @@ function CommandMenu({
   return (
     <div className="gallery" ref={container}>
       <button
-        className="ribbon-button"
+        className={small ? 'ribbon-button compact' : 'ribbon-button'}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setPlace(open ? null : popupPlace(container))}
       >
-        <Icon name={icon} size={20} />
+        <Icon name={icon} size={small ? 16 : 20} />
         <span>{label}</span>
       </button>
       {place && (
@@ -1299,111 +1404,146 @@ function InsertTab() {
     editor.showError(error instanceof Error ? error.message : String(error));
   return (
     <>
-      <Group label={t('ribbon.slide')}>
-        <Command icon="slidePlus" label={t('ribbon.slideLayer')} onClick={addSlideLayer} />
-        <Command
-          icon="zoomRegion"
-          label={t('ribbon.zoomRegion')}
-          onClick={stage.insertZoomRegion}
-        />
+      <Group label={t('ribbon.slide')} icon="slidePlus">
+        <Stack>
+          <Command small icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
+          <Command small icon="slidePlus" label={t('ribbon.slideLayer')} onClick={addSlideLayer} />
+          <Command
+            small
+            icon="zoomRegion"
+            label={t('ribbon.zoomRegion')}
+            onClick={stage.insertZoomRegion}
+          />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.media')}>
+      <Group label={t('ribbon.media')} icon="image">
         <Command
           icon="image"
           label={t('ribbon.picture')}
           onClick={() => void stage.insertPictureFromFile()}
         />
         <ShapeGallery />
-        <CommandMenu
-          icon="caption"
-          label={t('ribbon.caption')}
-          items={[
-            { label: 'Rounded Callout', onClick: () => stage.insertCallout('rounded') },
-            { label: 'Square Callout', onClick: () => stage.insertCallout('square') },
-            { label: 'Oval Callout', onClick: () => stage.insertCallout('oval') },
-            { label: 'Cloud Callout', onClick: () => stage.insertCallout('cloud') },
-          ]}
-        />
-        <Command
-          icon="icons"
-          label={t('ribbon.icons')}
-          onClick={() => editor.setLibraryOpen(true)}
-        />
-        <Command
-          icon="video"
-          label={t('ribbon.video')}
-          onClick={() => void stage.insertVideoFromFile().catch(reportError)}
-        />
-        <Command
-          icon="audio"
-          label={t('ribbon.audio')}
-          onClick={() => void stage.insertAudioFromFile().catch(reportError)}
-        />
-        <CommandMenu
-          icon="web"
-          label={t('ribbon.webObject')}
-          items={[
-            { label: 'From a Web Address', onClick: stage.insertWebAddress },
-            { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
-          ]}
-        />
-        <Command
-          icon="microphone"
-          label={t('ribbon.recordAudio')}
-          onClick={() => editor.setRecordingOpen(true)}
-        />
-        <Command
-          icon="speech"
-          label={t('ribbon.textToSpeech')}
-          onClick={() => editor.openSpeech(null)}
-        />
-        <Command
-          icon="image"
-          label={t('ribbon.importMedia')}
-          onClick={() => void editor.importAssets()}
-        />
+        <Stack>
+          <Command
+            small
+            icon="video"
+            label={t('ribbon.video')}
+            onClick={() => void stage.insertVideoFromFile().catch(reportError)}
+          />
+          <Command
+            small
+            icon="audio"
+            label={t('ribbon.audio')}
+            onClick={() => void stage.insertAudioFromFile().catch(reportError)}
+          />
+          <CommandMenu
+            small
+            icon="caption"
+            label={t('ribbon.caption')}
+            items={[
+              { label: 'Rounded Callout', onClick: () => stage.insertCallout('rounded') },
+              { label: 'Square Callout', onClick: () => stage.insertCallout('square') },
+              { label: 'Oval Callout', onClick: () => stage.insertCallout('oval') },
+              { label: 'Cloud Callout', onClick: () => stage.insertCallout('cloud') },
+            ]}
+          />
+        </Stack>
+        <Stack>
+          <Command
+            small
+            icon="icons"
+            label={t('ribbon.icons')}
+            onClick={() => editor.setLibraryOpen(true)}
+          />
+          <CommandMenu
+            small
+            icon="web"
+            label={t('ribbon.webObject')}
+            items={[
+              { label: 'From a Web Address', onClick: stage.insertWebAddress },
+              { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
+            ]}
+          />
+          <Command
+            small
+            icon="image"
+            label={t('ribbon.importMedia')}
+            onClick={() => void editor.importAssets()}
+          />
+        </Stack>
+        <Stack>
+          <Command
+            small
+            icon="microphone"
+            label={t('ribbon.recordAudio')}
+            onClick={() => editor.setRecordingOpen(true)}
+          />
+          <Command
+            small
+            icon="speech"
+            label={t('ribbon.textToSpeech')}
+            onClick={() => editor.openSpeech(null)}
+          />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.text')}>
+      <Group label={t('ribbon.text')} icon="text">
         <Command icon="text" label={t('ribbon.textBox')} onClick={stage.insertTextBox} />
-        <Command icon="table" label={t('ribbon.table')} onClick={stage.insertTable} />
-        <SymbolCommand />
-        <HyperlinkCommand />
+        <Stack>
+          <Command small icon="table" label={t('ribbon.table')} onClick={stage.insertTable} />
+          <SymbolCommand />
+          <HyperlinkCommand />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.interactiveObjects')}>
+      <Group label={t('ribbon.interactiveObjects')} icon="button">
         <Command icon="button" label={t('ribbon.button')} onClick={stage.insertButton} />
-        <CommandMenu
-          icon="field"
-          label={t('ribbon.dataEntry')}
-          items={[
-            { label: 'Text Entry', onClick: () => stage.insertField(false) },
-            { label: 'Numeric Entry', onClick: () => stage.insertField(true) },
-            { label: 'Checkbox', onClick: stage.insertCheckbox },
-            { label: 'Radio Button', onClick: stage.insertRadio },
-            { label: 'Slider', onClick: stage.insertSlider },
-            { label: 'Dial', onClick: stage.insertDial },
-          ]}
-        />
-        <Command icon="hotspot" label={t('ribbon.hotspot')} onClick={stage.insertHotspot} />
-        <Command icon="marker" label={t('ribbon.marker')} onClick={stage.insertMarker} />
-        <Command icon="scroll" label={t('ribbon.scrollingPanel')} onClick={stage.scrollingPanel} />
-        <Command
-          icon="panorama"
-          label={t('ribbon.360Image')}
-          onClick={() => void stage.insertPanoramaFromFile()}
-        />
-        <Command
-          icon="transition"
-          label={t('ribbon.trigger')}
-          onClick={() => {
-            ui.setCollapsed('right', false);
-            editor.askNewTrigger();
-          }}
-        />
-        <Command
-          icon="variable"
-          label={t('ribbon.variables')}
-          onClick={() => editor.setVariablesOpen(true)}
-        />
+        <Stack>
+          <CommandMenu
+            small
+            icon="field"
+            label={t('ribbon.dataEntry')}
+            items={[
+              { label: 'Text Entry', onClick: () => stage.insertField(false) },
+              { label: 'Numeric Entry', onClick: () => stage.insertField(true) },
+              { label: 'Checkbox', onClick: stage.insertCheckbox },
+              { label: 'Radio Button', onClick: stage.insertRadio },
+              { label: 'Slider', onClick: stage.insertSlider },
+              { label: 'Dial', onClick: stage.insertDial },
+            ]}
+          />
+          <Command small icon="hotspot" label={t('ribbon.hotspot')} onClick={stage.insertHotspot} />
+          <Command small icon="marker" label={t('ribbon.marker')} onClick={stage.insertMarker} />
+        </Stack>
+        <Stack>
+          <Command
+            small
+            icon="scroll"
+            label={t('ribbon.scrollingPanel')}
+            onClick={stage.scrollingPanel}
+          />
+          <Command
+            small
+            icon="panorama"
+            label={t('ribbon.360Image')}
+            onClick={() => void stage.insertPanoramaFromFile()}
+          />
+          <Command
+            small
+            icon="transition"
+            label={t('ribbon.trigger')}
+            onClick={() => {
+              ui.setCollapsed('right', false);
+              editor.askNewTrigger();
+            }}
+          />
+        </Stack>
+        <Stack>
+          <Command
+            small
+            icon="variable"
+            label={t('ribbon.variables')}
+            onClick={() => editor.setVariablesOpen(true)}
+          />
+        </Stack>
       </Group>
     </>
   );
@@ -1413,20 +1553,24 @@ function InsertTab() {
 function SlidesTab() {
   return (
     <>
-      <Group label={t('ribbon.slide')}>
+      <Group label={t('ribbon.slide')} icon="slidePlus">
         <Command icon="slidePlus" label={t('ribbon.newSlide')} onClick={editor.addSlide} />
-        <Command
-          icon="slide"
-          label={t('ribbon.newFromTemplate')}
-          onClick={() => editor.setTemplatesOpen(true)}
-        />
-        <Command
-          icon="overview"
-          label={t('ribbon.importSlides')}
-          onClick={() => void editor.openSlideSource()}
-        />
+        <Stack>
+          <Command
+            small
+            icon="slide"
+            label={t('ribbon.newFromTemplate')}
+            onClick={() => editor.setTemplatesOpen(true)}
+          />
+          <Command
+            small
+            icon="overview"
+            label={t('ribbon.importSlides')}
+            onClick={() => void editor.openSlideSource()}
+          />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.quizzing')}>
+      <Group label={t('ribbon.quizzing')} icon="question">
         <CommandMenu
           icon="question"
           label={t('ribbon.question')}
@@ -1441,29 +1585,34 @@ function SlidesTab() {
             { label: 'Result Slide', onClick: () => editor.addResultSlide() },
           ]}
         />
-        <CommandMenu
-          icon="survey"
-          label={t('ribbon.survey')}
-          items={SURVEY_KINDS.map(([kind, label]) => ({
-            label,
-            onClick: () => editor.addQuestionSlide(kind),
-          }))}
-        />
-        <CommandMenu
-          icon="convert"
-          label={t('ribbon.convertSlide')}
-          items={FREEFORM_KINDS.map(([kind, label]) => ({
-            label,
-            onClick: () => editor.convertSlide(kind),
-          }))}
-        />
-        <Command
-          icon="question"
-          label={t('ribbon.questionBank')}
-          onClick={() => editor.addBank()}
-        />
+        <Stack>
+          <CommandMenu
+            small
+            icon="survey"
+            label={t('ribbon.survey')}
+            items={SURVEY_KINDS.map(([kind, label]) => ({
+              label,
+              onClick: () => editor.addQuestionSlide(kind),
+            }))}
+          />
+          <CommandMenu
+            small
+            icon="convert"
+            label={t('ribbon.convertSlide')}
+            items={FREEFORM_KINDS.map(([kind, label]) => ({
+              label,
+              onClick: () => editor.convertSlide(kind),
+            }))}
+          />
+          <Command
+            small
+            icon="question"
+            label={t('ribbon.questionBank')}
+            onClick={() => editor.addBank()}
+          />
+        </Stack>
       </Group>
-      <Group label={t('ribbon.record')}>
+      <Group label={t('ribbon.record')} icon="screen">
         <Command
           icon="screen"
           label={t('ribbon.screenRecording')}
@@ -1515,120 +1664,124 @@ function BackgroundGroup() {
     ],
   });
   return (
-    <Group label="Background">
-      <IconPopover label="Background" icon="palette" large>
-        {() => (
-          <div className="background-popover" role="group" aria-label="Slide background">
-            <label className="field">
-              <span>Fill</span>
-              <select
-                aria-label="Background fill"
-                value={kind === 'solid' ? 'solid' : kind === 'none' ? 'theme' : kind}
-                onChange={(event) => {
-                  const choice = event.target.value;
-                  if (choice === 'theme') set({ background: null });
-                  else if (choice === 'solid') set({ background: { kind: 'solid', color: solid } });
-                  else if (choice === 'gradient')
-                    set({ background: gradient(stops[0]!, stops[1]!, angle) });
-                  else if (choice === 'image' && pictures[0])
-                    set({ background: { kind: 'image', asset: pictures[0][0] } });
-                }}
-              >
-                <option value="theme">The theme’s</option>
-                <option value="solid">Colour</option>
-                <option value="gradient">Gradient</option>
-                <option value="image" disabled={pictures.length === 0}>
-                  Picture
-                </option>
-              </select>
-            </label>
-            {background?.kind === 'solid' && (
+    <Group label="Background" icon="palette">
+      <Stack>
+        <IconPopover label="Background" icon="palette" compact>
+          {() => (
+            <div className="background-popover" role="group" aria-label="Slide background">
               <label className="field">
-                <span>Colour</span>
-                <input
-                  type="color"
-                  aria-label="Background colour"
-                  value={solid}
-                  onChange={(event) =>
-                    set({ background: { kind: 'solid', color: event.target.value } })
-                  }
-                />
-              </label>
-            )}
-            {background?.kind === 'gradient' && (
-              <>
-                <label className="field">
-                  <span>From</span>
-                  <input
-                    type="color"
-                    aria-label="Gradient from"
-                    value={stops[0]}
-                    onChange={(event) =>
-                      set({ background: gradient(event.target.value, stops[1]!, angle) })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>To</span>
-                  <input
-                    type="color"
-                    aria-label="Gradient to"
-                    value={stops[1]}
-                    onChange={(event) =>
-                      set({ background: gradient(stops[0]!, event.target.value, angle) })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>Direction</span>
-                  <select
-                    aria-label="Gradient direction"
-                    value={angle}
-                    onChange={(event) =>
-                      set({
-                        background: gradient(stops[0]!, stops[1]!, Number(event.target.value)),
-                      })
-                    }
-                  >
-                    <option value={0}>Left to right</option>
-                    <option value={90}>Top to bottom</option>
-                    <option value={45}>Diagonal</option>
-                  </select>
-                </label>
-              </>
-            )}
-            {background?.kind === 'image' && (
-              <label className="field">
-                <span>Picture</span>
+                <span>Fill</span>
                 <select
-                  aria-label="Background picture"
-                  value={background.asset}
-                  onChange={(event) =>
-                    set({ background: { kind: 'image', asset: event.target.value } })
-                  }
+                  aria-label="Background fill"
+                  value={kind === 'solid' ? 'solid' : kind === 'none' ? 'theme' : kind}
+                  onChange={(event) => {
+                    const choice = event.target.value;
+                    if (choice === 'theme') set({ background: null });
+                    else if (choice === 'solid')
+                      set({ background: { kind: 'solid', color: solid } });
+                    else if (choice === 'gradient')
+                      set({ background: gradient(stops[0]!, stops[1]!, angle) });
+                    else if (choice === 'image' && pictures[0])
+                      set({ background: { kind: 'image', asset: pictures[0][0] } });
+                  }}
                 >
-                  {pictures.map(([hash, meta]) => (
-                    <option key={hash} value={hash}>
-                      {meta.fileName}
-                    </option>
-                  ))}
+                  <option value="theme">The theme’s</option>
+                  <option value="solid">Colour</option>
+                  <option value="gradient">Gradient</option>
+                  <option value="image" disabled={pictures.length === 0}>
+                    Picture
+                  </option>
                 </select>
               </label>
-            )}
-            {pictures.length === 0 && (
-              <p className="muted link-hint">
-                For a picture, bring one in first with Insert → Import Media.
-              </p>
-            )}
-          </div>
-        )}
-      </IconPopover>
-      <Command
-        icon="offSlideHide"
-        label="Hide Layout Objects"
-        pressed={hideLayoutObjects}
-        onClick={() => set({ hideLayoutObjects: !hideLayoutObjects })}
-      />
+              {background?.kind === 'solid' && (
+                <label className="field">
+                  <span>Colour</span>
+                  <input
+                    type="color"
+                    aria-label="Background colour"
+                    value={solid}
+                    onChange={(event) =>
+                      set({ background: { kind: 'solid', color: event.target.value } })
+                    }
+                  />
+                </label>
+              )}
+              {background?.kind === 'gradient' && (
+                <>
+                  <label className="field">
+                    <span>From</span>
+                    <input
+                      type="color"
+                      aria-label="Gradient from"
+                      value={stops[0]}
+                      onChange={(event) =>
+                        set({ background: gradient(event.target.value, stops[1]!, angle) })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>To</span>
+                    <input
+                      type="color"
+                      aria-label="Gradient to"
+                      value={stops[1]}
+                      onChange={(event) =>
+                        set({ background: gradient(stops[0]!, event.target.value, angle) })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Direction</span>
+                    <select
+                      aria-label="Gradient direction"
+                      value={angle}
+                      onChange={(event) =>
+                        set({
+                          background: gradient(stops[0]!, stops[1]!, Number(event.target.value)),
+                        })
+                      }
+                    >
+                      <option value={0}>Left to right</option>
+                      <option value={90}>Top to bottom</option>
+                      <option value={45}>Diagonal</option>
+                    </select>
+                  </label>
+                </>
+              )}
+              {background?.kind === 'image' && (
+                <label className="field">
+                  <span>Picture</span>
+                  <select
+                    aria-label="Background picture"
+                    value={background.asset}
+                    onChange={(event) =>
+                      set({ background: { kind: 'image', asset: event.target.value } })
+                    }
+                  >
+                    {pictures.map(([hash, meta]) => (
+                      <option key={hash} value={hash}>
+                        {meta.fileName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {pictures.length === 0 && (
+                <p className="muted link-hint">
+                  For a picture, bring one in first with Insert → Import Media.
+                </p>
+              )}
+            </div>
+          )}
+        </IconPopover>
+        <Command
+          small
+          icon="offSlideHide"
+          label="Hide Layout Objects"
+          pressed={hideLayoutObjects}
+          onClick={() => set({ hideLayoutObjects: !hideLayoutObjects })}
+        />
+      </Stack>
     </Group>
   );
 }
@@ -1641,14 +1794,14 @@ function DesignTab() {
   const [showPlayer, setShowPlayer] = useState(false);
   return (
     <>
-      <Group label="Stage">
+      <Group label="Stage" icon="stageSize">
         <Command
           icon="stageSize"
           label="Stage Size"
           onClick={open ? () => setShowStage(true) : undefined}
         />
       </Group>
-      <Group label="Theme">
+      <Group label="Theme" icon="palette">
         {open && (
           <div className="theme-presets" role="radiogroup" aria-label="Ready-made themes">
             {THEME_PRESETS.map((preset) => (
@@ -1674,30 +1827,43 @@ function DesignTab() {
             ))}
           </div>
         )}
-        <Command
-          icon="palette"
-          label="Colours"
-          onClick={open ? () => setShowTheme(true) : undefined}
-        />
-        <Command icon="fonts" label="Fonts" onClick={open ? () => setShowTheme(true) : undefined} />
+        <Stack>
+          <Command
+            small
+            icon="palette"
+            label="Colours"
+            onClick={open ? () => setShowTheme(true) : undefined}
+          />
+          <Command
+            small
+            icon="fonts"
+            label="Fonts"
+            onClick={open ? () => setShowTheme(true) : undefined}
+          />
+        </Stack>
       </Group>
       <BackgroundGroup />
-      <Group label="Course">
-        <Command
-          icon="tracking"
-          label="Tracking"
-          onClick={open ? () => setShowTracking(true) : undefined}
-        />
-        <Command
-          icon="player"
-          label="Player…"
-          onClick={open ? () => setShowPlayer(true) : undefined}
-        />
-        <Command
-          icon="translate"
-          label="Translation…"
-          onClick={open ? () => editor.setTranslationOpen(true) : undefined}
-        />
+      <Group label="Course" icon="tracking">
+        <Stack>
+          <Command
+            small
+            icon="tracking"
+            label="Tracking"
+            onClick={open ? () => setShowTracking(true) : undefined}
+          />
+          <Command
+            small
+            icon="player"
+            label="Player…"
+            onClick={open ? () => setShowPlayer(true) : undefined}
+          />
+          <Command
+            small
+            icon="translate"
+            label="Translation…"
+            onClick={open ? () => editor.setTranslationOpen(true) : undefined}
+          />
+        </Stack>
       </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
@@ -1868,42 +2034,53 @@ function ViewTab() {
   return (
     <>
       {/* Overview, Slide View and Master View are always in the title bar. */}
-      <Group label={t('ribbon.views')}>
-        <Command
-          icon="master"
-          label={t('ribbon.feedbackMaster')}
-          onClick={feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined}
-        />
+      <Group label={t('ribbon.views')} icon="master">
+        <Stack>
+          <Command
+            small
+            icon="master"
+            label={t('ribbon.feedbackMaster')}
+            onClick={feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined}
+          />
+        </Stack>
       </Group>
-      <Group label="Show">
-        <Command
-          icon="rulers"
-          label="Rulers"
-          pressed={view.rulers}
-          onClick={() => ui.setView({ rulers: !view.rulers })}
-        />
-        <Command
-          icon="grid"
-          label="Grid"
-          pressed={view.grid}
-          onClick={() => ui.setView({ grid: !view.grid })}
-        />
-        <Command
-          icon="guide"
-          label="Guides"
-          pressed={view.guides}
-          onClick={() => ui.setView({ guides: !view.guides })}
-        />
-        <Command
-          icon="snap"
-          label="Snap"
-          pressed={view.snap}
-          onClick={() => ui.setView({ snap: !view.snap })}
-        />
+      <Group label="Show" icon="grid">
+        <Stack>
+          <Command
+            small
+            icon="rulers"
+            label="Rulers"
+            pressed={view.rulers}
+            onClick={() => ui.setView({ rulers: !view.rulers })}
+          />
+          <Command
+            small
+            icon="grid"
+            label="Grid"
+            pressed={view.grid}
+            onClick={() => ui.setView({ grid: !view.grid })}
+          />
+        </Stack>
+        <Stack>
+          <Command
+            small
+            icon="guide"
+            label="Guides"
+            pressed={view.guides}
+            onClick={() => ui.setView({ guides: !view.guides })}
+          />
+          <Command
+            small
+            icon="snap"
+            label="Snap"
+            pressed={view.snap}
+            onClick={() => ui.setView({ snap: !view.snap })}
+          />
+        </Stack>
       </Group>
-      <Group label="Off the Slide">
+      <Group label="Off the Slide" icon="offSlideDim">
         <div
-          className="segmented"
+          className="ribbon-stack"
           role="radiogroup"
           aria-label="Off the slide"
           data-testid="off-slide"
@@ -1911,6 +2088,7 @@ function ViewTab() {
           {OFF_SLIDE.map((choice) => (
             <button
               key={choice}
+              className="ribbon-button compact"
               role="radio"
               aria-checked={view.offSlide === choice}
               title={OFF_SLIDE_BUTTONS[choice].title}
@@ -1922,22 +2100,28 @@ function ViewTab() {
           ))}
         </div>
       </Group>
-      <Group label="Panels">
-        {PANELS.map((panel) => (
-          <Command
-            key={panel}
-            {...PANEL_BUTTONS[panel]}
-            pressed={!layout[panel].collapsed}
-            onClick={() => ui.togglePanel(panel)}
-          />
-        ))}
-        <Command icon="reset" label="Reset Layout" onClick={ui.resetLayout} />
+      <Group label="Panels" icon="panelLeft">
+        <Stack>
+          {PANELS.map((panel) => (
+            <Command
+              key={panel}
+              small
+              {...PANEL_BUTTONS[panel]}
+              pressed={!layout[panel].collapsed}
+              onClick={() => ui.togglePanel(panel)}
+            />
+          ))}
+        </Stack>
+        <Stack>
+          <Command small icon="reset" label="Reset Layout" onClick={ui.resetLayout} />
+        </Stack>
       </Group>
-      <Group label="Theme">
-        <div className="segmented" role="radiogroup" aria-label="Theme" data-testid="theme">
+      <Group label="Theme" icon="light">
+        <div className="ribbon-stack" role="radiogroup" aria-label="Theme" data-testid="theme">
           {THEMES.map((choice) => (
             <button
               key={choice}
+              className="ribbon-button compact"
               role="radio"
               aria-checked={theme === choice}
               onClick={() => ui.setTheme(choice)}
