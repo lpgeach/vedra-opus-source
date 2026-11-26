@@ -19,15 +19,15 @@ describe('dials and keys', () => {
   });
 
   it('read a dial drawn its own way from its pointer’s turn, between its two angles (B16)', () => {
-    // DHL's dial: -122 to 121, turning from -50.4° to 46.8°.
-    const dhl = { min: -122, max: 121, look: { from: -50.4, to: 46.8 } };
-    expect(lookedDialValue(dhl, 0)).toBeCloseTo(4, 5);
-    expect(lookedDialValue(dhl, -50.4)).toBeCloseTo(-122);
-    expect(lookedDialValue(dhl, 46.8)).toBeCloseTo(121);
+    // Sample B's dial: -122 to 121, turning from -50.4° to 46.8°.
+    const sample = { min: -122, max: 121, look: { from: -50.4, to: 46.8 } };
+    expect(lookedDialValue(sample, 0)).toBeCloseTo(4, 5);
+    expect(lookedDialValue(sample, -50.4)).toBeCloseTo(-122);
+    expect(lookedDialValue(sample, 46.8)).toBeCloseTo(121);
     // Past an end, the nearer end; the same direction a whole turn round is the same.
-    expect(lookedDialValue(dhl, 90)).toBeCloseTo(121);
-    expect(lookedDialValue(dhl, -170)).toBeCloseTo(-122);
-    expect(lookedDialValue(dhl, 360)).toBeCloseTo(4, 5);
+    expect(lookedDialValue(sample, 90)).toBeCloseTo(121);
+    expect(lookedDialValue(sample, -170)).toBeCloseTo(-122);
+    expect(lookedDialValue(sample, 360)).toBeCloseTo(4, 5);
   });
 
   it('move a value a step, ten steps or to an end by key, and ignore other keys', () => {

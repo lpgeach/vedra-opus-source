@@ -1,6 +1,6 @@
 # B14: turn motion paths followed exactly
 
-**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". After B13, DHL's report has 5 lines. One is "The turn motion path … is drawn as an arc (24 times)".
+**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". After B13, Sample B's report has 5 lines. One is "The turn motion path … is drawn as an arc (24 times)".
 
 ## What
 
@@ -14,4 +14,4 @@
 ## Done when
 
 - [x] A turn becomes a freeform path along its quarter ellipse, setting off the way `dir` says, with nothing reported (unit).
-- [x] DHL's report loses its turn-path line, and the project validates (scratch import).
+- [x] Sample B's report loses its turn-path line, and the project validates (scratch import).

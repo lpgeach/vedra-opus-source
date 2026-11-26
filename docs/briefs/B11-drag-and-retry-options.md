@@ -2,7 +2,7 @@
 
 **Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". This answers B5 part D's question.
 
-The DHL sample's drag-and-drop questions and result slide use four things ours could not do. The worst was showing whether a drop was right as soon as it was made, which gave the answers away. They are the usual options of these question kinds, so authors get them too, in Form View.
+Sample B's drag-and-drop questions and result slide use four things ours could not do. The worst was showing whether a drop was right as soon as it was made, which gave the answers away. They are the usual options of these question kinds, so authors get them too, in Form View.
 
 ## Saved format version 37
 
@@ -38,4 +38,4 @@ The DHL sample's drag-and-drop questions and result slide use four things ours c
 - [x] Model: the fields validate, migration 36 → 37 fills them, and a new question or result has them off (unit).
 - [x] Engine: one item per target; drop states held until Submit and then shown, also on resume; a question item's "dragged over" and "dropped on" triggers run; Retry of only the wrong answers keeps the right ones and the draw (unit).
 - [x] Editor: the three checkboxes are set, saved and there again when the project is reopened (e2e).
-- [x] The importer sets them from a course, and the DHL report loses those lines (unit, and the scratch import).
+- [x] The importer sets them from a course, and the Sample B report loses those lines (unit, and the scratch import).

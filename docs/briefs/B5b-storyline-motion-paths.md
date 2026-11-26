@@ -1,6 +1,6 @@
 # B5 part B, first slice: motion paths, sliders and tables from Storyline courses
 
-**Asked by Luke, 2026-11-24.** He sent the report from importing the NATS sample:
+**Asked by Luke, 2026-11-24.** He sent the report from importing Sample A:
 
 - motion paths drawn as rectangles;
 - "move along a motion path" triggers left out;
@@ -58,7 +58,7 @@ Each goes in as its own commit on `wp/b5b-story-motion-paths`. The clean-room ru
 - Widths and heights become our shares. `headerRow` and `firstColumn` become our header row and header column.
 - The first cell's `bottomBorder` gives the border colour and weight, and its `margins l` the padding.
 - Each cell keeps its own fill, so there is no banding over them.
-- **Merged cells** (`rowSpan`, `columnSpan`, `verticalMerge`, `horizontalMerge`) are shown unmerged, and reported. The NATS table has none.
+- **Merged cells** (`rowSpan`, `columnSpan`, `verticalMerge`, `horizontalMerge`) are shown unmerged, and reported. The Sample A table has none.
 - More than 20 columns or 100 rows are cut, reported.
 
 ## 4. Found on the way
@@ -66,8 +66,8 @@ Each goes in as its own commit on `wp/b5b-story-motion-paths`. The clean-room ru
 - **A group whose parts are split up** (because one of them animates) used to lose its own entrance and exit. Each part without one of its own now gets the group's.
 - **Media matching.** The report's "matched to one of several identical-looking files" line was not one thing; it hid three:
   - **Slide thumbnails** (`thumbG`, no recorded size), which are never imported, were matched against every picture on their slide. They are no longer looked for.
-  - **n items sharing the same n same-sized files** (two animation frames of 26,850 bytes) both got the first file. A part lists its media relationships in the order it uses them, so they are now paired in that order: the first used takes the first listed. On the NATS sample this was checked against the pictures themselves (each frame against its neighbours).
-  - **A pasted picture with no recorded size** (`bytes="0"`) was given the first of the slide's pictures. Its `source` holds its pixel size, `Pasted Image (1522x786)`. The candidates are now taken out of the zip with the rest, and the one of that size is it (the NATS one was confirmed at 1522 × 786). Where no size is recorded, an item with no recorded size takes the one fitting file no other item could be.
+  - **n items sharing the same n same-sized files** (two animation frames of 26,850 bytes) both got the first file. A part lists its media relationships in the order it uses them, so they are now paired in that order: the first used takes the first listed. On Sample A this was checked against the pictures themselves (each frame against its neighbours).
+  - **A pasted picture with no recorded size** (`bytes="0"`) was given the first of the slide's pictures. Its `source` holds its pixel size, `Pasted Image (1522x786)`. The candidates are now taken out of the zip with the rest, and the one of that size is it (the Sample A one was confirmed at 1522 × 786). Where no size is recorded, an item with no recorded size takes the one fitting file no other item could be.
   - The zip's CRC-32 is kept for each media file; same size and CRC means the same bytes, which is no guess.
 
 ## Done when
@@ -77,4 +77,4 @@ Each goes in as its own commit on `wp/b5b-story-motion-paths`. The clean-room ru
 - [x] The test course gains a moving object, and its path plays in Preview (e2e `storyline-import.spec.ts`).
 - [x] Sliders keep their range, step, variable, way and track colour, and their move triggers; dials their range, step and variable (unit; e2e: the slider shows).
 - [x] Tables keep their grid, words, fills, header row, padding and border; merged cells are reported (unit; e2e: the table shows with its words).
-- [x] The NATS sample, imported as the app does, reports only the group it splits up.
+- [x] Sample A, imported as the app does, reports only the group it splits up.

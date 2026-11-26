@@ -12,8 +12,8 @@ No database, no services, no environment variables.
 ## Setup
 
 ```bash
-git clone https://github.com/lpgeach/project-eloquent.git
-cd project-eloquent
+git clone https://github.com/lpgeach/vedra-opus-source.git
+cd vedra-opus-source
 npm install
 npm run dev
 ```

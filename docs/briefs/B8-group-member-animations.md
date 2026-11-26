@@ -1,6 +1,6 @@
 # B8: a group's members with their own timing and animations
 
-**Asked by Luke, 2026-11-24.** The NATS sample's last report line was "The group “Group” is ungrouped, so its parts keep their animations":
+**Asked by Luke, 2026-11-24.** Sample A's last report line was "The group “Group” is ungrouped, so its parts keep their animations":
 
 - the group flies in;
 - one of its two pictures then fades out on its own.
@@ -46,7 +46,7 @@ Selection stays top-level (P2.2: clicking inside a group selects the group). Mem
 
 - A group whose members animate is **kept whole**. The group keeps its own entrance and exit, and each member keeps its own timing and animations.
 - **The report line goes.** The group-split code and its note are removed.
-- **Not settled from the file alone:** what Storyline shows when a group's entrance starts before its members appear. The NATS group's entrance starts at 0 s, and its pictures at 4 s. We play the timings as stored: the group's fly-in runs from 0 s with nothing yet shown, and the pictures appear at 4 s. Checking that against Storyline itself is Luke's to do, if he wants it.
+- **Not settled from the file alone:** what Storyline shows when a group's entrance starts before its members appear. The Sample A group's entrance starts at 0 s, and its pictures at 4 s. We play the timings as stored: the group's fly-in runs from 0 s with nothing yet shown, and the pictures appear at 4 s. Checking that against Storyline itself is Luke's to do, if he wants it.
 
 ## Done when
 
@@ -54,4 +54,4 @@ Selection stays top-level (P2.2: clicking inside a group selects the group). Mem
 - [x] A member's own timing decides when it shows; its entrance, exit and paths play; its events fire; input needs it on stage (unit, engine).
 - [x] A member's entrance and exit play in the player, by its own time, with its own path, inside a group that also moves (player browser test, Chromium and Firefox).
 - [x] The timeline shows a selected group's members and moves their bars; the Animations tab edits a member chosen as the part (e2e).
-- [x] The NATS sample keeps its group whole and reports nothing (scratch import); the test course's group does too (unit).
+- [x] Sample A keeps its group whole and reports nothing (scratch import); the test course's group does too (unit).

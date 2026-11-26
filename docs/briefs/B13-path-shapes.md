@@ -1,6 +1,6 @@
 # B13: path shapes, for the callouts, cloud, can and frame of imported courses
 
-**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". After B12, DHL's report is 23 lines, and 17 of them are shapes drawn as rectangles:
+**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". After B12, Sample B's report is 23 lines, and 17 of them are shapes drawn as rectangles:
 
 - callouts: the rounded, oval and cloud ones (60 shapes);
 - the can (59);
@@ -42,4 +42,4 @@ The outlines are our own, after the preset shapes of Office Open XML (ECMA-376),
 
 - [x] Path data is read and refused as it should be, and a path shape validates (model unit).
 - [x] Each outline is stretched and drawn with its own fill and outline (render unit), and a hole, a tail outside the box, an unfilled line and an unoutlined fill look right in Chromium and Firefox (visual test).
-- [x] The importer draws each kind as a path shape: wedge, bubbles, can, hole, line callout (unit, a course made by our code). DHL's report loses those lines, and the project validates (scratch import).
+- [x] The importer draws each kind as a path shape: wedge, bubbles, can, hole, line callout (unit, a course made by our code). Sample B's report loses those lines, and the project validates (scratch import).

@@ -333,7 +333,7 @@ describe('motion paths (B5 part B)', () => {
   });
 
   it('moves along a turn through the points Storyline’s published course does (B16)', () => {
-    // DHL slide 8: down then right, from (0, 0) to (33.25, 21.5). Published, the object goes
+    // Sample B slide 8: down then right, from (0, 0) to (33.25, 21.5). Published, the object goes
     // straight down to half the height, round the corner through its curve's two controls, and
     // straight on: (0, 10.75), (0, 16.6871), (7.4433, 21.5), (16.625, 21.5), (33.25, 21.5).
     const down = readMotionPath(pathElement('turnPath', { dir: 'dr' }, [0, 0, 33.25, 21.5]))!;
@@ -357,7 +357,7 @@ describe('motion paths (B5 part B)', () => {
   });
 
   it('moves along an arc through Storyline’s points, turned by its rot (B16)', () => {
-    // DHL slide 14: the published course moves its picture, backwards, from (791.1, 289.6565)
+    // Sample B slide 14: the published course moves its picture, backwards, from (791.1, 289.6565)
     // through 7 points to (822.1111, 187.6694), measured from where it puts the picture,
     // (822, 186): the course has it at 822.1539, which the published course rounds.
     const arc = readMotionPath(

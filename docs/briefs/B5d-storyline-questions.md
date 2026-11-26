@@ -1,6 +1,6 @@
 # B5 part D: questions and results from Storyline courses
 
-**Asked by Luke, 2026-11-25:** the DHL sample's import report after part C (75 lines), sent again to clear what is left. About 45 of its lines are quiz questions. Parts A to C: `B5-storyline-import.md`, `B5b-…`, `B5c-…`.
+**Asked by Luke, 2026-11-25:** Sample B's import report after part C (75 lines), sent again to clear what is left. About 45 of its lines are quiz questions. Parts A to C: `B5-storyline-import.md`, `B5b-…`, `B5c-…`.
 
 ## What the course has
 
@@ -72,4 +72,4 @@ The saved format, the engine and the editor. Everything maps onto P7.4 and P7.7 
 - [x] A pick-many question converts with its choices, right answers, points, attempts and feedback layers, and its Submit trigger becomes ours; the project validates (unit, a course made by our code).
 - [x] A drag-and-drop question converts with its items, targets, snap and return-to-start, and its "dropped on" triggers; `onlyOne` and `delay` are reported (unit).
 - [x] A result slide converts with its included questions, pass mark, timer and layers, its layer-showing triggers are left out, and its Retry button retries (unit).
-- [x] The DHL sample imports with no question lines left in its report, and the imported project validates (scratch import, as part C).
+- [x] Sample B imports with no question lines left in its report, and the imported project validates (scratch import, as part C).

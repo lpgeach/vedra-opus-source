@@ -1,12 +1,12 @@
-# B12: what the DHL report has left that behaves differently
+# B12: what the Sample B report has left that behaves differently
 
-**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". He then sent the DHL report again after B11 (28 lines).
+**Asked by Luke, 2026-11-25:** "if we need to add more features and functions to make it work do it". He then sent the Sample B report again after B11 (28 lines).
 
 This package takes the lines where the course would behave differently. B13 takes the shapes, which only look different.
 
 ## What, and why
 
-- **"Equal, ignoring case"** (`op="eqIgnore"`, on three slides). DHL compares a text variable, set to "correct" or "incorrect", this way.
+- **"Equal, ignoring case"** (`op="eqIgnore"`, on three slides). Sample B compares a text variable, set to "correct" or "incorrect", this way.
   - Ours had only exact equality, so the importer used that and reported it.
   - **The model gains two comparisons, `==i` and `!=i`**: text compared ignoring case, as `contains` already is.
   - The trigger editor offers them as "is, ignoring case," and "is not, ignoring case,".
@@ -23,4 +23,4 @@ This package takes the lines where the course would behave differently. B13 take
 
 - [x] `==i` and `!=i` compare ignoring case (engine unit), validate, and are described in the trigger editor (unit).
 - [x] The importer turns `eqIgnore` into `==i`, "is not" state changes into our triggers with their conditions, and leaves out Storyline's own triggers, with nothing reported (unit, a course made by our code).
-- [x] The DHL report loses those lines, and the project validates (scratch import).
+- [x] The Sample B report loses those lines, and the project validates (scratch import).
