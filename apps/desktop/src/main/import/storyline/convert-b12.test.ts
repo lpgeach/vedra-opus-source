@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { convertStoryline } from './convert';
 import { IDS, testStoryPackage, testStoryParts } from './test-story';
 
-/** What the DHL sample's report had left that behaves differently (docs/briefs/B12-storyline-leftovers.md). */
+/** What Sample B's report had left that behaves differently (docs/briefs/B12-storyline-leftovers.md). */
 
 const ANSWER = '30000000-0000-4000-8000-000000000001';
 const A = '30000000-0000-4000-8000-000000000011';
@@ -69,7 +69,7 @@ const slide2 = (result: ReturnType<typeof convert>): Slide => result.project.sce
 const object = (slide: Slide, name: string): SceneObject =>
   slide.baseLayer.objects.find((each) => each.name === name)!;
 
-describe('the DHL report’s leftovers (B12)', () => {
+describe('the Sample B report’s leftovers (B12)', () => {
   it('keeps “equal, ignoring case” as ours', () => {
     const result = convert();
     const answer = result.project.variables.find((v) => v.name === 'Answer')!;

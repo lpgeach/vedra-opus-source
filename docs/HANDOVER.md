@@ -60,20 +60,20 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **Beta work as Luke tests:** B1, one title bar (`wp/title-bar`): `logs/2026-11-23-session-109.md`. B2, objects past the slide dimmed, shown or hidden (`wp/b2-off-slide`, from `wp/title-bar`): `logs/2026-11-23-session-110.md`. **Alpha 2**, the first published build: the Windows installer as the GitHub pre-release `v0.1.0-alpha.2`, and the new README (`wp/alpha-2`): `logs/2026-11-24-session-111.md`. A sample course on the UK space industry (in Luke's Documents, not the repository) and B3, a black 360° view from `file://` fixed (`wp/b3-panorama-flat`): `logs/2026-11-24-session-112.md`. That course checked through and shipped with the app as the demo course (B4, `wp/b4-demo-course`), version `0.1.0-alpha.3`: `logs/2026-11-24-session-113.md`. B5 part A, importing Articulate Storyline `.story` courses (`wp/b5-story-import`; the one exception to the Articulate rules, `AGENTS.md`): `logs/2026-11-24-session-114.md`. Part B (questions, sliders, motion paths, captions) is next if Luke wants it.
 - **Two new repositories** (session 115, `logs/2026-11-24-session-115.md`):
   - **`lpgeach/vedra-opus-releases`, public:** the downloads to send people. Alpha 3's installer and its third-party sources are copied there, with a README.
-  - **`lpgeach/vedra-opus-feedback`, private:** the feedback website (Next.js, Vercel Hobby, private Blob store, password-protected inbox). It is built and tested, but **not deployed**: Luke signs up to Vercel and follows its README.
+  - **`lpgeach/vedra-opus-feedback`, private:** the feedback website (Next.js, Vercel Hobby, private Blob store, password-protected inbox). **Deployed on Vercel** at https://vedra-opus-feedback.vercel.app/ (answering, checked 2026-11-26), which is `FEEDBACK_URL`.
   - **B6** (`wp/b6-feedback-link`): Help → Send Feedback… opens that site with the version and computer filled in.
-- **B5 part B, first slice** (`wp/b5b-story-motion-paths`, session 115): motion paths, sliders, dials and tables from `.story` courses, and better media matching. The NATS sample now reports only one group it splits up. Brief: `docs/briefs/B5b-storyline-motion-paths.md`.
+- **B5 part B, first slice** (`wp/b5b-story-motion-paths`, session 115): motion paths, sliders, dials and tables from `.story` courses, and better media matching. Sample A now reports only one group it splits up. Brief: `docs/briefs/B5b-storyline-motion-paths.md`.
 - **B7, a cover while importing** (`wp/b7-import-progress`, session 115): Luke asked for a full-window overlay with progress, as nothing showed during a 3–4 minute import and the Welcome screen stayed usable. Brief: `docs/briefs/B7-import-progress.md`.
-- **B8, group members with their own timing and animations** (`wp/b8-group-member-animations`, session 115, format 36): Luke chose it so imported groups play exactly. The NATS sample now imports with an empty report. Brief: `docs/briefs/B8-group-member-animations.md`.
-- **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from the DHL sample's report.
+- **B8, group members with their own timing and animations** (`wp/b8-group-member-animations`, session 115, format 36): Luke chose it so imported groups play exactly. Sample A now imports with an empty report. Brief: `docs/briefs/B8-group-member-animations.md`.
+- **B5 part C** (`wp/b5c-story-media-shapes-triggers`, session 116, `logs/2026-11-25-session-116.md`): media, shapes, triggers and captions from Sample B's report.
 - **B9, a Donate button** (title bar and Help, and the feedback site's header), and **B10, renames Windows briefly refuses** retried (session 116).
-- **B5 part D** (`wp/b5d-story-questions`, session 116): quiz questions, feedback layers and result slides from `.story` courses. DHL's report is 75 → 34 lines.
+- **B5 part D** (`wp/b5d-story-questions`, session 116): quiz questions, feedback layers and result slides from `.story` courses. Sample B's report is 75 → 34 lines.
 - **Alpha 4** (`wp/alpha-4`, session 116): Windows and macOS (Intel and Apple Silicon) installers, published on `vedra-opus-releases`, whose releases are now the update feed. The Apple Silicon build has not run on an Apple Silicon Mac.
-- **B16, dial looks and Storyline's path points** (`wp/b16-dial-looks-and-path-shapes`, session 116, format 40): checked against DHL's published course, which Luke put at `lpgeach/dhlgogreen`.
+- **B16, dial looks and Storyline's path points** (`wp/b16-dial-looks-and-path-shapes`, session 116, format 40): checked against Sample B's published course, which Luke provided.
 - **B15, linked files and proportions** (`wp/b15-last-import-lines`, session 116).
 - **B14, turn paths** (`wp/b14-turn-paths`, session 116): followed along their own curve.
 - **B13, path shapes** (`wp/b13-path-shapes`, session 116, format 39): imported callouts, clouds, cans and frames drawn as they were.
-- **B12, the DHL report's behaviour leftovers** (`wp/b12-story-leftovers`, session 116, format 38): case-insensitive comparisons, "is not" state changes, Storyline's own triggers left out.
+- **B12, the Sample B report's behaviour leftovers** (`wp/b12-story-leftovers`, session 116, format 38): case-insensitive comparisons, "is not" state changes, Storyline's own triggers left out.
 - **B11, drag-and-drop and retry options** (`wp/b11-drag-and-retry-options`, session 116, format 37): what part D could not import, which Luke asked for ("if we need to add more features and functions to make it work do it").
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
@@ -85,7 +85,6 @@ Claude's memory files stay on the computer they were made on. Everything a new m
   - real PowerPoint decks (charts, SmartArt, animations, media) to try the import on; it has only seen decks its tests build;
   - real signing certificates and accounts for P11.4, when the time comes;
   - whether the next release points the update feed, the notices' source link and Help → Project Repository at the public `vedra-opus-releases` (session 115; `docs/releasing.md`);
-  - the feedback site's address, once Vercel gives one: if it isn't `vedra-opus-feedback.vercel.app`, change `FEEDBACK_URL` in `apps/desktop/src/main/feedback.ts`.
 - The WSL player suite still has the known WebKit `video.spec.ts:234` media-timing failure.
 
 To pick up:
@@ -104,7 +103,7 @@ gh pr list            # nothing open is expected
 3. Run `npm run fetch:ffmpeg` once. It builds our own LGPL ffmpeg from pinned sources into `vendor/ffmpeg/` (about ten minutes); on Windows it builds through WSL, which needs `build-essential` and `mingw-w64` (`docs/development.md`). The media-pipeline tests need it. Then `npm run fetch:libreoffice`, which downloads the pinned LibreOffice (a few hundred MB), trims it to what PowerPoint import needs, and smoke-tests it into `vendor/libreoffice/`.
 4. **On Linux,** install espeak-ng for text-to-speech (`sudo pacman -S espeak-ng`, or `sudo apt install espeak-ng`). Without it, the real-speech tests are skipped.
 5. **Playwright's browsers:** `npx playwright install chromium firefox`. WebKit cannot run on Arch (pitfall #19).
-6. **The GitHub CLI** logged in to the account that owns `lpgeach/project-eloquent`, so `gh pr create` and `gh pr merge` work.
+6. **The GitHub CLI** logged in to the account that owns `lpgeach/project-eloquent` (private, where all work happens) and `lpgeach/vedra-opus-source` (public: only each release's source), so `gh pr create` and `gh pr merge` work.
 7. **The starting point should be green:**
 
    ```bash
@@ -131,13 +130,14 @@ It writes a timestamped set of logs under `~/vedraopus-logs/`. The helper, notes
 These are the rules Claude keeps in memory on the first computer. A new machine starts without them, so follow them from here.
 
 - **No AI attribution, anywhere.** No `Co-Authored-By` trailers and no "Generated with" lines, in commits, PRs, files or the app (Luke, 2026-11-14). This overrides any tool's default.
-- **No CI until December 2026.** Put `[skip ci]` in every commit subject and every merge subject:
+- **Two repositories, two CI rules** (Luke, 2026-11-26):
+  - **Private `lpgeach/project-eloquent`** (`origin`), where all work happens: its Actions minutes are used up, so every commit and merge subject still carries `[skip ci]`, and nobody starts a run by hand:
 
-  ```bash
-  gh pr merge N --merge --subject "Merge pull request #N from lpgeach/<branch> [skip ci]"
-  ```
+    ```bash
+    gh pr merge N --merge --subject "Merge pull request #N from lpgeach/<branch> [skip ci]"
+    ```
 
-  Never run `gh workflow run` or `gh run rerun`. Say in logs and PRs that CI was not run.
+  - **Public `lpgeach/vedra-opus-source`** (`public`): only each release's source, pushed when Luke asks for a release build. CI runs there, free, and the release is built from it (`docs/releasing.md`, "Publishing the source").
 
 - **Linux only until December.** Verify on Linux and don't stop because Windows or macOS is unverified. Say once, in each log and PR, that they weren't checked.
 - **No test windows on Luke's desktop.** e2e runs headless on Linux (`--ozone-platform=headless` in `e2e/launch.ts`). Anything visible goes on another workspace (Hyprland: `hyprctl dispatch exec "[workspace 9 silent] <command>"`), or ask first. Never inject keys into the focused window.
@@ -173,6 +173,6 @@ As `AGENTS.md` says:
    - e2e with the built renderer and with the dev renderer;
    - the player, LMS and visual suites in Chromium and Firefox, each browser run on its own.
 5. Tick the plan, update the skills file's Current State and pitfalls, and write the session log.
-6. Commit, PR and merge, all with `[skip ci]`.
+6. Commit, PR and merge on the private repository, all with `[skip ci]`.
 
 Delete or rewrite this file once the work is back on one computer, or when it falls out of date.

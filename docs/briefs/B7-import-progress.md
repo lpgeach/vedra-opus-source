@@ -4,7 +4,7 @@
 
 > "we need a full screen cover when importing a storyline course cos currently from main screen there is no way to know its happening and i can click import again or new project etc, full screen overlay please telling the user what is going on and informing them of progress"
 
-Importing the NATS sample takes 3–4 minutes, almost all of it converting media. Until now nothing showed during that time, and the Welcome screen's buttons, the menu and its shortcuts all still worked.
+Importing Sample A takes 3–4 minutes, almost all of it converting media. Until now nothing showed during that time, and the Welcome screen's buttons, the menu and its shortcuts all still worked.
 
 **Decided here:** PowerPoint import has the same gap (LibreOffice and media can take minutes), so it gets the same cover, with its own stages. Nothing else changes in either import.
 

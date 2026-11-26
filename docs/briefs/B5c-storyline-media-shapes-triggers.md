@@ -1,6 +1,6 @@
 # B5 part C: media, shapes, triggers and captions from Storyline courses
 
-**Asked by Luke, 2026-11-25.** He sent the DHL sample's report (106 lines), after parts A and B and B8.
+**Asked by Luke, 2026-11-25.** He sent Sample B's report (106 lines), after parts A and B and B8.
 
 The report groups into:
 
@@ -21,7 +21,7 @@ The report groups into:
   - Walking the uses and that list together, each use votes for the next listed file that could be it. Where an item's files still tie after the size and elimination rules, the file with the most votes wins.
   - It is evidence, not a rule, so it only breaks ties.
   - A picture whose course recorded its pixel size is left for the size check (part B), which is surer.
-  - On the DHL sample: guesses 27 → 1. Pictures whose file has the wrong proportions for its object went 174 → 160 (the rest are crops, the same before and after), checked with a scratch script.
+  - On Sample B: guesses 27 → 1. Pictures whose file has the wrong proportions for its object went 174 → 160 (the rest are crops, the same before and after), checked with a scratch script.
 
 ## 2. Shapes
 
@@ -58,11 +58,11 @@ A video or sound names its caption file with `ccG`. The import reads the caption
 
 ## Done when
 
-- [x] An MP4 listed as `<media>` comes in as video; a TIFF comes in as a PNG (unit, and the DHL sample).
+- [x] An MP4 listed as `<media>` comes in as video; a TIFF comes in as a PNG (unit, and Sample B).
 - [x] Shapes with a preset are drawn as it (unit).
 - [x] Jump to scene, and slide- and layer-owned state-change triggers over one or several objects, come across (unit).
-- [x] Captions come in on their media (unit, and the DHL sample).
-- [x] The DHL sample's report holds part D's questions, approximations with no counterpart, and a few lines that need part D or cannot be helped (106 → 75 lines):
+- [x] Captions come in on their media (unit, and Sample B).
+- [x] Sample B's report holds part D's questions, approximations with no counterpart, and a few lines that need part D or cannot be helped (106 → 75 lines):
   - drop triggers and a layer shown from a question;
   - one condition naming a variable the course does not have;
   - one media guess;

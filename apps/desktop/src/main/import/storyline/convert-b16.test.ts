@@ -9,7 +9,7 @@ import { IDS, testStoryPackage, testStoryParts } from './test-story';
 const HASH = 'a'.repeat(64);
 const LEVEL = '60000000-0000-4000-8000-000000000001';
 
-/** The test course with DHL's dial on slide 2: a needle 25.6 × 141, its face on its Normal state. */
+/** The test course with Sample B's dial on slide 2: a needle 25.6 × 141, its face on its Normal state. */
 function convert(geometry = '<dial vertexSet="false" />') {
   const parts = testStoryParts();
   const story = parts.get('story/story.xml')!.toString('utf8');

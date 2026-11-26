@@ -7,12 +7,13 @@
 Slides, states, triggers, timelines, quizzes and media, in one app for **Windows, macOS and Linux**.<br>
 Courses come out as self-contained HTML5 that reports to any LMS over **SCORM, xAPI or cmi5**.
 
-![Status: alpha](https://img.shields.io/badge/status-alpha%202-ff5a5f?style=for-the-badge)
+![Status: alpha](https://img.shields.io/badge/status-alpha%204-ff5a5f?style=for-the-badge)
+![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-f59e0b?style=for-the-badge)
 ![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-3b82f6?style=for-the-badge)
 ![Local-first](https://img.shields.io/badge/local--first-no%20account%2C%20no%20server-10b981?style=for-the-badge)
 ![No telemetry](https://img.shields.io/badge/telemetry-none-8b5cf6?style=for-the-badge)
 
-**[⬇️ Download](https://github.com/lpgeach/project-eloquent/releases)** ·
+**[⬇️ Download](https://github.com/lpgeach/vedra-opus-releases/releases)** ·
 **[✨ Features](#-what-you-can-make)** ·
 **[🛠️ Build from source](#%EF%B8%8F-build-from-source)** ·
 **[📚 Docs](#-documentation)**
@@ -50,13 +51,13 @@ Courses come out as self-contained HTML5 that reports to any LMS over **SCORM, x
 
 ## ⬇️ Download
 
-Installers are on the **[Releases](https://github.com/lpgeach/project-eloquent/releases)** page.
+Installers are on the **[Releases](https://github.com/lpgeach/vedra-opus-releases/releases)** page of `lpgeach/vedra-opus-releases`.
 
-| System                            | What to get                    | Notes                                                                                               |
-| --------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
-| 🪟 **Windows 10 and 11** (64-bit) | `Vedra Opus-<version>-x64.exe` | The alpha is not signed yet: on **"Windows protected your PC"**, choose **More info → Run anyway**. |
-| 🍎 **macOS**                      | Build from source for now      | Packages for macOS come with signing and notarisation in the beta.                                  |
-| 🐧 **Linux**                      | Build from source for now      | AppImage and deb packages come in the beta.                                                         |
+| System                            | What to get                                                            | Notes                                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 🪟 **Windows 10 and 11** (64-bit) | `Vedra Opus-<version>-x64.exe`                                         | The alpha is not signed yet: on **"Windows protected your PC"**, choose **More info → Run anyway**. |
+| 🍎 **macOS 11 or later**          | `Vedra Opus-<version>-arm64.dmg` (Apple Silicon) or `-x64.dmg` (Intel) | Not notarised yet: open it once, then **System Settings → Privacy & Security → Open Anyway**.       |
+| 🐧 **Linux**                      | Build from source for now                                              | AppImage and deb packages come in the beta.                                                         |
 
 > [!NOTE]
 > **This is an alpha.** Everything in the [build plan](docs/PLAN.md) is built and tested, but it is early: expect rough edges, and keep copies of projects you care about. The app's own icon and branding come in the beta ([release stages](docs/release-stages.md)).
@@ -135,7 +136,7 @@ Packages depend on each other in one direction only: `model ← engine ← rende
 
 ## 🔒 Privacy
 
-Vedra Opus has no telemetry and sends nothing about you or your work anywhere. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
+Vedra Opus has no telemetry and collects no data: see the **[privacy policy](PRIVACY.md)**. It sends nothing about you or your work anywhere. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
 
 Crash reports are off unless you turn on Help → Keep Crash Reports. They are then kept on this computer, never sent; Help → Show Crash Reports opens their folder, so you can choose to share one.
 
@@ -143,4 +144,8 @@ Updates are checked only when you choose Help → Check for Updates…, or once 
 
 ## 📄 License
 
-MIT. The third-party software in the app keeps its own licences: see Help → Third-Party Notices… in the app, and [docs/licences.md](docs/licences.md).
+Vedra Opus is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version (`GPL-3.0-or-later`).
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [GNU General Public License](LICENSE) for more details.
+
+The third-party software in the app keeps its own licences: see Help → Third-Party Notices… in the app, and [docs/licences.md](docs/licences.md).

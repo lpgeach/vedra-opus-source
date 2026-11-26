@@ -390,7 +390,7 @@ test('sliders-dials', async ({ page }) => {
 
 test('dial-looked', async ({ page }) => {
   // A dial drawn its own way (B16): a needle turning about its pivot over a round face, the
-  // whole dial turned, as DHL's imported one is.
+  // whole dial turned, as Sample B's imported one is.
   const dial = createDialObject({ x: 140, y: 40, width: 26, height: 141, rotation: 160 });
   Object.assign(dial.props, { min: -122, max: 121, initial: 60, color: '#f5a524' });
   dial.props.look = {

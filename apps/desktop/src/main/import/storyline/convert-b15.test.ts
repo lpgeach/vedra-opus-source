@@ -13,7 +13,7 @@ import {
 } from './import-file';
 import { testStoryPackage, testStoryParts, writeTestStory } from './test-story';
 
-/** The DHL report's last lines that can be settled from the file (docs/briefs/B15-linked-files-and-proportions.md). */
+/** The Sample B report's last lines that can be settled from the file (docs/briefs/B15-linked-files-and-proportions.md). */
 
 const folders: string[] = [];
 const scratch = () => {
@@ -141,7 +141,7 @@ describe('a picture settled by its proportions (B15)', () => {
   ];
 
   it('takes the one file the shape of its pictures fits', () => {
-    // DHL's "Asset 1.png": shown at 85.1 × 44.75.
+    // Sample B's picture: shown at 85.1 × 44.75.
     expect(byProportions(candidates, [85.1 / 44.75], 'Png')).toBe('story/media/asset.png');
   });
 
