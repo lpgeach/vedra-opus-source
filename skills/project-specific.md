@@ -5,6 +5,10 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
+- **Session 117 (2026-11-26):**
+  - **B18, the brand** (`wp/b18-brand`): Luke's logo as SVGs in `brand/` (full logo and VO mark, black and white, app icon), the logo on the Welcome screen, `apps/desktop/icons/icon.png` for packaging, and Outfit as the whole app's typeface (`docs/briefs/B18-brand.md`). The logo files were made by a script kept outside the repository (Python, fontTools and HarfBuzz); to change the mark, edit the SVG paths or ask for the script again.
+  - **B17, the ribbon and panels** (`wp/b17-ribbon-and-panels`), in progress: the zoom bar fixed and the right side as two stacked panels are done; Luke then asked to fold in four ideas from another authoring tool (Preview and Publish fixed at the tab row's end, a stage toolbar with the zoom, a name and size badge on the selection, the object type on the contextual tab and a ribbon collapse). See `docs/briefs/B17-ribbon-and-panels.md` and the session 117 log.
+  - **Queued after B17** (Luke, 2026-11-26, from the same review): B19 to B25 in `docs/HANDOVER.md`.
 - **Product**: Electron desktop app (Linux, macOS, Windows). The earlier web/Express/Postgres/Vercel direction was dropped on 2026-11-14.
 - **Other repositories** (session 115, 2026-11-24):
   - `lpgeach/vedra-opus-releases` (**public**) holds the downloads to send people: a README, and the GitHub releases (installer and third-party sources) copied from here. See `docs/releasing.md`, "Where people download it".
@@ -533,6 +537,16 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 169. A hidden layer stays in the page: test that its text is hidden, not gone
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
+
+### 176. On Windows, Python's text mode writes CRLF: pass `newline=''`
+**Issue**: In session 117 a scripted edit with `open(path, 'w')` turned a whole `.tsx` file's line endings into CRLF, so its diff was every line. Python's text mode writes `
+` as `
+` on Windows.
+**Rule**: in scripts that edit repository files, read and write with `open(path, encoding='utf-8', newline='')`. If it happens, `sed -i 's/$//' file` puts it back.
+
+### 175. The window-size e2e test fails on Luke's Windows machine (650 → 652)
+**What**: `e2e/shell.spec.ts` "restores window size after restart" reopens a 1000 × 650 window as 1000 × 652 on Luke's Windows machine. It fails the same way with master's code (session 117), so it is the machine (most likely its display scaling), not a change. It runs only with visible windows, so CI and WSL skip it.
+**Rule**: a failure of exactly this test, by a pixel or two in height, is this. Anything else in it is real.
 
 ### 174. An unsigned Apple Silicon app is "damaged": sign it ad hoc
 **Issue**: Without a Developer ID, electron-builder skips signing. The Intel app is then simply unsigned, but the arm64 one keeps Electron's own ad-hoc signature, which packaging breaks (`code has no resources but signature indicates they must be present`). Apple Silicon refuses to run arm64 code without a valid signature, so it would say the app is damaged.
