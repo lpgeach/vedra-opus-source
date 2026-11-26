@@ -77,7 +77,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **B11, drag-and-drop and retry options** (`wp/b11-drag-and-retry-options`, session 116, format 37): what part D could not import, which Luke asked for ("if we need to add more features and functions to make it work do it").
 - **Session 117 (2026-11-26, `logs/2026-11-26-session-117.md`):**
   - **B18, the brand** (`wp/b18-brand`): Luke's logo as SVGs (`brand/`), on the Welcome screen and as the app icon, and Outfit as the app's typeface.
-  - **B17, the ribbon and panels** (`wp/b17-ribbon-and-panels`), in progress: zoom bar fixed, right side as two stacked panels; the ribbon itself and four interface ideas Luke approved are next (`docs/briefs/B17-ribbon-and-panels.md`).
+  - **B17, the ribbon and panels** (`wp/b17-ribbon-and-panels`, format 41): the ribbon in seven tabs with its new commands, Preview and Publish at the tab row's end, a collapsible ribbon, two stacked panels on the right, a toolbar above the stage, and a slide's own background (`docs/briefs/B17-ribbon-and-panels.md`).
   - **Queued after B17**, from a review of another authoring tool's interface that Luke approved ("yes do that you suggested"). Each gets a brief when it starts; our own names, look and wording throughout:
     - **B19, settings that summarise themselves:** the right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box.
     - **B20, File as a full-height sheet:** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does.

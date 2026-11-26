@@ -44,6 +44,24 @@ Seven tabs. The Text Format tab goes: its groups are on Home, always there, and 
 - **Ready-made themes:** a few colour-and-font sets of our own.
 - **Background** and **Hide Layout Objects** for a slide: its own fill (colour, gradient or picture), and leaving out the objects its layout and master would show. **Saved format version 41.**
 
+**As built** (session 117), where it differs from the table:
+
+- **Home:** Clipboard · Slides (New Slide, Duplicate Slide, Tab Order) · Layout · Font · Paragraph · Editing (Find and Replace…) · Arrange. Find and Replace has a group of its own; Fit joins Paragraph when a text box is selected.
+- **Insert:** Slide (Slide Layer, Zoom Region) · Media (Picture, Shape, Caption, Icons, Video, Audio, Web Object, Record Audio, Text to Speech, Import Media) · Text (Text Box, Table, Symbol, Hyperlink) · Interactive Objects (Button, Data Entry, Hotspot, Marker, Scrolling Panel, 360° Image, Trigger, Variables). Sliders, dials and inputs stay in the Data Entry menu. Convert Slide is on Slides, with the other question commands.
+- **Slides:** Slide (New Slide, From Template…, Import Slides…) · Quizzing (Question, Survey, Convert Slide, Question Bank) · Record (Screen Recording…). The commands keep their names (Question, not "Graded Question"), and Result Slide stays in the Question menu.
+- **Design:** Stage · Theme (five ready-made themes, Colours, Fonts) · Background (Background, Hide Layout Objects) · Course.
+- **Transitions:** Apply to All was there already ("Apply to all slides").
+- **View:** Views holds Feedback Master only. Overview, Slide View and Master View are always in the title bar, and the zoom is in the stage toolbar (part 3), so they are not repeated here.
+- **Hyperlink:** while text is being edited, a link on the selected text; otherwise a click trigger on the selected object, a text box included.
+- **Background:** drawn beneath the layout's and master's objects, so a layout that covers the stage with its own picture hides it; Hide Layout Objects removes those.
+
+**Compact, and never off the side** (Luke, 2026-11-26: "I never want the ribbon to go off the side of the screen … reduce the size of the buttons … and group them"):
+
+- Each group's main command is large (Paste, New Slide, Picture, Shape, Text Box, Button, Question, Stage Size, Screen Recording…). The rest are small, an icon and their words in a row, three to a column, as the two tools Luke showed lay theirs out. Layout is a list in Home's Slides group; Off the Slide and the editor's Theme are small choices one above the other.
+- New Slide is on Insert too, first, as in the tool we match.
+- When a tab is still wider than the window, its groups fold into drop-downs from the right until it fits (`useFolding` in `Ribbon.tsx`), and unfold, from the left, as room comes back. A folded group is one button with the group's name; its commands open in a panel under it and work as before.
+- At 1280 px and wider nothing folds; at 960 px, the narrowest the window goes, Home folds Arrange and Insert folds Interactive Objects.
+
 ## 2. The right of the window: two panels, one above the other
 
 - **Top:** Triggers · Format · Check.
@@ -63,9 +81,10 @@ Seven tabs. The Text Format tab goes: its groups are on Home, always there, and 
 
 ## Done when
 
-- [ ] Each tab has its groups and commands in the order above; the commands moved still work; the Text Format tab is gone, and text is formatted from Home (e2e).
-- [ ] Each new feature works and is undoable where it changes the project (unit and e2e). Format 41 migrates and validates (model unit, legacy fixture).
+- [x] Each tab has its groups and commands in the order above (as built); the commands moved still work; the Text Format tab is gone, and text is formatted from Home (e2e: `ribbon-tabs.spec.ts`, `text-edit.spec.ts`).
+- [x] Each new feature works and is undoable where it changes the project (unit: `find-replace.test.ts`, `callouts.test.ts`, `slide-background.test.ts`, `render.test.ts`; e2e: `ribbon-commands.spec.ts`). Format 41 migrates and validates (model unit, legacy fixture `v40-two-slides`).
 - [x] The right of the window shows the two panels, split by a divider that is remembered, with Slide Properties on its own tab (e2e).
 - [x] The zoom bar is visible and usable when zoomed right out and right in, with objects past the slide (e2e). Now kept for the stage toolbar's zoom.
 - [x] Preview and Publish are at the tab row's end on every tab, and nowhere else; the ribbon collapses and stays collapsed after a restart (e2e: `ribbon-tab-row.spec.ts`).
+- [x] The ribbon never runs off the side: no tab overflows at 960 px, a folded group's commands work, and everything unfolds when the window is wide again (e2e: `ribbon-tabs.spec.ts`, `editor-shell.spec.ts`).
 - [x] The stage toolbar shows the slide, its layer (and switches it), the size and the zoom; the selection's name and size show on the stage (e2e: `stage-toolbar.spec.ts`, `zoom-bar.spec.ts`).
