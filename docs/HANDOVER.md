@@ -75,6 +75,19 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 - **B13, path shapes** (`wp/b13-path-shapes`, session 116, format 39): imported callouts, clouds, cans and frames drawn as they were.
 - **B12, the Sample B report's behaviour leftovers** (`wp/b12-story-leftovers`, session 116, format 38): case-insensitive comparisons, "is not" state changes, Storyline's own triggers left out.
 - **B11, drag-and-drop and retry options** (`wp/b11-drag-and-retry-options`, session 116, format 37): what part D could not import, which Luke asked for ("if we need to add more features and functions to make it work do it").
+- **Session 117 (2026-11-26, `logs/2026-11-26-session-117.md`):**
+  - **B18, the brand** (`wp/b18-brand`): Luke's logo as SVGs (`brand/`), on the Welcome screen and as the app icon, and Outfit as the app's typeface.
+  - **B17, the ribbon and panels** (`wp/b17-ribbon-and-panels`), in progress: zoom bar fixed, right side as two stacked panels; the ribbon itself and four interface ideas Luke approved are next (`docs/briefs/B17-ribbon-and-panels.md`).
+  - **Queued after B17**, from a review of another authoring tool's interface that Luke approved ("yes do that you suggested"). Each gets a brief when it starts; our own names, look and wording throughout:
+    - **B19, settings that summarise themselves:** the right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box.
+    - **B20, File as a full-height sheet:** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does.
+    - **B21, Course settings as a page:** a list of sections on the left, a search, and a mark on sections that need attention (such as completion not set).
+    - **B22, the Slides panel and timeline:** a search box, scenes as collapsible groups with counts, badges on thumbnails (triggers, length); on the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge.
+    - **B23, the title bar:** a pill saying whether the project is saved, and a list of recent steps beside Undo.
+    - **B24, finding things:** search slides, and a search for any command by name.
+    - **B25, the Overview:** a legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view.
+  - **Ideas from the same review that wait for Luke:** object styles and defaults for new objects; accessibility (focus order, headings, missing alt text count) in the slide's own panel; script and course-data export and review comments; version history; layouts per device (desktop, tablet, phone), which is large; and connecting an AI assistant to the open course, which needs his decision under the rule on sending data off the machine.
+  - **Luke's brand identity:** he pointed to a Dribbble shot ("Glass Brand identity"); the page could not be read, so its colours and effects wait for his screenshots.
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
 - **Questions waiting for Luke:**

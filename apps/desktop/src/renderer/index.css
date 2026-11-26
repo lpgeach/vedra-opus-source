@@ -4,10 +4,12 @@
  * once below as light-dark(light, dark). Which applies comes from
  * `color-scheme`: both by default, so the system decides, or one of them when
  * the author picks a theme on the View tab (ui-store sets `data-theme`).
+ * The typeface is Outfit, the brand's (B18), bundled so it is the same on every system.
  */
 :root {
   color-scheme: light dark;
   font-family:
+    'Outfit Variable',
     system-ui,
     -apple-system,
     'Segoe UI',
@@ -229,6 +231,21 @@ button.link {
 .welcome h1 {
   font-size: 36px;
   font-weight: 600;
+}
+
+/* The Vedra Opus logo (brand/), drawn in the text colour. */
+.welcome-logo {
+  margin-bottom: 8px;
+}
+
+.welcome-logo span {
+  display: block;
+  width: 120px;
+  aspect-ratio: 369.5 / 471.04;
+  background-color: var(--fg);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
 }
 
 .welcome h2 {
