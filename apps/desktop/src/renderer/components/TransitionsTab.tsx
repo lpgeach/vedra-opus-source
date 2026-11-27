@@ -5,12 +5,12 @@ import {
   transitionKinds,
 } from '@vedraopus/model';
 import type { Transition, TransitionDirection, TransitionKind } from '@vedraopus/model';
-import { useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
 import { previewTransition } from '../stage/transition-preview';
 import { editedSlide, editor, useEditor } from '../project-store';
 import { NumericInput } from './NumericInput';
 import { Command, Group } from './ribbon-parts';
+import { TileGallery } from './tile-gallery';
+import type { Tile } from './tile-gallery';
 import { TransitionPicture } from './TransitionPicture';
 
 const KIND_NAMES: Record<TransitionKind, string> = {
@@ -39,9 +39,6 @@ const UNCOVER_NAMES: Partial<Record<TransitionDirection, string>> = {
   top: 'Upwards',
 };
 
-/** The gallery's choices, in order: none first. */
-const CHOICES: readonly (TransitionKind | null)[] = [null, ...transitionKinds];
-
 /**
  * A new transition of `kind`, keeping the duration, and the direction when the new kind
  * takes it (Push from the left becomes Cover from the left).
@@ -56,7 +53,7 @@ function changeKind(previous: Transition | null, kind: TransitionKind): Transiti
 
 /**
  * The transitions as a gallery (B27): one tile each, with a picture that plays it while the
- * pointer or the keyboard is on it. A radio group: arrow keys move through it and choose.
+ * pointer or the keyboard is on it (`TileGallery`, shared with the Animations tab).
  */
 function Gallery({
   title,
@@ -67,73 +64,39 @@ function Gallery({
   transition: Transition | null;
   onChange: (next: Transition | null, label: string) => void;
 }) {
-  const [showing, setShowing] = useState<TransitionKind | 'none' | null>(null);
-  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
-  const chosen = transition?.kind ?? null;
-  const choose = (kind: TransitionKind | null) => {
-    if (kind === chosen) return;
-    onChange(
-      kind === null ? null : changeKind(transition, kind),
-      kind === null ? 'Remove transition' : 'Change transition',
-    );
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const at = CHOICES.indexOf(chosen);
-    const step: Record<string, number> = {
-      ArrowRight: 1,
-      ArrowDown: 1,
-      ArrowLeft: -1,
-      ArrowUp: -1,
-    };
-    let next: number | null = null;
-    if (event.key in step) next = (at + step[event.key]! + CHOICES.length) % CHOICES.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = CHOICES.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    choose(CHOICES[next]!);
-    tiles.current[next]?.focus();
-  };
+  const chosen = transition?.kind ?? 'none';
+  const tiles: Tile<TransitionKind | 'none'>[] = [
+    {
+      key: 'none',
+      name: 'None',
+      title: 'No transition',
+      picture: () => <TransitionPicture transition={null} playing={false} />,
+    },
+    ...transitionKinds.map((kind) => ({
+      key: kind,
+      name: KIND_NAMES[kind],
+      title: `${KIND_NAMES[kind]}: point at it to see it`,
+      picture: (playing: boolean) => (
+        <TransitionPicture
+          transition={kind === chosen && transition ? transition : createTransition(kind)}
+          playing={playing}
+        />
+      ),
+    })),
+  ];
   return (
-    <div
-      className="transition-gallery"
-      role="radiogroup"
-      aria-label={title}
-      onKeyDown={onKeyDown}
-      data-testid="transition-gallery"
-    >
-      {CHOICES.map((kind, index) => {
-        const key = kind ?? 'none';
-        const checked = kind === chosen;
-        return (
-          <button
-            key={key}
-            ref={(element) => {
-              tiles.current[index] = element;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            className="transition-tile"
-            title={kind ? `${KIND_NAMES[kind]}: point at it to see it` : 'No transition'}
-            onClick={() => choose(kind)}
-            onPointerEnter={() => setShowing(key)}
-            onPointerLeave={() => setShowing(null)}
-            onFocus={() => setShowing(key)}
-            onBlur={() => setShowing(null)}
-          >
-            <TransitionPicture
-              transition={
-                kind === null ? null : checked && transition ? transition : createTransition(kind)
-              }
-              playing={showing === key}
-            />
-            <span>{kind ? KIND_NAMES[kind] : 'None'}</span>
-          </button>
-        );
-      })}
-    </div>
+    <TileGallery
+      label={title}
+      tiles={tiles}
+      chosen={chosen}
+      testId="transition-gallery"
+      onChoose={(kind) =>
+        onChange(
+          kind === 'none' ? null : changeKind(transition, kind),
+          kind === 'none' ? 'Remove transition' : 'Change transition',
+        )
+      }
+    />
   );
 }
 
