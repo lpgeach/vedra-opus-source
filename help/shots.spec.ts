@@ -368,6 +368,27 @@ test('translation, and templates', async () => {
   }
 });
 
+test('the Animations tab’s grid of entrance effects', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 1);
+    await select(page, 'Save my name');
+    await ribbonTab(page, 'Animations');
+    await page.getByRole('button', { name: 'Entrance effect', exact: true }).click();
+    await page.mouse.move(0, 0);
+    await settle(page);
+    await page
+      .locator('.effect-gallery-panel')
+      .screenshot({ path: join(images, 'entrance-gallery.png') });
+    await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the downloads page: the editor with the demo course, light and dark', async () => {
   const { app, page } = await launchApp();
   try {

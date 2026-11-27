@@ -53,11 +53,20 @@ Select one object and open the **Animations** tab.
 
 ![The Animations tab](images/ribbon-animations.png)
 
-- **Entrance:** how the object arrives. Choose an effect, its direction where it has one, and its duration in seconds.
-- **Exit:** how it leaves. An exit ends as the object's bar ends, so it plays during the last part of the bar.
-- **By paragraph:** for text, each paragraph animates in turn. The duration is for each paragraph.
-- **The effects:** **Fade**, **Fly**, **Float**, **Wipe**, **Split**, **Iris**, **Grow**, **Zoom**, **Spin**, **Spin and grow**, **Bounce** and **Swivel**.
-- **The directions**, for the effects that take one: **Left**, **Right**, **Top**, **Bottom**, the corners, **Horizontal**, **Vertical**, **Clockwise** and **Anticlockwise**.
+**Entrance** is how the object arrives; **Exit** is how it leaves. Each has a gallery button showing its effect: point at it to see the effect play.
+
+1. Click the gallery button to open the grid of effects: **None**, **Fade**, **Fly**, **Float**, **Wipe**, **Split**, **Iris**, **Grow**, **Zoom**, **Spin**, **Spin and grow**, **Bounce** and **Swivel**. Point at a tile to see it play; click it to choose it. The arrow keys also move through the grid and choose.
+
+   ![The grid of entrance effects](images/entrance-gallery.png)
+
+2. Beside the button:
+   - **the direction**, for the effects that take one: **Left**, **Right**, **Top**, **Bottom**, the corners, **Horizontal**, **Vertical**, **Clockwise** or **Anticlockwise**;
+   - **the duration**, in seconds;
+   - **By paragraph**, for text: each paragraph animates in turn, and the duration is for each paragraph.
+
+Choosing another effect keeps the duration, and the direction when the new effect takes it.
+
+An exit ends as the object's bar ends, so it plays during the last part of the bar.
 
 **Groups:** with a group selected, **Part** chooses the group itself or one of its members, so each part of a group can have its own animation.
 
