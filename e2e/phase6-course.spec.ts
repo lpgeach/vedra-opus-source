@@ -156,7 +156,10 @@ test('a course using all of Phase 6 survives saving and plays in preview and pub
     await ribbon(page, 'Home');
     await page.getByRole('button', { name: 'New Slide' }).click();
     await ribbon(page, 'Transitions');
-    await page.getByLabel('Slide transition', { exact: true }).selectOption('push');
+    await page
+      .getByRole('radiogroup', { name: 'Slide transition', exact: true })
+      .getByRole('radio', { name: 'Push', exact: true })
+      .click();
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Video…', exact: true }).click();
     await expect(row(page, 'film')).toBeVisible();
@@ -166,7 +169,10 @@ test('a course using all of Phase 6 survives saving and plays in preview and pub
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Text Box', exact: true }).click();
     await ribbon(page, 'Transitions');
-    await page.getByLabel('Layer transition', { exact: true }).selectOption('fade');
+    await page
+      .getByRole('radiogroup', { name: 'Layer transition', exact: true })
+      .getByRole('radio', { name: 'Fade', exact: true })
+      .click();
     await page
       .getByTestId('layer-row')
       .filter({ hasText: 'Base Layer' })
@@ -211,14 +217,22 @@ test('a course using all of Phase 6 survives saving and plays in preview and pub
     // …and slide 2's transition and layer transition.
     await slideItem(page, 2).click();
     await ribbon(page, 'Transitions');
-    await expect(page.getByLabel('Slide transition', { exact: true })).toHaveValue('push');
+    await expect(
+      page
+        .getByRole('radiogroup', { name: 'Slide transition', exact: true })
+        .getByRole('radio', { name: 'Push', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
     await right(page, 'Slide Layers');
     await page
       .getByTestId('layer-row')
       .filter({ hasText: 'Layer 1' })
       .locator('.layer-name')
       .click();
-    await expect(page.getByLabel('Layer transition', { exact: true })).toHaveValue('fade');
+    await expect(
+      page
+        .getByRole('radiogroup', { name: 'Layer transition', exact: true })
+        .getByRole('radio', { name: 'Fade', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
     await page
       .getByTestId('layer-row')
       .filter({ hasText: 'Base Layer' })
