@@ -124,6 +124,105 @@ test('the Transitions tab, light and dark', async () => {
   }
 });
 
+/** Select an object by its name, through its row on the timeline. */
+async function select(page: Page, name: string): Promise<void> {
+  await page
+    .getByTestId('timeline-row')
+    .filter({ hasText: name })
+    .first()
+    .locator('.timeline-name')
+    .click();
+}
+
+/** A tab in the right-hand panels or the bottom panel. */
+async function panelTab(page: Page, name: string): Promise<void> {
+  await page.getByRole('tab', { name, exact: true }).click();
+}
+
+test('objects: the Format panel, the shapes, icons, and Find and Replace', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 2);
+    await select(page, 'Stat 1');
+    await panelTab(page, 'Format');
+    await shot(page, 'objects-selected');
+    await part(page, 'right-upper', 'format-panel');
+
+    await ribbonTab(page, 'Insert');
+    await page.getByRole('button', { name: 'Shape', exact: true }).click();
+    await part(page, 'shape-gallery', 'shape-gallery');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Icons…', exact: true }).click();
+    await part(page, 'library-dialog', 'icons-dialog');
+    await page.keyboard.press('Escape');
+
+    await ribbonTab(page, 'Home');
+    await page.getByRole('button', { name: 'Find and Replace…', exact: true }).click();
+    await page.getByTestId('find-replace').getByRole('textbox').first().fill('space');
+    await part(page, 'find-replace', 'find-replace');
+    await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});
+
+test('states and layers: a button’s states, the slide’s layers, editing a layer', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 6);
+    await select(page, 'SaxaVord, Shetland button');
+    await panelTab(page, 'States');
+    await shot(page, 'states');
+    await part(page, 'states-panel', 'states-panel');
+
+    await panelTab(page, 'Slide Layers');
+    await part(page, 'right-lower', 'slide-layers');
+    await page
+      .getByTestId('layer-row')
+      .filter({ hasText: 'Sutherland' })
+      .locator('.layer-name')
+      .click();
+    await shot(page, 'layer-editing');
+
+    await panelTab(page, 'Slide Properties');
+    await part(page, 'right-lower', 'slide-properties');
+  } finally {
+    await app.close();
+  }
+});
+
+test('triggers and variables: the Triggers panel, the trigger wizard, the variables', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 6);
+    await panelTab(page, 'Triggers');
+    await part(page, 'right-upper', 'triggers-panel');
+
+    await page.getByRole('button', { name: 'New trigger', exact: true }).click();
+    await part(page, 'trigger-wizard', 'trigger-wizard');
+    await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Cancel' }).click();
+
+    await page
+      .getByTestId('right-upper')
+      .getByRole('button', { name: /^Variables \(/ })
+      .click();
+    await part(page, 'variables-dialog', 'variables-dialog');
+    await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the downloads page: the editor with the demo course, light and dark', async () => {
   const { app, page } = await launchApp();
   try {
