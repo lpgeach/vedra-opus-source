@@ -63,7 +63,10 @@ async function shot(page: Page, name: string): Promise<void> {
 /** A picture of one part of the window, by its test id. */
 async function part(page: Page, testId: string, name: string): Promise<void> {
   await settle(page);
-  await page.getByTestId(testId).first().screenshot({ path: join(images, `${name}.png`) });
+  await page
+    .getByTestId(testId)
+    .first()
+    .screenshot({ path: join(images, `${name}.png`) });
 }
 
 const TABS = ['Home', 'Insert', 'Slides', 'Design', 'Transitions', 'Animations', 'View'];
@@ -98,6 +101,24 @@ test('the editor, the ribbon tab by tab, and the Overview', async () => {
     }
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await shot(page, 'overview');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Transitions tab, light and dark', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 2);
+    for (const name of ['Light', 'Dark'] as const) {
+      await theme(page, name);
+      await ribbonTab(page, 'Transitions');
+      await page.mouse.move(0, 0);
+      await part(page, 'ribbon', `transitions-${name.toLowerCase()}`);
+    }
   } finally {
     await app.close();
   }
