@@ -264,6 +264,40 @@ test('audio and video: their Format panels, captions, recording, text-to-speech'
   }
 });
 
+test('quizzes: the question kinds, Form View, a draw and a result slide', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await ribbonTab(page, 'Slides');
+    await page.getByRole('button', { name: 'Question', exact: true }).click();
+    await settle(page);
+    await page
+      .getByRole('menu')
+      .first()
+      .screenshot({ path: join(images, 'question-menu.png') });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Survey', exact: true }).click();
+    await settle(page);
+    await page
+      .getByRole('menu')
+      .first()
+      .screenshot({ path: join(images, 'survey-menu.png') });
+    await page.keyboard.press('Escape');
+
+    await slide(page, 13);
+    await expect(page.getByTestId('question-form')).toBeVisible();
+    await shot(page, 'question-form');
+    await slide(page, 18);
+    await shot(page, 'draw-form');
+    await slide(page, 19);
+    await shot(page, 'result-form');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the downloads page: the editor with the demo course, light and dark', async () => {
   const { app, page } = await launchApp();
   try {
