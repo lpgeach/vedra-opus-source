@@ -17,8 +17,8 @@ These pages explain every part of the app, with pictures taken from it. The help
 - [Objects](objects.md): text, shapes, pictures, icons, tables and groups; arranging and formatting them.
 - [States and layers](states-and-layers.md): how objects change, and slide layers that appear on top.
 - [Triggers and variables](triggers-and-variables.md): making things happen, remembering values, and JavaScript.
-- [Timeline and animation](timeline-and-animation.md) _(being written)_: timing, cue points, animations, motion paths, transitions and zoom regions.
-- [Audio and video](audio-and-video.md) _(being written)_: sound, video, narration, captions, text-to-speech and screen recording.
+- [Timeline and animation](timeline-and-animation.md): timing, cue points, animations, motion paths, transitions and zoom regions.
+- [Audio and video](audio-and-video.md): sound, video, narration, captions, text-to-speech and screen recording.
 - [Interactive objects](interactive-objects.md) _(being written)_: buttons, hotspots, markers, sliders, dials, text entry, scrolling panels, web objects, 360° images and dragging.
 - [Quizzes](quizzes.md) _(being written)_: questions, Form View, feedback, question banks and result slides.
 

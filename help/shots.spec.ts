@@ -223,6 +223,47 @@ test('triggers and variables: the Triggers panel, the trigger wizard, the variab
   }
 });
 
+test('audio and video: their Format panels, captions, recording, text-to-speech', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await slide(page, 3);
+    await select(page, 'Narration');
+    await panelTab(page, 'Format');
+    await part(page, 'right-upper', 'audio-format');
+    await panelTab(page, 'Captions');
+    await shot(page, 'captions');
+
+    await slide(page, 5);
+    const video = page
+      .getByTestId('timeline-row')
+      .filter({ has: page.locator('.timeline-name') })
+      .filter({ hasNotText: 'Narration' });
+    await panelTab(page, 'Timeline');
+    await select(
+      page,
+      (await video.locator('.timeline-name').allTextContents()).find((name) =>
+        /video|film|clip|launch|cubesat|satellite/i.test(name),
+      ) ?? 'Narration',
+    );
+    await panelTab(page, 'Format');
+    await part(page, 'right-upper', 'video-format');
+
+    await ribbonTab(page, 'Insert');
+    await page.getByRole('button', { name: 'Record Audio…', exact: true }).click();
+    await part(page, 'record-dialog', 'record-dialog');
+    await page.getByTestId('record-dialog').getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Text to Speech…', exact: true }).click();
+    await part(page, 'speech-dialog', 'speech-dialog');
+    await page.getByTestId('speech-dialog').getByRole('button', { name: 'Cancel' }).click();
+  } finally {
+    await app.close();
+  }
+});
+
 test('the downloads page: the editor with the demo course, light and dark', async () => {
   const { app, page } = await launchApp();
   try {
