@@ -5,7 +5,7 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
-- **Alpha 6, half published** (2026-11-27, end of session 118): the version is on `master`, the source is published and tagged on `vedra-opus-source`, and CI run 46022488234 is building the installers. `docs/HANDOVER.md` section 0 says how to finish. New since alpha 5: the Transitions and Animations galleries (B27, B28, `TileGallery`), and the help in `help/` (B26, `npm run help:shots` retakes its pictures).
+- **Alpha 6 published** (2026-11-27, session 119, `logs/2026-11-27-session-119.md`): `0.1.0-alpha.6` and its third-party sources are on `vedra-opus-releases`, with the help in its `help/`. New since alpha 5: the Transitions and Animations galleries (B27, B28, `TileGallery`) and the help (B26, `npm run help:shots` retakes its pictures). An Apple Silicon Mac is now set up (`docs/HANDOVER.md` section 0).
 - **Alpha 5** (2026-11-27, session 118): `0.1.0-alpha.5`, the first release built by CI, for Windows, both Macs and Linux, published on `vedra-opus-releases` (`docs/release-stages.md`, `docs/releasing.md` "The installers, from CI").
 - **Session 118 (2026-11-27, `logs/2026-11-27-session-118.md`):**
   - **The Windows slow close** (`wp/windows-close-hang`, PR #153): closing waits for the working copy's write, and removing the working copy never throws (pitfall #179).
@@ -572,7 +572,8 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **Issue**: In session 117 a scripted edit with `open(path, 'w')` turned a whole `.tsx` file's line endings into CRLF, so its diff was every line. Python's text mode writes `
 ` as `
 ` on Windows.
-**Rule**: in scripts that edit repository files, read and write with `open(path, encoding='utf-8', newline='')`. If it happens, `sed -i 's/$//' file` puts it back.
+**Rule**: in scripts that edit repository files, read and write with `open(path, encoding='utf-8', newline='')`. If it happens, `sed -i 's/
+$//' file` puts it back.
 
 ### 175. The window-size e2e test fails on Luke's Windows machine (650 → 652)
 **What**: `e2e/shell.spec.ts` "restores window size after restart" reopens a 1000 × 650 window as 1000 × 652 on Luke's Windows machine. It fails the same way with master's code (session 117), so it is the machine (most likely its display scaling), not a change. It runs only with visible windows, so CI and WSL skip it.
