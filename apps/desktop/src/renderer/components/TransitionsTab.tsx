@@ -5,10 +5,13 @@ import {
   transitionKinds,
 } from '@vedraopus/model';
 import type { Transition, TransitionDirection, TransitionKind } from '@vedraopus/model';
+import { useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { previewTransition } from '../stage/transition-preview';
 import { editedSlide, editor, useEditor } from '../project-store';
 import { NumericInput } from './NumericInput';
-import { Group } from './ribbon-parts';
+import { Command, Group } from './ribbon-parts';
+import { TransitionPicture } from './TransitionPicture';
 
 const KIND_NAMES: Record<TransitionKind, string> = {
   fade: 'Fade',
@@ -36,11 +39,106 @@ const UNCOVER_NAMES: Partial<Record<TransitionDirection, string>> = {
   top: 'Upwards',
 };
 
+/** The gallery's choices, in order: none first. */
+const CHOICES: readonly (TransitionKind | null)[] = [null, ...transitionKinds];
+
 /**
- * The fields for one transition: its kind (or none), direction and duration,
- * named `title` ("Slide transition", "Layer transition").
+ * A new transition of `kind`, keeping the duration, and the direction when the new kind
+ * takes it (Push from the left becomes Cover from the left).
  */
-function TransitionFields({
+function changeKind(previous: Transition | null, kind: TransitionKind): Transition {
+  const next = createTransition(kind, previous?.duration ?? 0.5);
+  const allowed: readonly string[] = transitionDirections[kind];
+  return previous?.direction && allowed.includes(previous.direction)
+    ? { ...next, direction: previous.direction as TransitionDirection }
+    : next;
+}
+
+/**
+ * The transitions as a gallery (B27): one tile each, with a picture that plays it while the
+ * pointer or the keyboard is on it. A radio group: arrow keys move through it and choose.
+ */
+function Gallery({
+  title,
+  transition,
+  onChange,
+}: {
+  title: string;
+  transition: Transition | null;
+  onChange: (next: Transition | null, label: string) => void;
+}) {
+  const [showing, setShowing] = useState<TransitionKind | 'none' | null>(null);
+  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+  const chosen = transition?.kind ?? null;
+  const choose = (kind: TransitionKind | null) => {
+    if (kind === chosen) return;
+    onChange(
+      kind === null ? null : changeKind(transition, kind),
+      kind === null ? 'Remove transition' : 'Change transition',
+    );
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = CHOICES.indexOf(chosen);
+    const step: Record<string, number> = {
+      ArrowRight: 1,
+      ArrowDown: 1,
+      ArrowLeft: -1,
+      ArrowUp: -1,
+    };
+    let next: number | null = null;
+    if (event.key in step) next = (at + step[event.key]! + CHOICES.length) % CHOICES.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = CHOICES.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    choose(CHOICES[next]!);
+    tiles.current[next]?.focus();
+  };
+  return (
+    <div
+      className="transition-gallery"
+      role="radiogroup"
+      aria-label={title}
+      onKeyDown={onKeyDown}
+      data-testid="transition-gallery"
+    >
+      {CHOICES.map((kind, index) => {
+        const key = kind ?? 'none';
+        const checked = kind === chosen;
+        return (
+          <button
+            key={key}
+            ref={(element) => {
+              tiles.current[index] = element;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            className="transition-tile"
+            title={kind ? `${KIND_NAMES[kind]}: point at it to see it` : 'No transition'}
+            onClick={() => choose(kind)}
+            onPointerEnter={() => setShowing(key)}
+            onPointerLeave={() => setShowing(null)}
+            onFocus={() => setShowing(key)}
+            onBlur={() => setShowing(null)}
+          >
+            <TransitionPicture
+              transition={
+                kind === null ? null : checked && transition ? transition : createTransition(kind)
+              }
+              playing={showing === key}
+            />
+            <span>{kind ? KIND_NAMES[kind] : 'None'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The direction of the chosen transition, for those that have one. */
+function EffectOptions({
   title,
   transition,
   onChange,
@@ -54,69 +152,34 @@ function TransitionFields({
     : [];
   return (
     <div className="anim-fields">
-      <div className="anim-row">
-        <select
-          className="ribbon-select"
-          aria-label={title}
-          value={transition?.kind ?? ''}
-          onChange={(event) => {
-            const kind = event.target.value as TransitionKind | '';
-            onChange(
-              kind === '' ? null : createTransition(kind, transition?.duration ?? 0.5),
-              kind === '' ? 'Remove transition' : 'Change transition',
-            );
-          }}
-        >
-          <option value="">None</option>
-          {transitionKinds.map((kind) => (
-            <option key={kind} value={kind}>
-              {KIND_NAMES[kind]}
+      <span className="ribbon-unit">Direction</span>
+      <select
+        className="ribbon-select"
+        aria-label={`${title} direction`}
+        disabled={!transition || directions.length === 0}
+        value={transition?.direction ?? ''}
+        onChange={(event) =>
+          transition &&
+          onChange(
+            { ...transition, direction: event.target.value as TransitionDirection },
+            'Change transition direction',
+          )
+        }
+      >
+        {directions.length === 0 && <option value="">None</option>}
+        {transition &&
+          directions.map((direction) => (
+            <option key={direction} value={direction}>
+              {(transition.kind === 'uncover' && UNCOVER_NAMES[direction]) ||
+                DIRECTION_NAMES[direction]}
             </option>
           ))}
-        </select>
-        {transition && directions.length > 0 && (
-          <select
-            className="ribbon-select"
-            aria-label={`${title} direction`}
-            value={transition.direction ?? ''}
-            onChange={(event) =>
-              onChange(
-                { ...transition, direction: event.target.value as TransitionDirection },
-                'Change transition direction',
-              )
-            }
-          >
-            {directions.map((direction) => (
-              <option key={direction} value={direction}>
-                {(transition.kind === 'uncover' && UNCOVER_NAMES[direction]) ||
-                  DIRECTION_NAMES[direction]}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {transition && (
-        <div className="anim-row">
-          <NumericInput
-            className="ribbon-input ribbon-number"
-            aria-label={`${title} duration`}
-            title="Seconds"
-            value={String(transition.duration)}
-            min={0.1}
-            max={5}
-            undoLabel="Change transition duration"
-            onValue={(n) =>
-              n !== null && onChange({ ...transition, duration: n }, 'Change transition duration')
-            }
-          />
-          <span className="ribbon-unit">s</span>
-        </div>
-      )}
+      </select>
     </div>
   );
 }
 
-/** The Transitions ribbon tab (docs/briefs/P6.6-transitions.md). */
+/** The Transitions ribbon tab (docs/briefs/P6.6-transitions.md; the gallery, B27). */
 export function TransitionsTab() {
   const { open, view, selectedSlideId, masterTargetId } = useEditor();
   const current = open
@@ -138,6 +201,7 @@ export function TransitionsTab() {
     );
   }
   const { history } = open;
+  // While a layer is being edited, the tab sets that layer's transition; otherwise the slide's.
   const layer = current.layerId ? slide.layers.find((each) => each.id === current.layerId) : null;
   const inOneStep = (label: string, run: () => void) => {
     editor.beginGesture(label);
@@ -147,76 +211,82 @@ export function TransitionsTab() {
       editor.commitGesture();
     }
   };
+  const title = layer ? 'Layer transition' : 'Slide transition';
+  const transition = layer ? layer.properties.transition : slide.properties.transition;
+  const onChange = (next: Transition | null, label: string) =>
+    inOneStep(label, () =>
+      layer
+        ? history.execute('layer.setProperties', {
+            layerId: layer.id,
+            properties: { transition: next },
+          })
+        : history.execute('slide.setProperties', {
+            slideId: slide.id,
+            properties: { transition: next },
+          }),
+    );
 
   return (
     <>
-      <Group label="Transition to This Slide">
-        <TransitionFields
-          title="Slide transition"
-          transition={slide.properties.transition}
-          onChange={(transition, label) =>
-            inOneStep(label, () =>
-              history.execute('slide.setProperties', {
-                slideId: slide.id,
-                properties: { transition },
-              }),
-            )
+      <Group label="Preview">
+        <Command
+          icon="play"
+          label="Preview"
+          title={
+            layer
+              ? `Play ${layer.name}'s transition on the stage`
+              : 'Play the transition on the stage'
           }
+          onClick={transition ? () => previewTransition(layer ? 'layer' : 'slide') : undefined}
         />
-        <div className="anim-fields">
-          <button
-            type="button"
-            className="ribbon-button small"
-            disabled={!slide.properties.transition}
-            onClick={() => previewTransition('slide')}
-          >
-            Preview
-          </button>
-          <button
-            type="button"
-            className="ribbon-button small"
-            onClick={() =>
-              inOneStep('Apply transition to all slides', () => {
-                for (const { slide: each } of allSlides(history.project)) {
-                  history.execute('slide.setProperties', {
-                    slideId: each.id,
-                    properties: { transition: slide.properties.transition },
-                  });
-                }
-              })
-            }
-          >
-            Apply to all slides
-          </button>
-        </div>
       </Group>
-      {layer && (
-        <Group label={`Transition of ${layer.name}`}>
-          <TransitionFields
-            title="Layer transition"
-            transition={layer.properties.transition}
-            onChange={(transition, label) =>
-              inOneStep(label, () =>
-                history.execute('layer.setProperties', {
-                  layerId: layer.id,
-                  properties: { transition },
-                }),
-              )
-            }
-          />
-          <div className="anim-fields">
+      <Group label={layer ? `Transition to ${layer.name}` : 'Transition to This Slide'}>
+        <Gallery title={title} transition={transition} onChange={onChange} />
+      </Group>
+      <Group label="Effect Options">
+        <EffectOptions title={title} transition={transition} onChange={onChange} />
+      </Group>
+      <Group label="Timing">
+        <div className="anim-fields">
+          <div className="anim-row">
+            <span className="ribbon-unit">Duration</span>
+            <NumericInput
+              className="ribbon-input ribbon-number"
+              aria-label={`${title} duration`}
+              title="Seconds"
+              value={transition ? String(transition.duration) : ''}
+              disabled={!transition}
+              min={0.1}
+              max={5}
+              undoLabel="Change transition duration"
+              onValue={(n) =>
+                transition &&
+                n !== null &&
+                onChange({ ...transition, duration: n }, 'Change transition duration')
+              }
+            />
+            <span className="ribbon-unit">s</span>
+          </div>
+          {!layer && (
             <button
               type="button"
-              className="ribbon-button small"
-              aria-label="Preview layer transition"
-              disabled={!layer.properties.transition}
-              onClick={() => previewTransition('layer')}
+              className="ribbon-button compact"
+              onClick={() =>
+                inOneStep('Apply transition to all slides', () => {
+                  for (const { slide: each } of allSlides(history.project)) {
+                    history.execute('slide.setProperties', {
+                      slideId: each.id,
+                      properties: { transition: slide.properties.transition },
+                    });
+                  }
+                })
+              }
             >
-              Preview
+              Apply to All Slides
             </button>
-          </div>
-        </Group>
-      )}
+          )}
+        </div>
+      </Group>
     </>
   );
 }
