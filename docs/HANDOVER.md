@@ -102,6 +102,11 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
     - **Publishing for CI:** to run CI again, publish the private master's tree to `vedra-opus-source` as `docs/releasing.md` says, titled as a CI check, with no tag. Ask Luke before publishing, cancelling or re-running CI.
   - **Luke's brand identity:** he pointed to a Dribbble shot ("Glass Brand identity"); the page could not be read, so its colours and effects wait for his screenshots.
+- **Session 118 (2026-11-27, `logs/2026-11-27-session-118.md`), on a second Windows computer:**
+  - **The Windows slow close fixed** (`wp/windows-close-hang`, PR #153): closing waited on nothing and removed the working copy under an autosave write.
+  - **Dependencies up to date** (`wp/dependency-updates`): TipTap 3, Electron 45.5.0, the rest in range. TypeScript 7 waits for typescript-eslint.
+  - **This computer:** the clone is at `C:\Users\lukeg\Luke-Repos\project-eloquent`; WSL has no distribution, so ffmpeg and LibreOffice are not fetched and the media tests fail here. `gh` works (added to the user PATH; the system PATH's entry is broken by a stray quote).
+  - **Next:** merge both PRs; a CI run on the public repository, when Luke says, to check the smoke test's close and the new dependencies.
 - **Luke (2026-11-24): no builds or releases until he says.** He checks the Storyline import himself with `npm run dev`.
 
 - **Questions waiting for Luke:**
