@@ -16,25 +16,25 @@
 
 ## Pages
 
-| Page                       | What it covers                                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `README.md`                | Contents, and where to start                                                                                   |
-| `getting-started.md`       | Installing, the Welcome screen, the demo course, new projects and templates, saving, recovery after a crash    |
-| `the-editor.md`            | A tour of the window: title bar, ribbon, Slides panel, stage and its toolbar, the right-hand panels, timeline |
-| `slides-and-scenes.md`     | Scenes, slides, the Overview, slide properties and backgrounds, masters, layouts and themes                  |
-| `objects.md`               | Text, shapes, pictures, icons and illustrations, tables, groups; arranging and formatting; Find and Replace    |
-| `states-and-layers.md`     | Object states, button sets, slide layers                                                                       |
-| `triggers-and-variables.md`| Triggers, conditions, variables, references in text, JavaScript                                                |
-| `timeline-and-animation.md`| The timeline, cue points, animations, motion paths, transitions, zoom regions                                  |
-| `audio-and-video.md`       | Sound, video, recording narration, captions, text-to-speech, screen recording                                  |
-| `interactive-objects.md`   | Buttons, hotspots, markers, sliders, dials, text entry, checkboxes, scrolling panels, web objects, 360° images, dragging |
-| `quizzes.md`               | Question types, Form View, feedback, question banks, result slides                                             |
-| `the-player.md`            | The player frame, tabs, look and words, lightboxes, phones and tablets                                         |
-| `preview-and-publish.md`   | Preview; publishing for the web, SCORM 1.2 and 2004, xAPI, cmi5; video and handouts                            |
-| `accessibility.md`         | The accessibility checker, alt text, Tab order, what learners get                                              |
-| `translation.md`           | XLIFF and Word translation, right-to-left courses, the player's words by language                              |
-| `importing.md`             | PowerPoint and Storyline import, importing slides from another project, templates                              |
-| `settings-and-updates.md`  | Updates, notices, sending feedback                                                                             |
+| Page                        | What it covers                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `README.md`                 | Contents, and where to start                                                                                             |
+| `getting-started.md`        | Installing, the Welcome screen, the demo course, new projects and templates, saving, recovery after a crash              |
+| `the-editor.md`             | A tour of the window: title bar, ribbon, Slides panel, stage and its toolbar, the right-hand panels, timeline            |
+| `slides-and-scenes.md`      | Scenes, slides, the Overview, slide properties and backgrounds, masters, layouts and themes                              |
+| `objects.md`                | Text, shapes, pictures, icons and illustrations, tables, groups; arranging and formatting; Find and Replace              |
+| `states-and-layers.md`      | Object states, button sets, slide layers                                                                                 |
+| `triggers-and-variables.md` | Triggers, conditions, variables, references in text, JavaScript                                                          |
+| `timeline-and-animation.md` | The timeline, cue points, animations, motion paths, transitions, zoom regions                                            |
+| `audio-and-video.md`        | Sound, video, recording narration, captions, text-to-speech, screen recording                                            |
+| `interactive-objects.md`    | Buttons, hotspots, markers, sliders, dials, text entry, checkboxes, scrolling panels, web objects, 360° images, dragging |
+| `quizzes.md`                | Question types, Form View, feedback, question banks, result slides                                                       |
+| `the-player.md`             | The player frame, tabs, look and words, lightboxes, phones and tablets                                                   |
+| `preview-and-publish.md`    | Preview; publishing for the web, SCORM 1.2 and 2004, xAPI, cmi5; video and handouts                                      |
+| `accessibility.md`          | The accessibility checker, alt text, Tab order, what learners get                                                        |
+| `translation.md`            | XLIFF and Word translation, right-to-left courses, the player's words by language                                        |
+| `importing.md`              | PowerPoint and Storyline import, importing slides from another project, templates                                        |
+| `settings-and-updates.md`   | Updates, notices, sending feedback                                                                                       |
 
 ## How it is checked
 
