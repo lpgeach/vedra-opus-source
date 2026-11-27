@@ -8,7 +8,7 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `logs/2026-11-27-session-119.md` what was checked.
 
-**An Apple Silicon Mac is now set up** (`/Users/lukegeach/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
+**An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
 - Node 24.22.3 and `gh` 2.106.0 are unpacked in `~/.local/opt`, not on the `PATH`:
 
