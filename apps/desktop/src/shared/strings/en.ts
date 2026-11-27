@@ -142,6 +142,7 @@ export const en = {
   'welcome.newFromTemplate': 'New from Template…',
   'welcome.demo': 'Explore the Demo Course',
   'menu.help.demo': 'Open Demo Course',
+  'menu.help.guide': 'Vedra Opus Help',
   'menu.help.sendFeedback': 'Send Feedback…',
   'menu.help.donate': 'Donate…',
   'titleBar.feedback': 'Feedback',

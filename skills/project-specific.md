@@ -5,7 +5,8 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
-- **B29, a Feedback button** (`wp/b29-feedback-button`, 2026-11-27, session 120): in the title bar before Donate, opening the same page as Help → Send Feedback… (`app:sendFeedback`). Not in alpha 6. The help's pictures do not show it yet (`npm run help:shots`). There is still no way to open the help from inside the app.
+- **B29, a Feedback button** (`wp/b29-feedback-button`, 2026-11-27, session 120): in the title bar before Donate, opening the same page as Help → Send Feedback… (`app:sendFeedback`). Not in alpha 6. The help's pictures do not show it yet (`npm run help:shots`). Merged (PR #163).
+- **B30, Help → Vedra Opus Help** (`wp/b30-help-link`, session 120): opens the published guide (`HELP_URL`) in the browser. Not in alpha 6. The published help is a copy: copy `help/` to the downloads repository at each release.
 - **Alpha 6 published** (2026-11-27, session 119, `logs/2026-11-27-session-119.md`): `0.1.0-alpha.6` and its third-party sources are on `vedra-opus-releases`, with the help in its `help/`. New since alpha 5: the Transitions and Animations galleries (B27, B28, `TileGallery`) and the help (B26, `npm run help:shots` retakes its pictures). An Apple Silicon Mac is now set up (`docs/HANDOVER.md` section 0).
 - **Alpha 5** (2026-11-27, session 118): `0.1.0-alpha.5`, the first release built by CI, for Windows, both Macs and Linux, published on `vedra-opus-releases` (`docs/release-stages.md`, `docs/releasing.md` "The installers, from CI").
 - **Session 118 (2026-11-27, `logs/2026-11-27-session-118.md`):**
