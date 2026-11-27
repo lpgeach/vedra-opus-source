@@ -298,6 +298,76 @@ test('quizzes: the question kinds, Form View, a draw and a result slide', async 
   }
 });
 
+test('the player, tracking, publishing and Preview', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+
+    await ribbonTab(page, 'Design');
+    await page.getByRole('button', { name: 'Player…', exact: true }).click();
+    const player = page.getByTestId('player-dialog');
+    await expect(player).toBeVisible();
+    // One picture for each of its sections (Features, Menu, Tabs, Look, Words).
+    const sections = player.locator(':scope fieldset:not(fieldset fieldset)');
+    const count = await sections.count();
+    for (let index = 0; index < count; index++) {
+      const section = sections.nth(index);
+      const legend = (await section.locator('legend').first().textContent()) ?? `${index}`;
+      await section.scrollIntoViewIfNeeded();
+      await settle(page);
+      await section.screenshot({
+        path: join(
+          images,
+          `player-${legend
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z]+/g, '-')}.png`,
+        ),
+      });
+    }
+    await player.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Tracking', exact: true }).click();
+    await part(page, 'tracking-dialog', 'tracking-dialog');
+    await page.getByTestId('tracking-dialog').getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await part(page, 'publish-dialog', 'publish-dialog');
+    await page
+      .getByTestId('publish-dialog')
+      .getByRole('button', { name: /Cancel|Close/ })
+      .first()
+      .click();
+
+    const preview = app.waitForEvent('window');
+    await page.getByRole('button', { name: 'Preview choices', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Entire Project', exact: true }).click();
+    const course = await preview;
+    await course.setViewportSize({ width: 1280, height: 800 }).catch(() => undefined);
+    await course.waitForTimeout(2500);
+    await course.screenshot({ path: join(images, 'preview.png') });
+  } finally {
+    await app.close();
+  }
+});
+
+test('translation, and templates', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await ribbonTab(page, 'Design');
+    await page.getByRole('button', { name: 'Translation…', exact: true }).click();
+    await part(page, 'translation-dialog', 'translation-dialog');
+    await page.keyboard.press('Escape');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the downloads page: the editor with the demo course, light and dark', async () => {
   const { app, page } = await launchApp();
   try {

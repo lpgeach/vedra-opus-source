@@ -2,7 +2,7 @@
 
 Vedra Opus is a desktop app for building interactive eLearning courses: slides with layers and triggers, quizzes, sound and video, published for the web or for a learning management system (SCORM, xAPI or cmi5).
 
-These pages explain every part of the app, with pictures taken from it. The help is being written: pages marked _being written_ say what they will cover. They describe **Vedra Opus 0.1.0 alpha 5**.
+These pages explain every part of the app, with pictures taken from it. They describe the latest version of Vedra Opus.
 
 ![The Vedra Opus editor with the demo course open](images/editor.png)
 
@@ -24,15 +24,15 @@ These pages explain every part of the app, with pictures taken from it. The help
 
 ## Sharing it
 
-- [The player](the-player.md) _(being written)_: the frame learners see around your slides.
-- [Preview and publish](preview-and-publish.md) _(being written)_: trying the course, and publishing it for the web, an LMS, as a video or as a handout.
-- [Accessibility](accessibility.md) _(being written)_: the accessibility checker, alt text, Tab order and what learners get.
-- [Translation](translation.md) _(being written)_: translating a course, and right-to-left languages.
+- [The player](the-player.md): the frame learners see around your slides.
+- [Preview and publish](preview-and-publish.md): trying the course, and publishing it for the web, an LMS, as a video or as a handout.
+- [Accessibility](accessibility.md): the accessibility checker, alt text, Tab order and what learners get.
+- [Translation](translation.md): translating a course, and right-to-left languages.
 
 ## Bringing work in
 
-- [Importing](importing.md) _(being written)_: PowerPoint decks, Storyline courses, slides from other projects, and templates.
+- [Importing](importing.md): PowerPoint decks, Storyline courses, slides from other projects, and templates.
 
 ## The app
 
-- [Settings and updates](settings-and-updates.md) _(being written)_: updates, notices, sending feedback.
+- [Settings and updates](settings-and-updates.md): updates, notices, sending feedback.
