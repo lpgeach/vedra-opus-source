@@ -3,7 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import type { IpcEvents } from '../shared/ipc';
 import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
-import { describeSystem, DONATE_URL, feedbackUrl } from './feedback';
+import { DONATE_URL, feedbackUrlHere } from './feedback';
 import { PUBLIC_REPOSITORY } from './third-party';
 
 const isMac = process.platform === 'darwin';
@@ -221,13 +221,7 @@ export function buildApplicationMenu(
         {
           id: 'help.sendFeedback',
           label: t('menu.help.sendFeedback'),
-          click: () =>
-            void shell.openExternal(
-              feedbackUrl(
-                app.getVersion(),
-                describeSystem(process.platform, process.getSystemVersion()),
-              ),
-            ),
+          click: () => void shell.openExternal(feedbackUrlHere(app.getVersion())),
         },
         {
           id: 'help.donate',
