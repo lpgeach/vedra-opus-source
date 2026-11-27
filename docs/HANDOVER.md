@@ -4,76 +4,28 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 6 is half published (2026-11-27, end of session 118)
+## 0. Start here: alpha 6 is published (2026-11-27, session 119)
 
-**Luke asked for alpha 6** ("crack on with alpha 6"): that is his go-ahead for the whole release, publishing included. It stopped while CI was building, because he moved to another computer.
+Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `logs/2026-11-27-session-119.md` what was checked.
 
-### Done
+**An Apple Silicon Mac is now set up** (`/Users/lukegeach/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
-- **Version `0.1.0-alpha.6`** is merged on the private `master` (PR #160, `5434c45`).
-- **New since alpha 5:**
-  - the Transitions tab as a gallery (B27, PR #157);
-  - the Animations tab as galleries (B28, PR #159);
-  - the help pages in `help/` (B26, PR #158), to be published beside the release.
-- **The project format is unchanged** (41), so alpha 5 and 6 open each other's projects.
-- **Published to the public `vedra-opus-source`:**
-  - `master`'s tree as one commit, "Vedra Opus 0.1.0-alpha.6" (`9934cc8`);
-  - tagged `v0.1.0-alpha.6`, after the privacy check came back clean.
-- **CI run 46022488234** started at 15:10 UTC to build every installer. It was still in Verify when this was written.
-- **The third-party sources are unchanged since alpha 5:** `build-ffmpeg.sh`, `build-decoder.sh`, `fetch-libreoffice.mjs` and `collect-sources.mjs` are identical between `eb008a8` and `9934cc8`.
-- **Draft release notes:** `docs/release-notes/0.1.0-alpha.6.md`. Its `@EXE@`, `@ARM@`, `@X64DMG@`, `@APPIMAGE@` and `@DEB@` are where the installers' SHA-256s go.
+- Node 24.22.3 and `gh` 2.106.0 are unpacked in `~/.local/opt`, not on the `PATH`:
 
-### To finish (as alpha 5 was; `docs/releasing.md`, "The installers, from CI")
+  ```bash
+  export PATH="$HOME/.local/opt/node-v24.22.3-darwin-arm64/bin:$HOME/.local/opt/gh_2.106.0_macOS_arm64/bin:$PATH"
+  ```
 
-Run from the repository's root, with `gh` logged in as `lpgeach`.
-
-1. **The run:** `gh run view 46022488234 --repo lpgeach/vedra-opus-source`.
-   - Every job should be green, as alpha 5's were.
-   - If one failed, read its log and its `smoke-report-<os>` first.
-   - **Ask Luke before re-running or cancelling anything.**
-2. **Download:** `gh run download 46022488234 --repo lpgeach/vedra-opus-source --dir apps/desktop/release/alpha-6` (ignored by git). Delete the `ffmpeg-win-x64` folder it also brings.
-3. **Check:**
-   - Each installer's SHA-512 (base64) must equal its entry in `latest.yml` (Windows) and `latest-linux.yml` (AppImage and `.deb`): `openssl dgst -sha512 -binary <file> | base64 -w0`.
-   - Take every installer's SHA-256 for the notes.
-4. **Stage for upload** in `apps/desktop/release/alpha-6/upload/`, renamed from `Vedra Opus-…` to `Vedra-Opus-…`, the names the feed files use:
-   - the `.exe`, its `.exe.blockmap` and `latest.yml`;
-   - both `.dmg`s, `-arm64` from `vedraopus-macos-latest` and `-x64` from `vedraopus-macos-15-intel`;
-   - the `.AppImage`, the `.deb` and `latest-linux.yml`.
-   - Leave out `latest-mac.yml` and the `.dmg` blockmaps.
-5. **Sources:** `npm run collect:sources`. Check `release-sources/` holds ten files, then:
-
-   ```bash
-   gh release create sources-0.1.0-alpha.6 --repo lpgeach/vedra-opus-releases --prerelease \
-     --title "Third-party source for Vedra Opus 0.1.0 alpha 6" --notes-file <notes> \
-     release-sources/README.txt release-sources/ffmpeg/* release-sources/libreoffice/*
-   ```
-
-   For the notes, copy `sources-0.1.0-alpha.5`'s (`gh release view sources-0.1.0-alpha.5 --repo lpgeach/vedra-opus-releases`) with 5 changed to 6.
-
-6. **The release:**
-   - Put the SHA-256s into `docs/release-notes/0.1.0-alpha.6.md`.
-   - `gh release create v0.1.0-alpha.6 --repo lpgeach/vedra-opus-releases --prerelease --title "Vedra Opus 0.1.0 alpha 6" --notes-file docs/release-notes/0.1.0-alpha.6.md`, with the eight staged files.
-7. **Verify:**
-   - `gh release view v0.1.0-alpha.6 --repo lpgeach/vedra-opus-releases --json assets`: each asset's `digest` must be its SHA-256;
-   - `curl -sL -o /dev/null -w "%{http_code}"` on `latest.yml` (200) and on the `.exe` with `-r 0-99` (206).
-8. **The downloads repository** (`git clone https://github.com/lpgeach/vedra-opus-releases`):
-   - copy `help/*.md` and `help/images/*.png` from this repository into its `help/`, leaving out the `.ts` files;
-   - in its `README.md`:
-     - move the links, sizes and SHA-256s from alpha 5 to alpha 6;
-     - say projects open both ways (no format change);
-     - add a link to the help (`help/README.md`) under the download section;
-   - commit as Luke's noreply address and push.
-   - The release notes already link to `help/README.md` and to two pictures in `help/images/`, so this step makes those links work.
-9. **Record it:**
-   - `docs/release-stages.md`: an "Alpha 6" section like alpha 5's;
-   - the session log (session 119, or append to 118);
-   - `skills/project-specific.md` Current State;
-   - then PR and merge with `[skip ci]`.
+- `gh` is logged in as `lpgeach`; the `public` remote is added.
+- ffmpeg, LibreOffice and Playwright's browsers are fetched.
+- **No Git identity is configured.** Commit with `git -c user.name=Luke -c user.email=97125403+lpgeach@users.noreply.github.com commit …`.
+- **No `samples/` folder.**
+- **e2e has not been run here.** On macOS its windows are real but transparent; ask Luke first.
 
 ### Still open for Luke
 
-- **The `.deb`'s maintainer:** still the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`). It shipped that way in alpha 5, and alpha 6 is building with it too.
-- **After alpha 6:** B19 to B25 (section 1), unless Luke says otherwise.
+- **The `.deb`'s maintainer:** still the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`). It shipped that way in alpha 5 and 6.
+- **Next:** B19 to B25 (section 1), unless Luke says otherwise.
 
 ## 1. Where the work is
 
