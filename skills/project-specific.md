@@ -5,6 +5,7 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
+- **Alpha 6, half published** (2026-11-27, end of session 118): the version is on `master`, the source is published and tagged on `vedra-opus-source`, and CI run 46022488234 is building the installers. `docs/HANDOVER.md` section 0 says how to finish. New since alpha 5: the Transitions and Animations galleries (B27, B28, `TileGallery`), and the help in `help/` (B26, `npm run help:shots` retakes its pictures).
 - **Alpha 5** (2026-11-27, session 118): `0.1.0-alpha.5`, the first release built by CI, for Windows, both Macs and Linux, published on `vedra-opus-releases` (`docs/release-stages.md`, `docs/releasing.md` "The installers, from CI").
 - **Session 118 (2026-11-27, `logs/2026-11-27-session-118.md`):**
   - **The Windows slow close** (`wp/windows-close-hang`, PR #153): closing waits for the working copy's write, and removing the working copy never throws (pitfall #179).
