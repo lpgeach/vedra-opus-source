@@ -144,6 +144,8 @@ export const en = {
   'menu.help.demo': 'Open Demo Course',
   'menu.help.sendFeedback': 'Send Feedback…',
   'menu.help.donate': 'Donate…',
+  'titleBar.feedback': 'Feedback',
+  'titleBar.feedbackHint': 'Send feedback about Vedra Opus',
   'titleBar.donate': 'Donate',
   'titleBar.donateHint': 'Support Vedra Opus on Ko-fi',
   'dialog.demo.missing': 'The demo course is not included in this copy of Vedra Opus.',

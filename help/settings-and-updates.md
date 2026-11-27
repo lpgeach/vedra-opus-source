@@ -47,7 +47,7 @@ Reports stay on your computer: Vedra Opus never sends them anywhere. To share on
 
 ## Sending feedback
 
-**Help → Send Feedback…** opens the feedback page in your browser, with the app's version and your computer's system filled in. Report a problem, suggest something, or ask a question, with screenshots if they help.
+**Feedback**, at the top right of the window beside Donate (or **Help → Send Feedback…**), opens the feedback page in your browser, with the app's version and your computer's system filled in. Report a problem, suggest something, or ask a question, with screenshots if they help.
 
 ## Privacy
 

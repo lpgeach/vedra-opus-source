@@ -18,9 +18,9 @@ Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `log
 
 - `gh` is logged in as `lpgeach`; the `public` remote is added.
 - ffmpeg, LibreOffice and Playwright's browsers are fetched.
-- **No Git identity is configured.** Commit with `git -c user.name=Luke -c user.email=97125403+lpgeach@users.noreply.github.com commit …`.
+- **Git identity:** set globally to `lpgeach-mac` with the GitHub noreply address.
 - **No `samples/` folder.**
-- **e2e has not been run here.** On macOS its windows are real but transparent; ask Luke first.
+- **e2e runs here silently** (session 120, pitfall #181). Luke allows it as long as it stays silent.
 
 ### Still open for Luke
 
