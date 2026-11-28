@@ -2047,20 +2047,100 @@ function StageSizeDialog({
   );
 }
 
+/** The View tab's four views (B31): the title bar's three, and the feedback master. */
+type ViewChoice = 'overview' | 'slide' | 'master' | 'feedbackMaster';
+
 function ViewTab() {
   const { layout, theme, view } = useSettings();
-  const { open } = useEditor();
+  const { open, view: showing, masterTargetId, zoom } = useEditor();
   const feedbackMaster = open ? feedbackMasterOf(open.project) : undefined;
+  // In the feedback master (the master or one of its layouts), the tab marks Feedback Master;
+  // the title bar still marks Master View, which it is part of.
+  const inFeedbackMaster =
+    showing === 'master' &&
+    !!feedbackMaster &&
+    (masterTargetId === feedbackMaster.id ||
+      feedbackMaster.layouts.some((each) => each.id === masterTargetId));
+  // Master View on the tab is the slide masters: the last one edited if it was one, else the first.
+  const inMaster = (id: string | null) =>
+    open?.project.masters.find(
+      (master) => master.id === id || master.layouts.some((each) => each.id === id),
+    );
+  const slideMaster =
+    inMaster(masterTargetId)?.kind !== 'feedback' && masterTargetId
+      ? masterTargetId
+      : open?.project.masters.find((master) => master.kind !== 'feedback')?.id;
+  const current: ViewChoice =
+    showing === 'master' ? (inFeedbackMaster ? 'feedbackMaster' : 'master') : showing;
+  const choices: { key: ViewChoice; icon: IconName; label: string; choose?: () => void }[] = [
+    {
+      key: 'overview',
+      icon: 'overview',
+      label: t('topBar.overview'),
+      choose: () => editor.setView('overview'),
+    },
+    {
+      key: 'slide',
+      icon: 'slide',
+      label: t('topBar.slideView'),
+      choose: () => editor.setView('slide'),
+    },
+    {
+      key: 'master',
+      icon: 'master',
+      label: t('topBar.masterView'),
+      choose: () => editor.openMaster(slideMaster),
+    },
+    {
+      key: 'feedbackMaster',
+      icon: 'master',
+      label: t('ribbon.feedbackMaster'),
+      choose: feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined,
+    },
+  ];
   return (
     <>
-      {/* Overview, Slide View and Master View are always in the title bar. */}
+      {/* Every view in one place (B31), as well as in the title bar: an author who changes view
+          here can come back from here. Radios, as one view shows at a time. */}
       <Group label={t('ribbon.views')} icon="master">
+        <div
+          className="ribbon-stack ribbon-columns"
+          role="radiogroup"
+          aria-label={t('ribbon.views')}
+          data-testid="view-choices"
+        >
+          {choices.map((choice) => (
+            <button
+              key={choice.key}
+              className="ribbon-button compact"
+              role="radio"
+              aria-checked={current === choice.key}
+              aria-label={choice.label}
+              title={choice.label}
+              disabled={!choice.choose}
+              onClick={choice.choose}
+            >
+              <Icon name={choice.icon} />
+              <span>{choice.label}</span>
+            </button>
+          ))}
+        </div>
+      </Group>
+      <Group label={t('ribbon.zoom')} icon="zoomFit">
         <Stack>
           <Command
             small
-            icon="master"
-            label={t('ribbon.feedbackMaster')}
-            onClick={feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined}
+            icon="zoomFit"
+            label={t('ribbon.zoomFit')}
+            pressed={zoom === 'fit'}
+            onClick={open ? () => editor.setZoom('fit') : undefined}
+          />
+          <Command
+            small
+            icon="zoom100"
+            label={t('ribbon.zoom100')}
+            pressed={zoom === 1}
+            onClick={open ? () => editor.setZoom(1) : undefined}
           />
         </Stack>
       </Group>

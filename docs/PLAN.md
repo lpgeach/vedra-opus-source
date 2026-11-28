@@ -454,7 +454,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 #### First: finding your way
 
-- [ ] **B31 The views on the View tab.** The View tab's **Views** group offers every view together: **Overview**, **Slide View**, **Master View** and **Feedback Master**, with the one showing marked, so an author who changes view there can come back from the same place.
+- [x] **B31 The views on the View tab.** The View tab's **Views** group offers every view together: **Overview**, **Slide View**, **Master View** and **Feedback Master**, with the one showing marked, so an author who changes view there can come back from the same place.
       Why: Feedback Master is on the View tab, but nothing there leads back to Slide View or the Overview. They are only at the top right, away from where the author just clicked, which can confuse. The title bar's three view buttons are at the top right today (`TitleBar.tsx`); the request is to add the choices to the View tab, not to move them.
       Done when: each view can be chosen from the View tab and the one showing is marked there and in the title bar; from Feedback Master, Slide View and the Overview can be reached without leaving the tab (e2e).
       To settle in the brief: which is marked in Feedback Master (it is a part of Master View); the new buttons' accessible names, which the title bar already uses (pitfalls #17 and "Mistakes I keep making" #8); how the group fits a narrow window (B17's folding); and the help (`the-editor.md`, `quizzes.md`) with its View tab picture.

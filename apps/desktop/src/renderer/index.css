@@ -677,6 +677,15 @@ button.link {
   align-self: center;
 }
 
+/* The View tab's four views (B31): two rows, two columns, filled down then across. */
+.ribbon-stack.ribbon-columns {
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  column-gap: 2px;
+  align-content: center;
+}
+
 /* ---------- Slide View workspace ---------- */
 
 .workspace {

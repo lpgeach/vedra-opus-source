@@ -28,15 +28,15 @@ The window has six parts:
 
 The ribbon holds the commands, grouped by what they are for. Click a tab to see its commands.
 
-| Tab             | What it is for                                                                                                          |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Home**        | The clipboard, slides, text (font and paragraph), how a text box fits its text, Find and Replace, and arranging objects |
-| **Insert**      | Everything you can put on a slide: media, text, tables, buttons and the other interactive objects                       |
-| **Slides**      | New slides, slides from templates or other projects, questions, and screen recording                                    |
-| **Design**      | The stage's size, the course's theme, the slide's background, and course settings: tracking, the player and translation |
-| **Transitions** | How the slide (or a layer) appears                                                                                      |
-| **Animations**  | How objects enter, leave and move                                                                                       |
-| **View**        | The feedback master, rulers, grid and guides, what shows past the slide's edges, the panels, and light or dark          |
+| Tab             | What it is for                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home**        | The clipboard, slides, text (font and paragraph), how a text box fits its text, Find and Replace, and arranging objects                                         |
+| **Insert**      | Everything you can put on a slide: media, text, tables, buttons and the other interactive objects                                                               |
+| **Slides**      | New slides, slides from templates or other projects, questions, and screen recording                                                                            |
+| **Design**      | The stage's size, the course's theme, the slide's background, and course settings: tracking, the player and translation                                         |
+| **Transitions** | How the slide (or a layer) appears                                                                                                                              |
+| **Animations**  | How objects enter, leave and move                                                                                                                               |
+| **View**        | The views (Overview, Slide View, Master View, Feedback Master), zoom, rulers, grid and guides, what shows past the slide's edges, the panels, and light or dark |
 
 ![The Home tab](images/ribbon-home.png)
 
