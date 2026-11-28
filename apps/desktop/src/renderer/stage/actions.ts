@@ -375,6 +375,33 @@ export const stage = {
     stage.insert(createImageObject(hash, { width, height }, name));
   },
 
+  /**
+   * Replace Picture… (B33): pick a picture and put it in the selected picture's place, as wide
+   * as before and centred where it was, its height by the new picture's proportions and its crop
+   * cleared. The swap is one undo step; bringing the file in is its own, as for Insert → Picture.
+   */
+  async replacePicture(): Promise<void> {
+    const before = editing();
+    const target = before?.selected.length === 1 ? before.selected[0] : undefined;
+    if (!target || target.type !== 'image' || target.locked) return;
+    const picture = (await editor.importAssets()).find((asset) => asset.meta.kind === 'image');
+    const context = editing();
+    if (!picture || picture.meta.kind !== 'image' || !context) return;
+    const { y, width, height } = target.frame;
+    const { width: w, height: h } = picture.meta;
+    const newHeight = w && h ? Math.max(1, Math.round((width * h) / w)) : height;
+    asOneStep('Replace picture', () => {
+      context.history.execute('object.update', {
+        objectId: target.id,
+        changes: {
+          props: { asset: picture.hash, crop: null },
+          frame: { y: Math.round(y + (height - newHeight) / 2), height: newHeight },
+        },
+      });
+    });
+    editor.select([target.id]);
+  },
+
   /** Ask for picture files, add them to the project's media, and put them on the slide. */
   /**
    * Ask for a picture and put it on the slide as a 360° image (P9.10): one undo
