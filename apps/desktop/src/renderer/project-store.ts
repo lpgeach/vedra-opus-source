@@ -64,9 +64,25 @@ export interface OpenProject {
 }
 
 /** The ribbon's tabs. `text` is contextual: it exists only while something with text is selected. */
+/**
+ * What the right-hand panel is editing (B37): the selected object, the slide, or the course.
+ * Each scope has its own tabs and remembers the last one shown.
+ */
+export type RightScope = 'object' | 'slide' | 'course';
 export type SlidePanelTab = 'layers' | 'properties';
 /** The upper right panel's tabs (B17). */
 export type RightTab = 'triggers' | 'format' | 'check';
+
+/**
+ * What each scope of the upper panel shows (B37): one thing each, so the scopes are the tabs
+ * (Luke, 2026-11-28). Triggers belong to the slide, grouped there by object; the slide's layers
+ * and properties stay in the lower panel, whatever the scope.
+ */
+export const SCOPE_OF: Record<RightTab, RightScope> = {
+  format: 'object',
+  triggers: 'slide',
+  check: 'course',
+};
 
 /** The ribbon's tabs (docs/briefs/B17-ribbon-and-panels.md); text is formatted from Home. */
 export type RibbonTab =
@@ -100,8 +116,8 @@ export interface EditorState {
   ribbonTab: RibbonTab;
   /** The lower right panel's tab: the slide's layers or its properties (B17). */
   slidePanelTab: SlidePanelTab;
-  /** The upper right panel's tab (B17). */
-  rightTab: RightTab;
+  /** What the upper right panel is editing (B37). */
+  rightScope: RightScope;
   /** Counts Insert → Trigger requests; the Triggers panel opens the new-trigger wizard on each. */
   newTriggerAsked: number;
   /** The timeline playhead, in seconds. */
@@ -182,7 +198,7 @@ let state: EditorState = {
   layersHiddenInEditor: [],
   ribbonTab: 'home',
   slidePanelTab: 'layers',
-  rightTab: 'triggers',
+  rightScope: 'slide',
   newTriggerAsked: 0,
   playhead: 0,
   timelinePreview: false,
@@ -585,7 +601,14 @@ export const editor = {
         state.stateEdit && objectIds.length === 1 && objectIds[0] === state.stateEdit.objectId
           ? state.stateEdit
           : null;
-      setState({ selection: [...objectIds], editingTextId, stateEdit });
+      // The right panel follows the selection (B37): an object chosen shows Object; none, Slide.
+      const rightScope: RightScope =
+        objectIds.length > 0
+          ? 'object'
+          : state.rightScope === 'object'
+            ? 'slide'
+            : state.rightScope;
+      setState({ selection: [...objectIds], editingTextId, stateEdit, rightScope });
     }
   },
 
@@ -633,14 +656,22 @@ export const editor = {
     setState({ slidePanelTab });
   },
 
-  /** Show a tab of the upper right panel (B17). */
+  /**
+   * Show a tab of the upper right panel, in the scope it belongs to (B37).
+   */
   showRightTab(rightTab: RightTab): void {
-    setState({ rightTab });
+    editor.showRightScope(SCOPE_OF[rightTab]);
+  },
+
+  /** Choose what the upper right panel edits (B37). */
+  showRightScope(rightScope: RightScope): void {
+    if (rightScope !== state.rightScope) setState({ rightScope });
   },
 
   /** Insert → Trigger (B17): the Triggers tab, with the new-trigger wizard open. */
   askNewTrigger(): void {
-    setState({ rightTab: 'triggers', newTriggerAsked: state.newTriggerAsked + 1 });
+    editor.showRightTab('triggers');
+    setState({ newTriggerAsked: state.newTriggerAsked + 1 });
   },
 
   stopEditingText(): void {

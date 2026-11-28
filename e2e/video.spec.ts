@@ -62,7 +62,7 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
     // A picture for the poster, in the project's media but not on the slide.
     await page.getByRole('button', { name: 'Import Media…', exact: true }).click();
     await selectRow(page, 'film');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await page.getByLabel('Video starts').selectOption('click');
     await page.getByLabel('Show controls').check();
     await page.getByLabel('Trim start (s)').fill('1');
@@ -101,7 +101,7 @@ test('a video: inserted at its size and length, trimmed, started by a click, wit
     await answerDialogs(app, { open: [[out]], message: [1, 1] });
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await selectRow(page, 'film');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Video starts')).toHaveValue('click');
     await expect(page.getByLabel('Show controls')).toBeChecked();
     await expect(page.getByLabel('Trim start (s)')).toHaveValue('1');
@@ -184,7 +184,7 @@ test('an mp4 becomes WebM with a poster, set as the video’s poster, and plays 
     await expect(media).not.toContainText('clip poster.png');
     await expect(media.locator('img')).toHaveCount(1);
     await selectRow(page, 'clip');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Poster', { exact: true }).locator('option:checked')).toHaveText(
       'clip poster.png',
     );

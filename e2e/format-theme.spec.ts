@@ -24,7 +24,7 @@ async function insertRectangle(page: Page): Promise<void> {
     .click();
 }
 
-const showFormat = (page: Page) => page.getByRole('tab', { name: 'Format', exact: true }).click();
+const showFormat = (page: Page) => page.getByRole('tab', { name: 'Object', exact: true }).click();
 const left = (object: ReturnType<typeof objects>) =>
   object.evaluate((element: HTMLElement) => parseFloat(element.style.left));
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' }).click();

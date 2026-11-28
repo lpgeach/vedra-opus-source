@@ -34,7 +34,7 @@ test('a zoom region: inserted, its speed set, kept, and zooming the published co
       'data-duration',
       '3',
     );
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await page.getByLabel('Zoom speed').fill('1');
     await page.getByLabel('Zoom speed').press('Enter');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -48,7 +48,7 @@ test('a zoom region: inserted, its speed set, kept, and zooming the published co
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]], message: [1, 1] });
     await row(page, 'Zoom Region').locator('.timeline-name').click();
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Zoom speed')).toHaveValue('1');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     const dialog = page.getByTestId('publish-dialog');

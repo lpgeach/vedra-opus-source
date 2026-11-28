@@ -29,8 +29,8 @@ test('each tab counts what is on it, in words for screen readers, through adding
 
     const slides = tab(page, 'panel-left', 'Slides');
     const media = tab(page, 'panel-left', 'Media');
-    const triggers = tab(page, 'right-upper', 'Triggers');
-    const check = tab(page, 'right-upper', 'Check');
+    const triggers = tab(page, 'right-upper', 'Slide');
+    const check = tab(page, 'right-upper', 'Course');
     const layers = tab(page, 'right-lower', 'Slide Layers');
 
     // A new project: one slide, nothing else. The names stay the tabs' own.
@@ -39,7 +39,7 @@ test('each tab counts what is on it, in words for screen readers, through adding
     await expect(media.getByTestId('tab-count')).toHaveCount(0);
     await expect(media).toHaveAccessibleDescription('No media files');
     await expect(triggers).toHaveAccessibleDescription('No triggers on this slide');
-    await expect(check).toHaveAccessibleDescription('No problems');
+    await expect(check).toHaveAccessibleDescription('No accessibility problems');
     await expect(layers).toHaveAccessibleDescription('No layers besides the base layer');
 
     // A slide added, then undone.
@@ -57,7 +57,7 @@ test('each tab counts what is on it, in words for screen readers, through adding
     await page.getByRole('button', { name: 'Picture…', exact: true }).click();
     await expect(media.getByTestId('tab-count')).toHaveText('1');
     await expect(check.getByTestId('tab-count')).toHaveText('1');
-    await expect(check).toHaveAccessibleDescription('1 problem');
+    await expect(check).toHaveAccessibleDescription('1 accessibility problem');
 
     // A layer, then undone.
     await page.getByRole('button', { name: 'New layer', exact: true }).click();

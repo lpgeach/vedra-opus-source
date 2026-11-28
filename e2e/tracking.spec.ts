@@ -39,7 +39,7 @@ test('tracking settings, and a Complete the course trigger completing the course
     // A button that completes the course.
     await ribbon('Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('completeCourse');

@@ -125,7 +125,7 @@ From the keyboard, select an object and press **Shift+F10** (or the Menu key), t
 
 ## The Format panel
 
-The **Format** tab of the right-hand panel shows the selected object's settings. Which sections show depends on the object.
+The **Object** tab of the right-hand panel shows the selected object's settings, its format. Which sections show depends on the object.
 
 ![The Format panel](images/format-panel.png)
 

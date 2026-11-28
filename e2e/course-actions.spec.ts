@@ -28,7 +28,7 @@ const wizard = (page: Page) => page.getByTestId('trigger-wizard');
 async function buttonDoing(page: Page, action: string, fill: () => Promise<void> = async () => {}) {
   await ribbon(page, 'Insert');
   await page.getByRole('button', { name: 'Button', exact: true }).click();
-  await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Slide', exact: true }).click();
   await page.getByRole('button', { name: 'New trigger' }).click();
   await wizard(page).getByLabel('Action', { exact: true }).selectOption(action);
   await fill();
@@ -86,7 +86,7 @@ test('send email, restart and exit, made in the wizard, work in the published co
     ];
     for (const [index, sentence] of sentences.entries()) {
       await items(page).nth(index).click();
-      await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+      await page.getByRole('tab', { name: 'Slide', exact: true }).click();
       await expect(page.getByTestId('triggers-panel')).toContainText(sentence);
     }
     await ribbon(page, 'Home');

@@ -56,7 +56,7 @@ const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { na
 
 /** The picture's frame, from the Format tab's fields. */
 async function frame(page: Page) {
-  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  await page.getByRole('tab', { name: 'Object', exact: true }).click();
   const field = (name: string) =>
     page.getByTestId('right-upper').getByLabel(name, { exact: true }).inputValue();
   return {

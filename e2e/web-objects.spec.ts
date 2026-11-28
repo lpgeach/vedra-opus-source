@@ -48,7 +48,7 @@ test('web objects made in the app survive saving and work in the published cours
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
 
     await insert(page, 'From a Folder…');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(webFormat(page).getByLabel('Web object title', { exact: true })).toHaveValue(
       'quiz-game',
     );

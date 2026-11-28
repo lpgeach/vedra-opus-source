@@ -59,7 +59,7 @@ test.describe(() => {
       await expect(page.getByTestId('assets')).toContainText('Welcome to the course It is.mp3');
 
       // Changed to say much more: a new sound, longer; one undo puts the old one back.
-      await page.getByRole('tab', { name: 'Format', exact: true }).click();
+      await page.getByRole('tab', { name: 'Object', exact: true }).click();
       await expect(page.getByTestId('speech-said')).toContainText('Welcome to the course');
       await page.getByRole('button', { name: 'Edit speech…' }).click();
       await expect(dialog(page).getByLabel('Speech text')).toHaveValue(
@@ -96,7 +96,7 @@ test.describe(() => {
       const { app, page } = second;
       await answerDialogs(app, { message: [1, 1] });
       await row(page, 'Speech: Welcome').locator('.timeline-name').click();
-      await page.getByRole('tab', { name: 'Format', exact: true }).click();
+      await page.getByRole('tab', { name: 'Object', exact: true }).click();
       await page.getByRole('button', { name: 'Edit speech…' }).click();
       await expect(dialog(page).getByLabel('Speech text')).toHaveValue(/ten minutes/);
       await expect(dialog(page).getByLabel('Speed')).toHaveValue('1.2');

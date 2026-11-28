@@ -26,7 +26,7 @@ const look = (page: Page) =>
     opacity: e.style.opacity || '1',
   }));
 const formatField = async (page: Page, label: string, value: string) => {
-  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  await page.getByRole('tab', { name: 'Object', exact: true }).click();
   await page.getByTestId('format-panel').getByLabel(label, { exact: true }).fill(value);
 };
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' }).click();

@@ -24,7 +24,7 @@ test('Animation Painter, Hyperlink, Trigger, Symbol, Clear Formatting, and Find 
     for (const x of ['100', '900']) {
       await ribbonTab(page, 'Insert');
       await page.getByRole('button', { name: 'Button', exact: true }).click();
-      await page.getByTestId('right-upper').getByRole('tab', { name: 'Format' }).click();
+      await page.getByTestId('right-upper').getByRole('tab', { name: 'Object' }).click();
       const field = page.getByTestId('format-panel').getByLabel('X', { exact: true });
       await field.fill(x);
       await field.press('Enter');
@@ -51,17 +51,17 @@ test('Animation Painter, Hyperlink, Trigger, Symbol, Clear Formatting, and Find 
     await address.fill('https://example.org/');
     await address.press('Enter');
     const triggers = page.getByTestId('triggers');
-    await page.getByTestId('right-upper').getByRole('tab', { name: 'Triggers' }).click();
+    await page.getByTestId('right-upper').getByRole('tab', { name: 'Slide' }).click();
     await expect(triggers).toContainText('Open https://example.org/');
     await undo(page);
     await expect(triggers).not.toContainText('Open https://example.org/');
 
     // Trigger opens the new-trigger wizard, on the Triggers tab.
-    await page.getByTestId('right-upper').getByRole('tab', { name: 'Format' }).click();
+    await page.getByTestId('right-upper').getByRole('tab', { name: 'Object' }).click();
     await page.getByRole('button', { name: 'Trigger', exact: true }).click();
     await expect(page.getByTestId('trigger-wizard')).toBeVisible();
     await expect(
-      page.getByTestId('right-upper').getByRole('tab', { name: 'Triggers' }),
+      page.getByTestId('right-upper').getByRole('tab', { name: 'Slide' }),
     ).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Cancel' }).click();
 

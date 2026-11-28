@@ -123,11 +123,14 @@ export const en = {
   // The right panel's tabs.
   'rightPanel.tabs': 'Right panel',
   'rightPanel.lowerTabs': 'Lower right panel',
+  'rightPanel.object': 'Object',
+  'rightPanel.slide': 'Slide',
+  'rightPanel.course': 'Course',
   'rightPanel.format': 'Format',
   'rightPanel.triggers': 'Triggers',
   'rightPanel.layers': 'Slide Layers',
   'rightPanel.properties': 'Slide Properties',
-  'rightPanel.check': 'Check',
+  'rightPanel.check': 'Accessibility Check',
 
   // The Welcome screen.
   'welcome.tagline': 'eLearning authoring for Linux, macOS and Windows.',

@@ -148,7 +148,7 @@ test('objects: the Format panel, the shapes, icons, and Find and Replace', async
     await openDemo(page);
     await slide(page, 2);
     await select(page, 'Stat 1');
-    await panelTab(page, 'Format');
+    await panelTab(page, 'Object');
     await shot(page, 'objects-selected');
     await part(page, 'right-upper', 'format-panel');
 
@@ -206,7 +206,7 @@ test('triggers and variables: the Triggers panel, the trigger wizard, the variab
     await windowSize(app);
     await openDemo(page);
     await slide(page, 6);
-    await panelTab(page, 'Triggers');
+    await panelTab(page, 'Slide');
     await part(page, 'right-upper', 'triggers-panel');
 
     await page.getByRole('button', { name: 'New trigger', exact: true }).click();
@@ -232,7 +232,7 @@ test('audio and video: their Format panels, captions, recording, text-to-speech'
     await openDemo(page);
     await slide(page, 3);
     await select(page, 'Narration');
-    await panelTab(page, 'Format');
+    await panelTab(page, 'Object');
     await part(page, 'right-upper', 'audio-format');
     await panelTab(page, 'Captions');
     await shot(page, 'captions');
@@ -240,7 +240,7 @@ test('audio and video: their Format panels, captions, recording, text-to-speech'
     await slide(page, 5);
     await panelTab(page, 'Timeline');
     await select(page, 'Earth from the ISS');
-    await panelTab(page, 'Format');
+    await panelTab(page, 'Object');
     await expect(page.getByTestId('right-upper')).toContainText('video selected');
     await part(page, 'right-upper', 'video-format');
 
