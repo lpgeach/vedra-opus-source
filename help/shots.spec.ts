@@ -241,7 +241,7 @@ test('audio and video: their Format panels, captions, recording, text-to-speech'
     await panelTab(page, 'Timeline');
     await select(page, 'Earth from the ISS');
     await panelTab(page, 'Object');
-    await expect(page.getByTestId('right-upper')).toContainText('video selected');
+    await expect(page.getByTestId('format-head')).toContainText('Video');
     await part(page, 'right-upper', 'video-format');
 
     await ribbonTab(page, 'Insert');

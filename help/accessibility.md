@@ -45,7 +45,7 @@ The **Course** tab of the right-hand panel lists what would keep some learners o
 | **Contrast**  | Text without enough contrast with what is behind it                                                                                                                      |
 | **Captions**  | Sound and video with no captions                                                                                                                                         |
 
-**Show** beside a problem goes to the slide and selects the object, so you can fix it. When everything is fine, the tab says **No problems found.**
+**Show** beside a problem goes to the slide and selects the object, so you can fix it. When everything is fine, it says **No accessibility problems found.**
 
 Shapes with no words or alt text are not listed: they are read as nothing, as decoration is, and most are backgrounds and panels.
 

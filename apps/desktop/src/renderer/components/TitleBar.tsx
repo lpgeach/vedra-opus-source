@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../../shared/strings';
 import { editor } from '../project-store';
-import type { EditorView, OpenProject } from '../project-store';
+import type { OpenProject } from '../project-store';
 import { Icon } from './icons';
 import { BrandMark } from './BrandLockup';
+import { PreviewButton } from './Ribbon';
 
 /** `rgb(r, g, b)` as `#rrggbb`; null for anything else. */
 export function toHex(rgb: string): string | null {
@@ -21,7 +22,7 @@ export function toHex(rgb: string): string | null {
  * end of the ribbon's tab row (B17). The
  * system's own buttons sit at its end; the bar is the window's handle.
  */
-export function TitleBar({ open, view }: { open: OpenProject | null; view: EditorView }) {
+export function TitleBar({ open }: { open: OpenProject | null }) {
   const bar = useRef<HTMLElement>(null);
 
   // The window's own buttons take the bar's colours, now and whenever the theme changes.
@@ -112,10 +113,26 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
         <span />
       )}
       <div className="title-bar-right">
+        {/* Preview and Publish, top right, in the same place whatever the ribbon shows (Luke,
+            2026-11-28); then, apart, Help, Feedback and Donate. */}
+        {open && (
+          <>
+            <PreviewButton />
+            <button
+              className="ribbon-publish"
+              onClick={() => editor.setPublishOpen(true)}
+              data-testid="publish-button"
+            >
+              <Icon name="publish" size={16} />
+              <span>{t('ribbon.publish')}</span>
+            </button>
+            <span className="title-bar-divider" aria-hidden="true" />
+          </>
+        )}
         {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
             alike, whichever ribbon tab is showing. Help opens the help in the browser (B45). */}
         <button
-          className="top-bar-button"
+          className="top-bar-button quiet"
           data-testid="help"
           title={t('titleBar.helpHint')}
           onClick={() => void window.vedraopus.app.openHelp()}
@@ -123,7 +140,7 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
           {t('titleBar.help')}
         </button>
         <button
-          className="top-bar-button"
+          className="top-bar-button quiet"
           data-testid="feedback"
           title={t('titleBar.feedbackHint')}
           onClick={() => void window.vedraopus.app.sendFeedback()}
@@ -138,24 +155,6 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
         >
           {t('titleBar.donate')}
         </button>
-        {open && (
-          <>
-            <div className="segmented" role="group" aria-label={t('topBar.views')}>
-              <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
-                <Icon name="overview" />
-                <span>{t('topBar.overview')}</span>
-              </button>
-              <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
-                <Icon name="slide" />
-                <span>{t('topBar.slideView')}</span>
-              </button>
-              <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
-                <Icon name="master" />
-                <span>{t('topBar.masterView')}</span>
-              </button>
-            </div>
-          </>
-        )}
       </div>
     </header>
   );

@@ -100,7 +100,7 @@ const OFF_SLIDE_BUTTONS: Record<OffSlide, { label: string; title: string; icon: 
 
 /** The tabbed command area under the top bar. */
 export function Ribbon() {
-  const { ribbonTab: tab } = useEditor();
+  const { ribbonTab: tab, view } = useEditor();
   const tabs = RIBBON_TABS.map(tabWords);
   const { ribbonCollapsed } = useSettings().layout;
   // Collapsed, a tab clicked shows its commands over the stage until one is used (B17).
@@ -126,29 +126,38 @@ export function Ribbon() {
             if (ribbonCollapsed) setPeek(id !== tab || !peek);
           }}
         />
-        {/* On every tab, in the same place (B17). */}
-        <PreviewButton />
-        <button
-          className="ribbon-publish"
-          onClick={() => editor.setPublishOpen(true)}
-          data-testid="publish-button"
-        >
-          <Icon name="publish" size={16} />
-          <span>{t('ribbon.publish')}</span>
-        </button>
-        <button
-          className="icon-button"
-          aria-label={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
-          title={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
-          aria-pressed={ribbonCollapsed}
-          data-testid="ribbon-collapse"
-          onClick={() => {
-            setPeek(false);
-            ui.setRibbonCollapsed(!ribbonCollapsed);
-          }}
-        >
-          <Icon name={ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
-        </button>
+        {/* The views, centred under the course's title (Luke, 2026-11-28), out of the crowded
+            title bar. */}
+        <div className="segmented ribbon-views" role="group" aria-label={t('topBar.views')}>
+          <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
+            <Icon name="overview" />
+            <span>{t('topBar.overview')}</span>
+          </button>
+          <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
+            <Icon name="slide" />
+            <span>{t('topBar.slideView')}</span>
+          </button>
+          <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
+            <Icon name="master" />
+            <span>{t('topBar.masterView')}</span>
+          </button>
+        </div>
+        {/* Preview and Publish are in the title bar's top right (Luke, 2026-11-28). */}
+        <div className="ribbon-tab-actions">
+          <button
+            className="icon-button"
+            aria-label={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+            title={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+            aria-pressed={ribbonCollapsed}
+            data-testid="ribbon-collapse"
+            onClick={() => {
+              setPeek(false);
+              ui.setRibbonCollapsed(!ribbonCollapsed);
+            }}
+          >
+            <Icon name={ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
+          </button>
+        </div>
       </div>
       {showCommands && (
         <div
@@ -268,7 +277,7 @@ ${form}`;
 const ALL_OPEN: GroupFit = { tight: new Set(), folded: new Set() };
 
 /** Preview: the whole course, or this slide or scene from its menu (B17). */
-function PreviewButton() {
+export function PreviewButton() {
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const isOpen = place !== null;

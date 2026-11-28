@@ -34,7 +34,7 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
 
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
-  const { open, error, templatesOpen, view, importing } = useEditor();
+  const { open, error, templatesOpen, importing } = useEditor();
   // Help → Third-Party Notices…, with or without a project open.
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -136,7 +136,7 @@ export function App() {
 
   return (
     <div className="app">
-      <TitleBar open={open} view={view} />
+      <TitleBar open={open} />
       {error && (
         <div className="banner" role="alert" data-testid="error">
           <span>{error}</span>

@@ -489,7 +489,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: as its brief says, after the decision.
       **Decide first,** and before B19: it replaces B17's two stacked panels. Show Luke a mock-up.
 
-- [ ] **B19 Settings that summarise themselves.** The right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box. With N8: a slide's settings in one place (narration, moving on, revisiting, the player's buttons), with a way back to the layout's own settings.
+- [x] **B19 Settings that summarise themselves.** The right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box. With N8: a slide's settings in one place (narration, moving on, revisiting, the player's buttons), with a way back to the layout's own settings.
       Done when: summaries stay right after edits and undo, and the search finds every setting in the panel (e2e).
 
 - [ ] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports).

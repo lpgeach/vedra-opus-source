@@ -31,6 +31,10 @@
   --focus: light-dark(#4a4fd8, #a3a7ff);
   --danger-bg: light-dark(#fdecec, #4a1f22);
   --danger-fg: light-dark(#8c1d22, #ffd7d9);
+  --success-bg: light-dark(#e6f4ea, #1d3326);
+  --success-fg: light-dark(#1e6b37, #9fdcb2);
+  --warning-bg: light-dark(#fdf3dc, #3d3019);
+  --warning-fg: light-dark(#7a5300, #f3cf7f);
   --shadow:
     0 1px 2px light-dark(rgb(20 23 31 / 12%), rgb(0 0 0 / 40%)),
     0 4px 16px light-dark(rgb(20 23 31 / 10%), rgb(0 0 0 / 35%));
@@ -3894,4 +3898,341 @@ fieldset p.muted {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The Object panel (B19): what is selected, Find a setting, and sections that fold to a line.
+   Fields sit beside their names, two to a row where they are short. */
+.format-panel {
+  gap: 0;
+  padding: 0;
+}
+.format-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px 4px;
+  min-width: 0;
+}
+.format-head-name {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.format-find {
+  margin: 4px 12px 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+}
+.format-section {
+  border-top: 1px solid var(--border);
+}
+.format-section-head {
+  margin: 0;
+}
+.format-section-head button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.format-section-head button:hover {
+  background: var(--hover);
+}
+/* The arrow is drawn by CSS, with empty alternative text: not part of the heading's text, and not
+   read aloud. */
+.format-section-head button::before {
+  content: '▾' / '';
+  flex: none;
+  width: 10px;
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+.format-section-head button[aria-expanded='false']::before {
+  content: '▸' / '';
+}
+.format-section-title {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.format-section-summary {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.format-section-body {
+  padding: 0 12px 10px;
+}
+/* A field: its name on the left, the control on the right. */
+.format-section-body .field {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  margin: 3px 0;
+}
+.format-section-body .field > span:first-child {
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Long text and anything wider than a line keeps its name above it. */
+.format-section-body .field:has(textarea),
+.format-section-body .field:has(.color-field),
+.format-section-body .field:has(.speech-said) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+/* Short numbers two to a row, each with a short name beside it. */
+.format-section-body .field-grid {
+  column-gap: 10px;
+  row-gap: 0;
+}
+.format-section-body .field-grid .field {
+  grid-template-columns: minmax(14px, max-content) minmax(0, 1fr);
+}
+.format-section-body .field input,
+.format-section-body .field select,
+.format-section-body .field textarea {
+  padding: 3px 6px;
+}
+
+/* The Course tab's heading (Luke, 2026-11-28): what the check is for. */
+.a11y-check-title {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------- The right-hand panels, one look (Luke, 2026-11-28) ----------
+   12 px margins everywhere, small-capitals headings, one primary action per panel, rows that
+   light up under the pointer, and a status shown as a coloured card with an icon. */
+.panel-subtitle {
+  margin: 14px 0 6px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.a11y-check {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+.status-card[data-state='problems'] {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.status-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: currentColor;
+  font-size: 14px;
+  font-weight: 700;
+}
+.status-icon {
+  color: var(--surface);
+}
+.status-card .status-icon {
+  background: var(--success-fg);
+}
+.status-card[data-state='problems'] .status-icon {
+  background: var(--warning-fg);
+}
+.status-text {
+  min-width: 0;
+}
+.status-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.status-card .a11y-check-summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.panel-note {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.panel-note summary {
+  cursor: pointer;
+  color: var(--fg);
+}
+.panel-note p {
+  margin: 6px 0 0;
+}
+.a11y-check-slide h3 {
+  margin: 4px 0 6px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.a11y-check-slide li {
+  padding: 8px 0;
+}
+.panel-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: calc(100% - 24px);
+  margin: 0 12px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.panel-link-row:hover {
+  background: var(--hover);
+}
+.panel-link-row > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.panel-actions {
+  padding: 12px 12px 4px;
+}
+.trigger-group {
+  padding: 0 12px 4px;
+}
+.trigger-item {
+  padding: 6px 4px;
+  border-bottom: none;
+  border-radius: 6px;
+}
+.trigger-item:hover {
+  background: var(--hover);
+}
+.trigger-group ol > li + li {
+  border-top: 1px solid var(--border);
+}
+.layers-panel .layer-list {
+  padding: 4px 12px;
+}
+.layer-row {
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+.layer-row:hover:not([aria-current='true']) {
+  background: var(--hover);
+}
+/* Slide Properties: the margins and the fields of the Object panel. */
+.slide-properties {
+  padding: 0 12px 12px;
+}
+.slide-properties .field {
+  /* The choices here are long ("When the learner clicks Next"): the name goes above. */
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 8px;
+}
+.slide-properties .field > span:first-child {
+  color: var(--fg-muted);
+}
+.empty-state {
+  padding: 12px;
+}
+
+/* The title bar's right side (Luke, 2026-11-28): one height for everything, even gaps, Help and
+   Feedback without boxes until pointed at, Donate the one button in colour. */
+.title-bar-right {
+  gap: 4px;
+}
+.title-bar-right .top-bar-button,
+.title-bar-right .segmented button {
+  height: 26px;
+}
+.title-bar-right .segmented {
+  padding: 1px;
+}
+.top-bar-button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--fg-muted);
+}
+.top-bar-button.quiet:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.title-bar-right .donate-button {
+  margin-inline-start: 2px;
+  padding-inline: 12px;
+  border-radius: 13px;
+}
+.title-bar-right .title-bar-divider {
+  margin-inline: 6px;
+}
+
+/* The ribbon's tab row (Luke, 2026-11-28): tabs on the left, the views in the middle, under the
+   course's title, Preview and Publish on the right. The middle is centred when there is room. */
+.ribbon-tab-row {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  column-gap: 12px;
+}
+.ribbon-tab-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.ribbon-views {
+  justify-self: center;
+}
+.ribbon-views button {
+  height: 22px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* Preview and Publish in the title bar (Luke, 2026-11-28): the bar's height for both. */
+.title-bar-right .ribbon-preview-main,
+.title-bar-right .ribbon-preview-more,
+.title-bar-right .ribbon-publish {
+  height: 26px;
 }

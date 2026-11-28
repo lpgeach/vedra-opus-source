@@ -159,7 +159,9 @@ export function LayersPanel({
   return (
     <div className="layers-panel" data-testid="layers-panel">
       <div className="panel-actions">
-        <button onClick={addSlideLayer}>New layer</button>
+        <button className="primary" onClick={addSlideLayer}>
+          New layer
+        </button>
       </div>
       <ul className="layer-list">
         {[...overlays].reverse().map((layer) => row(layer, false))}
