@@ -6,8 +6,8 @@
 
 The window has six parts:
 
-1. **The title bar**, at the top: the Vedra Opus mark, the menu, Save, Undo and Redo, the course's title, Help, Feedback, Donate and the three views.
-2. **The ribbon**, below it: the commands, in seven tabs.
+1. **The title bar**, at the top: the Vedra Opus mark, the menu, Save, Undo and Redo, the course's title in the middle, and Preview, Publish, Help, Feedback and Donate on the right.
+2. **The ribbon**, below it: the commands, in seven tabs, with the three views in the middle of its tab row.
 3. **The Slides panel**, on the left: every slide, by scene, and the project's media.
 4. **The stage**, in the middle: the slide you are working on, with a toolbar above it.
 5. **The right-hand panels:** Object, Slide and Course above; Slide Layers and Slide Properties below.
@@ -17,13 +17,11 @@ The window has six parts:
 
 - **☰** opens the menu (File, Edit, View, Insert and Help). See [Getting started](getting-started.md#the-menu).
 - **Save**, **Undo** and **Redo**. Every change can be undone, one step at a time.
-- **The course's title.** Click it to rename the course.
+- **The course's title**, in the middle of the window. Click it to rename the course.
+- **Preview** plays the course. The arrow beside it chooses what to play: **This Slide**, **This Scene** or **Entire Project**. See [Preview and publish](preview-and-publish.md).
+- **Publish** makes the finished course. See [Preview and publish](preview-and-publish.md).
 - **Help** opens this guide in your browser. The rest of the Help menu (keyboard shortcuts, updates, notices, About) is in the menu (☰).
 - **Feedback** opens the feedback page in your browser, and **Donate** the page to support Vedra Opus. See [Settings and updates](settings-and-updates.md#sending-feedback).
-- **Overview**, **Slide View** and **Master View** switch between:
-  - the **Overview**, every slide as a card with arrows showing where each leads (see [Slides and scenes](slides-and-scenes.md#the-overview));
-  - **Slide View**, where you build one slide at a time;
-  - **Master View**, where you change the masters and layouts that slides are built on (see [Slides and scenes](slides-and-scenes.md#masters-and-layouts)).
 
 ## The ribbon
 
@@ -53,11 +51,15 @@ The ribbon holds the commands, grouped by what they are for. Click a tab to see 
 
 ![The View tab](images/ribbon-view.png)
 
-**At the right of the tab row**, on every tab:
+**In the middle of the tab row**, under the course's title, **Overview**, **Slide View** and **Master View** switch between:
 
-- **Preview** plays the course. The arrow beside it chooses what to play: **This Slide**, **This Scene** or **Entire Project**. See [Preview and publish](preview-and-publish.md).
-- **Publish** makes the finished course. See [Preview and publish](preview-and-publish.md).
-- **˄** collapses the ribbon to its tabs, to give the stage more room. Click a tab to use its commands; click ˅ to keep the ribbon open again.
+- the **Overview**, every slide as a card with arrows showing where each leads (see [Slides and scenes](slides-and-scenes.md#the-overview));
+- **Slide View**, where you build one slide at a time;
+- **Master View**, where you change the masters and layouts that slides are built on (see [Slides and scenes](slides-and-scenes.md#masters-and-layouts)).
+
+The same views are on the **View** tab, with **Feedback Master**.
+
+**At the right of the tab row**, **˄** collapses the ribbon to its tabs, to give the stage more room. Click a tab to use its commands; click ˅ to keep the ribbon open again.
 
 **On a narrow window**, some groups show their smaller commands as icons only (point at one to see its name). Narrower still, a group folds into a single button that opens its commands.
 

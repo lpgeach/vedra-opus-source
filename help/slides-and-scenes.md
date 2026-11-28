@@ -14,7 +14,7 @@ A course is made of **slides**, grouped into **scenes**. A scene is a chapter: "
 
 ## The Overview
 
-**Overview**, at the top right of the window, shows every scene with its slides as cards.
+**Overview**, under the course's title (or on the **View** tab), shows every scene with its slides as cards.
 
 ![The Overview](images/overview.png)
 
@@ -65,7 +65,7 @@ Select the slide's **Slide Properties** tab, in the lower right panel.
 A **master** holds what many slides share: a background, a logo, the positions of a title and content. Each master has **layouts**, variations such as "Title slide" or "Title and content". Every slide uses one layout.
 
 - **Choosing a slide's layout:** **Home → Slides**, the layout list under **New Slide**.
-- **Changing masters and layouts:** **Master View**, at the top right. The left panel then lists **Masters** and their layouts; the stage shows the one you choose.
+- **Changing masters and layouts:** **Master View**, under the course's title or on the **View** tab. The left panel then lists **Masters** and their layouts; the stage shows the one you choose.
   - Add objects to a master to show them on every slide that uses it, or to a layout for that layout's slides.
   - **Add title placeholder** and **Add content placeholder** mark where a slide's title and content go. Slides using the layout get a text box there, ready to type in.
 - **Back to the slides:** **Slide View**.
@@ -80,7 +80,12 @@ On the **Design** tab, under **Theme**:
 
 - **The five ready-made themes:** click one to apply it.
 - **Colours:** the theme's colours, one by one.
-- **Fonts:** the theme's heading and body fonts.
+- **Fonts:** the theme's heading and body fonts. Type a font's name or pick one from the list: fonts you have imported, fonts that come with Windows and macOS, and the ones installed on your computer.
+- **Import Font…:** bring in a font file (`.ttf`, `.otf`, `.woff` or `.woff2`). It travels with the course: in the editor, in Preview and in the published course, under the file's name. Import only fonts whose licence lets you embed them, since learners receive a copy.
+
+**Saved themes:** in the **Colours** or **Fonts** window, under **Saved themes**, name the theme and choose **Save Theme**. It then sits beside the ready-made themes on the Design tab, in every project on your computer. **Delete** in the same window removes it.
+
+A font that is only on your computer shows in the published course only where learners have it too; import it to send it with the course.
 
 ## Stage size
 

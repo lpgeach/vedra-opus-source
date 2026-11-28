@@ -37,7 +37,7 @@ The demo opens as a new, unsaved copy, so you can change anything without spoili
 2. Give the course a name: click the title at the top of the window and type.
 3. Add things to the slide from the **Insert** tab: a **Text Box**, a **Picture…**, a **Shape**, a **Button**.
 4. Add slides with **New Slide**, on the **Home** or **Insert** tab.
-5. Press **Preview** at the right of the ribbon's tab row to try it.
+5. Press **Preview**, at the top right of the window, to try it.
 6. Save with **Ctrl+S** (**Cmd+S** on a Mac), or the save button at the top left.
 
 [The editor](the-editor.md) explains each part of the window.

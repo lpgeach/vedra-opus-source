@@ -6,7 +6,7 @@
 
 ## Preview
 
-**Preview**, at the right of the ribbon's tab row, plays the course in a window of its own. The arrow beside it chooses what to play:
+**Preview**, at the top right of the window, plays the course in a window of its own. The arrow beside it chooses what to play:
 
 - **This Slide**;
 - **This Scene**;

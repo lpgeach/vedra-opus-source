@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../shared/strings';
 import { editor } from '../project-store';
 import type { OpenProject } from '../project-store';
@@ -24,6 +24,35 @@ export function toHex(rgb: string): string | null {
  */
 export function TitleBar({ open }: { open: OpenProject | null }) {
   const bar = useRef<HTMLElement>(null);
+  const left = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLDivElement>(null);
+  // The course's title sits at the window's centre (Luke, 2026-11-28), as wide as the room on
+  // its nearer side allows, up to 420 px; when centring would leave it narrower than 160 px, it
+  // fills the space between the two sides instead, rather than run into a button.
+  const [centredWidth, setCentredWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      // The sides' boxes fill their grid columns, so measure the buttons in them.
+      const edges = (side: HTMLElement | null) =>
+        [...(side?.children ?? [])].map((child) => child.getBoundingClientRect());
+      const leftEdge = Math.max(0, ...edges(left.current).map((box) => box.right));
+      const rightEdge = Math.min(window.innerWidth, ...edges(right.current).map((box) => box.left));
+      const middle = window.innerWidth / 2;
+      const room = 2 * (Math.min(middle - leftEdge, rightEdge - middle) - 12);
+      setCentredWidth(room >= 160 ? Math.min(420, Math.floor(room)) : null);
+    };
+    measure();
+    const sides = new ResizeObserver(measure);
+    for (const element of [bar.current, left.current, right.current]) {
+      if (element) sides.observe(element);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      sides.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [open]);
 
   // The window's own buttons take the bar's colours, now and whenever the theme changes.
   useEffect(() => {
@@ -54,7 +83,7 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
 
   return (
     <header className="title-bar" ref={bar} data-testid="title-bar">
-      <div className="title-bar-group">
+      <div className="title-bar-group" ref={left}>
         {/* The app's mark, left of the menu (B45). */}
         <BrandMark />
         <button
@@ -100,7 +129,8 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
       </div>
       {open ? (
         <input
-          className="project-title"
+          className={centredWidth === null ? 'project-title' : 'project-title centred'}
+          style={centredWidth === null ? undefined : { width: centredWidth }}
           data-testid="project-title"
           aria-label={t('topBar.projectTitle')}
           spellCheck={false}
@@ -112,7 +142,7 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
       ) : (
         <span />
       )}
-      <div className="title-bar-right">
+      <div className="title-bar-right" ref={right}>
         {/* Preview and Publish, top right, in the same place whatever the ribbon shows (Luke,
             2026-11-28); then, apart, Help, Feedback and Donate. */}
         {open && (
