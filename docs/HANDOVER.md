@@ -24,7 +24,7 @@ Nothing is half done. `docs/release-stages.md` says what alpha 7 holds, and `log
 
 ### Still open for Luke
 
-- **The `.deb`'s maintainer:** still the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`). It shipped that way in alpha 5 and 6.
+- **The `.deb`'s maintainer:** the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`) stays, as Luke decided on 2026-11-28. Don't ask again.
 - **Next, for alpha 8:** `docs/PLAN.md`, section 8, "Alpha 8": B19 to B25 and B31 to B44 (Luke, 2026-11-28: all of `docs/ui-review-2026-11-28.md`). The suggested start is B31 and B32. Items marked **Decide first** need his answer. No builds until he asks.
 
 ## 1. Where the work is

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppInfo, RecentFile, RecoverableProject } from '../../shared/ipc';
 import { editor } from '../project-store';
 import { t } from '../../shared/strings';
-import logo from '../../../../../brand/vedra-opus-logo-dark.svg';
+import { BrandLockup } from './BrandLockup';
 
 /** What the window shows with no project open: start one, open one, or pick up where a crash left off. */
 export function Welcome() {
@@ -24,9 +24,9 @@ export function Welcome() {
 
   return (
     <main className="welcome">
-      {/* The logo in the theme's text colour: its shape is a mask, so one file serves both themes. */}
+      {/* The logo then the name, left to right (B45). */}
       <h1 className="welcome-logo" data-testid="welcome-logo">
-        <span role="img" aria-label="Vedra Opus" style={{ maskImage: `url("${logo}")` }} />
+        <BrandLockup size="large" />
       </h1>
       <p>{t('welcome.tagline')}</p>
       <div className="actions">
@@ -92,7 +92,7 @@ export function Welcome() {
 
       <p className="muted" data-testid="app-info">
         {info
-          ? t('welcome.version', { version: info.version, platform: info.platform })
+          ? t('welcome.version', { version: info.version, platform: info.system })
           : t('welcome.starting')}
       </p>
     </main>

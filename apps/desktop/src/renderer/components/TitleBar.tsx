@@ -3,6 +3,7 @@ import { t } from '../../shared/strings';
 import { editor } from '../project-store';
 import type { EditorView, OpenProject } from '../project-store';
 import { Icon } from './icons';
+import { BrandMark } from './BrandLockup';
 
 /** `rgb(r, g, b)` as `#rrggbb`; null for anything else. */
 export function toHex(rgb: string): string | null {
@@ -53,6 +54,8 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
   return (
     <header className="title-bar" ref={bar} data-testid="title-bar">
       <div className="title-bar-group">
+        {/* The app's mark, left of the menu (B45). */}
+        <BrandMark />
         <button
           className="icon-button"
           aria-label={t('titleBar.menu')}
@@ -110,19 +113,12 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
       )}
       <div className="title-bar-right">
         {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
-            alike, whichever ribbon tab is showing. Help opens the Help menu below itself. */}
+            alike, whichever ribbon tab is showing. Help opens the help in the browser (B45). */}
         <button
           className="top-bar-button"
           data-testid="help"
           title={t('titleBar.helpHint')}
-          aria-haspopup="menu"
-          onClick={(event) => {
-            const at = event.currentTarget.getBoundingClientRect();
-            void window.vedraopus.app.showHelpMenu({
-              x: Math.round(at.left),
-              y: Math.round(at.bottom),
-            });
-          }}
+          onClick={() => void window.vedraopus.app.openHelp()}
         >
           {t('titleBar.help')}
         </button>

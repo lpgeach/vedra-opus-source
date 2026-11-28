@@ -477,6 +477,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [ ] **B36 Counts on panel tabs (N5).** For example the slide's triggers, and the problems on Check.
       Done when: the counts stay right as things are added, removed and undone, and screen readers hear them in words (e2e).
 
+- [x] **B45 The logo left to right, Help in one click, and About.** Luke, 2026-11-28: the mark then the name on the Welcome screen and in About, the mark before ☰ in the title bar, the Help button opens the help directly, and an About window as suggested. Brief: `docs/briefs/B45-brand-help-about.md`.
+
 #### Then: the panels, File and the course
 
 - [ ] **B37 Object, Slide and Course on the right (N12).** A three-way switch showing what is being edited, with Design, Animation, States and Triggers inside Object.
