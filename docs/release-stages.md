@@ -119,6 +119,33 @@ d790e6aa9cb4d39c853276b4195b62445c2c159764b894483a97a3310a1002c9  Vedra-Opus-0.1
 
 Saved format 41, as alpha 5, so each opens the other's projects. The `.deb` still names the placeholder maintainer (`electron-builder.yml`). See `logs/2026-11-27-session-119.md`.
 
+## Alpha 7 (published 2026-11-28)
+
+**What it is:** alpha 6, plus:
+
+- a Feedback button in the title bar (B29);
+- Help → Vedra Opus Help, opening the published help (B30);
+- the help's pictures retaken, and the video settings picture now showing a video.
+
+**Built by CI:** run 46070946912 on the public `vedra-opus-source`, at `4ec0607`, tagged `v0.1.0-alpha.7`. Every job passed, each installer's smoke test included. None is signed with a developer certificate or notarised.
+
+**Where** (both on https://github.com/lpgeach/vedra-opus-releases, as pre-releases):
+
+- `v0.1.0-alpha.7`: the Windows installer, its `.blockmap` and `latest.yml`; both `.dmg`s; the AppImage, the `.deb` and `latest-linux.yml`.
+- `sources-0.1.0-alpha.7`: the ten third-party source files.
+
+**SHA-256:**
+
+```
+6a10f5af345b1c35d1c76717f4da1358ace850ff4a6ad749c31678c9858dc70e  Vedra-Opus-0.1.0-alpha.7-x64.exe
+016ad9bc5bc07d788532911d49a36722140c41deaf06decceae178cb1c77b7eb  Vedra-Opus-0.1.0-alpha.7-arm64.dmg
+7e610adc1b8340574b69cd2a526d3316a61d3eb70f546cf7f342cd9f03fc4810  Vedra-Opus-0.1.0-alpha.7-x64.dmg
+757ff8c5a3c314ef1ad3f6857f560e9bff4aba25a33a9a0b89fe716c7ded70d1  Vedra-Opus-0.1.0-alpha.7-x86_64.AppImage
+ecff5b8e37dc785580fdeefc1c6db69b5cdebfc405f137be2d8bb4d4240b9c2e  Vedra-Opus-0.1.0-alpha.7-amd64.deb
+```
+
+Saved format 41, as alpha 5 and 6. The `.deb` still names the placeholder maintainer (`electron-builder.yml`). See `logs/2026-11-28-session-121.md`.
+
 ## Beta (to come)
 
 **Look and name:**

@@ -4,9 +4,9 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 6 is published (2026-11-27, session 119)
+## 0. Start here: alpha 7 is published (2026-11-28, session 121)
 
-Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `logs/2026-11-27-session-119.md` what was checked.
+Nothing is half done. `docs/release-stages.md` says what alpha 7 holds, and `logs/2026-11-28-session-121.md` what was checked.
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
