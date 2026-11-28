@@ -7,9 +7,17 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { ariaKeys, showKeys } from '../../shared/shortcuts';
 
-/** ⌘ on a Mac, Ctrl elsewhere, as the menu bar writes it. */
-const MAC = /Mac/.test(navigator.userAgent);
+/** Whether this is a Mac, which writes its shortcuts with ⌘ and ⇧. */
+export const IS_MAC = /Mac/.test(navigator.userAgent);
+
+/** This computer, for the keyboard shortcuts' list (B34). */
+export const KEYS_PLATFORM: 'mac' | 'windows' | 'linux' = IS_MAC
+  ? 'mac'
+  : /Windows/.test(navigator.userAgent)
+    ? 'windows'
+    : 'linux';
 
 export interface Shortcut {
   /** As shown beside the item. */
@@ -18,13 +26,16 @@ export interface Shortcut {
   aria: string;
 }
 
-/** The command key with a letter: ⌘X on a Mac, Ctrl+X elsewhere. */
-export const commandKey = (letter: string): Shortcut =>
-  MAC
-    ? { shown: `⌘${letter}`, aria: `Meta+${letter}` }
-    : { shown: `Ctrl+${letter}`, aria: `Control+${letter}` };
+/** A shortcut, from its Electron accelerator, as this computer writes it (B34). */
+export const keysFor = (accelerator: string): Shortcut => ({
+  shown: showKeys(accelerator, IS_MAC),
+  aria: ariaKeys(accelerator, IS_MAC),
+});
 
-export const DELETE_KEY: Shortcut = { shown: MAC ? '⌫' : 'Delete', aria: 'Delete' };
+/** The command key with a letter: ⌘X on a Mac, Ctrl+X elsewhere. */
+export const commandKey = (letter: string): Shortcut => keysFor(`CmdOrCtrl+${letter}`);
+
+export const DELETE_KEY: Shortcut = { shown: IS_MAC ? '⌫' : 'Delete', aria: 'Delete' };
 
 export interface MenuEntry {
   label: string;

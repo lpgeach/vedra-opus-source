@@ -2,7 +2,7 @@
  * The menu a right-click on the stage opens (B33 part A), drawn by `MenuPanel`.
  */
 import type { SceneObject } from '@vedraopus/model';
-import { commandKey, DELETE_KEY, MenuPanel } from '../components/MenuPanel';
+import { commandKey, DELETE_KEY, keysFor, MenuPanel } from '../components/MenuPanel';
 import type { MenuEntry } from '../components/MenuPanel';
 import type { Point } from './geometry';
 
@@ -68,16 +68,17 @@ export function ContextMenu({ at, selection, onAction, onClose }: ContextMenuPro
         item('Duplicate', 'duplicate', any, commandKey('D')),
         item('Delete', 'delete', any, DELETE_KEY),
         null,
-        item('Bring to Front', 'front'),
-        item('Bring Forward', 'forward'),
-        item('Send Backward', 'backward'),
-        item('Send to Back', 'back'),
+        item('Bring to Front', 'front', any, keysFor('CmdOrCtrl+Shift+]')),
+        item('Bring Forward', 'forward', any, keysFor('CmdOrCtrl+]')),
+        item('Send Backward', 'backward', any, keysFor('CmdOrCtrl+[')),
+        item('Send to Back', 'back', any, keysFor('CmdOrCtrl+Shift+[')),
         null,
-        item('Group', 'group', editable.length >= 2),
+        item('Group', 'group', editable.length >= 2, commandKey('G')),
         item(
           'Ungroup',
           'ungroup',
           selection.some((object) => object.type === 'group'),
+          keysFor('CmdOrCtrl+Shift+G'),
         ),
         item('Lock', 'lock'),
         null,

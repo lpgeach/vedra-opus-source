@@ -223,6 +223,11 @@ export function buildApplicationMenu(
           label: t('menu.help.guide'),
           click: () => void shell.openExternal(HELP_URL),
         },
+        {
+          id: 'help.keyboardShortcuts',
+          label: t('menu.help.keyboardShortcuts'),
+          click: () => onCommand('keyboardShortcuts'),
+        },
         { type: 'separator' },
         {
           id: 'help.sendFeedback',

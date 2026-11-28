@@ -468,7 +468,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B33 Fuller right-click menus (N1).** On the stage, add: add a trigger, edit states, timing, add an animation, replace the media, alt text, and size and position, with shortcuts shown. Give the Slides panel and the timeline menus of their own.
       Done when: each menu offers only what applies to what was clicked, works from the keyboard too, and each command does what it does elsewhere, undo included (e2e).
 
-- [ ] **B34 A keyboard shortcuts window (N2).** Opened from Help, listing the shortcuts as this computer shows them (Cmd on a Mac, Ctrl elsewhere).
+- [x] **B34 A keyboard shortcuts window (N2).** Opened from Help, listing the shortcuts as this computer shows them (Cmd on a Mac, Ctrl elsewhere).
       Done when: it opens from the menu and the Help button, and a test fails if a menu shortcut is missing from it.
 
 - [ ] **B35 Empty panels that say what to do (N4).** Each panel with nothing to show says what to do next.
