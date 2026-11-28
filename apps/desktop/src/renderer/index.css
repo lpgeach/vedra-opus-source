@@ -3871,3 +3871,27 @@ fieldset p.muted {
   list-style: none;
   font-size: 18px;
 }
+
+/* A tab's count (B36): how many things are on it, small, beside its name. */
+.tab-count {
+  display: inline-block;
+  min-width: 16px;
+  margin-inline-start: 5px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--fg-muted);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: 1px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

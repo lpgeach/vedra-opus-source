@@ -9,9 +9,10 @@ import {
   findSlide,
   markerIcons,
   fontFamilyOf,
+  accessibilityIssues,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
 import { EmptyState } from './EmptyState';
 import { overview } from '../overview-actions';
@@ -155,7 +156,25 @@ export function LeftPanel({ open, current, size }: WithProject) {
   return (
     <Panel name="left" label={label} size={size}>
       <header className="panel-header">
-        <Tabs label="Left panel" tabs={leftTabs} active={leftTab} onSelect={ui.showLeftTab} />
+        <Tabs
+          label="Left panel"
+          tabs={leftTabs.map((tab) => {
+            const count =
+              tab.id === 'slides'
+                ? open.project.scenes.reduce((sum, scene) => sum + scene.slides.length, 0)
+                : listedMedia(open.project).length;
+            return {
+              ...tab,
+              count,
+              countWords:
+                tab.id === 'slides'
+                  ? counted(count, 'slide', 'slides')
+                  : counted(count, 'media file', 'media files'),
+            };
+          })}
+          active={leftTab}
+          onSelect={ui.showLeftTab}
+        />
         <CollapseButton name="left" label={label} />
       </header>
       <div className="panel-body" role="tabpanel" aria-label={TAB_LABELS[leftTab]}>
@@ -510,6 +529,27 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
     </nav>
   );
 }
+
+/** The media the Media tab lists: not a web folder's files, nor a video's poster. */
+function listedMedia(project: OpenProject['project']) {
+  // A web object's folder files (P9.6) would bury the author's media: they are not listed.
+  const folderFiles = new Set<string>();
+  for (const { layer } of allLayers(project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'web' && object.props.source.kind === 'folder') {
+        for (const hash of Object.values(object.props.source.files)) folderFiles.add(hash);
+      }
+    });
+  }
+  const posterHashes = new Set(videoPosters(project.assets).values());
+  return Object.entries(project.assets).filter(
+    ([hash]) => !folderFiles.has(hash) && !posterHashes.has(hash),
+  );
+}
+
+/** "1 slide", "3 slides": a count and its noun (B36). */
+const counted = (count: number, one: string, many: string) =>
+  `${count === 0 ? 'No' : count} ${count === 1 ? one : many}`;
 
 function MediaList({ open }: Pick<WithProject, 'open'>) {
   // A web object's folder files (P9.6) would bury the author's media: they are not listed.
@@ -1723,6 +1763,14 @@ function VideoProperties({
 export function RightPanel({ open, current, size, height }: WithProject & { height: number }) {
   const label = 'Triggers, format and slide panel';
   const { slidePanelTab: lowerTab, rightTab: tab } = useEditor();
+  // The tabs' counts (B36): this slide's triggers and layers, and the course's problems. The
+  // check runs on a deferred copy of the project, so typing is never slowed by it.
+  const storedSlide =
+    current && !current.isMaster ? findSlide(open.project, current.slide.id)?.slide : undefined;
+  const triggerCount = storedSlide?.triggers.length ?? 0;
+  const layerCount = storedSlide?.layers.length ?? 0;
+  const deferred = useDeferredValue(open.project);
+  const problemCount = useMemo(() => accessibilityIssues(deferred).length, [deferred]);
   const setTab = editor.showRightTab;
   const setLowerTab = editor.showSlidePanel;
   const { rightSplit } = useSettings().layout;
@@ -1735,9 +1783,19 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
           <Tabs
             label={t('rightPanel.tabs')}
             tabs={[
-              { id: 'triggers' as const, label: t('rightPanel.triggers') },
+              {
+                id: 'triggers' as const,
+                label: t('rightPanel.triggers'),
+                count: triggerCount,
+                countWords: `${counted(triggerCount, 'trigger', 'triggers')} on this slide`,
+              },
               { id: 'format' as const, label: t('rightPanel.format') },
-              { id: 'check' as const, label: t('rightPanel.check') },
+              {
+                id: 'check' as const,
+                label: t('rightPanel.check'),
+                count: problemCount,
+                countWords: counted(problemCount, 'problem', 'problems'),
+              },
             ]}
             active={tab}
             onSelect={setTab}
@@ -1770,7 +1828,12 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
           <Tabs
             label={t('rightPanel.lowerTabs')}
             tabs={[
-              { id: 'layers' as const, label: t('rightPanel.layers') },
+              {
+                id: 'layers' as const,
+                label: t('rightPanel.layers'),
+                count: layerCount,
+                countWords: `${counted(layerCount, 'layer', 'layers')} besides the base layer`,
+              },
               { id: 'properties' as const, label: t('rightPanel.properties') },
             ]}
             active={lowerTab}
