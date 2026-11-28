@@ -53,15 +53,29 @@ export function AccessibilityCheck({ open }: { open: OpenProject }) {
 
   return (
     <div className="a11y-check" data-testid="a11y-check">
-      <p className="a11y-check-summary" role="status">
-        {issues.length === 0
-          ? 'No problems found.'
-          : `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'} found.`}
-      </p>
-      <p className="muted">
-        Alt text, the Tab order, text contrast and captions, as learners meet them. Shapes drawn by
-        a slide’s master or layout are not counted behind text.
-      </p>
+      {/* A status card first (Luke, 2026-11-28: say plainly what this is): green with a tick
+          when nothing is found, amber with the count when something is. */}
+      <div className="status-card" data-state={issues.length === 0 ? 'ok' : 'problems'}>
+        <span className="status-icon" aria-hidden="true">
+          {issues.length === 0 ? '✓' : '!'}
+        </span>
+        <div className="status-text">
+          <h2 className="status-title">Accessibility check</h2>
+          <p className="a11y-check-summary" role="status">
+            {issues.length === 0
+              ? 'No accessibility problems found.'
+              : `${issues.length} accessibility ${issues.length === 1 ? 'problem' : 'problems'} found.`}
+          </p>
+        </div>
+      </div>
+      <details className="panel-note">
+        <summary>What is checked</summary>
+        <p>
+          What could keep learners who use a screen reader or the keyboard alone, or who see or hear
+          less well, from following the course: alt text, the Tab order, text contrast and captions.
+          Shapes drawn by a slide’s master or layout are not counted behind text.
+        </p>
+      </details>
       {bySlide.map(({ slide, found }) => (
         <section key={slide.id} className="a11y-check-slide">
           <h3>{slide.title.trim() || 'Untitled slide'}</h3>

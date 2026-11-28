@@ -50,12 +50,16 @@ test('the bar holds the menu, the commands, the title and the views, on one row 
     for (const name of ['Menu', 'Save', 'Undo', 'Redo']) {
       await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
     }
-    // Preview and Publish are at the end of the ribbon's tab row now (B17), not here.
+    // Preview and Publish are back in the bar's top right (Luke, 2026-11-28), and the views
+    // are under the title, in the ribbon's tab row, not here.
     for (const name of ['Preview', 'Publish']) {
-      await expect(bar.getByRole('button', { name, exact: true })).toHaveCount(0);
+      await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
     }
     await expect(bar.getByTestId('project-title')).toHaveValue('Untitled Project');
-    const views = bar.getByRole('group', { name: 'View', exact: true });
+    await expect(bar.getByRole('group', { name: 'View', exact: true })).toHaveCount(0);
+    const views = page
+      .getByTestId('ribbon-tab-row')
+      .getByRole('group', { name: 'View', exact: true });
     await expect(views.getByRole('button')).toHaveText(['Overview', 'Slide View', 'Master View']);
 
     // One row: everything in the bar sits within its 40 pixels.
@@ -79,19 +83,16 @@ test('the bar holds the menu, the commands, the title and the views, on one row 
     // With no screen at all (Linux, run headless here) there is no frame and so no overlay;
     // under a real display, CI's included, it is there.
     expect(overlay.visible).toBe(!windowsHidden);
-    const masterView = (await views.getByRole('button', { name: 'Master View' }).boundingBox())!;
+    const donate = (await bar.getByRole('button', { name: 'Donate', exact: true }).boundingBox())!;
     if (process.platform !== 'darwin' && !windowsHidden) {
-      // The system's buttons take the right end: the views stop short of it.
-      expect(masterView.x + masterView.width).toBeLessThan(overlay.width - 100);
+      // The system's buttons take the right end: the bar's own stop short of it.
+      expect(donate.x + donate.width).toBeLessThan(overlay.width - 100);
     }
 
-    // Preview, from the ribbon's tab row.
+    // Preview, from the bar's top right.
     const [preview] = await Promise.all([
       app.waitForEvent('window'),
-      page
-        .getByTestId('ribbon-tab-row')
-        .getByRole('button', { name: 'Preview', exact: true })
-        .click(),
+      bar.getByRole('button', { name: 'Preview', exact: true }).click(),
     ]);
     await expect(preview.locator('.vo-player')).toBeVisible();
     await preview.close();

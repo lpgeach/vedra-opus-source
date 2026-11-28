@@ -93,7 +93,9 @@ export function TriggersPanel({
   return (
     <div className="triggers-panel" data-testid="triggers-panel">
       <div className="panel-actions">
-        <button onClick={() => setEditing('new')}>New trigger</button>
+        <button className="primary" onClick={() => setEditing('new')}>
+          New trigger
+        </button>
         <button disabled={copied === null} onClick={paste}>
           Paste trigger
         </button>

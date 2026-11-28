@@ -29,8 +29,9 @@ test('every view can be chosen from the View tab, and the one showing is marked 
     await viewTab(page);
     const views = page.getByRole('radiogroup', { name: 'Views', exact: true });
     const choice = (name: string) => views.getByRole('radio', { name, exact: true });
+    // The views under the title, in the ribbon's tab row (Luke, 2026-11-28).
     const titleBar = page
-      .getByTestId('title-bar')
+      .getByTestId('ribbon-tab-row')
       .getByRole('group', { name: 'View', exact: true });
     const marked = (name: string) => titleBar.getByRole('button', { name, exact: true });
 
