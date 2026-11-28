@@ -47,7 +47,7 @@ Reports stay on your computer: Vedra Opus never sends them anywhere. To share on
 
 ## Opening this help
 
-**Help → Vedra Opus Help**, in the menu (☰), opens this guide in your browser. You need to be online.
+**Help → Vedra Opus Help** opens this guide in your browser: from the **Help** button at the top right of the window, or the menu (☰). You need to be online.
 
 ## Sending feedback
 

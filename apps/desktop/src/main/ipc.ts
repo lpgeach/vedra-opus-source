@@ -109,6 +109,14 @@ export function registerIpcHandlers(context: IpcContext): void {
       const window = context.getWindow();
       if (window) Menu.getApplicationMenu()?.popup({ window, x, y });
     },
+    'app:showHelpMenu': ({ x, y }) => {
+      // The application menu's own Help submenu, so each item is the menu bar's (B32).
+      const window = context.getWindow();
+      const help = Menu.getApplicationMenu()?.items.find((item) =>
+        item.submenu?.getMenuItemById('help.guide'),
+      )?.submenu;
+      if (window && help) help.popup({ window, x, y });
+    },
     'app:setTitleBarColours': ({ color, symbolColor }) => {
       // Windows and Linux draw the window's own buttons over the bar; macOS has its traffic lights.
       if (process.platform === 'darwin') return;

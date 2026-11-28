@@ -5,7 +5,8 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
-- **B31, the views on the View tab** (`wp/b31-view-tab-views`, session 122): a Views radio group (Overview, Slide View, Master View, Feedback Master) and a Zoom group (Zoom to Fit, Zoom to 100%). The tab's Master View opens the slide masters; the title bar's still reopens the last master edited. Alpha 8 is under way (`docs/PLAN.md` §8, "Alpha 8"); next is B32.
+- **B31, the views on the View tab** (`wp/b31-view-tab-views`, session 122): a Views radio group (Overview, Slide View, Master View, Feedback Master) and a Zoom group (Zoom to Fit, Zoom to 100%). The tab's Master View opens the slide masters; the title bar's still reopens the last master edited. Alpha 8 is under way (`docs/PLAN.md` §8, "Alpha 8").
+- **B32, Help in the title bar** (`wp/b32-help-button`, session 122): before Feedback, opening the application menu's own Help submenu below itself (`app:showHelpMenu`). Next is B33.
 - **Alpha 7 published** (2026-11-28, session 121, `logs/2026-11-28-session-121.md`): alpha 6 plus B29 and B30, on `vedra-opus-releases` with its sources and the new help. The help's pictures were retaken on the Mac (`scale: 'css'`, so a Retina screen gives the same size). Format 41.
 - **B29, a Feedback button** (`wp/b29-feedback-button`, 2026-11-27, session 120): in the title bar before Donate, opening the same page as Help → Send Feedback… (`app:sendFeedback`). Not in alpha 6. The help's pictures do not show it yet (`npm run help:shots`). Merged (PR #163).
 - **B30, Help → Vedra Opus Help** (`wp/b30-help-link`, session 120): opens the published guide (`HELP_URL`) in the browser. Not in alpha 6. The published help is a copy: copy `help/` to the downloads repository at each release.
@@ -555,6 +556,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 169. A hidden layer stays in the page: test that its text is hidden, not gone
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
+
+### 183. A sleeping Mac fails long e2e runs: keep it awake
+**Issue**: In session 122 the Mac slept (idle, then the lid closed) half-way through `npm run e2e`. The run took 43 minutes instead of 7, and the six tests running then failed with timeouts and a closed browser. All six passed when run again awake.
+**Rule**: on a Mac, run long suites under `caffeinate -i`. Before calling a failure real, check `pmset -g log` for Sleep and Wake around its time.
 
 ### 182. A choice on the ribbon with the same name as a title-bar button: make it a radio
 **Issue**: B31 put Overview, Slide View and Master View on the View tab, names twenty tests click as `getByRole('button', …)` (session 122).
