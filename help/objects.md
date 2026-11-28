@@ -74,7 +74,7 @@ These tools change the words you have selected while typing, or, with the box se
 
 ![Find and Replace](images/find-replace.png)
 
-**Theme fonts:** choosing **Theme Heading** or **Theme Body** in the font list uses the theme's fonts, so the text changes when the theme does. See [Slides and scenes](slides-and-scenes.md#themes).
+**Theme fonts:** choosing **Theme Heading** or **Theme Body** in the font list uses the theme's fonts, so the text changes when the theme does. The list also has the fonts you have imported, fonts that come with Windows and macOS, and the ones on your computer. See [Slides and scenes](slides-and-scenes.md#themes).
 
 ## Selecting
 

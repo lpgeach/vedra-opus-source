@@ -4236,3 +4236,23 @@ fieldset p.muted {
 .title-bar-right .ribbon-publish {
   height: 26px;
 }
+
+/* The course's title at the window's centre (Luke, 2026-11-28); its width set by TitleBar. */
+.title-bar {
+  position: relative;
+}
+/* Each side keeps its own column, whether or not the title is in the middle one. */
+.title-bar > .title-bar-group {
+  grid-column: 1;
+}
+.title-bar > .project-title:not(.centred) {
+  grid-column: 2;
+}
+.title-bar > .title-bar-right {
+  grid-column: 3;
+}
+.project-title.centred {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
