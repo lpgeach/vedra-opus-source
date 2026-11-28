@@ -59,7 +59,7 @@ test('an icon and an illustration from the library survive saving and are drawn 
     await expect(graphics(page)).toHaveCount(2);
 
     // The illustration is selected: give it a custom accent colour.
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     const format = page.getByTestId('graphic-format');
     await expect(format.getByRole('heading')).toHaveText('Illustration');
     await format.getByLabel('Graphic accent source').selectOption('literal');

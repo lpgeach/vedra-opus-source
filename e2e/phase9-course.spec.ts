@@ -24,7 +24,7 @@ const ribbon = (page: Page, name: string) =>
 const canvas = (page: Page) => page.getByTestId('stage-canvas');
 const ofType = (page: Page, type: string) => canvas(page).locator(`[data-object-type="${type}"]`);
 const slides = (page: Page) => page.getByTestId('slide-list').locator('.slide-item');
-const format = (page: Page) => page.getByRole('tab', { name: 'Format', exact: true }).click();
+const format = (page: Page) => page.getByRole('tab', { name: 'Object', exact: true }).click();
 
 /** Commands on the Slides tab (B17); the rest are on Insert. */
 const ON_SLIDES = ['Question', 'Survey', 'Convert Slide', 'Question Bank', 'Screen Recording…'];
@@ -49,7 +49,7 @@ async function rectangleAt(page: Page, x: number) {
 }
 
 async function newTrigger(page: Page, event: string, action: string, target?: string) {
-  await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+  await page.getByRole('tab', { name: 'Slide', exact: true }).click();
   await page.getByRole('button', { name: 'New trigger' }).click();
   const wizard = page.getByTestId('trigger-wizard');
   await wizard.getByLabel('Event', { exact: true }).selectOption(event);
@@ -208,7 +208,7 @@ test('a course using all of Phase 9 survives saving, plays in Preview and publis
     await slides(page).nth(1).click();
     await expect(ofType(page, 'shape')).toHaveCount(2);
     await expect(ofType(page, 'web')).toHaveCount(1);
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText('when the learner drops');
     await slides(page).nth(2).click();
     for (const type of ['group', 'panorama', 'video']) {

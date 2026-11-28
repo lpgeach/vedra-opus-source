@@ -64,7 +64,7 @@ async function build(page: Page): Promise<void> {
 
   // Clicking the button adds 1; at 2 or more it shows the layer.
   await selectRow(page, 'Button');
-  await rightTab(page, 'Triggers');
+  await rightTab(page, 'Slide');
   await page.getByRole('button', { name: 'New trigger' }).click();
   await wizard(page).getByLabel('Action', { exact: true }).selectOption('setVariable');
   await wizard(page).getByLabel('Action operation').selectOption('add');
@@ -161,7 +161,7 @@ test('a course using all of Phase 4 survives saving and plays in preview and pub
   try {
     await answerDialogs(app, { open: [[out]], message: [1, 1] });
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
-    await rightTab(page, 'Triggers');
+    await rightTab(page, 'Slide');
     await expect(page.getByTestId('trigger-item')).toHaveCount(3);
     await expect(page.getByTestId('triggers-panel')).toContainText(
       'Show layer Layer 1 when the learner clicks Button if Score is at least 2',

@@ -43,14 +43,14 @@ test('a scrolling panel made in the app survives saving and scrolls in the publi
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
     // The button goes on to slide 2.
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Add trigger' }).click();
 
     await chooseMenuItem(app, 'edit.selectAll');
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Scrolling Panel', exact: true }).click();
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(panelFormat(page).getByLabel('Group scrolls', { exact: true })).toBeChecked();
     const height = panelFormat(page).getByLabel('Scroll window height', { exact: true });
     await height.fill('30');
@@ -70,7 +70,7 @@ test('a scrolling panel made in the app survives saving and scrolls in the publi
     // A fresh start has no slide chosen yet: Select All works on the chosen one.
     await page.getByTestId('slide-list').locator('.slide-item').first().click();
     await chooseMenuItem(app, 'edit.selectAll');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(panelFormat(page).getByLabel('Scroll window height', { exact: true })).toHaveValue(
       '30',
     );

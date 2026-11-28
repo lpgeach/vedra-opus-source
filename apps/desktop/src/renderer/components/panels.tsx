@@ -14,6 +14,8 @@ import {
 import { createRenderContext } from '@vedraopus/render';
 import { useDeferredValue, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
+import { Splitter } from './Splitter';
+import { clampRightSplit, RIGHT_PART_MIN } from '../layout';
 import { EmptyState } from './EmptyState';
 import { overview } from '../overview-actions';
 import type {
@@ -52,8 +54,6 @@ import { NumericInput } from './NumericInput';
 import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
-import { Splitter } from './Splitter';
-import { clampRightSplit, RIGHT_PART_MIN } from '../layout';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
 import { PanoramaFormat } from './PanoramaFormat';
@@ -1761,8 +1761,8 @@ function VideoProperties({
  * or moved with the arrow keys, and remembered with the rest of the layout.
  */
 export function RightPanel({ open, current, size, height }: WithProject & { height: number }) {
-  const label = 'Triggers, format and slide panel';
-  const { slidePanelTab: lowerTab, rightTab: tab } = useEditor();
+  const label = 'Object, slide and course panel';
+  const { rightScope: scope, slidePanelTab: lowerTab } = useEditor();
   // The tabs' counts (B36): this slide's triggers and layers, and the course's problems. The
   // check runs on a deferred copy of the project, so typing is never slowed by it.
   const storedSlide =
@@ -1771,46 +1771,65 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
   const layerCount = storedSlide?.layers.length ?? 0;
   const deferred = useDeferredValue(open.project);
   const problemCount = useMemo(() => accessibilityIssues(deferred).length, [deferred]);
-  const setTab = editor.showRightTab;
-  const setLowerTab = editor.showSlidePanel;
   const { rightSplit } = useSettings().layout;
   const lower = clampRightSplit(rightSplit, height);
   const max = clampRightSplit(Number.MAX_SAFE_INTEGER, height);
+  // What the upper panel edits (B37), each scope one thing: the selected object's format, the
+  // slide's triggers, the course's accessibility check. The scopes are the tabs.
+  const scopes = [
+    { id: 'object' as const, label: t('rightPanel.object') },
+    {
+      id: 'slide' as const,
+      label: t('rightPanel.slide'),
+      count: triggerCount,
+      countWords: `${counted(triggerCount, 'trigger', 'triggers')} on this slide`,
+    },
+    {
+      id: 'course' as const,
+      label: t('rightPanel.course'),
+      count: problemCount,
+      countWords: `${counted(problemCount, 'accessibility problem', 'accessibility problems')}`,
+    },
+  ];
+  const shown = {
+    object: t('rightPanel.format'),
+    slide: t('rightPanel.triggers'),
+    course: t('rightPanel.check'),
+  };
   return (
     <Panel name="right" label={label} size={size}>
       <div className="right-part" data-testid="right-upper">
         <header className="panel-header">
+          {/* It follows the selection, or is chosen here (B37). */}
           <Tabs
             label={t('rightPanel.tabs')}
-            tabs={[
-              {
-                id: 'triggers' as const,
-                label: t('rightPanel.triggers'),
-                count: triggerCount,
-                countWords: `${counted(triggerCount, 'trigger', 'triggers')} on this slide`,
-              },
-              { id: 'format' as const, label: t('rightPanel.format') },
-              {
-                id: 'check' as const,
-                label: t('rightPanel.check'),
-                count: problemCount,
-                countWords: counted(problemCount, 'problem', 'problems'),
-              },
-            ]}
-            active={tab}
-            onSelect={setTab}
+            tabs={scopes}
+            active={scope}
+            onSelect={editor.showRightScope}
           />
           <CollapseButton name="right" label={label} />
         </header>
-        <div className="panel-body" role="tabpanel" aria-label={tab}>
-          <section data-testid="triggers" hidden={tab !== 'triggers'}>
+        <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
+          <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
           </section>
-          <div hidden={tab !== 'format'}>
+          <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />
           </div>
-          <section hidden={tab !== 'check'}>
-            {tab === 'check' && <AccessibilityCheck open={open} />}
+          <section hidden={scope !== 'course'}>
+            {scope === 'course' && (
+              <>
+                <EmptyState
+                  action={{
+                    label: 'Open the Design Tab',
+                    onClick: () => editor.setRibbonTab('design'),
+                  }}
+                >
+                  The course’s theme, player, tracking and translation are set on the Design tab.
+                </EmptyState>
+                <AccessibilityCheck open={open} />
+              </>
+            )}
           </section>
         </div>
       </div>
@@ -1837,7 +1856,7 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
               { id: 'properties' as const, label: t('rightPanel.properties') },
             ]}
             active={lowerTab}
-            onSelect={setLowerTab}
+            onSelect={editor.showSlidePanel}
           />
         </header>
         <div className="panel-body" role="tabpanel" aria-label={lowerTab}>

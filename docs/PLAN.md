@@ -485,7 +485,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 #### Then: the panels, File and the course
 
-- [ ] **B37 Object, Slide and Course on the right (N12).** A three-way switch showing what is being edited, with Design, Animation, States and Triggers inside Object.
+- [x] **B37 Object, Slide and Course on the right (N12).** A three-way switch showing what is being edited, with Design, Animation, States and Triggers inside Object.
       Done when: as its brief says, after the decision.
       **Decide first,** and before B19: it replaces B17's two stacked panels. Show Luke a mock-up.
 

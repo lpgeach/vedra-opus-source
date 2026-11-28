@@ -87,7 +87,7 @@ test('editing a master updates every slide that uses it', async () => {
     await masterButton(page).click();
     await page.getByRole('button', { name: 'Add master', exact: true }).click();
     await insertRectangle(page);
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await page.getByTestId('format-panel').getByLabel('X', { exact: true }).fill('50');
     await slideButton(page).click();
     await page.getByRole('tab', { name: 'Home' }).click();

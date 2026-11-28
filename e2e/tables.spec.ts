@@ -48,7 +48,7 @@ test('a table made in the app survives saving and shows in the course', async ()
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Table', exact: true }).click();
     await expect(table(page)).toHaveCount(1);
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(format(page).getByTestId('table-size')).toContainText('4 rows, 3 columns');
 
     // Type into the first cell of the second row.

@@ -121,7 +121,7 @@ test('a PowerPoint deck imported through the File menu opens as a new project, w
     await logo.click();
     await page
       .getByRole('tablist', { name: 'Right panel' })
-      .getByRole('tab', { name: 'Format', exact: true })
+      .getByRole('tab', { name: 'Object', exact: true })
       .click();
     await expect(
       page.getByTestId('format-a11y').getByLabel('Alt text', { exact: true }),

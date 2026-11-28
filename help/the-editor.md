@@ -10,7 +10,7 @@ The window has six parts:
 2. **The ribbon**, below it: the commands, in seven tabs.
 3. **The Slides panel**, on the left: every slide, by scene, and the project's media.
 4. **The stage**, in the middle: the slide you are working on, with a toolbar above it.
-5. **The right-hand panels:** Triggers, Format and Check above; Slide Layers and Slide Properties below.
+5. **The right-hand panels:** Object, Slide and Course above; Slide Layers and Slide Properties below.
 6. **The bottom panel:** Timeline, States, Notes and Captions.
 
 ## The title bar
@@ -118,11 +118,11 @@ Above the stage:
 
 Two panels, one above the other. Drag the line between them to give either more room.
 
-**Above:**
+**Above,** three tabs for what you are working on. Selecting an object opens **Object**; clearing the selection goes back to **Slide**.
 
-- **Triggers:** what happens on this slide, and the course's variables. See [Triggers and variables](triggers-and-variables.md).
-- **Format:** the selected object's position, size, fill, outline, text and alt text. See [Objects](objects.md).
-- **Check:** the accessibility checker. See [Accessibility](accessibility.md).
+- **Object:** the selected object's format: position, size, fill, outline, text and alt text. See [Objects](objects.md).
+- **Slide:** the slide's triggers, and the course's variables. The number on the tab is how many triggers the slide has. See [Triggers and variables](triggers-and-variables.md).
+- **Course:** the accessibility check of the whole course. The number on the tab is how many problems it found. See [Accessibility](accessibility.md).
 
 **Below:**
 

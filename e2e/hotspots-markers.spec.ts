@@ -65,11 +65,11 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
     await page.getByRole('button', { name: 'Hotspot', exact: true }).click();
     const stageHotspot = page.locator('[data-testid="stage-canvas"] [data-object-type="hotspot"]');
     await expect(stageHotspot).toContainText('Hotspot');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await page.getByLabel('Hotspot shape').selectOption('ellipse');
 
     // Its trigger completes the course, so the published course shows it fired.
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('completeCourse');
@@ -92,7 +92,7 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
       page.locator('[data-testid="stage-canvas"] [data-object-type="marker"]'),
     ).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await page.getByLabel('Marker icon').selectOption('star');
     await page.getByLabel('Marker title').fill('Notice');
     await page.getByLabel('Marker title').press('Enter');
@@ -118,15 +118,15 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
 
     await selectRow(page, 'Hotspot');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Hotspot shape')).toHaveValue('ellipse');
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText(
       'Complete the course when the learner clicks Hotspot',
     );
 
     await selectRow(page, 'Marker');
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Marker icon')).toHaveValue('star');
     await expect(page.getByLabel('Marker title')).toHaveValue('Notice');
     await expect(page.getByLabel('Marker text')).toHaveValue('Line one\nLine two');

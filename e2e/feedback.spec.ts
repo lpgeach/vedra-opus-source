@@ -176,7 +176,7 @@ test('review: a button made a Review the quiz trigger in the wizard, published, 
       .filter({ hasText: 'Button' })
       .locator('.timeline-name')
       .click();
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('reviewQuiz');

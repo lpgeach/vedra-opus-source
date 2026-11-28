@@ -283,7 +283,7 @@ test('a grow-to-fit box follows its text, growing and shrinking, without being e
     ).toHaveCount(1);
 
     // Narrowing the box wraps its text, so it gets taller; widening lets it shrink back.
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     const width = page.getByTestId('format-panel').getByLabel('W', { exact: true });
     await width.fill('60');
     await expect.poll(height).toBeGreaterThan(big);

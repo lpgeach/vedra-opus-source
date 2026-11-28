@@ -23,7 +23,7 @@ async function shapeAt(page: Page, label: string, x: number) {
   await ribbon(page, 'Insert');
   await page.getByRole('button', { name: 'Shape', exact: true }).click();
   await page.getByTestId('shape-gallery').getByRole('button', { name: label, exact: true }).click();
-  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  await page.getByRole('tab', { name: 'Object', exact: true }).click();
   const field = page.getByTestId('format-panel').getByLabel('X', { exact: true });
   await field.fill(String(x));
   await field.press('Enter');

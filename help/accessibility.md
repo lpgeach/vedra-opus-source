@@ -32,11 +32,11 @@ Give narration and videos [captions](audio-and-video.md#captions), so learners w
 
 ### Colours
 
-Text needs enough contrast with what is behind it to be read easily: 4.5 to 1, or 3 to 1 for large text. The **Check** tab tells you where it falls short.
+Text needs enough contrast with what is behind it to be read easily: 4.5 to 1, or 3 to 1 for large text. The accessibility check, on the **Course** tab, tells you where it falls short.
 
-## The Check tab
+## The accessibility check
 
-The **Check** tab of the right-hand panel lists what would keep some learners out, slide by slide. It keeps itself up to date as you work.
+The **Course** tab of the right-hand panel lists what would keep some learners out, slide by slide. It keeps itself up to date as you work.
 
 | Kind          | What it finds                                                                                                                                                            |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
