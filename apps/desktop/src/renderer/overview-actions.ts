@@ -7,11 +7,12 @@ function history() {
 }
 
 export const overview = {
-  addSlide(sceneId: string): void {
+  /** A new slide in a scene: at `index`, or the end. */
+  addSlide(sceneId: string, index?: number): void {
     const h = history();
     if (!h) return;
     const slide = createSlide();
-    h.execute('slide.add', { sceneId, slide });
+    h.execute('slide.add', index === undefined ? { sceneId, slide } : { sceneId, slide, index });
     editor.selectSlide(slide.id);
   },
 

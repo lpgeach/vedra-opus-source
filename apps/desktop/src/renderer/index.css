@@ -1460,6 +1460,11 @@ button.link {
   flex: 1;
 }
 
+/* Renaming a slide in the Slides panel (B33 part B): under its row, the panel's width. */
+.slide-rename {
+  width: 100%;
+}
+
 .overview-add {
   display: flex;
   align-items: center;
