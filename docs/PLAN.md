@@ -474,7 +474,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B35 Empty panels that say what to do (N4).** Each panel with nothing to show says what to do next.
       Done when: every such panel's message is listed in the brief and tested.
 
-- [ ] **B36 Counts on panel tabs (N5).** For example the slide's triggers, and the problems on Check.
+- [x] **B36 Counts on panel tabs (N5).** For example the slide's triggers, and the problems on Check.
       Done when: the counts stay right as things are added, removed and undone, and screen readers hear them in words (e2e).
 
 - [x] **B45 The logo left to right, Help in one click, and About.** Luke, 2026-11-28: the mark then the name on the Welcome screen and in About, the mark before ☰ in the title bar, the Help button opens the help directly, and an About window as suggested. Brief: `docs/briefs/B45-brand-help-about.md`.
