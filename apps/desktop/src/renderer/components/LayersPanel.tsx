@@ -1,6 +1,7 @@
 import { cloneLayer, createLayer, findSlide } from '@vedraopus/model';
 import type { Layer } from '@vedraopus/model';
 import { useState } from 'react';
+import { EmptyState } from './EmptyState';
 import { currentSlide, editor, getEditorState, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
@@ -164,6 +165,13 @@ export function LayersPanel({
         {[...overlays].reverse().map((layer) => row(layer, false))}
         {row(slide.baseLayer, true)}
       </ul>
+      {overlays.length === 0 && (
+        <EmptyState>
+          Only the base layer so far. A new layer holds content that appears over the slide, such as
+          a pop-up or the details behind a button; triggers show and hide it. Choose New layer to
+          add one.
+        </EmptyState>
+      )}
       {editing && (
         <section className="layer-properties" aria-label={`${editing.name} properties`}>
           <h3 className="panel-subtitle">When {editing.name} is shown</h3>

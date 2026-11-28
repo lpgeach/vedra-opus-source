@@ -43,7 +43,8 @@ export function CaptionsPanel({
   if (!media) {
     return (
       <p className="placeholder" data-testid="captions-empty">
-        Select a sound or a video to write its captions.
+        Select a sound or a video to write its captions: click it on the slide, or its row in the
+        timeline.
       </p>
     );
   }

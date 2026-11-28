@@ -828,6 +828,16 @@ button.link {
   color: var(--fg-muted);
 }
 
+/* An empty panel's message and its next step (B35). */
+.empty-state p {
+  margin: 0 0 8px;
+}
+/* On the timeline, across both of its columns, not squeezed into the names' column. */
+.timeline-grid > .empty-state {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+
 .rail {
   flex: none;
   display: flex;
@@ -2198,6 +2208,10 @@ button.link {
   background: var(--accent);
   pointer-events: none;
   z-index: 2;
+}
+
+.timeline-playhead[data-empty] {
+  height: 100%;
 }
 
 .timeline-cue {

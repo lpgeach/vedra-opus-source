@@ -35,6 +35,7 @@ import type { CurrentSlide, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
 import { focusFormatField, stage as actions } from './actions';
 import { middleOf, opensMenu } from '../components/MenuPanel';
+import { EmptyState } from '../components/EmptyState';
 import { ContextMenu } from './ContextMenu';
 import type { ContextAction } from './ContextMenu';
 import { Rulers } from './Rulers';
@@ -1221,7 +1222,9 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
             </div>
           )}
           {viewport && !current && (
-            <p className="placeholder">This project has no slides. Use Insert → New Slide.</p>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              This project has no slides.
+            </EmptyState>
           )}
         </div>
 
