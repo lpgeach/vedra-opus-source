@@ -561,6 +561,7 @@ export interface IpcEvents {
     | 'exportHandout'
     | 'exportVideo'
     | 'thirdPartyNotices'
+    | 'keyboardShortcuts'
     | 'openDemo'
     | 'undo'
     | 'redo'

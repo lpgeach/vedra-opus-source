@@ -49,6 +49,10 @@ Reports stay on your computer: Vedra Opus never sends them anywhere. To share on
 
 **Help → Vedra Opus Help** opens this guide in your browser: from the **Help** button at the top right of the window, or the menu (☰). You need to be online.
 
+## Keyboard shortcuts
+
+**Help → Keyboard Shortcuts** lists every shortcut, by where it works: the menus, the stage, the timeline and text. They are shown as your computer writes them: **⌘** and **⇧** on a Mac, **Ctrl** and **Shift** on Windows and Linux. Right-click menus show the shortcuts beside their commands too.
+
 ## Sending feedback
 
 **Feedback**, at the top right of the window beside Donate (or **Help → Send Feedback…**), opens the feedback page in your browser, with the app's version and your computer's system filled in. Report a problem, suggest something, or ask a question, with screenshots if they help.

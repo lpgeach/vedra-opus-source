@@ -3721,3 +3721,42 @@ fieldset p.muted {
 .video-dialog progress {
   width: 100%;
 }
+
+/* Help → Keyboard Shortcuts (B34): a table per place, the keys at the right. */
+.shortcuts-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+}
+.shortcuts-body {
+  overflow-y: auto;
+  min-height: 0;
+}
+.shortcuts-body h3 {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+.shortcuts-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.shortcuts-table th,
+.shortcuts-table td {
+  padding: 3px 0;
+}
+.shortcuts-table th {
+  font-weight: normal;
+  text-align: left;
+}
+.shortcuts-table td {
+  text-align: right;
+  white-space: nowrap;
+}
+.shortcuts-table kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}

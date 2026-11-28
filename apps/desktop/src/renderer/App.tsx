@@ -3,6 +3,7 @@ import { Editor } from './components/Editor';
 import { ImportCover } from './components/ImportCover';
 import { TemplateChooser } from './components/TemplateChooser';
 import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
+import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
@@ -35,6 +36,7 @@ export function App() {
   const { open, error, templatesOpen, view, importing } = useEditor();
   // Help → Third-Party Notices…, with or without a project open.
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -96,6 +98,8 @@ export function App() {
           return editor.setVideoOpen(true);
         case 'thirdPartyNotices':
           return setNoticesOpen(true);
+        case 'keyboardShortcuts':
+          return setShortcutsOpen(true);
         case 'openDemo':
           return void editor.openDemo();
         case 'preview':
@@ -138,6 +142,7 @@ export function App() {
       {open ? <Editor open={open} /> : <Welcome />}
       {templatesOpen && <TemplateChooser onClose={() => editor.setTemplatesOpen(false)} />}
       {noticesOpen && <ThirdPartyNoticesDialog onClose={() => setNoticesOpen(false)} />}
+      {shortcutsOpen && <KeyboardShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
     </div>
   );
