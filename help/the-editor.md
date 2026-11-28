@@ -74,6 +74,7 @@ On the left. Its two tabs:
 
 - **Slides:** every slide in order, under its scene's name. Click a slide to work on it.
   - A small mark beside a slide's number shows it has a transition.
+  - Right-click a slide for **New Slide** (just after it), **Duplicate Slide**, **Rename Slide…**, **Move Up**, **Move Down**, **Preview This Slide** and **Delete Slide**.
   - To reorder slides or move them between scenes, drag them in the [Overview](slides-and-scenes.md#the-overview).
 - **Media:** every picture, sound and video in the project, with **Insert** to put one on the slide. Bring files in with **Insert → Import Media…**.
 
@@ -134,7 +135,7 @@ The **›** button at the top hides the right-hand panels.
 
 Below the stage. Its tabs:
 
-- **Timeline:** when each object appears and for how long, cue points, and playing the slide. See [Timeline and animation](timeline-and-animation.md).
+- **Timeline:** when each object appears and for how long, cue points, and playing the slide. Right-click an object's row to rename, hide, lock, reorder, replace or delete it. See [Timeline and animation](timeline-and-animation.md).
 - **States:** the selected object's states (Normal, Hover, Selected and your own). See [States and layers](states-and-layers.md).
 - **Notes:** notes for the slide, which can be shown to learners or printed in a handout.
 - **Captions:** the captions of the selected sound or video. See [Audio and video](audio-and-video.md).

@@ -11,6 +11,8 @@ import {
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
+import { overview } from '../overview-actions';
 import type {
   Appearance,
   ButtonObject,
@@ -313,6 +315,14 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
 
 function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   const numbers = slideNumbers(open.project);
+  // A slide's right-click menu (B33 part B), and the slide being renamed in place.
+  const [menu, setMenu] = useState<{ slideId: string; at: { x: number; y: number } } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const menuSlide = menu
+    ? open.project.scenes
+        .map((scene) => ({ scene, index: scene.slides.findIndex((s) => s.id === menu.slideId) }))
+        .find((found) => found.index >= 0)
+    : undefined;
   const { theme, stage, assets } = open.project;
   const context = useMemo(
     () =>
@@ -332,8 +342,20 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
         <button
           className="slide-item"
           aria-current={selected ? 'true' : undefined}
+          aria-haspopup="menu"
           data-transition={slide.properties.transition?.kind}
           onClick={() => editor.selectSlide(slide.id)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            editor.selectSlide(slide.id);
+            setMenu({ slideId: slide.id, at: { x: event.clientX, y: event.clientY } });
+          }}
+          onKeyDown={(event) => {
+            if (!opensMenu(event)) return;
+            event.preventDefault();
+            editor.selectSlide(slide.id);
+            setMenu({ slideId: slide.id, at: middleOf(event.currentTarget) });
+          }}
         >
           <span className="slide-number">{numbers.get(slide.id)}</span>
           {slide.question && (
@@ -369,6 +391,27 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
           <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
           <span className="slide-name">{slide.title}</span>
         </button>
+        {renaming === slide.id && (
+          <input
+            className="overview-rename slide-rename"
+            aria-label="Slide name"
+            defaultValue={slide.title}
+            autoFocus
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Enter') event.currentTarget.blur();
+              else if (event.key === 'Escape') {
+                event.currentTarget.value = slide.title;
+                event.currentTarget.blur();
+              }
+            }}
+            onBlur={(event) => {
+              overview.renameSlide(slide.id, event.currentTarget.value);
+              setRenaming(null);
+            }}
+          />
+        )}
       </li>
     );
   };
@@ -381,6 +424,40 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
           <ol>{scene.slides.map(row)}</ol>
         </section>
       ))}
+      {menu && menuSlide && (
+        <MenuPanel
+          at={menu.at}
+          label="Slide"
+          testId="slide-context-menu"
+          onClose={() => setMenu(null)}
+          entries={[
+            {
+              label: 'New Slide',
+              onChoose: () => overview.addSlide(menuSlide.scene.id, menuSlide.index + 1),
+            },
+            { label: 'Duplicate Slide', onChoose: () => overview.duplicateSlide(menu.slideId) },
+            { label: 'Rename Slide…', onChoose: () => setRenaming(menu.slideId) },
+            null,
+            {
+              label: 'Move Up',
+              enabled: menuSlide.index > 0,
+              onChoose: () =>
+                overview.moveSlide(menu.slideId, menuSlide.scene.id, menuSlide.index - 1),
+            },
+            {
+              label: 'Move Down',
+              enabled: menuSlide.index < menuSlide.scene.slides.length - 1,
+              // Two on: `moveSlide` counts the slide's own place as vacated first.
+              onChoose: () =>
+                overview.moveSlide(menu.slideId, menuSlide.scene.id, menuSlide.index + 2),
+            },
+            null,
+            { label: 'Preview This Slide', onChoose: () => void editor.preview('slide') },
+            null,
+            { label: 'Delete Slide', onChoose: () => overview.deleteSlide(menu.slideId) },
+          ]}
+        />
+      )}
       {/* Question banks (P7.6): question slides drawn from by draw slides, never played here. */}
       <section aria-label="Question banks" data-testid="bank-list">
         <h3 className="scene-title">Question Banks</h3>

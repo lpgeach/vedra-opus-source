@@ -465,7 +465,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: the button shows just before Feedback, within the bar, on the Welcome screen and in the editor; its menu works by mouse and keyboard; each item does what its menu-bar item does, and the help item opens the same address (e2e, the browser stubbed).
       To settle in the brief: whether Luke wants the menu, or one click straight to the help (he asked for Help to be visible; the menu is N3's suggestion); what About shows; the keyboard shortcuts item until B34 is built; the button's accessible name against other "Help" controls; the title bar at its narrowest; and `the-editor.md`.
 
-- [ ] **B33 Fuller right-click menus (N1).** On the stage, add: add a trigger, edit states, timing, add an animation, replace the media, alt text, and size and position, with shortcuts shown. Give the Slides panel and the timeline menus of their own.
+- [x] **B33 Fuller right-click menus (N1).** On the stage, add: add a trigger, edit states, timing, add an animation, replace the media, alt text, and size and position, with shortcuts shown. Give the Slides panel and the timeline menus of their own.
       Done when: each menu offers only what applies to what was clicked, works from the keyboard too, and each command does what it does elsewhere, undo included (e2e).
 
 - [ ] **B34 A keyboard shortcuts window (N2).** Opened from Help, listing the shortcuts as this computer shows them (Cmd on a Mac, Ctrl elsewhere).

@@ -33,7 +33,8 @@ import {
 } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
-import { stage as actions } from './actions';
+import { focusFormatField, stage as actions } from './actions';
+import { middleOf, opensMenu } from '../components/MenuPanel';
 import { ContextMenu } from './ContextMenu';
 import type { ContextAction } from './ContextMenu';
 import { Rulers } from './Rulers';
@@ -651,26 +652,6 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     setMenu({ x: event.clientX, y: event.clientY });
   };
 
-  /**
-   * The Format tab, with one of its fields focused (B33): the tab draws a frame later, so wait
-   * a few frames for the field to be there.
-   */
-  const focusFormatField = (label: string) => {
-    editor.showRightTab('format');
-    let tries = 10;
-    const attempt = () => {
-      // The field whose visible label is this one (the panel's fields are named by their labels).
-      const field = [
-        ...document.querySelectorAll<HTMLLabelElement>('[data-testid="right-upper"] label.field'),
-      ]
-        .find((each) => each.querySelector(':scope > span')?.textContent === label)
-        ?.querySelector<HTMLElement>('input, textarea');
-      if (field) field.focus();
-      else if (--tries > 0) requestAnimationFrame(attempt);
-    };
-    requestAnimationFrame(attempt);
-  };
-
   /** Run one of the stage menu's commands. */
   const onMenuAction = (choice: ContextAction) => {
     switch (choice) {
@@ -702,8 +683,8 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         return focusFormatField('Alt text');
       case 'sizePosition':
         return focusFormatField('X');
-      case 'replacePicture':
-        return void actions.replacePicture();
+      case 'replace':
+        return void actions.replaceMedia();
       default:
         return actions.reorder(choice);
     }
@@ -1009,13 +990,14 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     };
     const nudge = nudges[event.key];
 
-    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    if (opensMenu(event)) {
       // The menu from the keyboard (B33): at the selection's middle, or the stage's.
       event.preventDefault();
-      const box =
-        viewportRef.current!.querySelector('[data-testid="selection"]')?.getBoundingClientRect() ??
-        viewportRef.current!.getBoundingClientRect();
-      setMenu({ x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) });
+      setMenu(
+        middleOf(
+          viewportRef.current!.querySelector('[data-testid="selection"]') ?? viewportRef.current!,
+        ),
+      );
     } else if (event.key === 'Escape') {
       if (drag.current) endDrag(true);
       else if (getFormatPainterState().armed) cancelFormatPainter();

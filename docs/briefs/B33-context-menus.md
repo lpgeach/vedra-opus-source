@@ -17,10 +17,18 @@ Built in two parts.
 - **From the keyboard:** the Menu key or Shift+F10 on the stage opens it at the selection (or the stage's middle). Up and Down move through the items, Home and End go to the ends, Escape closes it; the first item is focused when it opens.
 - Items that do not apply are dimmed, as today.
 
-## Part B (next): the Slides panel and the timeline
+## Part B: the Slides panel and the timeline
 
 - Menus of their own for a slide (and a scene) in the Slides panel, and for a row of the timeline.
-- **Replace** for video and sound, whose length and trim depend on the file.
+- **The shared menu:** the three menus are drawn by one component, `components/MenuPanel.tsx`: placement inside the window, the first item focused, and the keys.
+- **A slide's menu:** New Slide (just after it), Duplicate Slide, Rename Slide… (a field under the slide; Enter keeps, Escape does not), Move Up and Move Down (within its scene; dimmed at the ends), Preview This Slide, Delete Slide (undoable, as in the Overview). Shift+F10 or the Menu key on a slide opens it.
+- **A timeline row's menu:** Rename…, Hide or Show in Editor, Lock or Unlock, Bring Forward and Send Backward (dimmed at the ends), Alt Text…, Animations, Replace… for media, and Delete (dimmed when locked). Shift+F10 or the Menu key from one of the row's buttons opens it.
+- **Replace Video… and Replace Sound…** (`stage.replaceMedia`, which Replace Picture now shares): the new file's length, untrimmed, from where it started on the timeline, which grows if it must. A video stays as wide as before and centred, takes the new poster or none. A sound keeps its captions, which are often the same words re-recorded, and is no longer marked as text-to-speech. One undo step for the swap.
+
+## Done when (part B)
+
+- [x] Each item of the slide's and the row's menus does what its line says, with undo, and both open from the keyboard (e2e `context-menu-panels.spec.ts`).
+- [x] Replace Sound and Replace Video take the new file's length, the timeline grows to hold it, and undo puts the old one back (e2e).
 
 **Found while building:** the menu was placed by a guessed height, and the longer menu ran off the bottom of the window when opened low on the screen. It is now measured once drawn and kept inside the window, scrolling if the window is shorter than it.
 
