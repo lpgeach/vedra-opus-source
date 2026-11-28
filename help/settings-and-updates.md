@@ -47,7 +47,11 @@ Reports stay on your computer: Vedra Opus never sends them anywhere. To share on
 
 ## Opening this help
 
-**Help → Vedra Opus Help** opens this guide in your browser: from the **Help** button at the top right of the window, or the menu (☰). You need to be online.
+The **Help** button at the top right of the window, or **Help → Vedra Opus Help** in the menu (☰), opens this guide in your browser. You need to be online.
+
+## About Vedra Opus
+
+**Help → About Vedra Opus** (on a Mac, **Vedra Opus → About Vedra Opus**) shows the version and your computer's system. **Copy Details** copies both, with the versions of Electron and Chromium it is built on, for a bug report. It also says under which licence Vedra Opus is free software, and links to the help, feedback, donating, the source code and the third-party notices.
 
 ## Keyboard shortcuts
 

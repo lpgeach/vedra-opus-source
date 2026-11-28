@@ -238,14 +238,71 @@ button.link {
   margin-bottom: 8px;
 }
 
-.welcome-logo span {
-  display: block;
-  width: 120px;
-  aspect-ratio: 369.5 / 471.04;
-  background-color: var(--fg);
+/* The logo then the name, left to right (B45): the mark a mask in the text colour, the name in
+   Outfit, "Vedra" bold and "Opus" regular, as in the full logo. */
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  color: var(--fg);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.brand-mark {
+  flex: none;
+  aspect-ratio: 369.5 / 239.75;
+  background-color: currentColor;
   mask-position: center;
   mask-size: contain;
   mask-repeat: no-repeat;
+}
+.brand-name-first {
+  font-weight: 700;
+}
+.brand-lockup-large {
+  gap: 18px;
+  font-size: 48px;
+}
+.brand-lockup-large .brand-mark {
+  height: 52px;
+}
+.brand-lockup-medium {
+  gap: 12px;
+  font-size: 28px;
+}
+.brand-lockup-medium .brand-mark {
+  height: 30px;
+}
+
+/* The app's mark at the far left of the title bar, before the menu (B45). */
+.title-bar-mark {
+  flex: none;
+  height: 16px;
+  aspect-ratio: 369.5 / 239.75;
+  margin-inline: 4px 2px;
+  background-color: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+/* Help → About Vedra Opus (B45). */
+.about-dialog {
+  width: min(440px, calc(100vw - 32px));
+  text-align: center;
+}
+.about-logo {
+  margin: 8px 0 12px;
+}
+.about-dialog p {
+  margin: 12px 0;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .welcome h2 {

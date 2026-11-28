@@ -1,5 +1,7 @@
 # B32: Help always in sight
 
+> **Changed by B45 (Luke, 2026-11-28):** the button opens the help in one click, not the menu. `app:showHelpMenu` is gone; the Help menu stays in ☰.
+
 **Luke, 2026-11-28:** "i also want 'help' to be visable at all times to the user so maybe just before the feedback button". He then asked for all of the interface review in alpha 8, whose N3 suggests Help as a short menu; asked to choose between a menu and one click, he said "continue", so the menu was built, as planned.
 
 ## What
