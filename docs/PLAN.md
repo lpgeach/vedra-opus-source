@@ -446,6 +446,97 @@ AICC is deliberately omitted unless a customer needs it.
 - [x] **P11.4 Signing and auto-update.** macOS Developer ID signing and notarisation, Windows code signing, `electron-updater` with a release channel; Linux AppImage update.
 - [x] **P11.5 Hardening.** Performance budget (200-slide project opens in under 3 s and edits at 60 fps on a mid-range laptop), large-asset handling, crash reporting (opt-in), telemetry off by default.
 
+### Alpha 8 — changes Luke has asked for
+
+No builds yet (Luke, 2026-11-28): a release waits until he asks.
+
+Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be in alpha 8, with the items queued from the earlier review (B19 to B25) and the ideas that were waiting for him. `N` numbers are that document's. The groups below are a suggested order, not Luke's. Each item gets a brief when it starts, with our own names, look and wording, and its help pages and pictures. Items marked **Decide first** need Luke's answer before any code.
+
+#### First: finding your way
+
+- [ ] **B31 The views on the View tab.** The View tab's **Views** group offers every view together: **Overview**, **Slide View**, **Master View** and **Feedback Master**, with the one showing marked, so an author who changes view there can come back from the same place.
+      Why: Feedback Master is on the View tab, but nothing there leads back to Slide View or the Overview. They are only at the top right, away from where the author just clicked, which can confuse. The title bar's three view buttons are at the top right today (`TitleBar.tsx`); the request is to add the choices to the View tab, not to move them.
+      Done when: each view can be chosen from the View tab and the one showing is marked there and in the title bar; from Feedback Master, Slide View and the Overview can be reached without leaving the tab (e2e).
+      To settle in the brief: which is marked in Feedback Master (it is a part of Master View); the new buttons' accessible names, which the title bar already uses (pitfalls #17 and "Mistakes I keep making" #8); how the group fits a narrow window (B17's folding); and the help (`the-editor.md`, `quizzes.md`) with its View tab picture.
+      Also (N6): **Fit** and **100%**, and the accessibility checker, can be reached from the View tab.
+
+- [ ] **B32 Help always in sight.** A **Help** button in the title bar, just before **Feedback**, on the Welcome screen and in the editor, whichever ribbon tab is showing. It opens a short menu (N3): Vedra Opus Help, keyboard shortcuts (B34), Send Feedback, Check for Updates, Third-Party Notices and About.
+      Why: Help is only inside the ☰ menu, and Luke wants it visible to the user at all times.
+      Done when: the button shows just before Feedback, within the bar, on the Welcome screen and in the editor; its menu works by mouse and keyboard; each item does what its menu-bar item does, and the help item opens the same address (e2e, the browser stubbed).
+      To settle in the brief: whether Luke wants the menu, or one click straight to the help (he asked for Help to be visible; the menu is N3's suggestion); what About shows; the keyboard shortcuts item until B34 is built; the button's accessible name against other "Help" controls; the title bar at its narrowest; and `the-editor.md`.
+
+- [ ] **B33 Fuller right-click menus (N1).** On the stage, add: add a trigger, edit states, timing, add an animation, replace the media, alt text, and size and position, with shortcuts shown. Give the Slides panel and the timeline menus of their own.
+      Done when: each menu offers only what applies to what was clicked, works from the keyboard too, and each command does what it does elsewhere, undo included (e2e).
+
+- [ ] **B34 A keyboard shortcuts window (N2).** Opened from Help, listing the shortcuts as this computer shows them (Cmd on a Mac, Ctrl elsewhere).
+      Done when: it opens from the menu and the Help button, and a test fails if a menu shortcut is missing from it.
+
+- [ ] **B35 Empty panels that say what to do (N4).** Each panel with nothing to show says what to do next.
+      Done when: every such panel's message is listed in the brief and tested.
+
+- [ ] **B36 Counts on panel tabs (N5).** For example the slide's triggers, and the problems on Check.
+      Done when: the counts stay right as things are added, removed and undone, and screen readers hear them in words (e2e).
+
+#### Then: the panels, File and the course
+
+- [ ] **B37 Object, Slide and Course on the right (N12).** A three-way switch showing what is being edited, with Design, Animation, States and Triggers inside Object.
+      Done when: as its brief says, after the decision.
+      **Decide first,** and before B19: it replaces B17's two stacked panels. Show Luke a mock-up.
+
+- [ ] **B19 Settings that summarise themselves.** The right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box. With N8: a slide's settings in one place (narration, moving on, revisiting, the player's buttons), with a way back to the layout's own settings.
+      Done when: summaries stay right after edits and undo, and the search finds every setting in the panel (e2e).
+
+- [ ] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports).
+      Done when: every File command is reachable and works from the keyboard, and each app setting is remembered (e2e).
+
+- [ ] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media).
+      Done when: today's course dialogs' settings are all there and saved as before, the marks and totals are tested, and there is a way back to the slides (e2e).
+
+#### Then: slides, timeline and finding things
+
+- [ ] **B22 The Slides panel and timeline.** A search box, scenes as collapsible groups with counts, and badges on thumbnails (triggers, length). On the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge. With N7: the narration row always shows, with **Add narration** and a line on what it is for when empty; play sits beside the time, "current / length".
+      Done when: each is tested, including with the demo course, and the 200-slide performance budget still passes.
+
+- [ ] **B23 The title bar.** A label saying whether the project is saved, and a list of recent steps beside Undo.
+      Done when: the label follows edits and saves, and choosing a step undoes to it (e2e).
+      With B31 and B32, check the bar at its narrowest.
+
+- [ ] **B24 Finding things.** Search slides, and a search for any command by name.
+      Done when: both work from the keyboard, and a test fails if a ribbon or menu command cannot be found.
+
+- [ ] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide.
+      Done when: links, counts and the list view match the course (e2e).
+
+#### Larger additions
+
+- [ ] **B38 Emphasis animations (N13).** Drawing attention to something already on the slide.
+      Done when: they play in the editor's preview and every published course, respect reduced motion, and old projects open unchanged (model, engine, player and e2e tests).
+      **Decide first:** which effects, and how they fit the runtime rules in §5. A saved-format change: version, migration and a legacy fixture (`skills/model-package.md`).
+
+- [ ] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
+      Done when: as its brief says.
+      **Decide first:** the design. Likely a saved-format change.
+
+- [ ] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
+      Done when: as its brief says, agreeing with the Tab Order dialog and the checker.
+      **Decide first:** the design. Headings may change the saved format.
+
+- [ ] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
+      Done when: as its brief says.
+      **Decide first:** the formats, and how reviewers take part. Anything that sends data off the machine needs Luke's approval.
+
+- [ ] **B42 Version history.** Earlier versions of a project can be seen and brought back.
+      Done when: as its brief says.
+      **Decide first:** where versions are kept, and for how long. May change the saved format.
+
+- [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
+      Done when: as its brief says.
+      **Decide first:** the design. Large, so split it into parts. It touches the saved format, the editor and the player.
+
+- [ ] **B44 Connecting an AI assistant to the open course.** Let an author's assistant read and change the open course.
+      Done when: as its brief says.
+      **Decide first:** it would send course data off the machine, so it needs Luke's explicit approval of what is sent, to whom, and what the author controls. Being in this plan is not that approval.
+
 ---
 
 ## 9. Verification strategy
