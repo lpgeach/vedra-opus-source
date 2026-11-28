@@ -109,7 +109,23 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
         <span />
       )}
       <div className="title-bar-right">
-        {/* Feedback (B29) and Donate (B9): on the Welcome screen and in the editor alike. */}
+        {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
+            alike, whichever ribbon tab is showing. Help opens the Help menu below itself. */}
+        <button
+          className="top-bar-button"
+          data-testid="help"
+          title={t('titleBar.helpHint')}
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const at = event.currentTarget.getBoundingClientRect();
+            void window.vedraopus.app.showHelpMenu({
+              x: Math.round(at.left),
+              y: Math.round(at.bottom),
+            });
+          }}
+        >
+          {t('titleBar.help')}
+        </button>
         <button
           className="top-bar-button"
           data-testid="feedback"

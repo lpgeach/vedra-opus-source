@@ -27,6 +27,7 @@ const api: VedraOpusApi = {
     sendFeedback: () => invoke('app:sendFeedback'),
     openNotice: (id) => invoke('app:openNotice', id),
     showMenu: (at) => invoke('app:showMenu', at),
+    showHelpMenu: (at) => invoke('app:showHelpMenu', at),
     setTitleBarColours: (colours) => invoke('app:setTitleBarColours', colours),
   },
   project: {

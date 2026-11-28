@@ -217,6 +217,14 @@ export const ipcChannels = {
         y: z.number().int().min(0).max(100_000),
       }),
     ]),
+  } /** The title bar's Help button (B32): the Help menu, below it, in window coordinates. */,
+  'app:showHelpMenu': {
+    args: z.tuple([
+      z.strictObject({
+        x: z.number().int().min(0).max(100_000),
+        y: z.number().int().min(0).max(100_000),
+      }),
+    ]),
   },
   /** The title bar's colours, for the window's own buttons on Windows and Linux (B1). */
   'app:setTitleBarColours': {
@@ -478,6 +486,7 @@ export interface IpcResults {
   'app:getInfo': AppInfo;
   'app:getLaunchPath': string | null;
   'app:showMenu': void;
+  'app:showHelpMenu': void;
   'app:setTitleBarColours': void;
   'app:thirdPartyNotices': ThirdPartyNotices;
   'app:donate': void;
@@ -597,6 +606,7 @@ export interface VedraOpusApi {
     sendFeedback(): Promise<void>;
     openNotice(id: NoticeComponent['id']): Promise<boolean>;
     showMenu(at: { x: number; y: number }): Promise<void>;
+    showHelpMenu(at: { x: number; y: number }): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
   };
   project: {

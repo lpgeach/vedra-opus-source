@@ -148,6 +148,8 @@ export const en = {
   'menu.help.guide': 'Vedra Opus Help',
   'menu.help.sendFeedback': 'Send Feedback…',
   'menu.help.donate': 'Donate…',
+  'titleBar.help': 'Help',
+  'titleBar.helpHint': 'Help, feedback, updates and notices',
   'titleBar.feedback': 'Feedback',
   'titleBar.feedbackHint': 'Send feedback about Vedra Opus',
   'titleBar.donate': 'Donate',
