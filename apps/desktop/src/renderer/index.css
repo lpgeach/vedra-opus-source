@@ -523,6 +523,17 @@ button.link {
   white-space: nowrap;
 }
 
+/* A command's shortcut, at the right of its menu item (B33). */
+.menu-item:has(.menu-shortcut) {
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+}
+.menu-shortcut {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 /* Insert → Symbol's characters (B17). */
 .symbol-grid {
   display: grid;
