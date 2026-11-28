@@ -8,6 +8,7 @@ import {
   createSlideMaster,
   findSlide,
   markerIcons,
+  fontFamilyOf,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
@@ -549,6 +550,7 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
             <span className="media-name">
               <span title={meta.fileName}>{meta.fileName}</span>
               <span className="muted">
+                {meta.kind === 'font' ? `Font: ${fontFamilyOf(meta)} · ` : ''}
                 {meta.width && meta.height ? `${meta.width}×${meta.height} · ` : ''}
                 {formatBytes(meta.byteLength)}
               </span>
