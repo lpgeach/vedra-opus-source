@@ -65,7 +65,7 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
 
     // View → Feedback Master opens it in Master View.
     await ribbonTab(page, 'View');
-    await page.getByRole('button', { name: 'Feedback Master', exact: true }).click();
+    await page.getByRole('radio', { name: 'Feedback Master', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('Master View');
   } finally {
     await app.close();

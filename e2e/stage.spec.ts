@@ -813,7 +813,7 @@ test('zoom changes the size on screen but not the document; Ctrl+wheel zooms abo
     await dragOnStage(page, { x: 640, y: 360 }, { x: 700, y: 400 }, { modifiers: ['Control'] });
     expect(await frameOf(objects(page).first())).toEqual({ ...RECT, x: 600, y: 340 });
 
-    await page.getByRole('button', { name: 'Fit' }).click();
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
     expect((await canvas(page).boundingBox())!.width).toBeCloseTo(fitWidth, 0);
 
     // Zoom in with the wheel: whatever stage point is under the pointer stays under it.
