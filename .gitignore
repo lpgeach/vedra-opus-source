@@ -54,3 +54,6 @@ release-sources/
 
 # Storyline sample courses for studying the .story format (large; never committed)
 samples/
+
+# Reference screenshots of other software, for design reviews (never committed: this source is published)
+reference/
