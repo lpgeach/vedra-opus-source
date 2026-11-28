@@ -3831,3 +3831,27 @@ fieldset p.muted {
   font: inherit;
   font-size: 12px;
 }
+
+/* Saved themes (B46): naming one, the list, and their tiles beside the ready-made ones. */
+.theme-save {
+  display: flex;
+  gap: 6px;
+}
+.theme-save input {
+  flex: 1;
+}
+.theme-saved-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.theme-saved-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.theme-preset-saved {
+  outline: 1px dashed var(--border);
+  outline-offset: 1px;
+}
