@@ -54,6 +54,14 @@ import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { isPreset, THEME_PRESETS } from '../theme-presets';
+import {
+  COMMON_FONTS,
+  FONT_LICENCE_NOTE,
+  INSTALLED_FONT_NOTE,
+  loadInstalledFonts,
+  useInstalledFonts,
+} from '../fonts';
+import { importedFonts } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
@@ -92,7 +100,7 @@ const OFF_SLIDE_BUTTONS: Record<OffSlide, { label: string; title: string; icon: 
 
 /** The tabbed command area under the top bar. */
 export function Ribbon() {
-  const { ribbonTab: tab } = useEditor();
+  const { ribbonTab: tab, view } = useEditor();
   const tabs = RIBBON_TABS.map(tabWords);
   const { ribbonCollapsed } = useSettings().layout;
   // Collapsed, a tab clicked shows its commands over the stage until one is used (B17).
@@ -118,29 +126,38 @@ export function Ribbon() {
             if (ribbonCollapsed) setPeek(id !== tab || !peek);
           }}
         />
-        {/* On every tab, in the same place (B17). */}
-        <PreviewButton />
-        <button
-          className="ribbon-publish"
-          onClick={() => editor.setPublishOpen(true)}
-          data-testid="publish-button"
-        >
-          <Icon name="publish" size={16} />
-          <span>{t('ribbon.publish')}</span>
-        </button>
-        <button
-          className="icon-button"
-          aria-label={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
-          title={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
-          aria-pressed={ribbonCollapsed}
-          data-testid="ribbon-collapse"
-          onClick={() => {
-            setPeek(false);
-            ui.setRibbonCollapsed(!ribbonCollapsed);
-          }}
-        >
-          <Icon name={ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
-        </button>
+        {/* The views, centred under the course's title (Luke, 2026-11-28), out of the crowded
+            title bar. */}
+        <div className="segmented ribbon-views" role="group" aria-label={t('topBar.views')}>
+          <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
+            <Icon name="overview" />
+            <span>{t('topBar.overview')}</span>
+          </button>
+          <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
+            <Icon name="slide" />
+            <span>{t('topBar.slideView')}</span>
+          </button>
+          <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
+            <Icon name="master" />
+            <span>{t('topBar.masterView')}</span>
+          </button>
+        </div>
+        {/* Preview and Publish are in the title bar's top right (Luke, 2026-11-28). */}
+        <div className="ribbon-tab-actions">
+          <button
+            className="icon-button"
+            aria-label={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+            title={ribbonCollapsed ? t('ribbon.expand') : t('ribbon.collapse')}
+            aria-pressed={ribbonCollapsed}
+            data-testid="ribbon-collapse"
+            onClick={() => {
+              setPeek(false);
+              ui.setRibbonCollapsed(!ribbonCollapsed);
+            }}
+          >
+            <Icon name={ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
+          </button>
+        </div>
       </div>
       {showCommands && (
         <div
@@ -260,7 +277,7 @@ ${form}`;
 const ALL_OPEN: GroupFit = { tight: new Set(), folded: new Set() };
 
 /** Preview: the whole course, or this slide or scene from its menu (B17). */
-function PreviewButton() {
+export function PreviewButton() {
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const isOpen = place !== null;
@@ -783,6 +800,62 @@ function HyperlinkCommand() {
 }
 
 /**
+ * The Font list's choices (B46): the theme's two, fonts common to Windows and macOS, and the
+ * fonts installed here, each group named; a font in use that none of these has is kept first.
+ */
+function FontOptions({ current }: { current: string }) {
+  const installed = useInstalledFonts();
+  const { open } = useEditor();
+  const imported = open ? importedFonts(open.project).map((font) => font.family) : [];
+  const common = new Set<string>(COMMON_FONTS);
+  const listed = new Set<string>([
+    '',
+    'body',
+    'heading',
+    ...imported,
+    ...COMMON_FONTS,
+    ...installed,
+  ]);
+  return (
+    <>
+      <option value="">Default font</option>
+      {current && !listed.has(current) && <option value={current}>{current}</option>}
+      <optgroup label="Theme">
+        <option value="body">Theme Body</option>
+        <option value="heading">Theme Heading</option>
+      </optgroup>
+      {imported.length > 0 && (
+        <optgroup label="Imported with this course">
+          {imported.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      <optgroup label="On Windows and Mac">
+        {COMMON_FONTS.map((font) => (
+          <option key={font} value={font}>
+            {font}
+          </option>
+        ))}
+      </optgroup>
+      {installed.length > 0 && (
+        <optgroup label="On this computer only" title={INSTALLED_FONT_NOTE}>
+          {installed
+            .filter((font) => !common.has(font))
+            .map((font) => (
+              <option key={font} value={font}>
+                {font}
+              </option>
+            ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
+/**
  * The Font, Paragraph and Fit groups, on Home (B17): for the text being edited, or the whole of
  * a selected object's text; dimmed when nothing with text is selected.
  */
@@ -839,18 +912,15 @@ function TextGroups() {
               aria-label="Font"
               title="Font"
               value={fontFamily}
+              // The installed fonts are read when the list is first opened (B46).
+              onPointerDown={() => void loadInstalledFonts()}
+              onFocus={() => void loadInstalledFonts()}
               onChange={(e) => {
                 const v = e.target.value;
                 apply((chain) => (v ? chain.setFontFamily(v) : chain.unsetFontFamily()));
               }}
             >
-              <option value="">Default font</option>
-              <option value="body">Theme Body</option>
-              <option value="heading">Theme Heading</option>
-              <option value="Inter">Inter</option>
-              <option value="Arial">Arial</option>
-              <option value="Georgia">Georgia</option>
-              <option value="Times New Roman">Times New Roman</option>
+              <FontOptions current={fontFamily} />
             </select>
             <RibbonField
               label="Font size"
@@ -1808,7 +1878,9 @@ function BackgroundGroup() {
 
 function DesignTab() {
   const { open } = useEditor();
+  const { themePresets } = useSettings();
   const [showTheme, setShowTheme] = useState(false);
+  const [showFontImport, setShowFontImport] = useState(false);
   const [showStage, setShowStage] = useState(false);
   const [showTracking, setShowTracking] = useState(false);
   const [showPlayer, setShowPlayer] = useState(false);
@@ -1845,6 +1917,28 @@ function DesignTab() {
                 ))}
               </button>
             ))}
+            {/* The author's own (B46), after the ready-made ones. */}
+            {themePresets.map((preset) => (
+              <button
+                key={`saved-${preset.name}`}
+                role="radio"
+                className="theme-preset theme-preset-saved"
+                aria-checked={isPreset(open.project.theme, preset)}
+                aria-label={`${preset.name} theme (saved)`}
+                title={`${preset.name} (saved): ${preset.theme.fonts.heading} and ${preset.theme.fonts.body}`}
+                style={{ background: preset.theme.colors.background }}
+                onClick={() =>
+                  open.history.execute('project.updateTheme', {
+                    colors: { ...preset.theme.colors },
+                    fonts: { ...preset.theme.fonts },
+                  })
+                }
+              >
+                {(['accent1', 'accent2', 'accent3', 'accent4'] as const).map((slot) => (
+                  <span key={slot} style={{ background: preset.theme.colors[slot] }} />
+                ))}
+              </button>
+            ))}
           </div>
         )}
         <Stack>
@@ -1859,6 +1953,12 @@ function DesignTab() {
             icon="fonts"
             label="Fonts"
             onClick={open ? () => setShowTheme(true) : undefined}
+          />
+          <Command
+            small
+            icon="fonts"
+            label="Import Font…"
+            onClick={open ? () => setShowFontImport(true) : undefined}
           />
         </Stack>
       </Group>
@@ -1886,6 +1986,9 @@ function DesignTab() {
         </Stack>
       </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
+      {showFontImport && open && (
+        <FontImportDialog open={open} onClose={() => setShowFontImport(false)} />
+      )}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
       {showTracking && open && (
         <TrackingDialog open={open} onClose={() => setShowTracking(false)} />
@@ -1906,6 +2009,16 @@ function ThemeDialog({
   const [colors, setColors] = useState({ ...theme.colors });
   const [heading, setHeading] = useState(theme.fonts.heading);
   const [body, setBody] = useState(theme.fonts.body);
+  const [saveName, setSaveName] = useState('');
+  const { themePresets } = useSettings();
+  const installed = useInstalledFonts();
+  useEffect(() => {
+    void loadInstalledFonts();
+  }, []);
+  const chosen = () => ({
+    colors,
+    fonts: { heading: heading.trim() || 'Inter', body: body.trim() || 'Inter' },
+  });
   return (
     <div className="dialog-backdrop" role="presentation">
       <div className="dialog" role="dialog" aria-label="Theme" data-testid="theme-dialog">
@@ -1929,6 +2042,7 @@ function ThemeDialog({
           <span>Heading font</span>
           <input
             aria-label="Theme heading font"
+            list="theme-font-choices"
             value={heading}
             onChange={(e) => setHeading(e.target.value)}
           />
@@ -1937,10 +2051,63 @@ function ThemeDialog({
           <span>Body font</span>
           <input
             aria-label="Theme body font"
+            list="theme-font-choices"
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
         </label>
+        {/* Type a name, or pick one: common fonts first, then the ones installed here (B46). */}
+        <datalist id="theme-font-choices" data-testid="theme-font-choices">
+          {[
+            ...new Set([
+              ...importedFonts(open.history.project).map((font) => font.family),
+              ...COMMON_FONTS,
+              ...installed,
+            ]),
+          ].map((font) => (
+            <option key={font} value={font} />
+          ))}
+        </datalist>
+        <p className="muted">{INSTALLED_FONT_NOTE}</p>
+        <h3>Saved themes</h3>
+        <p className="muted">
+          Keep these colours and fonts to use in any project on this computer.
+        </p>
+        <div className="theme-save">
+          <input
+            aria-label="Saved theme name"
+            placeholder="Name"
+            maxLength={60}
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={saveName.trim() === ''}
+            onClick={() => {
+              ui.saveThemePreset({ name: saveName.trim(), theme: chosen() });
+              setSaveName('');
+            }}
+          >
+            Save Theme
+          </button>
+        </div>
+        {themePresets.length > 0 && (
+          <ul className="theme-saved-list" data-testid="saved-themes">
+            {themePresets.map((preset) => (
+              <li key={preset.name}>
+                <span>{preset.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Delete the saved theme ${preset.name}`}
+                  onClick={() => ui.deleteThemePreset(preset.name)}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Cancel
@@ -1948,14 +2115,67 @@ function ThemeDialog({
           <button
             type="button"
             onClick={() => {
-              open.history.execute('project.updateTheme', {
-                colors,
-                fonts: { heading: heading || 'Inter', body: body || 'Inter' },
-              });
+              open.history.execute('project.updateTheme', chosen());
               onClose();
             }}
           >
             Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Design → Import Font… (B47): the licence reminder, the fonts imported so far, and the file
+ * dialog. The fonts are project media like any other; text uses them by name.
+ */
+function FontImportDialog({
+  open,
+  onClose,
+}: {
+  open: NonNullable<ReturnType<typeof getEditorState>['open']>;
+  onClose: () => void;
+}) {
+  const fonts = importedFonts(open.history.project);
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div
+        className="dialog font-import-dialog"
+        role="dialog"
+        aria-label="Import font"
+        data-testid="font-import-dialog"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <h2>Import Font</h2>
+        <p>
+          Bring in a font file (.ttf, .otf, .woff or .woff2) and it travels with the course: in the
+          editor, in Preview and in the published course. Choose it in the Font list or as a theme
+          font, under the name shown here.
+        </p>
+        <p className="font-licence" data-testid="font-licence">
+          {FONT_LICENCE_NOTE}
+        </p>
+        {fonts.length > 0 ? (
+          <ul className="font-import-list" data-testid="imported-fonts">
+            {fonts.map((font) => (
+              <li key={font.hash} style={{ fontFamily: `"${font.family}", sans-serif` }}>
+                {font.family}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No fonts imported yet.</p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+          <button type="button" onClick={() => void editor.importAssets()}>
+            Choose Font Files…
           </button>
         </div>
       </div>
@@ -2047,20 +2267,100 @@ function StageSizeDialog({
   );
 }
 
+/** The View tab's four views (B31): the title bar's three, and the feedback master. */
+type ViewChoice = 'overview' | 'slide' | 'master' | 'feedbackMaster';
+
 function ViewTab() {
   const { layout, theme, view } = useSettings();
-  const { open } = useEditor();
+  const { open, view: showing, masterTargetId, zoom } = useEditor();
   const feedbackMaster = open ? feedbackMasterOf(open.project) : undefined;
+  // In the feedback master (the master or one of its layouts), the tab marks Feedback Master;
+  // the title bar still marks Master View, which it is part of.
+  const inFeedbackMaster =
+    showing === 'master' &&
+    !!feedbackMaster &&
+    (masterTargetId === feedbackMaster.id ||
+      feedbackMaster.layouts.some((each) => each.id === masterTargetId));
+  // Master View on the tab is the slide masters: the last one edited if it was one, else the first.
+  const inMaster = (id: string | null) =>
+    open?.project.masters.find(
+      (master) => master.id === id || master.layouts.some((each) => each.id === id),
+    );
+  const slideMaster =
+    inMaster(masterTargetId)?.kind !== 'feedback' && masterTargetId
+      ? masterTargetId
+      : open?.project.masters.find((master) => master.kind !== 'feedback')?.id;
+  const current: ViewChoice =
+    showing === 'master' ? (inFeedbackMaster ? 'feedbackMaster' : 'master') : showing;
+  const choices: { key: ViewChoice; icon: IconName; label: string; choose?: () => void }[] = [
+    {
+      key: 'overview',
+      icon: 'overview',
+      label: t('topBar.overview'),
+      choose: () => editor.setView('overview'),
+    },
+    {
+      key: 'slide',
+      icon: 'slide',
+      label: t('topBar.slideView'),
+      choose: () => editor.setView('slide'),
+    },
+    {
+      key: 'master',
+      icon: 'master',
+      label: t('topBar.masterView'),
+      choose: () => editor.openMaster(slideMaster),
+    },
+    {
+      key: 'feedbackMaster',
+      icon: 'master',
+      label: t('ribbon.feedbackMaster'),
+      choose: feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined,
+    },
+  ];
   return (
     <>
-      {/* Overview, Slide View and Master View are always in the title bar. */}
+      {/* Every view in one place (B31), as well as in the title bar: an author who changes view
+          here can come back from here. Radios, as one view shows at a time. */}
       <Group label={t('ribbon.views')} icon="master">
+        <div
+          className="ribbon-stack ribbon-columns"
+          role="radiogroup"
+          aria-label={t('ribbon.views')}
+          data-testid="view-choices"
+        >
+          {choices.map((choice) => (
+            <button
+              key={choice.key}
+              className="ribbon-button compact"
+              role="radio"
+              aria-checked={current === choice.key}
+              aria-label={choice.label}
+              title={choice.label}
+              disabled={!choice.choose}
+              onClick={choice.choose}
+            >
+              <Icon name={choice.icon} />
+              <span>{choice.label}</span>
+            </button>
+          ))}
+        </div>
+      </Group>
+      <Group label={t('ribbon.zoom')} icon="zoomFit">
         <Stack>
           <Command
             small
-            icon="master"
-            label={t('ribbon.feedbackMaster')}
-            onClick={feedbackMaster ? () => editor.openMaster(feedbackMaster.id) : undefined}
+            icon="zoomFit"
+            label={t('ribbon.zoomFit')}
+            pressed={zoom === 'fit'}
+            onClick={open ? () => editor.setZoom('fit') : undefined}
+          />
+          <Command
+            small
+            icon="zoom100"
+            label={t('ribbon.zoom100')}
+            pressed={zoom === 1}
+            onClick={open ? () => editor.setZoom(1) : undefined}
           />
         </Stack>
       </Group>

@@ -10,6 +10,9 @@ export const FEEDBACK_URL = 'https://vedra-opus-feedback.vercel.app/';
 /** The help's contents page, for Help → Vedra Opus Help (B30): `help/`, as published. */
 export const HELP_URL = 'https://github.com/lpgeach/vedra-opus-releases/blob/main/help/README.md';
 
+/** The public source code (B45, About): each release's source, GPL-3.0-or-later. */
+export const SOURCE_URL = 'https://github.com/lpgeach/vedra-opus-source';
+
 /** Luke's Ko-fi page, for Donate in the title bar and Help → Donate… (B9). */
 export const DONATE_URL = 'https://ko-fi.com/lukegeach';
 

@@ -36,7 +36,25 @@ export function buildApplicationMenu(
   updates?: UpdateMenu,
 ): Menu {
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
+    // The Mac's app menu, as the system's own but with our About window (B45).
+    ...(isMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { id: 'app.about', label: t('menu.help.about'), click: () => onCommand('about') },
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          } as MenuItemConstructorOptions,
+        ]
+      : []),
     {
       label: t('menu.file'),
       submenu: [
@@ -223,6 +241,11 @@ export function buildApplicationMenu(
           label: t('menu.help.guide'),
           click: () => void shell.openExternal(HELP_URL),
         },
+        {
+          id: 'help.keyboardShortcuts',
+          label: t('menu.help.keyboardShortcuts'),
+          click: () => onCommand('keyboardShortcuts'),
+        },
         { type: 'separator' },
         {
           id: 'help.sendFeedback',
@@ -303,6 +326,17 @@ export function buildApplicationMenu(
               },
             ]
           : []),
+        // About last, as Windows and Linux put it; on a Mac it is in the app menu (B45).
+        ...(isMac
+          ? []
+          : [
+              { type: 'separator' as const },
+              {
+                id: 'help.about',
+                label: t('menu.help.about'),
+                click: () => onCommand('about'),
+              },
+            ]),
       ],
     },
   ];

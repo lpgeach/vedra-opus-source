@@ -90,7 +90,7 @@ for (const theme of ['Dark', 'Light'] as const) {
         .filter({ hasText: 'Continue' })
         .locator('.timeline-name')
         .click();
-      await page.getByRole('tab', { name: 'Format', exact: true }).click();
+      await page.getByRole('tab', { name: 'Object', exact: true }).click();
       await follows('[data-testid="format-panel"] input[type="text"]');
       await follows('[data-testid="format-panel"] select');
       await page.getByTestId('panel-bottom').getByRole('tab', { name: 'States' }).click();
@@ -111,7 +111,7 @@ for (const theme of ['Dark', 'Light'] as const) {
         .filter({ hasText: 'Base Layer' })
         .locator('.layer-name')
         .click();
-      await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+      await page.getByRole('tab', { name: 'Slide', exact: true }).click();
       await page.getByRole('button', { name: 'New trigger' }).click();
       await follows('[data-testid="trigger-wizard"]');
       await follows('[data-testid="trigger-wizard"] select');
@@ -141,7 +141,7 @@ test('panel number fields take typing while text is being edited, as one undo st
       .filter({ hasText: 'Title' })
       .locator('.timeline-name')
       .click();
-    await page.getByRole('tab', { name: 'Format', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
     const before = await left();
 
     const bounds = (await title.boundingBox())!;

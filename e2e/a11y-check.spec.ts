@@ -28,8 +28,8 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
     await answerDialogs(app, { open: [[imagePath]], message: [DONT_SAVE] });
     await page.getByRole('button', { name: 'New Project' }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
-    await rightTab(page, 'Check');
-    await expect(check(page).getByRole('status')).toHaveText('No problems found.');
+    await rightTab(page, 'Course');
+    await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
 
     // A picture with no alt text.
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
@@ -39,8 +39,8 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
     await page.getByTestId('stage-canvas').click({ position: { x: 4, y: 4 } });
     await expect(page.getByTestId('project-status')).not.toContainText('selected');
 
-    await rightTab(page, 'Check');
-    await expect(check(page).getByRole('status')).toHaveText('1 problem found.');
+    await rightTab(page, 'Course');
+    await expect(check(page).getByRole('status')).toHaveText('1 accessibility problem found.');
     const issue = check(page).getByTestId('a11y-issue');
     await expect(issue).toHaveCount(1);
     await expect(issue).toContainText('Alt text');
@@ -49,28 +49,28 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
     await expect(page.getByTestId('project-status')).toContainText('1 object selected');
 
     // The fix is made where it always is: the Format panel's Alt text.
-    await rightTab(page, 'Format');
+    await rightTab(page, 'Object');
     const alt = page.getByTestId('format-a11y').getByLabel('Alt text', { exact: true });
     await alt.fill('A small test picture');
     await alt.blur();
-    await rightTab(page, 'Check');
-    await expect(check(page).getByRole('status')).toHaveText('No problems found.');
+    await rightTab(page, 'Course');
+    await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
     await expect(check(page).getByTestId('a11y-issue')).toHaveCount(0);
 
     // Undo brings it back: the list follows the project.
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Home', exact: true }).click();
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(check(page).getByRole('status')).toHaveText('1 problem found.');
+    await expect(check(page).getByRole('status')).toHaveText('1 accessibility problem found.');
 
     // Marked decorative instead, the picture is skipped by screen readers, and by the check.
     await check(page).getByRole('button', { name: 'Show', exact: true }).click();
-    await rightTab(page, 'Format');
+    await rightTab(page, 'Object');
     await page
       .getByTestId('format-a11y')
       .getByLabel(/Decorative/)
       .check();
-    await rightTab(page, 'Check');
-    await expect(check(page).getByRole('status')).toHaveText('No problems found.');
+    await rightTab(page, 'Course');
+    await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
   } finally {
     await app.close();
   }

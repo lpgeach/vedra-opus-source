@@ -34,7 +34,8 @@ test('the right of the window has two panels, Slide Properties on its own tab, a
     // Both panels at once, each with its own tabs.
     const tabsOf = (part: Locator) =>
       part.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
-    expect(await tabsOf(upper(page))).toEqual(['Triggers', 'Format', 'Check']);
+    // The upper panel's tabs are what it edits (B37): the object, the slide, the course.
+    expect(await tabsOf(upper(page))).toEqual(['Object', 'Slide', 'Course']);
     expect(await tabsOf(lower(page))).toEqual(['Slide Layers', 'Slide Properties']);
     await expect(upper(page).getByTestId('triggers')).toBeVisible();
     await expect(lower(page).getByTestId('slide-layers')).toContainText('Base Layer');
@@ -49,7 +50,7 @@ test('the right of the window has two panels, Slide Properties on its own tab, a
     await expect(lower(page).getByTestId('slide-properties')).toBeVisible();
     await expect(upper(page).getByTestId('triggers')).toBeVisible();
     await lower(page).getByLabel('When revisited').selectOption('resume');
-    await upper(page).getByRole('tab', { name: 'Format', exact: true }).click();
+    await upper(page).getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(upper(page).getByTestId('slide-properties')).toHaveCount(0);
     await expect(lower(page).getByLabel('When revisited')).toHaveValue('resume');
 

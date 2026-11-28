@@ -33,7 +33,9 @@ import {
 } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
-import { stage as actions } from './actions';
+import { focusFormatField, stage as actions } from './actions';
+import { middleOf, opensMenu } from '../components/MenuPanel';
+import { EmptyState } from '../components/EmptyState';
 import { ContextMenu } from './ContextMenu';
 import type { ContextAction } from './ContextMenu';
 import { Rulers } from './Rulers';
@@ -670,6 +672,20 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
         return actions.ungroup();
       case 'lock':
         return actions.lockSelection();
+      case 'trigger':
+        return editor.askNewTrigger();
+      case 'states':
+        return ui.showBottomTab('states');
+      case 'timing':
+        return ui.showBottomTab('timeline');
+      case 'animations':
+        return editor.setRibbonTab('animations');
+      case 'altText':
+        return focusFormatField('Alt text');
+      case 'sizePosition':
+        return focusFormatField('X');
+      case 'replace':
+        return void actions.replaceMedia();
       default:
         return actions.reorder(choice);
     }
@@ -975,7 +991,15 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     };
     const nudge = nudges[event.key];
 
-    if (event.key === 'Escape') {
+    if (opensMenu(event)) {
+      // The menu from the keyboard (B33): at the selection's middle, or the stage's.
+      event.preventDefault();
+      setMenu(
+        middleOf(
+          viewportRef.current!.querySelector('[data-testid="selection"]') ?? viewportRef.current!,
+        ),
+      );
+    } else if (event.key === 'Escape') {
       if (drag.current) endDrag(true);
       else if (getFormatPainterState().armed) cancelFormatPainter();
       else editor.select([]);
@@ -1198,7 +1222,9 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
             </div>
           )}
           {viewport && !current && (
-            <p className="placeholder">This project has no slides. Use Insert → New Slide.</p>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              This project has no slides.
+            </EmptyState>
           )}
         </div>
 

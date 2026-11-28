@@ -19,7 +19,7 @@ const items = (page: Page) => page.getByTestId('tab-order').getByTestId('tab-ord
 async function buttonAt(page: Page, label: string, x: number) {
   await ribbon(page, 'Insert');
   await page.getByRole('button', { name: 'Button', exact: true }).click();
-  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  await page.getByRole('tab', { name: 'Object', exact: true }).click();
   const field = page.getByTestId('format-panel').getByLabel('X', { exact: true });
   await field.fill(String(x));
   await field.press('Enter');

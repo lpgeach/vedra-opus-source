@@ -32,6 +32,7 @@ import type {
   AssetHash,
   Frame,
   GroupObject,
+  ObjectChanges,
   SceneObject,
   ShapeGeometry,
   Speech,
@@ -373,6 +374,87 @@ export const stage = {
     height = Math.max(1, Math.round(height * scale));
     const name = meta.fileName.replace(/\.[^.]+$/, '') || 'Picture';
     stage.insert(createImageObject(hash, { width, height }, name));
+  },
+
+  /**
+   * Replace Picture…, Video… or Sound… (B33): pick a file of the same kind and put it in the
+   * selected object's place. One undo step for the swap; bringing the file in is its own, as
+   * for Insert.
+   * - A picture or video stays as wide as before and centred where it was, its height by the
+   *   new file's proportions; a picture's crop is cleared.
+   * - A video or sound takes the new file's length, untrimmed, on the timeline from where it
+   *   started; the slide's timeline grows if it must. A video takes the new file's poster, or
+   *   none. A sound keeps its captions (often the same words, re-recorded) and is no longer
+   *   marked as made by text-to-speech.
+   */
+  async replaceMedia(): Promise<void> {
+    const before = editing();
+    const target = before?.selected.length === 1 ? before.selected[0] : undefined;
+    if (!target || target.locked) return;
+    const kind =
+      target.type === 'image'
+        ? 'image'
+        : target.type === 'video'
+          ? 'video'
+          : target.type === 'audio'
+            ? 'audio'
+            : null;
+    if (!kind) return;
+    const asset = (await editor.importAssets()).find((each) => each.meta.kind === kind);
+    const { open } = getEditorState();
+    if (!asset || !open) return;
+    const meta = asset.meta;
+
+    /** As wide as before and centred, the height by the new file's proportions. */
+    const sameWidth = (w: number | undefined, h: number | undefined) => {
+      const { y, width, height } = target.frame;
+      const newHeight = w && h ? Math.max(1, Math.round((width * h) / w)) : height;
+      return { y: Math.round(y + (height - newHeight) / 2), height: newHeight };
+    };
+
+    let changes: ObjectChanges;
+    if (meta.kind === 'image') {
+      changes = {
+        props: { asset: asset.hash, crop: null },
+        frame: sameWidth(meta.width, meta.height),
+      };
+    } else if (meta.kind === 'video') {
+      const facts =
+        meta.duration && meta.width && meta.height
+          ? { length: meta.duration, width: meta.width, height: meta.height }
+          : await measureVideo(assetUrl(open.session, asset.hash));
+      const length = Math.round(facts.length * 100) / 100;
+      changes = {
+        props: {
+          asset: asset.hash,
+          length,
+          trimStart: 0,
+          trimEnd: length,
+          poster: asset.poster?.hash ?? null,
+        },
+        frame: sameWidth(facts.width, facts.height),
+        timing: { duration: length },
+      };
+    } else if (meta.kind === 'audio') {
+      const length = await soundLength(asset.hash);
+      changes = {
+        props: { asset: asset.hash, length, speech: null },
+        timing: { duration: length },
+      };
+    } else {
+      return;
+    }
+    const context = editing();
+    if (!context) return;
+    asOneStep(
+      `Replace ${kind === 'image' ? 'picture' : kind === 'video' ? 'video' : 'sound'}`,
+      () => {
+        context.history.execute('object.update', { objectId: target.id, changes });
+        const updated = editing()?.layer.objects.find((each) => each.id === target.id);
+        if (updated) stage.fitTimeline(updated);
+      },
+    );
+    editor.select([target.id]);
   },
 
   /** Ask for picture files, add them to the project's media, and put them on the slide. */
@@ -726,3 +808,23 @@ export const stage = {
     getEditorState().open?.history.redo();
   },
 };
+
+/**
+ * The Format tab, with one of its fields focused (B33): the tab draws a frame later, so wait
+ * a few frames for the field to be there.
+ */
+export function focusFormatField(label: string): void {
+  editor.showRightTab('format');
+  let tries = 10;
+  const attempt = () => {
+    // The field whose visible label is this one (the panel's fields are named by their labels).
+    const field = [
+      ...document.querySelectorAll<HTMLLabelElement>('[data-testid="right-upper"] label.field'),
+    ]
+      .find((each) => each.querySelector(':scope > span')?.textContent === label)
+      ?.querySelector<HTMLElement>('input, textarea');
+    if (field) field.focus();
+    else if (--tries > 0) requestAnimationFrame(attempt);
+  };
+  requestAnimationFrame(attempt);
+}

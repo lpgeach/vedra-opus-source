@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../shared/strings';
 import { editor } from '../project-store';
-import type { EditorView, OpenProject } from '../project-store';
+import type { OpenProject } from '../project-store';
 import { Icon } from './icons';
+import { BrandMark } from './BrandLockup';
+import { PreviewButton } from './Ribbon';
 
 /** `rgb(r, g, b)` as `#rrggbb`; null for anything else. */
 export function toHex(rgb: string): string | null {
@@ -20,8 +22,37 @@ export function toHex(rgb: string): string | null {
  * end of the ribbon's tab row (B17). The
  * system's own buttons sit at its end; the bar is the window's handle.
  */
-export function TitleBar({ open, view }: { open: OpenProject | null; view: EditorView }) {
+export function TitleBar({ open }: { open: OpenProject | null }) {
   const bar = useRef<HTMLElement>(null);
+  const left = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLDivElement>(null);
+  // The course's title sits at the window's centre (Luke, 2026-11-28), as wide as the room on
+  // its nearer side allows, up to 420 px; when centring would leave it narrower than 160 px, it
+  // fills the space between the two sides instead, rather than run into a button.
+  const [centredWidth, setCentredWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      // The sides' boxes fill their grid columns, so measure the buttons in them.
+      const edges = (side: HTMLElement | null) =>
+        [...(side?.children ?? [])].map((child) => child.getBoundingClientRect());
+      const leftEdge = Math.max(0, ...edges(left.current).map((box) => box.right));
+      const rightEdge = Math.min(window.innerWidth, ...edges(right.current).map((box) => box.left));
+      const middle = window.innerWidth / 2;
+      const room = 2 * (Math.min(middle - leftEdge, rightEdge - middle) - 12);
+      setCentredWidth(room >= 160 ? Math.min(420, Math.floor(room)) : null);
+    };
+    measure();
+    const sides = new ResizeObserver(measure);
+    for (const element of [bar.current, left.current, right.current]) {
+      if (element) sides.observe(element);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      sides.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [open]);
 
   // The window's own buttons take the bar's colours, now and whenever the theme changes.
   useEffect(() => {
@@ -52,7 +83,9 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
 
   return (
     <header className="title-bar" ref={bar} data-testid="title-bar">
-      <div className="title-bar-group">
+      <div className="title-bar-group" ref={left}>
+        {/* The app's mark, left of the menu (B45). */}
+        <BrandMark />
         <button
           className="icon-button"
           aria-label={t('titleBar.menu')}
@@ -96,7 +129,8 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
       </div>
       {open ? (
         <input
-          className="project-title"
+          className={centredWidth === null ? 'project-title' : 'project-title centred'}
+          style={centredWidth === null ? undefined : { width: centredWidth }}
           data-testid="project-title"
           aria-label={t('topBar.projectTitle')}
           spellCheck={false}
@@ -108,10 +142,35 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
       ) : (
         <span />
       )}
-      <div className="title-bar-right">
-        {/* Feedback (B29) and Donate (B9): on the Welcome screen and in the editor alike. */}
+      <div className="title-bar-right" ref={right}>
+        {/* Preview and Publish, top right, in the same place whatever the ribbon shows (Luke,
+            2026-11-28); then, apart, Help, Feedback and Donate. */}
+        {open && (
+          <>
+            <PreviewButton />
+            <button
+              className="ribbon-publish"
+              onClick={() => editor.setPublishOpen(true)}
+              data-testid="publish-button"
+            >
+              <Icon name="publish" size={16} />
+              <span>{t('ribbon.publish')}</span>
+            </button>
+            <span className="title-bar-divider" aria-hidden="true" />
+          </>
+        )}
+        {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
+            alike, whichever ribbon tab is showing. Help opens the help in the browser (B45). */}
         <button
-          className="top-bar-button"
+          className="top-bar-button quiet"
+          data-testid="help"
+          title={t('titleBar.helpHint')}
+          onClick={() => void window.vedraopus.app.openHelp()}
+        >
+          {t('titleBar.help')}
+        </button>
+        <button
+          className="top-bar-button quiet"
           data-testid="feedback"
           title={t('titleBar.feedbackHint')}
           onClick={() => void window.vedraopus.app.sendFeedback()}
@@ -126,24 +185,6 @@ export function TitleBar({ open, view }: { open: OpenProject | null; view: Edito
         >
           {t('titleBar.donate')}
         </button>
-        {open && (
-          <>
-            <div className="segmented" role="group" aria-label={t('topBar.views')}>
-              <button aria-pressed={view === 'overview'} onClick={() => editor.setView('overview')}>
-                <Icon name="overview" />
-                <span>{t('topBar.overview')}</span>
-              </button>
-              <button aria-pressed={view === 'slide'} onClick={() => editor.setView('slide')}>
-                <Icon name="slide" />
-                <span>{t('topBar.slideView')}</span>
-              </button>
-              <button aria-pressed={view === 'master'} onClick={() => editor.openMaster()}>
-                <Icon name="master" />
-                <span>{t('topBar.masterView')}</span>
-              </button>
-            </div>
-          </>
-        )}
       </div>
     </header>
   );

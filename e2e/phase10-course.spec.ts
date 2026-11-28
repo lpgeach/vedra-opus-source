@@ -32,7 +32,7 @@ const canvas = (page: Page) => page.getByTestId('stage-canvas');
 const alt = (page: Page) => page.getByTestId('format-a11y').getByLabel('Alt text', { exact: true });
 
 async function describe(page: Page, words: string) {
-  await rightTab(page, 'Format');
+  await rightTab(page, 'Object');
   await alt(page).fill(words);
   await alt(page).blur();
 }
@@ -40,7 +40,7 @@ async function describe(page: Page, words: string) {
 async function buttonAt(page: Page, x: number, words: string) {
   await ribbon(page, 'Insert');
   await page.getByRole('button', { name: 'Button', exact: true }).click();
-  await rightTab(page, 'Format');
+  await rightTab(page, 'Object');
   const field = page.getByTestId('format-panel').getByLabel('X', { exact: true });
   await field.fill(String(x));
   await field.press('Enter');
@@ -91,7 +91,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
     await expect(rows.first()).toContainText('Right');
 
     // The Check tab: alt text and names are fine; the default buttons' words are too faint.
-    await rightTab(page, 'Check');
+    await rightTab(page, 'Course');
     const issues = page.getByTestId('a11y-check').getByTestId('a11y-issue');
     await expect(issues).toHaveCount(2);
     for (const each of await issues.all()) await expect(each).toContainText('Contrast');

@@ -77,7 +77,10 @@ export function VariablesDialog({ open, onClose }: { open: OpenProject; onClose:
           Show a variable in any text by writing its name between percent signs, such as %Score%.
         </p>
         {project.variables.length === 0 ? (
-          <p className="placeholder">No variables yet.</p>
+          <p className="placeholder" data-testid="empty-state">
+            No variables yet. A variable remembers something while the course runs, such as the
+            learner's name, a score, or whether a part was visited. Choose Add variable to make one.
+          </p>
         ) : (
           <table className="variables-table">
             <thead>

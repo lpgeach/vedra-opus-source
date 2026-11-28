@@ -7,7 +7,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import type { createScreenCapture } from './screen-capture';
 import { readNotices } from './notices';
-import { DONATE_URL, feedbackUrlHere } from './feedback';
+import { describeSystem, DONATE_URL, feedbackUrlHere, HELP_URL, SOURCE_URL } from './feedback';
 import { findElectronDir, folderWithSource, NOTICES_FILE, thirdPartyNotices } from './third-party';
 import { locale, t } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
@@ -102,6 +102,9 @@ export function registerIpcHandlers(context: IpcContext): void {
       name: app.getName(),
       version: app.getVersion(),
       platform: process.platform,
+      system: describeSystem(process.platform, process.getSystemVersion()),
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
       uiLocale: locale(),
     }),
     'app:getLaunchPath': () => context.launchPath,
@@ -109,6 +112,8 @@ export function registerIpcHandlers(context: IpcContext): void {
       const window = context.getWindow();
       if (window) Menu.getApplicationMenu()?.popup({ window, x, y });
     },
+    'app:openHelp': () => shell.openExternal(HELP_URL),
+    'app:openSource': () => shell.openExternal(SOURCE_URL),
     'app:setTitleBarColours': ({ color, symbolColor }) => {
       // Windows and Linux draw the window's own buttons over the bar; macOS has its traffic lights.
       if (process.platform === 'darwin') return;

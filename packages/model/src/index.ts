@@ -6,6 +6,7 @@
  */
 export * from './schema';
 export * from './factory';
+export * from './fonts';
 export * from './table';
 export * from './tab-order';
 export * from './a11y-check';

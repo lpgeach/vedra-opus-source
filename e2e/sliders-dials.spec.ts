@@ -20,7 +20,7 @@ async function insert(page: Page, kind: 'Slider' | 'Dial') {
   await ribbon(page, 'Insert');
   await page.getByRole('button', { name: 'Data Entry', exact: true }).click();
   await page.getByRole('menuitem', { name: kind, exact: true }).click();
-  await page.getByRole('tab', { name: 'Format', exact: true }).click();
+  await page.getByRole('tab', { name: 'Object', exact: true }).click();
 }
 
 test('a slider and a dial made in the app survive saving and work in the published course', async () => {
@@ -59,7 +59,7 @@ test('a slider and a dial made in the app survive saving and work in the publish
 
     await insert(page, 'Dial');
     await expect(format(page).getByRole('heading')).toHaveText('Dial');
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('controlMoves');
@@ -77,7 +77,7 @@ test('a slider and a dial made in the app survive saving and work in the publish
   try {
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]], message: [1] });
-    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText('when Dial moves');
     await ribbon(page, 'Home');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

@@ -8,9 +8,17 @@ import {
   createSlideMaster,
   findSlide,
   markerIcons,
+  fontFamilyOf,
+  accessibilityIssues,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
+import { Splitter } from './Splitter';
+import { clampRightSplit, RIGHT_PART_MIN } from '../layout';
+import { EmptyState } from './EmptyState';
+import { FormatSection, FormatSubject, SettingFilter } from './FormatSection';
+import { overview } from '../overview-actions';
 import type {
   Appearance,
   ButtonObject,
@@ -47,8 +55,6 @@ import { NumericInput } from './NumericInput';
 import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
-import { Splitter } from './Splitter';
-import { clampRightSplit, RIGHT_PART_MIN } from '../layout';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { Timeline } from './Timeline';
 import { PanoramaFormat } from './PanoramaFormat';
@@ -151,7 +157,25 @@ export function LeftPanel({ open, current, size }: WithProject) {
   return (
     <Panel name="left" label={label} size={size}>
       <header className="panel-header">
-        <Tabs label="Left panel" tabs={leftTabs} active={leftTab} onSelect={ui.showLeftTab} />
+        <Tabs
+          label="Left panel"
+          tabs={leftTabs.map((tab) => {
+            const count =
+              tab.id === 'slides'
+                ? open.project.scenes.reduce((sum, scene) => sum + scene.slides.length, 0)
+                : listedMedia(open.project).length;
+            return {
+              ...tab,
+              count,
+              countWords:
+                tab.id === 'slides'
+                  ? counted(count, 'slide', 'slides')
+                  : counted(count, 'media file', 'media files'),
+            };
+          })}
+          active={leftTab}
+          onSelect={ui.showLeftTab}
+        />
         <CollapseButton name="left" label={label} />
       </header>
       <div className="panel-body" role="tabpanel" aria-label={TAB_LABELS[leftTab]}>
@@ -313,6 +337,14 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
 
 function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   const numbers = slideNumbers(open.project);
+  // A slide's right-click menu (B33 part B), and the slide being renamed in place.
+  const [menu, setMenu] = useState<{ slideId: string; at: { x: number; y: number } } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const menuSlide = menu
+    ? open.project.scenes
+        .map((scene) => ({ scene, index: scene.slides.findIndex((s) => s.id === menu.slideId) }))
+        .find((found) => found.index >= 0)
+    : undefined;
   const { theme, stage, assets } = open.project;
   const context = useMemo(
     () =>
@@ -332,8 +364,20 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
         <button
           className="slide-item"
           aria-current={selected ? 'true' : undefined}
+          aria-haspopup="menu"
           data-transition={slide.properties.transition?.kind}
           onClick={() => editor.selectSlide(slide.id)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            editor.selectSlide(slide.id);
+            setMenu({ slideId: slide.id, at: { x: event.clientX, y: event.clientY } });
+          }}
+          onKeyDown={(event) => {
+            if (!opensMenu(event)) return;
+            event.preventDefault();
+            editor.selectSlide(slide.id);
+            setMenu({ slideId: slide.id, at: middleOf(event.currentTarget) });
+          }}
         >
           <span className="slide-number">{numbers.get(slide.id)}</span>
           {slide.question && (
@@ -369,6 +413,27 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
           <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
           <span className="slide-name">{slide.title}</span>
         </button>
+        {renaming === slide.id && (
+          <input
+            className="overview-rename slide-rename"
+            aria-label="Slide name"
+            defaultValue={slide.title}
+            autoFocus
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Enter') event.currentTarget.blur();
+              else if (event.key === 'Escape') {
+                event.currentTarget.value = slide.title;
+                event.currentTarget.blur();
+              }
+            }}
+            onBlur={(event) => {
+              overview.renameSlide(slide.id, event.currentTarget.value);
+              setRenaming(null);
+            }}
+          />
+        )}
       </li>
     );
   };
@@ -377,10 +442,48 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
       {open.project.scenes.map((scene) => (
         <section key={scene.id}>
           <h3 className="scene-title">{scene.title}</h3>
-          {scene.slides.length === 0 && <Placeholder>No slides in this scene.</Placeholder>}
+          {scene.slides.length === 0 && (
+            <EmptyState action={{ label: 'New Slide', onClick: () => overview.addSlide(scene.id) }}>
+              No slides in this scene.
+            </EmptyState>
+          )}
           <ol>{scene.slides.map(row)}</ol>
         </section>
       ))}
+      {menu && menuSlide && (
+        <MenuPanel
+          at={menu.at}
+          label="Slide"
+          testId="slide-context-menu"
+          onClose={() => setMenu(null)}
+          entries={[
+            {
+              label: 'New Slide',
+              onChoose: () => overview.addSlide(menuSlide.scene.id, menuSlide.index + 1),
+            },
+            { label: 'Duplicate Slide', onChoose: () => overview.duplicateSlide(menu.slideId) },
+            { label: 'Rename Slide…', onChoose: () => setRenaming(menu.slideId) },
+            null,
+            {
+              label: 'Move Up',
+              enabled: menuSlide.index > 0,
+              onChoose: () =>
+                overview.moveSlide(menu.slideId, menuSlide.scene.id, menuSlide.index - 1),
+            },
+            {
+              label: 'Move Down',
+              enabled: menuSlide.index < menuSlide.scene.slides.length - 1,
+              // Two on: `moveSlide` counts the slide's own place as vacated first.
+              onChoose: () =>
+                overview.moveSlide(menu.slideId, menuSlide.scene.id, menuSlide.index + 2),
+            },
+            null,
+            { label: 'Preview This Slide', onChoose: () => void editor.preview('slide') },
+            null,
+            { label: 'Delete Slide', onChoose: () => overview.deleteSlide(menu.slideId) },
+          ]}
+        />
+      )}
       {/* Question banks (P7.6): question slides drawn from by draw slides, never played here. */}
       <section aria-label="Question banks" data-testid="bank-list">
         <h3 className="scene-title">Question Banks</h3>
@@ -414,6 +517,12 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
             <ol>{bank.slides.map(row)}</ol>
           </section>
         ))}
+        {open.project.banks.length === 0 && (
+          <EmptyState>
+            No question banks yet. A bank holds questions that a slide draws from, a few at a time,
+            in a different order for each learner.
+          </EmptyState>
+        )}
         <button type="button" onClick={() => editor.addBank()}>
           New Question Bank
         </button>
@@ -421,6 +530,27 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
     </nav>
   );
 }
+
+/** The media the Media tab lists: not a web folder's files, nor a video's poster. */
+function listedMedia(project: OpenProject['project']) {
+  // A web object's folder files (P9.6) would bury the author's media: they are not listed.
+  const folderFiles = new Set<string>();
+  for (const { layer } of allLayers(project)) {
+    forEachObject(layer.objects, (object) => {
+      if (object.type === 'web' && object.props.source.kind === 'folder') {
+        for (const hash of Object.values(object.props.source.files)) folderFiles.add(hash);
+      }
+    });
+  }
+  const posterHashes = new Set(videoPosters(project.assets).values());
+  return Object.entries(project.assets).filter(
+    ([hash]) => !folderFiles.has(hash) && !posterHashes.has(hash),
+  );
+}
+
+/** "1 slide", "3 slides": a count and its noun (B36). */
+const counted = (count: number, one: string, many: string) =>
+  `${count === 0 ? 'No' : count} ${count === 1 ? one : many}`;
 
 function MediaList({ open }: Pick<WithProject, 'open'>) {
   // A web object's folder files (P9.6) would bury the author's media: they are not listed.
@@ -441,7 +571,10 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
   return (
     <>
       {assets.length === 0 && (
-        <Placeholder>Nothing imported yet. Use Insert → Import Media.</Placeholder>
+        <EmptyState action={{ label: 'Import Media…', onClick: () => void editor.importAssets() }}>
+          Nothing imported yet. Pictures, sounds and videos you bring in are kept here, ready to put
+          on any slide.
+        </EmptyState>
       )}
       <ul className="media-list" data-testid="assets">
         {assets.map(([hash, meta]) => (
@@ -458,6 +591,7 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
             <span className="media-name">
               <span title={meta.fileName}>{meta.fileName}</span>
               <span className="muted">
+                {meta.kind === 'font' ? `Font: ${fontFamilyOf(meta)} · ` : ''}
                 {meta.width && meta.height ? `${meta.width}×${meta.height} · ` : ''}
                 {formatBytes(meta.byteLength)}
               </span>
@@ -526,19 +660,25 @@ export function BottomPanel({ open, current, size }: WithProject) {
           (current ? (
             <Timeline open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to see its timeline.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to see its timeline.
+            </EmptyState>
           ))}
         {bottomTab === 'states' &&
           (current ? (
             <StatesPanel open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to work with states.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to work with states.
+            </EmptyState>
           ))}
         {bottomTab === 'notes' &&
           (current ? (
             <NotesPanel key={current.slide.id} open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to write its notes.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to write its notes.
+            </EmptyState>
           ))}
         {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
       </div>
@@ -679,11 +819,40 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
   );
 }
 
+/** What kind of object it is, in words (B19). */
+const OBJECT_KINDS: Partial<Record<SceneObject['type'], string>> = {
+  text: 'Text box',
+  shape: 'Shape',
+  image: 'Picture',
+  video: 'Video',
+  audio: 'Sound',
+  button: 'Button',
+  group: 'Group',
+  table: 'Table',
+  graphic: 'Graphic',
+  choice: 'Choice',
+  slider: 'Slider',
+  dial: 'Dial',
+  textEntry: 'Text entry',
+  dropdown: 'Drop-down',
+  hotspot: 'Hotspot',
+  marker: 'Marker',
+  web: 'Web object',
+  panorama: '360° image',
+  zoomRegion: 'Zoom region',
+};
+
 function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
   const { selection } = useEditor();
+  const [find, setFind] = useState('');
   const selected = selectedObjects(current?.slide, selection);
   if (selected.length === 0) {
-    return <Placeholder>Select an object to format its appearance and position.</Placeholder>;
+    return (
+      <EmptyState>
+        Select an object to format its appearance and position: click it on the slide, or its row in
+        the timeline.
+      </EmptyState>
+    );
   }
   const { history, project } = open;
   const themeSlots = Object.keys(project.theme.colors);
@@ -727,786 +896,834 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
 
   return (
     <div className="format-panel" data-testid="format-panel">
-      <p className="muted">
-        {selected.length === 1
-          ? `${first.type} selected`
-          : `${selected.length} objects selected${sameType ? '' : ' (mixed types)'}`}
-      </p>
-      <section>
-        <h3 className="panel-subtitle">Position and size</h3>
-        <div className="field-grid">
-          <NumberField
-            label="X"
-            value={shared((o) => o.frame.x)}
-            onChange={(v) => updateFrame({ x: v })}
-          />
-          <NumberField
-            label="Y"
-            value={shared((o) => o.frame.y)}
-            onChange={(v) => updateFrame({ y: v })}
-          />
-          <NumberField
-            label="W"
-            value={shared((o) => o.frame.width)}
-            onChange={(v) => updateFrame({ width: Math.max(1, Math.round(v)) })}
-          />
-          <NumberField
-            label="H"
-            value={shared((o) => o.frame.height)}
-            onChange={(v) => updateFrame({ height: Math.max(1, Math.round(v)) })}
-          />
-          <NumberField
-            label="Rotation"
-            value={shared((o) => o.frame.rotation)}
-            onChange={(v) => updateFrame({ rotation: v })}
-          />
-        </div>
-      </section>
-      {selected.length === 1 && (
-        // What a screen reader says (P10.2): the alt text, or nothing for decoration.
-        <section data-testid="format-a11y">
-          <h3 className="panel-subtitle">Accessibility</h3>
-          <label className="field">
-            <span>Alt text</span>
-            <CommitField
-              label="Alt text"
-              value={first.a11y.altText}
-              maxLength={1000}
-              multiline
-              onCommit={(altText) => updateSelected(() => ({ a11y: { altText } }))}
-            />
-          </label>
-          <label className="field-check">
-            <input
-              type="checkbox"
-              checked={!first.a11y.visibleToAssistiveTech}
-              onChange={(e) =>
-                updateSelected(() => ({ a11y: { visibleToAssistiveTech: !e.target.checked } }))
-              }
-            />{' '}
-            Decorative: screen readers skip it
-          </label>
-        </section>
-      )}
-      {appearance && (
-        <section>
-          <h3 className="panel-subtitle">Appearance</h3>
-          <label className="field">
-            <span>Opacity</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={appearance.opacity}
-              onChange={(e) => setAppearance({ opacity: Number(e.target.value) })}
-              aria-label="Opacity"
-            />
-          </label>
-          {appearance.fill.kind === 'solid' && (
-            <ColorField
-              label="Fill"
-              color={appearance.fill.color}
-              themeSlots={themeSlots}
-              onChange={(c) => setAppearance({ fill: { kind: 'solid', color: c as Color } })}
-            />
-          )}
-          {appearance.stroke ? (
-            <ColorField
-              label="Stroke"
-              color={appearance.stroke.color}
-              themeSlots={themeSlots}
-              onChange={(c) =>
-                setAppearance({ stroke: { ...(appearance.stroke as Stroke), color: c as Color } })
-              }
-            />
-          ) : (
-            <button
-              type="button"
-              className="ribbon-button small"
-              onClick={() =>
-                setAppearance({ stroke: { color: { theme: 'text' }, width: 1, dash: 'solid' } })
-              }
-            >
-              Add stroke
-            </button>
-          )}
-          {appearance.shadow ? (
-            <>
-              <ColorField
-                label="Shadow"
-                color={appearance.shadow.color}
-                themeSlots={themeSlots}
-                onChange={(c) =>
-                  setAppearance({ shadow: { ...(appearance.shadow as Shadow), color: c as Color } })
-                }
+      {/* What is selected (B19): its name and kind, or how many. */}
+      <div className="format-head" data-testid="format-head">
+        {selected.length === 1 ? (
+          <>
+            <strong className="format-head-name">{first.name}</strong>
+            <span className="muted">{OBJECT_KINDS[first.type] ?? first.type}</span>
+          </>
+        ) : (
+          <strong className="format-head-name">
+            {`${selected.length} objects selected${sameType ? '' : ' (mixed types)'}`}
+          </strong>
+        )}
+      </div>
+      <input
+        className="format-find"
+        type="search"
+        aria-label="Find a setting"
+        placeholder="Find a setting"
+        value={find}
+        onChange={(event) => setFind(event.target.value)}
+      />
+      <SettingFilter.Provider value={find.trim().toLowerCase()}>
+        <FormatSubject.Provider value={selected}>
+          <FormatSection
+            title="Position and size"
+            summary={(() => {
+              const x = shared((o) => o.frame.x);
+              const y = shared((o) => o.frame.y);
+              const w = shared((o) => o.frame.width);
+              const h = shared((o) => o.frame.height);
+              const r = shared((o) => o.frame.rotation);
+              const num = (v: number | 'mixed') => (v === 'mixed' ? '–' : String(Math.round(v)));
+              return `${num(x)}, ${num(y)} · ${num(w)} × ${num(h)}${r !== 0 ? ` · ${num(r)}°` : ''}`;
+            })()}
+          >
+            <div className="field-grid">
+              <NumberField
+                label="X"
+                value={shared((o) => o.frame.x)}
+                onChange={(v) => updateFrame({ x: v })}
               />
               <NumberField
-                label="Shadow blur"
-                value={appearance.shadow.blur}
-                onChange={(v) =>
-                  setAppearance({
-                    shadow: { ...(appearance.shadow as Shadow), blur: Math.max(0, v) },
-                  })
-                }
+                label="Y"
+                value={shared((o) => o.frame.y)}
+                onChange={(v) => updateFrame({ y: v })}
               />
-              <button
-                type="button"
-                className="ribbon-button small"
-                onClick={() => setAppearance({ shadow: null })}
-              >
-                Remove shadow
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="ribbon-button small"
-              onClick={() =>
-                setAppearance({
-                  shadow: { color: '#000000', offsetX: 2, offsetY: 2, blur: 4 },
-                })
+              <NumberField
+                label="W"
+                value={shared((o) => o.frame.width)}
+                onChange={(v) => updateFrame({ width: Math.max(1, Math.round(v)) })}
+              />
+              <NumberField
+                label="H"
+                value={shared((o) => o.frame.height)}
+                onChange={(v) => updateFrame({ height: Math.max(1, Math.round(v)) })}
+              />
+              <NumberField
+                label="Rotation"
+                value={shared((o) => o.frame.rotation)}
+                onChange={(v) => updateFrame({ rotation: v })}
+              />
+            </div>
+          </FormatSection>
+          {selected.length === 1 && (
+            // What a screen reader says (P10.2): the alt text, or nothing for decoration.
+            <FormatSection
+              title="Accessibility"
+              testId="format-a11y"
+              summary={
+                !first.a11y.visibleToAssistiveTech
+                  ? 'Decorative'
+                  : first.a11y.altText.trim()
+                    ? `Alt text: ${first.a11y.altText.trim()}`
+                    : 'No alt text'
               }
             >
-              Add shadow
-            </button>
-          )}
-        </section>
-      )}
-      {sameType && first.type === 'text' && (
-        <section>
-          <h3 className="panel-subtitle">Text box</h3>
-          <label className="field">
-            <span>Autofit</span>
-            <select
-              value={first.props.autofit}
-              onChange={(e) => updateSelected(() => ({ props: { autofit: e.target.value } }))}
-            >
-              <option value="none">Fixed</option>
-              <option value="shrinkText">Shrink text</option>
-              <option value="growShape">Grow shape</option>
-            </select>
-          </label>
-          <NumberField
-            label="Padding"
-            value={first.props.padding}
-            onChange={(v) =>
-              updateSelected(() => ({ props: { padding: Math.max(0, Math.round(v)) } }))
-            }
-          />
-        </section>
-      )}
-      {sameType && first.type === 'button' && (
-        <section>
-          <h3 className="panel-subtitle">Button</h3>
-          <NumberField
-            label="Corner radius"
-            value={first.props.cornerRadius}
-            onChange={(v) =>
-              updateSelected(() => ({ props: { cornerRadius: Math.max(0, Math.round(v)) } }))
-            }
-          />
-        </section>
-      )}
-      {sameType && first.type === 'image' && (
-        <section>
-          <h3 className="panel-subtitle">Image</h3>
-          <label className="field">
-            <span>Opacity</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={first.props.opacity}
-              onChange={(e) =>
-                updateSelected(() => ({ props: { opacity: Number(e.target.value) } }))
-              }
-              aria-label="Image opacity"
-            />
-          </label>
-        </section>
-      )}
-      {sameType && first.type === 'zoomRegion' && (
-        <section>
-          <h3 className="panel-subtitle">Zoom region</h3>
-          <label className="field">
-            <span>Zoom speed (seconds in and out)</span>
-            <NumericInput
-              aria-label="Zoom speed"
-              value={String(first.props.speed)}
-              min={0}
-              max={3}
-              undoLabel="Change zoom speed"
-              onValue={(n) => n !== null && updateSelected(() => ({ props: { speed: n } }))}
-            />
-          </label>
-          <p className="muted">
-            In the course, the view zooms in to this region while it is on the timeline. It draws
-            nothing itself.
-          </p>
-        </section>
-      )}
-      {sameType &&
-        first.type === 'choice' &&
-        !(current?.slide.question && choiceMarks(current.slide.question).includes(first.id)) && (
-          <section data-testid="choice-format">
-            <h3 className="panel-subtitle">
-              {first.props.mark === 'radio' ? 'Radio button' : 'Checkbox'}
-            </h3>
-            {first.props.mark === 'radio' && (
               <label className="field">
-                <span>Group</span>
-                <input
-                  key={`${first.id}:group`}
-                  aria-label="Radio group"
-                  maxLength={80}
-                  defaultValue={first.buttonSet ?? ''}
-                  onBlur={(e) => {
-                    const buttonSet = e.target.value.trim() || null;
-                    if (buttonSet !== first.buttonSet) updateSelected(() => ({ buttonSet }));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur();
-                  }}
+                <span>Alt text</span>
+                <CommitField
+                  label="Alt text"
+                  value={first.a11y.altText}
+                  maxLength={1000}
+                  multiline
+                  onCommit={(altText) => updateSelected(() => ({ a11y: { altText } }))}
                 />
               </label>
-            )}
-            <label className="field-check">
-              <input
-                type="checkbox"
-                aria-label="Starts checked"
-                checked={first.initialState === 'selected'}
-                onChange={(e) =>
-                  updateSelected(() => ({ initialState: e.target.checked ? 'selected' : 'normal' }))
-                }
-              />
-              Starts checked
-            </label>
-            <p className="muted">
-              {first.props.mark === 'radio'
-                ? 'Radio buttons with the same group name select one at a time. Edit the words on the stage.'
-                : 'A click checks or unchecks it. Edit the words on the stage.'}
-            </p>
-          </section>
-        )}
-      {selected.length === 1 && first.type === 'panorama' && (
-        <PanoramaFormat
-          key={first.id}
-          panorama={first}
-          update={(changes) => updateSelected(() => ({ props: changes }))}
-        />
-      )}
-      {selected.length === 1 && first.type === 'table' && (
-        <TableFormat
-          key={first.id}
-          table={first}
-          themeSlots={themeSlots}
-          ColorField={ColorField}
-          update={(changes) => updateSelected(() => ({ props: changes }))}
-        />
-      )}
-      {sameType && first.type === 'graphic' && (
-        <section data-testid="graphic-format">
-          <h3 className="panel-subtitle">
-            {first.props.library === 'lucide' ? 'Icon' : 'Illustration'}
-          </h3>
-          <ColorField
-            label="Graphic ink"
-            color={first.props.ink}
-            themeSlots={themeSlots}
-            onChange={(c) => updateSelected(() => ({ props: { ink: c as Color } }))}
-          />
-          {first.props.library !== 'lucide' && (
-            <ColorField
-              label="Graphic accent"
-              color={first.props.accent}
-              themeSlots={themeSlots}
-              onChange={(c) => updateSelected(() => ({ props: { accent: c as Color } }))}
-            />
-          )}
-          {first.props.strokeWidth !== null && (
-            <label className="field">
-              <span>Line width</span>
-              <NumericInput
-                aria-label="Graphic line width"
-                value={String(first.props.strokeWidth)}
-                min={0.25}
-                max={6}
-                step={0.25}
-                undoLabel="Change the line width"
-                onValue={(n) => {
-                  if (n !== null && n >= 0.25 && n <= 6)
-                    updateSelected((o) =>
-                      o.type === 'graphic' && o.props.strokeWidth !== null
-                        ? { props: { strokeWidth: n } }
-                        : {},
-                    );
-                }}
-              />
-            </label>
-          )}
-          <p className="muted">
-            {first.props.library === 'lucide'
-              ? 'From Lucide (ISC licence).'
-              : 'From Open Doodles by Pablo Stanley (CC0).'}
-          </p>
-        </section>
-      )}
-      {sameType && first.type === 'web' && (
-        <section data-testid="web-format">
-          <h3 className="panel-subtitle">Web object</h3>
-          <CommitField
-            label="Web object title"
-            value={first.props.title}
-            maxLength={200}
-            required
-            onCommit={(title) => updateSelected(() => ({ props: { title } }))}
-          />
-          <label className="field">
-            <span>Shown</span>
-            <select
-              aria-label="Web object shown"
-              value={first.props.display}
-              onChange={(e) =>
-                updateSelected(() => ({
-                  props: { display: e.target.value as 'inline' | 'window' },
-                }))
-              }
-            >
-              <option value="inline">In the slide</option>
-              <option value="window">In a new window, from a button</option>
-            </select>
-          </label>
-          {first.props.source.kind === 'url' ? (
-            <CommitField
-              label="Web address"
-              value={first.props.source.url}
-              maxLength={2000}
-              required
-              onCommit={(url) => {
-                if (WEB_URL.test(url)) {
-                  updateSelected(() => ({ props: { source: { kind: 'url', url } } }));
-                } else {
-                  editor.showError('A web address starts with https:// or http://.');
-                }
-              }}
-            />
-          ) : (
-            <label className="field">
-              <span>Starts at</span>
-              <select
-                aria-label="Web object start page"
-                value={first.props.source.entry}
-                onChange={(e) => {
-                  const { source } = first.props;
-                  if (source.kind === 'folder') {
-                    updateSelected(() => ({
-                      props: { source: { ...source, entry: e.target.value } },
-                    }));
-                  }
-                }}
-              >
-                {Object.keys(first.props.source.files)
-                  .filter((path) => /\.html?$/i.test(path))
-                  .sort()
-                  .map((path) => (
-                    <option key={path} value={path}>
-                      {path}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          <p className="muted">
-            {first.props.source.kind === 'url'
-              ? 'The page loads in the published course, in a sandbox. The editor and Preview do not load it.'
-              : `${Object.keys(first.props.source.files).length} files from a folder, run in a sandbox in Preview and the course.`}
-          </p>
-        </section>
-      )}
-      {current &&
-        selected.every(
-          (o) =>
-            o.type !== 'zoomRegion' &&
-            [current.slide.baseLayer, ...current.slide.layers].some((layer) =>
-              layer.objects.includes(o),
-            ),
-        ) && (
-          <section data-testid="drag-format">
-            <h3 className="panel-subtitle">Dragging</h3>
-            <label className="field-check">
-              <input
-                type="checkbox"
-                aria-label="Learners can drag it"
-                checked={first.drag !== null}
-                onChange={(e) =>
-                  updateSelected(() => ({
-                    drag: e.target.checked ? { returnToStart: false } : null,
-                  }))
-                }
-              />
-              Learners can drag it
-            </label>
-            {first.drag && (
               <label className="field-check">
                 <input
                   type="checkbox"
-                  aria-label="Goes back after it is dropped"
-                  checked={first.drag.returnToStart}
+                  checked={!first.a11y.visibleToAssistiveTech}
                   onChange={(e) =>
-                    updateSelected(() => ({ drag: { returnToStart: e.target.checked } }))
+                    updateSelected(() => ({ a11y: { visibleToAssistiveTech: !e.target.checked } }))
+                  }
+                />{' '}
+                Decorative: screen readers skip it
+              </label>
+            </FormatSection>
+          )}
+          {appearance && (
+            <FormatSection title="Appearance">
+              <label className="field">
+                <span>Opacity</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={appearance.opacity}
+                  onChange={(e) => setAppearance({ opacity: Number(e.target.value) })}
+                  aria-label="Opacity"
+                />
+              </label>
+              {appearance.fill.kind === 'solid' && (
+                <ColorField
+                  label="Fill"
+                  color={appearance.fill.color}
+                  themeSlots={themeSlots}
+                  onChange={(c) => setAppearance({ fill: { kind: 'solid', color: c as Color } })}
+                />
+              )}
+              {appearance.stroke ? (
+                <ColorField
+                  label="Stroke"
+                  color={appearance.stroke.color}
+                  themeSlots={themeSlots}
+                  onChange={(c) =>
+                    setAppearance({
+                      stroke: { ...(appearance.stroke as Stroke), color: c as Color },
+                    })
                   }
                 />
-                Goes back after it is dropped
-              </label>
-            )}
-          </section>
-        )}
-      {sameType && first.type === 'group' && (
-        <section data-testid="group-format">
-          <h3 className="panel-subtitle">{first.scroll ? 'Scrolling panel' : 'Group'}</h3>
-          <label className="field-check">
-            <input
-              type="checkbox"
-              aria-label="Group scrolls"
-              checked={first.scroll !== null}
-              onChange={(e) =>
-                updateSelected(() => ({
-                  scroll: e.target.checked
-                    ? { height: Math.max(40, Math.round(first.frame.height / 2)) }
-                    : null,
-                }))
-              }
-            />
-            Scrolls: shows a window of its top part, and scrolls the rest into view
-          </label>
-          {first.scroll && (
-            <label className="field">
-              <span>Window height</span>
-              <NumericInput
-                aria-label="Scroll window height"
-                value={String(first.scroll.height)}
-                min={1}
-                undoLabel="Change the scroll window"
-                onValue={(n) => {
-                  if (n !== null && n > 0)
-                    updateSelected(() => ({ scroll: { height: Math.round(n) } }));
-                }}
-              />
-            </label>
-          )}
-        </section>
-      )}
-      {sameType && (first.type === 'slider' || first.type === 'dial') && (
-        <section data-testid="control-format">
-          <h3 className="panel-subtitle">{first.type === 'slider' ? 'Slider' : 'Dial'}</h3>
-          <label className="field">
-            <span>Variable</span>
-            <select
-              aria-label="Control variable"
-              value={first.props.variable ?? ''}
-              onChange={(e) =>
-                updateSelected(() => ({ props: { variable: e.target.value || null } }))
-              }
-            >
-              <option value="">None</option>
-              {open.project.variables
-                .filter((each) => each.type === 'number')
-                .map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <div className="field-grid">
-            {(
-              [
-                ['min', 'Least', 'Control least value'],
-                ['max', 'Greatest', 'Control greatest value'],
-                ['step', 'Step', 'Control step'],
-                ['initial', 'Starts at', 'Control starting value'],
-              ] as const
-            ).map(([key, label, aria]) => (
-              <label key={key} className="field">
-                <span>{label}</span>
-                <NumericInput
-                  aria-label={aria}
-                  value={String(first.props[key])}
-                  undoLabel="Change the control’s range"
-                  onValue={(n) => {
-                    if (n === null) return;
-                    const next = { ...first.props, [key]: n };
-                    // Keep it a valid control: least below greatest, the step in range, the start inside.
-                    if (next.min >= next.max || next.step <= 0 || next.step > next.max - next.min) {
-                      return;
+              ) : (
+                <button
+                  type="button"
+                  className="ribbon-button small"
+                  onClick={() =>
+                    setAppearance({ stroke: { color: { theme: 'text' }, width: 1, dash: 'solid' } })
+                  }
+                >
+                  Add stroke
+                </button>
+              )}
+              {appearance.shadow ? (
+                <>
+                  <ColorField
+                    label="Shadow"
+                    color={appearance.shadow.color}
+                    themeSlots={themeSlots}
+                    onChange={(c) =>
+                      setAppearance({
+                        shadow: { ...(appearance.shadow as Shadow), color: c as Color },
+                      })
                     }
-                    const initial = Math.min(next.max, Math.max(next.min, next.initial));
-                    updateSelected(() => ({ props: { [key]: n, initial } }));
+                  />
+                  <NumberField
+                    label="Shadow blur"
+                    value={appearance.shadow.blur}
+                    onChange={(v) =>
+                      setAppearance({
+                        shadow: { ...(appearance.shadow as Shadow), blur: Math.max(0, v) },
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="ribbon-button small"
+                    onClick={() => setAppearance({ shadow: null })}
+                  >
+                    Remove shadow
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="ribbon-button small"
+                  onClick={() =>
+                    setAppearance({
+                      shadow: { color: '#000000', offsetX: 2, offsetY: 2, blur: 4 },
+                    })
+                  }
+                >
+                  Add shadow
+                </button>
+              )}
+            </FormatSection>
+          )}
+          {sameType && first.type === 'text' && (
+            <FormatSection title="Text box">
+              <label className="field">
+                <span>Autofit</span>
+                <select
+                  value={first.props.autofit}
+                  onChange={(e) => updateSelected(() => ({ props: { autofit: e.target.value } }))}
+                >
+                  <option value="none">Fixed</option>
+                  <option value="shrinkText">Shrink text</option>
+                  <option value="growShape">Grow shape</option>
+                </select>
+              </label>
+              <NumberField
+                label="Padding"
+                value={first.props.padding}
+                onChange={(v) =>
+                  updateSelected(() => ({ props: { padding: Math.max(0, Math.round(v)) } }))
+                }
+              />
+            </FormatSection>
+          )}
+          {sameType && first.type === 'button' && (
+            <FormatSection title="Button">
+              <NumberField
+                label="Corner radius"
+                value={first.props.cornerRadius}
+                onChange={(v) =>
+                  updateSelected(() => ({ props: { cornerRadius: Math.max(0, Math.round(v)) } }))
+                }
+              />
+            </FormatSection>
+          )}
+          {sameType && first.type === 'image' && (
+            <FormatSection title="Image">
+              <label className="field">
+                <span>Opacity</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={first.props.opacity}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { opacity: Number(e.target.value) } }))
+                  }
+                  aria-label="Image opacity"
+                />
+              </label>
+            </FormatSection>
+          )}
+          {sameType && first.type === 'zoomRegion' && (
+            <FormatSection title="Zoom region">
+              <label className="field">
+                <span>Zoom speed (seconds in and out)</span>
+                <NumericInput
+                  aria-label="Zoom speed"
+                  value={String(first.props.speed)}
+                  min={0}
+                  max={3}
+                  undoLabel="Change zoom speed"
+                  onValue={(n) => n !== null && updateSelected(() => ({ props: { speed: n } }))}
+                />
+              </label>
+              <p className="muted">
+                In the course, the view zooms in to this region while it is on the timeline. It
+                draws nothing itself.
+              </p>
+            </FormatSection>
+          )}
+          {sameType &&
+            first.type === 'choice' &&
+            !(
+              current?.slide.question && choiceMarks(current.slide.question).includes(first.id)
+            ) && (
+              <FormatSection
+                title={first.props.mark === 'radio' ? 'Radio button' : 'Checkbox'}
+                testId="choice-format"
+              >
+                {first.props.mark === 'radio' && (
+                  <label className="field">
+                    <span>Group</span>
+                    <input
+                      key={`${first.id}:group`}
+                      aria-label="Radio group"
+                      maxLength={80}
+                      defaultValue={first.buttonSet ?? ''}
+                      onBlur={(e) => {
+                        const buttonSet = e.target.value.trim() || null;
+                        if (buttonSet !== first.buttonSet) updateSelected(() => ({ buttonSet }));
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                      }}
+                    />
+                  </label>
+                )}
+                <label className="field-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Starts checked"
+                    checked={first.initialState === 'selected'}
+                    onChange={(e) =>
+                      updateSelected(() => ({
+                        initialState: e.target.checked ? 'selected' : 'normal',
+                      }))
+                    }
+                  />
+                  Starts checked
+                </label>
+                <p className="muted">
+                  {first.props.mark === 'radio'
+                    ? 'Radio buttons with the same group name select one at a time. Edit the words on the stage.'
+                    : 'A click checks or unchecks it. Edit the words on the stage.'}
+                </p>
+              </FormatSection>
+            )}
+          {selected.length === 1 && first.type === 'panorama' && (
+            <PanoramaFormat
+              key={first.id}
+              panorama={first}
+              update={(changes) => updateSelected(() => ({ props: changes }))}
+            />
+          )}
+          {selected.length === 1 && first.type === 'table' && (
+            <TableFormat
+              key={first.id}
+              table={first}
+              themeSlots={themeSlots}
+              ColorField={ColorField}
+              update={(changes) => updateSelected(() => ({ props: changes }))}
+            />
+          )}
+          {sameType && first.type === 'graphic' && (
+            <FormatSection
+              title={first.props.library === 'lucide' ? 'Icon' : 'Illustration'}
+              testId="graphic-format"
+            >
+              <ColorField
+                label="Graphic ink"
+                color={first.props.ink}
+                themeSlots={themeSlots}
+                onChange={(c) => updateSelected(() => ({ props: { ink: c as Color } }))}
+              />
+              {first.props.library !== 'lucide' && (
+                <ColorField
+                  label="Graphic accent"
+                  color={first.props.accent}
+                  themeSlots={themeSlots}
+                  onChange={(c) => updateSelected(() => ({ props: { accent: c as Color } }))}
+                />
+              )}
+              {first.props.strokeWidth !== null && (
+                <label className="field">
+                  <span>Line width</span>
+                  <NumericInput
+                    aria-label="Graphic line width"
+                    value={String(first.props.strokeWidth)}
+                    min={0.25}
+                    max={6}
+                    step={0.25}
+                    undoLabel="Change the line width"
+                    onValue={(n) => {
+                      if (n !== null && n >= 0.25 && n <= 6)
+                        updateSelected((o) =>
+                          o.type === 'graphic' && o.props.strokeWidth !== null
+                            ? { props: { strokeWidth: n } }
+                            : {},
+                        );
+                    }}
+                  />
+                </label>
+              )}
+              <p className="muted">
+                {first.props.library === 'lucide'
+                  ? 'From Lucide (ISC licence).'
+                  : 'From Open Doodles by Pablo Stanley (CC0).'}
+              </p>
+            </FormatSection>
+          )}
+          {sameType && first.type === 'web' && (
+            <FormatSection title="Web object" testId="web-format">
+              <CommitField
+                label="Web object title"
+                value={first.props.title}
+                maxLength={200}
+                required
+                onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+              />
+              <label className="field">
+                <span>Shown</span>
+                <select
+                  aria-label="Web object shown"
+                  value={first.props.display}
+                  onChange={(e) =>
+                    updateSelected(() => ({
+                      props: { display: e.target.value as 'inline' | 'window' },
+                    }))
+                  }
+                >
+                  <option value="inline">In the slide</option>
+                  <option value="window">In a new window, from a button</option>
+                </select>
+              </label>
+              {first.props.source.kind === 'url' ? (
+                <CommitField
+                  label="Web address"
+                  value={first.props.source.url}
+                  maxLength={2000}
+                  required
+                  onCommit={(url) => {
+                    if (WEB_URL.test(url)) {
+                      updateSelected(() => ({ props: { source: { kind: 'url', url } } }));
+                    } else {
+                      editor.showError('A web address starts with https:// or http://.');
+                    }
+                  }}
+                />
+              ) : (
+                <label className="field">
+                  <span>Starts at</span>
+                  <select
+                    aria-label="Web object start page"
+                    value={first.props.source.entry}
+                    onChange={(e) => {
+                      const { source } = first.props;
+                      if (source.kind === 'folder') {
+                        updateSelected(() => ({
+                          props: { source: { ...source, entry: e.target.value } },
+                        }));
+                      }
+                    }}
+                  >
+                    {Object.keys(first.props.source.files)
+                      .filter((path) => /\.html?$/i.test(path))
+                      .sort()
+                      .map((path) => (
+                        <option key={path} value={path}>
+                          {path}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <p className="muted">
+                {first.props.source.kind === 'url'
+                  ? 'The page loads in the published course, in a sandbox. The editor and Preview do not load it.'
+                  : `${Object.keys(first.props.source.files).length} files from a folder, run in a sandbox in Preview and the course.`}
+              </p>
+            </FormatSection>
+          )}
+          {current &&
+            selected.every(
+              (o) =>
+                o.type !== 'zoomRegion' &&
+                [current.slide.baseLayer, ...current.slide.layers].some((layer) =>
+                  layer.objects.includes(o),
+                ),
+            ) && (
+              <FormatSection title="Dragging" testId="drag-format">
+                <label className="field-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Learners can drag it"
+                    checked={first.drag !== null}
+                    onChange={(e) =>
+                      updateSelected(() => ({
+                        drag: e.target.checked ? { returnToStart: false } : null,
+                      }))
+                    }
+                  />
+                  Learners can drag it
+                </label>
+                {first.drag && (
+                  <label className="field-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Goes back after it is dropped"
+                      checked={first.drag.returnToStart}
+                      onChange={(e) =>
+                        updateSelected(() => ({ drag: { returnToStart: e.target.checked } }))
+                      }
+                    />
+                    Goes back after it is dropped
+                  </label>
+                )}
+              </FormatSection>
+            )}
+          {sameType && first.type === 'group' && (
+            <FormatSection title={first.scroll ? 'Scrolling panel' : 'Group'} testId="group-format">
+              <label className="field-check">
+                <input
+                  type="checkbox"
+                  aria-label="Group scrolls"
+                  checked={first.scroll !== null}
+                  onChange={(e) =>
+                    updateSelected(() => ({
+                      scroll: e.target.checked
+                        ? { height: Math.max(40, Math.round(first.frame.height / 2)) }
+                        : null,
+                    }))
+                  }
+                />
+                Scrolls: shows a window of its top part, and scrolls the rest into view
+              </label>
+              {first.scroll && (
+                <label className="field">
+                  <span>Window height</span>
+                  <NumericInput
+                    aria-label="Scroll window height"
+                    value={String(first.scroll.height)}
+                    min={1}
+                    undoLabel="Change the scroll window"
+                    onValue={(n) => {
+                      if (n !== null && n > 0)
+                        updateSelected(() => ({ scroll: { height: Math.round(n) } }));
+                    }}
+                  />
+                </label>
+              )}
+            </FormatSection>
+          )}
+          {sameType && (first.type === 'slider' || first.type === 'dial') && (
+            <FormatSection
+              title={first.type === 'slider' ? 'Slider' : 'Dial'}
+              testId="control-format"
+            >
+              <label className="field">
+                <span>Variable</span>
+                <select
+                  aria-label="Control variable"
+                  value={first.props.variable ?? ''}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { variable: e.target.value || null } }))
+                  }
+                >
+                  <option value="">None</option>
+                  {open.project.variables
+                    .filter((each) => each.type === 'number')
+                    .map((each) => (
+                      <option key={each.id} value={each.id}>
+                        {each.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <div className="field-grid">
+                {(
+                  [
+                    ['min', 'Least', 'Control least value'],
+                    ['max', 'Greatest', 'Control greatest value'],
+                    ['step', 'Step', 'Control step'],
+                    ['initial', 'Starts at', 'Control starting value'],
+                  ] as const
+                ).map(([key, label, aria]) => (
+                  <label key={key} className="field">
+                    <span>{label}</span>
+                    <NumericInput
+                      aria-label={aria}
+                      value={String(first.props[key])}
+                      undoLabel="Change the control’s range"
+                      onValue={(n) => {
+                        if (n === null) return;
+                        const next = { ...first.props, [key]: n };
+                        // Keep it a valid control: least below greatest, the step in range, the start inside.
+                        if (
+                          next.min >= next.max ||
+                          next.step <= 0 ||
+                          next.step > next.max - next.min
+                        ) {
+                          return;
+                        }
+                        const initial = Math.min(next.max, Math.max(next.min, next.initial));
+                        updateSelected(() => ({ props: { [key]: n, initial } }));
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              {first.type === 'slider' && (
+                <label className="field">
+                  <span>Direction</span>
+                  <select
+                    aria-label="Slider direction"
+                    value={first.props.orientation}
+                    onChange={(e) =>
+                      updateSelected(() => ({
+                        props: { orientation: e.target.value as 'horizontal' | 'vertical' },
+                      }))
+                    }
+                  >
+                    <option value="horizontal">Across</option>
+                    <option value="vertical">Upright</option>
+                  </select>
+                </label>
+              )}
+              <ColorField
+                label="Control colour"
+                color={first.props.color}
+                themeSlots={themeSlots}
+                onChange={(color) => updateSelected(() => ({ props: { color } }))}
+              />
+              <ColorField
+                label="Control track colour"
+                color={first.props.trackColor}
+                themeSlots={themeSlots}
+                onChange={(trackColor) => updateSelected(() => ({ props: { trackColor } }))}
+              />
+              <p className="muted">
+                A number variable follows the control as the learner moves it, a step at a time.
+              </p>
+            </FormatSection>
+          )}
+          {sameType && first.type === 'textEntry' && (
+            <FormatSection
+              title={first.props.numeric ? 'Numeric entry' : 'Text entry'}
+              testId="field-format"
+            >
+              <label className="field">
+                <span>Placeholder</span>
+                <input
+                  key={`${first.id}:placeholder`}
+                  aria-label="Field placeholder"
+                  maxLength={200}
+                  defaultValue={first.props.placeholder}
+                  onBlur={(e) => {
+                    const placeholder = e.target.value;
+                    if (placeholder !== first.props.placeholder) {
+                      updateSelected(() => ({ props: { placeholder } }));
+                    }
                   }}
                 />
               </label>
-            ))}
-          </div>
-          {first.type === 'slider' && (
-            <label className="field">
-              <span>Direction</span>
-              <select
-                aria-label="Slider direction"
-                value={first.props.orientation}
-                onChange={(e) =>
-                  updateSelected(() => ({
-                    props: { orientation: e.target.value as 'horizontal' | 'vertical' },
-                  }))
-                }
-              >
-                <option value="horizontal">Across</option>
-                <option value="vertical">Upright</option>
-              </select>
-            </label>
-          )}
-          <ColorField
-            label="Control colour"
-            color={first.props.color}
-            themeSlots={themeSlots}
-            onChange={(color) => updateSelected(() => ({ props: { color } }))}
-          />
-          <ColorField
-            label="Control track colour"
-            color={first.props.trackColor}
-            themeSlots={themeSlots}
-            onChange={(trackColor) => updateSelected(() => ({ props: { trackColor } }))}
-          />
-          <p className="muted">
-            A number variable follows the control as the learner moves it, a step at a time.
-          </p>
-        </section>
-      )}
-      {sameType && first.type === 'textEntry' && (
-        <section data-testid="field-format">
-          <h3 className="panel-subtitle">{first.props.numeric ? 'Numeric entry' : 'Text entry'}</h3>
-          <label className="field">
-            <span>Placeholder</span>
-            <input
-              key={`${first.id}:placeholder`}
-              aria-label="Field placeholder"
-              maxLength={200}
-              defaultValue={first.props.placeholder}
-              onBlur={(e) => {
-                const placeholder = e.target.value;
-                if (placeholder !== first.props.placeholder) {
-                  updateSelected(() => ({ props: { placeholder } }));
-                }
-              }}
-            />
-          </label>
-          <label className="field">
-            <span>Variable</span>
-            <select
-              aria-label="Field variable"
-              value={first.props.variable ?? ''}
-              onChange={(e) =>
-                updateSelected(() => ({ props: { variable: e.target.value || null } }))
-              }
-            >
-              <option value="">None</option>
-              {open.project.variables
-                .filter((each) => each.type === (first.props.numeric ? 'number' : 'text'))
-                .map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          {first.props.numeric && (
-            <div className="field-grid">
-              {(['min', 'max'] as const).map((key) => (
-                <label key={key} className="field">
-                  <span>{key === 'min' ? 'Least' : 'Greatest'}</span>
-                  <NumericInput
-                    aria-label={key === 'min' ? 'Field least value' : 'Field greatest value'}
-                    value={first.props[key] === null ? '' : String(first.props[key])}
-                    undoLabel="Change the field’s limits"
-                    onValue={(n) => updateSelected(() => ({ props: { [key]: n } }))}
-                  />
-                </label>
-              ))}
-            </div>
-          )}
-          <p className="muted">
-            {first.props.numeric
-              ? 'A number variable shows here, and what the learner types is written to it when they leave the field.'
-              : 'A text variable shows here, and what the learner types is written to it when they leave the field.'}
-          </p>
-        </section>
-      )}
-      {sameType && first.type === 'hotspot' && (
-        <section>
-          <h3 className="panel-subtitle">Hotspot</h3>
-          <label className="field">
-            <span>Shape</span>
-            <select
-              aria-label="Hotspot shape"
-              value={first.props.shape}
-              onChange={(e) =>
-                updateSelected(() => ({
-                  props: { shape: e.target.value as 'rect' | 'ellipse' },
-                }))
-              }
-            >
-              <option value="rect">Rectangle</option>
-              <option value="ellipse">Oval</option>
-            </select>
-          </label>
-          <p className="muted">
-            In the course this is an invisible click target for triggers. Here it has a dashed
-            outline so it can be selected.
-          </p>
-        </section>
-      )}
-      {sameType && first.type === 'marker' && (
-        <section>
-          <h3 className="panel-subtitle">Marker</h3>
-          <label className="field">
-            <span>Icon</span>
-            <select
-              aria-label="Marker icon"
-              value={first.props.icon}
-              onChange={(e) =>
-                updateSelected(() => ({
-                  props: { icon: e.target.value as MarkerObject['props']['icon'] },
-                }))
-              }
-            >
-              {markerIcons.map((icon) => (
-                <option key={icon} value={icon}>
-                  {icon.charAt(0).toUpperCase() + icon.slice(1)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ColorField
-            label="Marker colour"
-            color={first.props.color}
-            themeSlots={themeSlots}
-            onChange={(color) => updateSelected(() => ({ props: { color } }))}
-          />
-          <CommitField
-            label="Marker title"
-            value={first.props.title}
-            maxLength={200}
-            required
-            onCommit={(title) => updateSelected(() => ({ props: { title } }))}
-          />
-          <CommitField
-            label="Marker text"
-            value={first.props.body}
-            maxLength={5000}
-            multiline
-            onCommit={(body) => updateSelected(() => ({ props: { body } }))}
-          />
-          <label className="field">
-            <span>Picture or video</span>
-            <select
-              aria-label="Marker media"
-              value={first.props.media ?? ''}
-              onChange={(e) => updateSelected(() => ({ props: { media: e.target.value || null } }))}
-            >
-              <option value="">None</option>
-              {mediaAssets.map(([hash, meta]) => (
-                <option key={hash} value={hash}>
-                  {meta.fileName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Sound</span>
-            <select
-              aria-label="Marker sound"
-              value={first.props.audio ?? ''}
-              onChange={(e) => updateSelected(() => ({ props: { audio: e.target.value || null } }))}
-            >
-              <option value="">None</option>
-              {soundAssets.map(([hash, meta]) => (
-                <option key={hash} value={hash}>
-                  {meta.fileName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Opens on</span>
-            <select
-              aria-label="Marker opens on"
-              value={first.props.opensOn}
-              onChange={(e) =>
-                updateSelected(() => ({
-                  props: { opensOn: e.target.value as 'click' | 'hover' },
-                }))
-              }
-            >
-              <option value="click">Click</option>
-              <option value="hover">Hover</option>
-            </select>
-          </label>
-          <label className="field-check">
-            <input
-              type="checkbox"
-              checked={first.props.pulse}
-              onChange={(e) => updateSelected(() => ({ props: { pulse: e.target.checked } }))}
-            />
-            Pulse marker
-          </label>
-        </section>
-      )}
-      {sameType && first.type === 'audio' && (
-        <section>
-          <h3 className="panel-subtitle">Audio</h3>
-          <label className="field">
-            <span>Volume {Math.round(first.props.volume * 100)}%</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={first.props.volume}
-              onChange={(e) =>
-                updateSelected(() => ({ props: { volume: Number(e.target.value) } }))
-              }
-              aria-label="Volume"
-            />
-          </label>
-          <label className="field">
-            <span>Starts</span>
-            <select
-              aria-label="Audio starts"
-              value={first.props.startOn}
-              onChange={(e) => updateSelected(() => ({ props: { startOn: e.target.value } }))}
-            >
-              <option value="timeline">With the timeline</option>
-              <option value="trigger">When a trigger plays it</option>
-            </select>
-          </label>
-          <p className="muted">Length {first.props.length.toFixed(2)} s</p>
-          {selected.length === 1 && first.props.speech && (
-            <div className="field">
-              <p className="muted speech-said" data-testid="speech-said">
-                Says: “{first.props.speech.text.slice(0, 120)}
-                {first.props.speech.text.length > 120 ? '…' : ''}”
+              <label className="field">
+                <span>Variable</span>
+                <select
+                  aria-label="Field variable"
+                  value={first.props.variable ?? ''}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { variable: e.target.value || null } }))
+                  }
+                >
+                  <option value="">None</option>
+                  {open.project.variables
+                    .filter((each) => each.type === (first.props.numeric ? 'number' : 'text'))
+                    .map((each) => (
+                      <option key={each.id} value={each.id}>
+                        {each.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {first.props.numeric && (
+                <div className="field-grid">
+                  {(['min', 'max'] as const).map((key) => (
+                    <label key={key} className="field">
+                      <span>{key === 'min' ? 'Least' : 'Greatest'}</span>
+                      <NumericInput
+                        aria-label={key === 'min' ? 'Field least value' : 'Field greatest value'}
+                        value={first.props[key] === null ? '' : String(first.props[key])}
+                        undoLabel="Change the field’s limits"
+                        onValue={(n) => updateSelected(() => ({ props: { [key]: n } }))}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+              <p className="muted">
+                {first.props.numeric
+                  ? 'A number variable shows here, and what the learner types is written to it when they leave the field.'
+                  : 'A text variable shows here, and what the learner types is written to it when they leave the field.'}
               </p>
-              <button type="button" onClick={() => editor.openSpeech(first.id)}>
-                Edit speech…
-              </button>
-            </div>
+            </FormatSection>
           )}
-        </section>
-      )}
-      {sameType && first.type === 'video' && selected.length === 1 && (
-        <VideoProperties open={open} video={first} update={updateSelected} />
-      )}
+          {sameType && first.type === 'hotspot' && (
+            <FormatSection title="Hotspot">
+              <label className="field">
+                <span>Shape</span>
+                <select
+                  aria-label="Hotspot shape"
+                  value={first.props.shape}
+                  onChange={(e) =>
+                    updateSelected(() => ({
+                      props: { shape: e.target.value as 'rect' | 'ellipse' },
+                    }))
+                  }
+                >
+                  <option value="rect">Rectangle</option>
+                  <option value="ellipse">Oval</option>
+                </select>
+              </label>
+              <p className="muted">
+                In the course this is an invisible click target for triggers. Here it has a dashed
+                outline so it can be selected.
+              </p>
+            </FormatSection>
+          )}
+          {sameType && first.type === 'marker' && (
+            <FormatSection title="Marker">
+              <label className="field">
+                <span>Icon</span>
+                <select
+                  aria-label="Marker icon"
+                  value={first.props.icon}
+                  onChange={(e) =>
+                    updateSelected(() => ({
+                      props: { icon: e.target.value as MarkerObject['props']['icon'] },
+                    }))
+                  }
+                >
+                  {markerIcons.map((icon) => (
+                    <option key={icon} value={icon}>
+                      {icon.charAt(0).toUpperCase() + icon.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ColorField
+                label="Marker colour"
+                color={first.props.color}
+                themeSlots={themeSlots}
+                onChange={(color) => updateSelected(() => ({ props: { color } }))}
+              />
+              <CommitField
+                label="Marker title"
+                value={first.props.title}
+                maxLength={200}
+                required
+                onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+              />
+              <CommitField
+                label="Marker text"
+                value={first.props.body}
+                maxLength={5000}
+                multiline
+                onCommit={(body) => updateSelected(() => ({ props: { body } }))}
+              />
+              <label className="field">
+                <span>Picture or video</span>
+                <select
+                  aria-label="Marker media"
+                  value={first.props.media ?? ''}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { media: e.target.value || null } }))
+                  }
+                >
+                  <option value="">None</option>
+                  {mediaAssets.map(([hash, meta]) => (
+                    <option key={hash} value={hash}>
+                      {meta.fileName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Sound</span>
+                <select
+                  aria-label="Marker sound"
+                  value={first.props.audio ?? ''}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { audio: e.target.value || null } }))
+                  }
+                >
+                  <option value="">None</option>
+                  {soundAssets.map(([hash, meta]) => (
+                    <option key={hash} value={hash}>
+                      {meta.fileName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Opens on</span>
+                <select
+                  aria-label="Marker opens on"
+                  value={first.props.opensOn}
+                  onChange={(e) =>
+                    updateSelected(() => ({
+                      props: { opensOn: e.target.value as 'click' | 'hover' },
+                    }))
+                  }
+                >
+                  <option value="click">Click</option>
+                  <option value="hover">Hover</option>
+                </select>
+              </label>
+              <label className="field-check">
+                <input
+                  type="checkbox"
+                  checked={first.props.pulse}
+                  onChange={(e) => updateSelected(() => ({ props: { pulse: e.target.checked } }))}
+                />
+                Pulse marker
+              </label>
+            </FormatSection>
+          )}
+          {sameType && first.type === 'audio' && (
+            <FormatSection title="Audio">
+              <label className="field">
+                <span>Volume {Math.round(first.props.volume * 100)}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={first.props.volume}
+                  onChange={(e) =>
+                    updateSelected(() => ({ props: { volume: Number(e.target.value) } }))
+                  }
+                  aria-label="Volume"
+                />
+              </label>
+              <label className="field">
+                <span>Starts</span>
+                <select
+                  aria-label="Audio starts"
+                  value={first.props.startOn}
+                  onChange={(e) => updateSelected(() => ({ props: { startOn: e.target.value } }))}
+                >
+                  <option value="timeline">With the timeline</option>
+                  <option value="trigger">When a trigger plays it</option>
+                </select>
+              </label>
+              <p className="muted">Length {first.props.length.toFixed(2)} s</p>
+              {selected.length === 1 && first.props.speech && (
+                <div className="field">
+                  <p className="muted speech-said" data-testid="speech-said">
+                    Says: “{first.props.speech.text.slice(0, 120)}
+                    {first.props.speech.text.length > 120 ? '…' : ''}”
+                  </p>
+                  <button type="button" onClick={() => editor.openSpeech(first.id)}>
+                    Edit speech…
+                  </button>
+                </div>
+              )}
+            </FormatSection>
+          )}
+          {sameType && first.type === 'video' && selected.length === 1 && (
+            <VideoProperties open={open} video={first} update={updateSelected} />
+          )}
+        </FormatSubject.Provider>
+      </SettingFilter.Provider>
     </div>
   );
 }
@@ -1535,8 +1752,7 @@ function VideoProperties({
     }));
   };
   return (
-    <section>
-      <h3 className="panel-subtitle">Video</h3>
+    <FormatSection title="Video">
       <label className="field">
         <span>Volume {Math.round(props.volume * 100)}%</span>
         <input
@@ -1607,7 +1823,7 @@ function VideoProperties({
       <p className="muted">
         Length {props.length.toFixed(2)} s · plays {(props.trimEnd - props.trimStart).toFixed(2)} s
       </p>
-    </section>
+    </FormatSection>
   );
 }
 
@@ -1617,38 +1833,78 @@ function VideoProperties({
  * or moved with the arrow keys, and remembered with the rest of the layout.
  */
 export function RightPanel({ open, current, size, height }: WithProject & { height: number }) {
-  const label = 'Triggers, format and slide panel';
-  const { slidePanelTab: lowerTab, rightTab: tab } = useEditor();
-  const setTab = editor.showRightTab;
-  const setLowerTab = editor.showSlidePanel;
+  const label = 'Object, slide and course panel';
+  const { rightScope: scope, slidePanelTab: lowerTab } = useEditor();
+  // The tabs' counts (B36): this slide's triggers and layers, and the course's problems. The
+  // check runs on a deferred copy of the project, so typing is never slowed by it.
+  const storedSlide =
+    current && !current.isMaster ? findSlide(open.project, current.slide.id)?.slide : undefined;
+  const triggerCount = storedSlide?.triggers.length ?? 0;
+  const layerCount = storedSlide?.layers.length ?? 0;
+  const deferred = useDeferredValue(open.project);
+  const problemCount = useMemo(() => accessibilityIssues(deferred).length, [deferred]);
   const { rightSplit } = useSettings().layout;
   const lower = clampRightSplit(rightSplit, height);
   const max = clampRightSplit(Number.MAX_SAFE_INTEGER, height);
+  // What the upper panel edits (B37), each scope one thing: the selected object's format, the
+  // slide's triggers, the course's accessibility check. The scopes are the tabs.
+  const scopes = [
+    { id: 'object' as const, label: t('rightPanel.object') },
+    {
+      id: 'slide' as const,
+      label: t('rightPanel.slide'),
+      count: triggerCount,
+      countWords: `${counted(triggerCount, 'trigger', 'triggers')} on this slide`,
+    },
+    {
+      id: 'course' as const,
+      label: t('rightPanel.course'),
+      count: problemCount,
+      countWords: `${counted(problemCount, 'accessibility problem', 'accessibility problems')}`,
+    },
+  ];
+  const shown = {
+    object: t('rightPanel.format'),
+    slide: t('rightPanel.triggers'),
+    course: t('rightPanel.check'),
+  };
   return (
     <Panel name="right" label={label} size={size}>
       <div className="right-part" data-testid="right-upper">
         <header className="panel-header">
+          {/* It follows the selection, or is chosen here (B37). */}
           <Tabs
             label={t('rightPanel.tabs')}
-            tabs={[
-              { id: 'triggers' as const, label: t('rightPanel.triggers') },
-              { id: 'format' as const, label: t('rightPanel.format') },
-              { id: 'check' as const, label: t('rightPanel.check') },
-            ]}
-            active={tab}
-            onSelect={setTab}
+            tabs={scopes}
+            active={scope}
+            onSelect={editor.showRightScope}
           />
           <CollapseButton name="right" label={label} />
         </header>
-        <div className="panel-body" role="tabpanel" aria-label={tab}>
-          <section data-testid="triggers" hidden={tab !== 'triggers'}>
+        <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
+          <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
           </section>
-          <div hidden={tab !== 'format'}>
+          <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />
           </div>
-          <section hidden={tab !== 'check'}>
-            {tab === 'check' && <AccessibilityCheck open={open} />}
+          <section hidden={scope !== 'course'}>
+            {scope === 'course' && (
+              <>
+                <AccessibilityCheck open={open} />
+                <button
+                  type="button"
+                  className="panel-link-row"
+                  onClick={() => editor.setRibbonTab('design')}
+                >
+                  <span>
+                    <strong>Theme, player, tracking and translation</strong>
+                    <span className="muted">Set on the Design tab</span>
+                  </span>
+                  <span aria-hidden="true">›</span>
+                </button>
+              </>
+            )}
           </section>
         </div>
       </div>
@@ -1666,11 +1922,16 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
           <Tabs
             label={t('rightPanel.lowerTabs')}
             tabs={[
-              { id: 'layers' as const, label: t('rightPanel.layers') },
+              {
+                id: 'layers' as const,
+                label: t('rightPanel.layers'),
+                count: layerCount,
+                countWords: `${counted(layerCount, 'layer', 'layers')} besides the base layer`,
+              },
               { id: 'properties' as const, label: t('rightPanel.properties') },
             ]}
             active={lowerTab}
-            onSelect={setLowerTab}
+            onSelect={editor.showSlidePanel}
           />
         </header>
         <div className="panel-body" role="tabpanel" aria-label={lowerTab}>

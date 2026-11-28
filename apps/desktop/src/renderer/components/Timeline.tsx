@@ -8,6 +8,10 @@ import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
 import { useTimelinePictures, useTimelineSound } from '../timeline-sound';
 import { spaceBelongsTo, spaceKey } from '../space-key';
 import { NumericInput } from './NumericInput';
+import { EmptyState } from './EmptyState';
+import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
+import { focusFormatField, stage } from '../stage/actions';
+import { replaceLabel } from '../stage/ContextMenu';
 import type { CurrentSlide, OpenProject } from '../project-store';
 
 const ZOOM_STEPS = [20, 40, 80, 160, 320];
@@ -177,6 +181,65 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
     window.addEventListener('keydown', press, true);
     return () => window.removeEventListener('keydown', press, true);
   }, [playing]);
+
+  // A row's right-click menu (B33 part B).
+  const [menu, setMenu] = useState<{ objectId: string; at: { x: number; y: number } } | null>(null);
+  const openMenu = (objectId: string, at: { x: number; y: number }) => {
+    editor.select([objectId]);
+    setMenu({ objectId, at });
+  };
+
+  const rowMenu = ({ objectId, at }: { objectId: string; at: { x: number; y: number } }) => {
+    const objects = layer.objects;
+    const index = objects.findIndex((each) => each.id === objectId);
+    const object = objects[index];
+    if (!object) return null;
+    const replace = replaceLabel(object);
+    return (
+      <MenuPanel
+        at={at}
+        label="Timeline row"
+        testId="timeline-context-menu"
+        onClose={() => setMenu(null)}
+        entries={[
+          { label: 'Rename…', onChoose: () => setRenaming(object.id) },
+          {
+            label: object.hiddenInEditor ? 'Show in Editor' : 'Hide in Editor',
+            onChoose: () => update(object.id, { hiddenInEditor: !object.hiddenInEditor }),
+          },
+          {
+            label: object.locked ? 'Unlock' : 'Lock',
+            onChoose: () => update(object.id, { locked: !object.locked }),
+          },
+          null,
+          {
+            label: 'Bring Forward',
+            enabled: index < objects.length - 1,
+            onChoose: () => history.execute('object.reorder', { objectId, index: index + 1 }),
+          },
+          {
+            label: 'Send Backward',
+            enabled: index > 0,
+            onChoose: () => history.execute('object.reorder', { objectId, index: index - 1 }),
+          },
+          null,
+          { label: 'Alt Text…', onChoose: () => focusFormatField('Alt text') },
+          { label: 'Animations', onChoose: () => editor.setRibbonTab('animations') },
+          ...(replace
+            ? [
+                {
+                  label: replace,
+                  enabled: !object.locked,
+                  onChoose: () => void stage.replaceMedia(),
+                },
+              ]
+            : []),
+          null,
+          { label: 'Delete', enabled: !object.locked, onChoose: () => stage.deleteSelection() },
+        ]}
+      />
+    );
+  };
 
   const update = (
     objectId: string,
@@ -488,10 +551,22 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
               data-testid="timeline-playhead"
               data-time={playhead}
               data-previewing={timelinePreview ? 'true' : undefined}
+              // No rows to mark (B35): the line stops at the ruler, clear of the empty message.
+              data-empty={rows.length === 0 ? 'true' : undefined}
               style={{ left: playhead * pps }}
             />
           </div>
-          {rows.length === 0 && <p className="placeholder">No objects on this slide yet.</p>}
+          {rows.length === 0 && (
+            <EmptyState
+              action={{
+                label: 'Open the Insert Tab',
+                onClick: () => editor.setRibbonTab('insert'),
+              }}
+            >
+              No objects on this slide yet. Add text, shapes, pictures, buttons and more from the
+              Insert tab; each gets a row here, with when it appears and for how long.
+            </EmptyState>
+          )}
           {rows.map((object, rowIndex) => {
             const index = layer.objects.length - 1 - rowIndex;
             return (
@@ -502,7 +577,20 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
                   data-object-id={object.id}
                   aria-current={selection.includes(object.id) ? 'true' : undefined}
                 >
-                  <div className="timeline-label" onClick={() => editor.select([object.id])}>
+                  <div
+                    className="timeline-label"
+                    onClick={() => editor.select([object.id])}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      openMenu(object.id, { x: event.clientX, y: event.clientY });
+                    }}
+                    onKeyDown={(event) => {
+                      if (!opensMenu(event)) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      openMenu(object.id, middleOf(event.currentTarget));
+                    }}
+                  >
                     <button
                       aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
                       aria-pressed={object.hiddenInEditor}
@@ -609,6 +697,7 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
           })}
         </div>
       </div>
+      {menu && rowMenu(menu)}
     </div>
   );
 }

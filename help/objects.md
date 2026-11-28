@@ -74,7 +74,7 @@ These tools change the words you have selected while typing, or, with the box se
 
 ![Find and Replace](images/find-replace.png)
 
-**Theme fonts:** choosing **Theme Heading** or **Theme Body** in the font list uses the theme's fonts, so the text changes when the theme does. See [Slides and scenes](slides-and-scenes.md#themes).
+**Theme fonts:** choosing **Theme Heading** or **Theme Body** in the font list uses the theme's fonts, so the text changes when the theme does. The list also has the fonts you have imported, fonts that come with Windows and macOS, and the ones on your computer. See [Slides and scenes](slides-and-scenes.md#themes).
 
 ## Selecting
 
@@ -117,11 +117,15 @@ On the **Home** tab, under **Arrange**:
 
 **Right-click** an object for **Cut**, **Copy**, **Paste**, **Duplicate**, **Delete**, **Group**, **Ungroup**, **Lock**, and **Bring to Front**, **Bring Forward**, **Send Backward** and **Send to Back**. Right-clicking an object that is not selected selects it first.
 
+The same menu takes you to where the object is set up: **New Trigger…**, **States**, **Timing**, **Animations**, **Alt Text…** and **Size and Position…**. For a picture, video or sound, **Replace Picture…**, **Replace Video…** or **Replace Sound…** swaps in another file and keeps its place. A picture or video stays as wide as before, and a video or sound takes the new file's length on the timeline. **Undo** puts the old one back.
+
+From the keyboard, select an object and press **Shift+F10** (or the Menu key), then use the arrow keys and **Enter**.
+
 **Format Painter** (**Home → Clipboard**) copies one object's look to another: select the object whose look you want, click **Format Painter**, then click the object to change. Press Escape to cancel.
 
 ## The Format panel
 
-The **Format** tab of the right-hand panel shows the selected object's settings. Which sections show depends on the object.
+The **Object** tab of the right-hand panel shows the selected object's settings, its format. Which sections show depends on the object.
 
 ![The Format panel](images/format-panel.png)
 

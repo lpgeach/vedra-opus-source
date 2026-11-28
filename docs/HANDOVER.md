@@ -4,9 +4,9 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 6 is published (2026-11-27, session 119)
+## 0. Start here: alpha 7 is published (2026-11-28, session 121)
 
-Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `logs/2026-11-27-session-119.md` what was checked.
+Nothing is half done. `docs/release-stages.md` says what alpha 7 holds, and `logs/2026-11-28-session-121.md` what was checked.
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
@@ -24,8 +24,8 @@ Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `log
 
 ### Still open for Luke
 
-- **The `.deb`'s maintainer:** still the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`). It shipped that way in alpha 5 and 6.
-- **Next:** B19 to B25 (section 1), unless Luke says otherwise.
+- **The `.deb`'s maintainer:** the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`) stays, as Luke decided on 2026-11-28. Don't ask again.
+- **Next, for alpha 8:** `docs/PLAN.md`, section 8, "Alpha 8": B19 to B25 and B31 to B44 (Luke, 2026-11-28: all of `docs/ui-review-2026-11-28.md`). The suggested start is B31 and B32. Items marked **Decide first** need his answer. No builds until he asks.
 
 ## 1. Where the work is
 
@@ -101,15 +101,7 @@ Nothing is half done. `docs/release-stages.md` says what alpha 6 holds, and `log
 - **Session 117 (2026-11-26, `logs/2026-11-26-session-117.md`):**
   - **B18, the brand** (`wp/b18-brand`): Luke's logo as SVGs (`brand/`), on the Welcome screen and as the app icon, and Outfit as the app's typeface.
   - **B17, the ribbon and panels** (`wp/b17-ribbon-and-panels`, format 41): the ribbon in seven tabs with its new commands, Preview and Publish at the tab row's end, a collapsible ribbon, two stacked panels on the right, a toolbar above the stage, and a slide's own background (`docs/briefs/B17-ribbon-and-panels.md`).
-  - **Queued after B17**, from a review of another authoring tool's interface that Luke approved ("yes do that you suggested"). Each gets a brief when it starts; our own names, look and wording throughout:
-    - **B19, settings that summarise themselves:** the right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box.
-    - **B20, File as a full-height sheet:** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does.
-    - **B21, Course settings as a page:** a list of sections on the left, a search, and a mark on sections that need attention (such as completion not set).
-    - **B22, the Slides panel and timeline:** a search box, scenes as collapsible groups with counts, badges on thumbnails (triggers, length); on the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge.
-    - **B23, the title bar:** a pill saying whether the project is saved, and a list of recent steps beside Undo.
-    - **B24, finding things:** search slides, and a search for any command by name.
-    - **B25, the Overview:** a legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view.
-  - **Ideas from the same review that wait for Luke:** object styles and defaults for new objects; accessibility (focus order, headings, missing alt text count) in the slide's own panel; script and course-data export and review comments; version history; layouts per device (desktop, tablet, phone), which is large; and connecting an AI assistant to the open course, which needs his decision under the rule on sending data off the machine.
+  - **Queued after B17** (B19 to B25, and the ideas that waited for Luke): now in `docs/PLAN.md`, section 8, "Alpha 8".
   - **CI (2026-11-27, session 117):**
     - **What it runs** (only on the public `vedra-opus-source`): ffmpeg for Windows, then Verify (all checks and the e2e suite) on Windows, Linux and macOS, then Package on all three.
     - **Luke's choices:** the browser-suite job is removed; the performance test does not run on macOS; packaging runs and keeps its installers even when a check or its smoke test fails ("force an installer build").

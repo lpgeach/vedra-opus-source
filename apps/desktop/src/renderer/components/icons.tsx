@@ -409,6 +409,14 @@ const paths = {
   // Caption (B17): a speech bubble with its tail below.
   caption: <path d="M2.75 3.25h10.5v7H7l-2.75 2.5v-2.5H2.75z" />,
   // Find and Replace (B17): a magnifying glass.
+  // Zoom to Fit (B31): corners closing in on a frame.
+  zoomFit: (
+    <path d="M2.75 5.5V2.75H5.5M10.5 2.75h2.75V5.5M13.25 10.5v2.75H10.5M5.5 13.25H2.75V10.5M5.5 5.5h5v5h-5z" />
+  ),
+  // Zoom to 100% (B31): a magnifier with 1:1 in it.
+  zoom100: (
+    <path d="M6.75 2.75a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM9.6 9.6l3.65 3.65M5.5 5.5v2.5M8 5.5v2.5" />
+  ),
   find: <path d="M6.75 2.75a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM9.6 9.6l3.65 3.65" />,
   // Symbol (B17): an omega.
   symbol: <path d="M4 13.25h2.5v-1.6A4.5 4.5 0 1 1 9.5 11.65v1.6H12" />,

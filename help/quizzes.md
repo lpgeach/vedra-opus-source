@@ -62,7 +62,7 @@ Feedback appears on **feedback layers**: **Correct**, **Incorrect**, and **Try a
 
 The words you type under **Feedback** in Form View are the layers' messages.
 
-**The feedback master** gives new feedback layers their look: **View → Feedback Master** opens it in Master View. Change it before you add questions; existing layers keep their own look.
+**The feedback master** gives new feedback layers their look: **View → Feedback Master** opens it in Master View; **Slide View** beside it takes you back. Change it before you add questions; existing layers keep their own look.
 
 **Submit:** each question has a **Submit** button, with the trigger **Submit the question**. The learner's answer is marked when they press it, and the right feedback layer shows.
 

@@ -37,7 +37,7 @@ The demo opens as a new, unsaved copy, so you can change anything without spoili
 2. Give the course a name: click the title at the top of the window and type.
 3. Add things to the slide from the **Insert** tab: a **Text Box**, a **Picture…**, a **Shape**, a **Button**.
 4. Add slides with **New Slide**, on the **Home** or **Insert** tab.
-5. Press **Preview** at the right of the ribbon's tab row to try it.
+5. Press **Preview**, at the top right of the window, to try it.
 6. Save with **Ctrl+S** (**Cmd+S** on a Mac), or the save button at the top left.
 
 [The editor](the-editor.md) explains each part of the window.
@@ -62,7 +62,7 @@ Vedra Opus keeps a working copy of the open project as you go. If the app or the
 The ☰ button at the top left opens the menu: **File**, **Edit**, **View**, **Insert** and **Help**. Most of what is in it is also on the ribbon; the menu adds:
 
 - **File:** **Save as Template…**, **Import Slides…**, **Translation…**, **Export Handout…** and **Export Video…**;
-- **Help:** **Vedra Opus Help** (this guide, in your browser), **Open Demo Course**, **Check for Updates…**, **Send Feedback…**, **Third-Party Notices…** and **Donate…**.
+- **Help:** **Vedra Opus Help** (this guide, in your browser), **Keyboard Shortcuts**, **Open Demo Course**, **Check for Updates…**, **Send Feedback…**, **Third-Party Notices…** and **Donate…**.
 
 ## Next
 

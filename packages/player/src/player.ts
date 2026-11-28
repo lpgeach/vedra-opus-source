@@ -19,6 +19,8 @@ import {
   questionObjects,
   resolveObjectState,
   variableValueText,
+  fontFaceCss,
+  importedFonts,
 } from '@vedraopus/model';
 import type { LabelKey, LabelSettings, Project, SceneObject, Slide } from '@vedraopus/model';
 import {
@@ -232,6 +234,11 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   let learnerLevel = 1;
   let learnerRate = 1;
   const assetUrl = options.assetUrl ?? ((hash, ext) => `assets/${hash}.${ext}`);
+  // The author's imported fonts (B47), declared before anything is drawn in them.
+  const fontStyle = document.createElement('style');
+  fontStyle.dataset['voFonts'] = '';
+  fontStyle.textContent = fontFaceCss(importedFonts(project), assetUrl);
+  document.head.append(fontStyle);
   const context: RenderContext = createRenderContext(project, {
     assetUrl: (hash) => assetUrl(hash, project.assets[hash]?.ext ?? ''),
     // A web folder's pages (P9.6), each part of the path encoded.
@@ -2112,6 +2119,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     destroy() {
       running = false;
       window.cancelAnimationFrame(frame);
+      fontStyle.remove();
       resizeObserver.disconnect();
       stopEngineEvents();
       for (const remove of listeners) remove();

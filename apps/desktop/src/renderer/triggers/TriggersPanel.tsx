@@ -93,7 +93,9 @@ export function TriggersPanel({
   return (
     <div className="triggers-panel" data-testid="triggers-panel">
       <div className="panel-actions">
-        <button onClick={() => setEditing('new')}>New trigger</button>
+        <button className="primary" onClick={() => setEditing('new')}>
+          New trigger
+        </button>
         <button disabled={copied === null} onClick={paste}>
           Paste trigger
         </button>
@@ -104,7 +106,7 @@ export function TriggersPanel({
       {list.length === 0 && (
         <p className="placeholder">
           No triggers on this slide. Triggers make things happen, such as showing an object when a
-          button is clicked.
+          button is clicked. Choose New trigger to add one.
         </p>
       )}
       {list.map((group) => (

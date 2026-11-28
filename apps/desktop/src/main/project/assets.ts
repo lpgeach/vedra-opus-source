@@ -23,6 +23,7 @@ const ASSET_TYPES: Record<string, { kind: AssetMeta['kind']; mimeType: string }>
   mp4: { kind: 'video', mimeType: 'video/mp4' },
   webm: { kind: 'video', mimeType: 'video/webm' },
   woff2: { kind: 'font', mimeType: 'font/woff2' },
+  woff: { kind: 'font', mimeType: 'font/woff' },
   ttf: { kind: 'font', mimeType: 'font/ttf' },
   otf: { kind: 'font', mimeType: 'font/otf' },
 };

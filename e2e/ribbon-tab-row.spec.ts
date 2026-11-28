@@ -2,10 +2,11 @@ import { expect, test } from '@playwright/test';
 import { answerDialogs, launchApp, previewFrom } from './launch';
 
 /**
- * The ribbon's tab row (docs/briefs/B17-ribbon-and-panels.md, part 1): Preview and Publish at
- * its end on every tab, and nowhere else; and the ribbon collapsing to the row, remembered.
+ * Preview and Publish (docs/briefs/B17-ribbon-and-panels.md, part 1), in the title bar's top
+ * right since Luke's change of 2026-11-28 (they were at the end of the ribbon's tab row): in the
+ * same place on every tab, and nowhere else; and the ribbon collapsing to the row, remembered.
  */
-test('Preview and Publish stay at the end of the tab row on every tab, and the ribbon collapses (B17)', async () => {
+test('Preview and Publish stay in the title bar on every tab, and the ribbon collapses (B17)', async () => {
   const first = await launchApp();
   let { app, page } = first;
   try {
@@ -13,18 +14,18 @@ test('Preview and Publish stay at the end of the tab row on every tab, and the r
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     const ribbon = page.getByTestId('ribbon');
     const tabs = ribbon.getByRole('tablist', { name: 'Ribbon' }).getByRole('tab');
-    const row = page.getByTestId('ribbon-tab-row');
-    const preview = row.getByRole('button', { name: 'Preview', exact: true });
-    const publish = row.getByRole('button', { name: 'Publish', exact: true });
+    const bar = page.getByTestId('title-bar');
+    const preview = bar.getByRole('button', { name: 'Preview', exact: true });
+    const publish = bar.getByRole('button', { name: 'Publish', exact: true });
     const where = async () => ({
       preview: (await preview.boundingBox())!,
       publish: (await publish.boundingBox())!,
     });
 
-    // In the same place on every tab, after the last tab, and the only ones of their kind.
+    // In the same place on every tab, right of the course's title, and the only ones of their kind.
     const start = await where();
-    const lastTab = (await tabs.last().boundingBox())!;
-    expect(start.preview.x).toBeGreaterThan(lastTab.x + lastTab.width);
+    const title = (await bar.getByTestId('project-title').boundingBox())!;
+    expect(start.preview.x).toBeGreaterThan(title.x + title.width);
     expect(start.publish.x).toBeGreaterThan(start.preview.x);
     for (const name of await tabs.allTextContents()) {
       await tabs.filter({ hasText: name }).first().click();

@@ -19,6 +19,11 @@ export interface AppInfo {
   name: string;
   version: string;
   platform: string;
+  /** The computer, as the feedback form names it: "macOS 15.2", "Windows 11", "Linux" (B45). */
+  system: string;
+  /** The Electron and Chromium versions, for bug reports (B45). */
+  electron: string;
+  chrome: string;
   /** The language of the editor's words (P10.4): `en`, or `qps-ploc` for the pseudo-locale. */
   uiLocale: string;
 }
@@ -218,6 +223,10 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /** The title bar's Help button and About (B45): the published help, one fixed address. */
+  'app:openHelp': { args: none },
+  /** About (B45): the public source code, one fixed address. */
+  'app:openSource': { args: none },
   /** The title bar's colours, for the window's own buttons on Windows and Linux (B1). */
   'app:setTitleBarColours': {
     args: z.tuple([
@@ -478,6 +487,8 @@ export interface IpcResults {
   'app:getInfo': AppInfo;
   'app:getLaunchPath': string | null;
   'app:showMenu': void;
+  'app:openHelp': void;
+  'app:openSource': void;
   'app:setTitleBarColours': void;
   'app:thirdPartyNotices': ThirdPartyNotices;
   'app:donate': void;
@@ -552,6 +563,8 @@ export interface IpcEvents {
     | 'exportHandout'
     | 'exportVideo'
     | 'thirdPartyNotices'
+    | 'keyboardShortcuts'
+    | 'about'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -597,6 +610,8 @@ export interface VedraOpusApi {
     sendFeedback(): Promise<void>;
     openNotice(id: NoticeComponent['id']): Promise<boolean>;
     showMenu(at: { x: number; y: number }): Promise<void>;
+    openHelp(): Promise<void>;
+    openSource(): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
   };
   project: {
