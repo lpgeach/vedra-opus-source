@@ -3855,3 +3855,19 @@ fieldset p.muted {
   outline: 1px dashed var(--border);
   outline-offset: 1px;
 }
+
+/* Design → Import Font… (B47). */
+.font-import-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.font-licence {
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--hover);
+}
+.font-import-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 18px;
+}

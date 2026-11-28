@@ -480,7 +480,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B45 The logo left to right, Help in one click, and About.** Luke, 2026-11-28: the mark then the name on the Welcome screen and in About, the mark before ☰ in the title bar, the Help button opens the help directly, and an About window as suggested. Brief: `docs/briefs/B45-brand-help-about.md`.
 
 - [x] **B46 Saved themes and a font list.** From feedback: save a theme's colours and fonts for any project; the Font list groups the theme's, common and installed fonts. Brief: `docs/briefs/B46-saved-themes-and-fonts.md`.
-- [ ] **B47 Imported fonts.** From the same feedback: fonts the author brings in (`.ttf`, `.otf`, `.woff`, `.woff2`) work in the editor, Preview and published courses. No fonts bundled; the author is reminded to import only fonts they may embed.
+- [x] **B47 Imported fonts.** From the same feedback: fonts the author brings in (`.ttf`, `.otf`, `.woff`, `.woff2`) work in the editor, Preview and published courses. No fonts bundled; the author is reminded to import only fonts they may embed.
       Done when: an imported font is listed and draws text in the editor, Preview and a published course (e2e).
 
 #### Then: the panels, File and the course

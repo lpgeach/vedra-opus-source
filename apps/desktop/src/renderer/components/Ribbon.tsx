@@ -54,7 +54,14 @@ import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { isPreset, THEME_PRESETS } from '../theme-presets';
-import { COMMON_FONTS, INSTALLED_FONT_NOTE, loadInstalledFonts, useInstalledFonts } from '../fonts';
+import {
+  COMMON_FONTS,
+  FONT_LICENCE_NOTE,
+  INSTALLED_FONT_NOTE,
+  loadInstalledFonts,
+  useInstalledFonts,
+} from '../fonts';
+import { importedFonts } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
@@ -789,8 +796,17 @@ function HyperlinkCommand() {
  */
 function FontOptions({ current }: { current: string }) {
   const installed = useInstalledFonts();
+  const { open } = useEditor();
+  const imported = open ? importedFonts(open.project).map((font) => font.family) : [];
   const common = new Set<string>(COMMON_FONTS);
-  const listed = new Set<string>(['', 'body', 'heading', ...COMMON_FONTS, ...installed]);
+  const listed = new Set<string>([
+    '',
+    'body',
+    'heading',
+    ...imported,
+    ...COMMON_FONTS,
+    ...installed,
+  ]);
   return (
     <>
       <option value="">Default font</option>
@@ -799,6 +815,15 @@ function FontOptions({ current }: { current: string }) {
         <option value="body">Theme Body</option>
         <option value="heading">Theme Heading</option>
       </optgroup>
+      {imported.length > 0 && (
+        <optgroup label="Imported with this course">
+          {imported.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
+        </optgroup>
+      )}
       <optgroup label="On Windows and Mac">
         {COMMON_FONTS.map((font) => (
           <option key={font} value={font}>
@@ -1846,6 +1871,7 @@ function DesignTab() {
   const { open } = useEditor();
   const { themePresets } = useSettings();
   const [showTheme, setShowTheme] = useState(false);
+  const [showFontImport, setShowFontImport] = useState(false);
   const [showStage, setShowStage] = useState(false);
   const [showTracking, setShowTracking] = useState(false);
   const [showPlayer, setShowPlayer] = useState(false);
@@ -1919,6 +1945,12 @@ function DesignTab() {
             label="Fonts"
             onClick={open ? () => setShowTheme(true) : undefined}
           />
+          <Command
+            small
+            icon="fonts"
+            label="Import Font…"
+            onClick={open ? () => setShowFontImport(true) : undefined}
+          />
         </Stack>
       </Group>
       <BackgroundGroup />
@@ -1945,6 +1977,9 @@ function DesignTab() {
         </Stack>
       </Group>
       {showTheme && open && <ThemeDialog open={open} onClose={() => setShowTheme(false)} />}
+      {showFontImport && open && (
+        <FontImportDialog open={open} onClose={() => setShowFontImport(false)} />
+      )}
       {showStage && open && <StageSizeDialog open={open} onClose={() => setShowStage(false)} />}
       {showTracking && open && (
         <TrackingDialog open={open} onClose={() => setShowTracking(false)} />
@@ -2014,7 +2049,13 @@ function ThemeDialog({
         </label>
         {/* Type a name, or pick one: common fonts first, then the ones installed here (B46). */}
         <datalist id="theme-font-choices" data-testid="theme-font-choices">
-          {[...new Set([...COMMON_FONTS, ...installed])].map((font) => (
+          {[
+            ...new Set([
+              ...importedFonts(open.history.project).map((font) => font.family),
+              ...COMMON_FONTS,
+              ...installed,
+            ]),
+          ].map((font) => (
             <option key={font} value={font} />
           ))}
         </datalist>
@@ -2070,6 +2111,62 @@ function ThemeDialog({
             }}
           >
             Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Design → Import Font… (B47): the licence reminder, the fonts imported so far, and the file
+ * dialog. The fonts are project media like any other; text uses them by name.
+ */
+function FontImportDialog({
+  open,
+  onClose,
+}: {
+  open: NonNullable<ReturnType<typeof getEditorState>['open']>;
+  onClose: () => void;
+}) {
+  const fonts = importedFonts(open.history.project);
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div
+        className="dialog font-import-dialog"
+        role="dialog"
+        aria-label="Import font"
+        data-testid="font-import-dialog"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <h2>Import Font</h2>
+        <p>
+          Bring in a font file (.ttf, .otf, .woff or .woff2) and it travels with the course: in the
+          editor, in Preview and in the published course. Choose it in the Font list or as a theme
+          font, under the name shown here.
+        </p>
+        <p className="font-licence" data-testid="font-licence">
+          {FONT_LICENCE_NOTE}
+        </p>
+        {fonts.length > 0 ? (
+          <ul className="font-import-list" data-testid="imported-fonts">
+            {fonts.map((font) => (
+              <li key={font.hash} style={{ fontFamily: `"${font.family}", sans-serif` }}>
+                {font.family}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No fonts imported yet.</p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+          <button type="button" onClick={() => void editor.importAssets()}>
+            Choose Font Files…
           </button>
         </div>
       </div>

@@ -5,6 +5,7 @@ import type { Size } from '../layout';
 import { activeStateEdit, editedSlide, editor, selectedObjects, useEditor } from '../project-store';
 import type { OpenProject } from '../project-store';
 import { ui, useSettings } from '../ui-store';
+import { useImportedFonts } from '../fonts';
 import { BottomPanel, LeftPanel, MasterPanel, RightPanel } from './panels';
 import { Ribbon } from './Ribbon';
 import { Splitter } from './Splitter';
@@ -35,6 +36,8 @@ const SPLITTER_LABELS: Record<PanelName, string> = {
 
 /** The editor for an open project: ribbon, the current view, status bar (the title bar is above it, B1). */
 export function Editor({ open }: { open: OpenProject }) {
+  // The author's imported fonts, for drawing text in them (B47).
+  useImportedFonts(open.project, open.session);
   const {
     view,
     selectedSlideId,
