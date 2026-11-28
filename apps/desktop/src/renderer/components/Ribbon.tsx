@@ -54,6 +54,7 @@ import { PlayerDialog } from './PlayerDialog';
 import { TrackingDialog } from './TrackingDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { isPreset, THEME_PRESETS } from '../theme-presets';
+import { COMMON_FONTS, INSTALLED_FONT_NOTE, loadInstalledFonts, useInstalledFonts } from '../fonts';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 const RIBBON_TABS = [
@@ -783,6 +784,44 @@ function HyperlinkCommand() {
 }
 
 /**
+ * The Font list's choices (B46): the theme's two, fonts common to Windows and macOS, and the
+ * fonts installed here, each group named; a font in use that none of these has is kept first.
+ */
+function FontOptions({ current }: { current: string }) {
+  const installed = useInstalledFonts();
+  const common = new Set<string>(COMMON_FONTS);
+  const listed = new Set<string>(['', 'body', 'heading', ...COMMON_FONTS, ...installed]);
+  return (
+    <>
+      <option value="">Default font</option>
+      {current && !listed.has(current) && <option value={current}>{current}</option>}
+      <optgroup label="Theme">
+        <option value="body">Theme Body</option>
+        <option value="heading">Theme Heading</option>
+      </optgroup>
+      <optgroup label="On Windows and Mac">
+        {COMMON_FONTS.map((font) => (
+          <option key={font} value={font}>
+            {font}
+          </option>
+        ))}
+      </optgroup>
+      {installed.length > 0 && (
+        <optgroup label="On this computer only" title={INSTALLED_FONT_NOTE}>
+          {installed
+            .filter((font) => !common.has(font))
+            .map((font) => (
+              <option key={font} value={font}>
+                {font}
+              </option>
+            ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
+/**
  * The Font, Paragraph and Fit groups, on Home (B17): for the text being edited, or the whole of
  * a selected object's text; dimmed when nothing with text is selected.
  */
@@ -839,18 +878,15 @@ function TextGroups() {
               aria-label="Font"
               title="Font"
               value={fontFamily}
+              // The installed fonts are read when the list is first opened (B46).
+              onPointerDown={() => void loadInstalledFonts()}
+              onFocus={() => void loadInstalledFonts()}
               onChange={(e) => {
                 const v = e.target.value;
                 apply((chain) => (v ? chain.setFontFamily(v) : chain.unsetFontFamily()));
               }}
             >
-              <option value="">Default font</option>
-              <option value="body">Theme Body</option>
-              <option value="heading">Theme Heading</option>
-              <option value="Inter">Inter</option>
-              <option value="Arial">Arial</option>
-              <option value="Georgia">Georgia</option>
-              <option value="Times New Roman">Times New Roman</option>
+              <FontOptions current={fontFamily} />
             </select>
             <RibbonField
               label="Font size"
@@ -1808,6 +1844,7 @@ function BackgroundGroup() {
 
 function DesignTab() {
   const { open } = useEditor();
+  const { themePresets } = useSettings();
   const [showTheme, setShowTheme] = useState(false);
   const [showStage, setShowStage] = useState(false);
   const [showTracking, setShowTracking] = useState(false);
@@ -1832,6 +1869,28 @@ function DesignTab() {
                 aria-checked={isPreset(open.project.theme, preset)}
                 aria-label={`${preset.name} theme`}
                 title={`${preset.name}: ${preset.theme.fonts.heading} and ${preset.theme.fonts.body}`}
+                style={{ background: preset.theme.colors.background }}
+                onClick={() =>
+                  open.history.execute('project.updateTheme', {
+                    colors: { ...preset.theme.colors },
+                    fonts: { ...preset.theme.fonts },
+                  })
+                }
+              >
+                {(['accent1', 'accent2', 'accent3', 'accent4'] as const).map((slot) => (
+                  <span key={slot} style={{ background: preset.theme.colors[slot] }} />
+                ))}
+              </button>
+            ))}
+            {/* The author's own (B46), after the ready-made ones. */}
+            {themePresets.map((preset) => (
+              <button
+                key={`saved-${preset.name}`}
+                role="radio"
+                className="theme-preset theme-preset-saved"
+                aria-checked={isPreset(open.project.theme, preset)}
+                aria-label={`${preset.name} theme (saved)`}
+                title={`${preset.name} (saved): ${preset.theme.fonts.heading} and ${preset.theme.fonts.body}`}
                 style={{ background: preset.theme.colors.background }}
                 onClick={() =>
                   open.history.execute('project.updateTheme', {
@@ -1906,6 +1965,16 @@ function ThemeDialog({
   const [colors, setColors] = useState({ ...theme.colors });
   const [heading, setHeading] = useState(theme.fonts.heading);
   const [body, setBody] = useState(theme.fonts.body);
+  const [saveName, setSaveName] = useState('');
+  const { themePresets } = useSettings();
+  const installed = useInstalledFonts();
+  useEffect(() => {
+    void loadInstalledFonts();
+  }, []);
+  const chosen = () => ({
+    colors,
+    fonts: { heading: heading.trim() || 'Inter', body: body.trim() || 'Inter' },
+  });
   return (
     <div className="dialog-backdrop" role="presentation">
       <div className="dialog" role="dialog" aria-label="Theme" data-testid="theme-dialog">
@@ -1929,6 +1998,7 @@ function ThemeDialog({
           <span>Heading font</span>
           <input
             aria-label="Theme heading font"
+            list="theme-font-choices"
             value={heading}
             onChange={(e) => setHeading(e.target.value)}
           />
@@ -1937,10 +2007,57 @@ function ThemeDialog({
           <span>Body font</span>
           <input
             aria-label="Theme body font"
+            list="theme-font-choices"
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
         </label>
+        {/* Type a name, or pick one: common fonts first, then the ones installed here (B46). */}
+        <datalist id="theme-font-choices" data-testid="theme-font-choices">
+          {[...new Set([...COMMON_FONTS, ...installed])].map((font) => (
+            <option key={font} value={font} />
+          ))}
+        </datalist>
+        <p className="muted">{INSTALLED_FONT_NOTE}</p>
+        <h3>Saved themes</h3>
+        <p className="muted">
+          Keep these colours and fonts to use in any project on this computer.
+        </p>
+        <div className="theme-save">
+          <input
+            aria-label="Saved theme name"
+            placeholder="Name"
+            maxLength={60}
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={saveName.trim() === ''}
+            onClick={() => {
+              ui.saveThemePreset({ name: saveName.trim(), theme: chosen() });
+              setSaveName('');
+            }}
+          >
+            Save Theme
+          </button>
+        </div>
+        {themePresets.length > 0 && (
+          <ul className="theme-saved-list" data-testid="saved-themes">
+            {themePresets.map((preset) => (
+              <li key={preset.name}>
+                <span>{preset.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Delete the saved theme ${preset.name}`}
+                  onClick={() => ui.deleteThemePreset(preset.name)}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Cancel
@@ -1948,10 +2065,7 @@ function ThemeDialog({
           <button
             type="button"
             onClick={() => {
-              open.history.execute('project.updateTheme', {
-                colors,
-                fonts: { heading: heading || 'Inter', body: body || 'Inter' },
-              });
+              open.history.execute('project.updateTheme', chosen());
               onClose();
             }}
           >

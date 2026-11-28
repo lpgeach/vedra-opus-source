@@ -1,4 +1,4 @@
-import { createEmptyProject, presetOf } from '@vedraopus/model';
+import { createEmptyProject, DEFAULT_THEME, presetOf } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, parseSettings, settingsSchema } from './settings';
 
@@ -35,6 +35,8 @@ describe('parseSettings', () => {
       },
       // Since P8.3.
       playerPresets: [presetOf(createEmptyProject().player, 'Mine')],
+      // Since B46.
+      themePresets: [{ name: 'House', theme: DEFAULT_THEME }],
       // Since P11.5.
       keepCrashReports: true,
       // Since P11.4 part B.
@@ -137,6 +139,27 @@ describe('parseSettings', () => {
     // Settings written before P8.3 have none.
     const { playerPresets: _none, ...older } = DEFAULT_SETTINGS;
     expect(parseSettings(older).playerPresets).toEqual([]);
+  });
+
+  it('keeps saved themes, dropping only a damaged one (B46)', () => {
+    const good = {
+      name: 'House',
+      theme: { ...DEFAULT_THEME, fonts: { heading: 'Georgia', body: 'Verdana' } },
+    };
+    const badColour = {
+      name: 'Bad',
+      theme: { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: 'blue' } },
+    };
+    const parsed = parseSettings({
+      ...DEFAULT_SETTINGS,
+      themePresets: [good, badColour, { name: '' }],
+    });
+    expect(parsed.themePresets).toEqual([good]);
+    expect(settingsSchema.safeParse(parsed).success).toBe(true);
+    expect(parseSettings({ ...DEFAULT_SETTINGS, themePresets: 7 }).themePresets).toEqual([]);
+    // Settings written before B46 have none.
+    const { themePresets: _none, ...older } = DEFAULT_SETTINGS;
+    expect(parseSettings(older).themePresets).toEqual([]);
   });
 
   it('always produces something the strict IPC schema accepts', () => {

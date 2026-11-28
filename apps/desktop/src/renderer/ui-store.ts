@@ -13,6 +13,7 @@ import type {
   Settings,
   ThemeChoice,
   ViewSettings,
+  ThemePresetSetting,
 } from '../shared/settings';
 
 let settings: Settings = DEFAULT_SETTINGS;
@@ -102,6 +103,18 @@ export const ui = {
   savePlayerPreset(preset: PlayerPreset): void {
     const others = settings.playerPresets.filter((each) => each.name !== preset.name);
     set({ ...settings, playerPresets: [...others, preset].slice(-50) });
+    persist();
+  },
+
+  /** Keep a theme (B46), replacing one of the same name. */
+  saveThemePreset(preset: ThemePresetSetting): void {
+    const others = settings.themePresets.filter((each) => each.name !== preset.name);
+    set({ ...settings, themePresets: [...others, preset].slice(-50) });
+    persist();
+  },
+
+  deleteThemePreset(name: string): void {
+    set({ ...settings, themePresets: settings.themePresets.filter((each) => each.name !== name) });
     persist();
   },
 

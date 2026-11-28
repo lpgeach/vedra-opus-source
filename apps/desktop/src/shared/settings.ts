@@ -3,8 +3,8 @@
  * theme. They belong to the installation, not to a project, so they live in
  * `settings.json` in the user-data folder and never in a `.vedraopus` file.
  */
-import { playerPresetSchema } from '@vedraopus/model';
-import type { PlayerPreset } from '@vedraopus/model';
+import { playerPresetSchema, themeSchema } from '@vedraopus/model';
+import type { PlayerPreset, Theme } from '@vedraopus/model';
 import { z } from 'zod';
 
 export const PANELS = ['left', 'right', 'bottom'] as const;
@@ -68,11 +68,21 @@ export interface Settings {
   view: ViewSettings;
   /** Saved looks for the course player (P8.3), for any project on this machine. */
   playerPresets: PlayerPreset[];
+  /** Themes the author saved (B46): colours and fonts, for any project on this machine. */
+  themePresets: ThemePresetSetting[];
   /** Keep crash reports on this machine (P11.5): off until the author asks; never uploaded. */
   keepCrashReports: boolean;
   /** Updates (P11.4): checked only when asked, or automatically once the author turns it on. */
   updates: { automatic: boolean; channel: UpdateChannel };
 }
+
+/** A saved theme (B46): its name and the colours and fonts it sets. */
+export interface ThemePresetSetting {
+  name: string;
+  theme: Theme;
+}
+
+const themePresetSchema = z.strictObject({ name: z.string().min(1).max(60), theme: themeSchema });
 
 export const UPDATE_CHANNELS = ['stable', 'beta'] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
@@ -100,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
     offSlide: 'dim',
   },
   playerPresets: [],
+  themePresets: [],
   keepCrashReports: false,
   updates: { automatic: false, channel: 'stable' },
 };
@@ -130,6 +141,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
     offSlide: z.enum(OFF_SLIDE),
   }),
   playerPresets: z.array(playerPresetSchema).max(50),
+  themePresets: z.array(themePresetSchema).max(50),
   keepCrashReports: z.boolean(),
   updates: z.object({ automatic: z.boolean(), channel: z.enum(UPDATE_CHANNELS) }),
 });
@@ -172,6 +184,17 @@ const lenientSchema = z.object({
       }),
     )
     .catch([]),
+  // The same for saved themes (B46); settings from before them have none.
+  themePresets: z
+    .array(z.unknown())
+    .catch([])
+    .transform((list) =>
+      list.flatMap((each) => {
+        const preset = themePresetSchema.safeParse(each);
+        return preset.success ? [preset.data] : [];
+      }),
+    )
+    .catch([]),
   keepCrashReports: z.boolean().catch(DEFAULT_SETTINGS.keepCrashReports),
   updates: z
     .object({
@@ -208,6 +231,7 @@ function structuredDefaults(): Settings {
     },
     view: { ...viewDefaults, guideX: [...guideX], guideY: [...guideY] },
     playerPresets: [],
+    themePresets: [],
     keepCrashReports: DEFAULT_SETTINGS.keepCrashReports,
     updates: { ...DEFAULT_SETTINGS.updates },
   };
