@@ -8,6 +8,7 @@ import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
 import { useTimelinePictures, useTimelineSound } from '../timeline-sound';
 import { spaceBelongsTo, spaceKey } from '../space-key';
 import { NumericInput } from './NumericInput';
+import { EmptyState } from './EmptyState';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
 import { focusFormatField, stage } from '../stage/actions';
 import { replaceLabel } from '../stage/ContextMenu';
@@ -550,10 +551,22 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
               data-testid="timeline-playhead"
               data-time={playhead}
               data-previewing={timelinePreview ? 'true' : undefined}
+              // No rows to mark (B35): the line stops at the ruler, clear of the empty message.
+              data-empty={rows.length === 0 ? 'true' : undefined}
               style={{ left: playhead * pps }}
             />
           </div>
-          {rows.length === 0 && <p className="placeholder">No objects on this slide yet.</p>}
+          {rows.length === 0 && (
+            <EmptyState
+              action={{
+                label: 'Open the Insert Tab',
+                onClick: () => editor.setRibbonTab('insert'),
+              }}
+            >
+              No objects on this slide yet. Add text, shapes, pictures, buttons and more from the
+              Insert tab; each gets a row here, with when it appears and for how long.
+            </EmptyState>
+          )}
           {rows.map((object, rowIndex) => {
             const index = layer.objects.length - 1 - rowIndex;
             return (

@@ -104,7 +104,7 @@ export function TriggersPanel({
       {list.length === 0 && (
         <p className="placeholder">
           No triggers on this slide. Triggers make things happen, such as showing an object when a
-          button is clicked.
+          button is clicked. Choose New trigger to add one.
         </p>
       )}
       {list.map((group) => (

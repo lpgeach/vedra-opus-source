@@ -12,6 +12,7 @@ import {
 import { createRenderContext } from '@vedraopus/render';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
+import { EmptyState } from './EmptyState';
 import { overview } from '../overview-actions';
 import type {
   Appearance,
@@ -420,7 +421,11 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
       {open.project.scenes.map((scene) => (
         <section key={scene.id}>
           <h3 className="scene-title">{scene.title}</h3>
-          {scene.slides.length === 0 && <Placeholder>No slides in this scene.</Placeholder>}
+          {scene.slides.length === 0 && (
+            <EmptyState action={{ label: 'New Slide', onClick: () => overview.addSlide(scene.id) }}>
+              No slides in this scene.
+            </EmptyState>
+          )}
           <ol>{scene.slides.map(row)}</ol>
         </section>
       ))}
@@ -491,6 +496,12 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
             <ol>{bank.slides.map(row)}</ol>
           </section>
         ))}
+        {open.project.banks.length === 0 && (
+          <EmptyState>
+            No question banks yet. A bank holds questions that a slide draws from, a few at a time,
+            in a different order for each learner.
+          </EmptyState>
+        )}
         <button type="button" onClick={() => editor.addBank()}>
           New Question Bank
         </button>
@@ -518,7 +529,10 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
   return (
     <>
       {assets.length === 0 && (
-        <Placeholder>Nothing imported yet. Use Insert → Import Media.</Placeholder>
+        <EmptyState action={{ label: 'Import Media…', onClick: () => void editor.importAssets() }}>
+          Nothing imported yet. Pictures, sounds and videos you bring in are kept here, ready to put
+          on any slide.
+        </EmptyState>
       )}
       <ul className="media-list" data-testid="assets">
         {assets.map(([hash, meta]) => (
@@ -603,19 +617,25 @@ export function BottomPanel({ open, current, size }: WithProject) {
           (current ? (
             <Timeline open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to see its timeline.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to see its timeline.
+            </EmptyState>
           ))}
         {bottomTab === 'states' &&
           (current ? (
             <StatesPanel open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to work with states.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to work with states.
+            </EmptyState>
           ))}
         {bottomTab === 'notes' &&
           (current ? (
             <NotesPanel key={current.slide.id} open={open} current={current} />
           ) : (
-            <Placeholder>Add a slide to write its notes.</Placeholder>
+            <EmptyState action={{ label: 'New Slide', onClick: () => editor.addSlide() }}>
+              Add a slide to write its notes.
+            </EmptyState>
           ))}
         {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
       </div>
@@ -760,7 +780,12 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
   const { selection } = useEditor();
   const selected = selectedObjects(current?.slide, selection);
   if (selected.length === 0) {
-    return <Placeholder>Select an object to format its appearance and position.</Placeholder>;
+    return (
+      <EmptyState>
+        Select an object to format its appearance and position: click it on the slide, or its row in
+        the timeline.
+      </EmptyState>
+    );
   }
   const { history, project } = open;
   const themeSlots = Object.keys(project.theme.colors);

@@ -471,7 +471,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B34 A keyboard shortcuts window (N2).** Opened from Help, listing the shortcuts as this computer shows them (Cmd on a Mac, Ctrl elsewhere).
       Done when: it opens from the menu and the Help button, and a test fails if a menu shortcut is missing from it.
 
-- [ ] **B35 Empty panels that say what to do (N4).** Each panel with nothing to show says what to do next.
+- [x] **B35 Empty panels that say what to do (N4).** Each panel with nothing to show says what to do next.
       Done when: every such panel's message is listed in the brief and tested.
 
 - [ ] **B36 Counts on panel tabs (N5).** For example the slide's triggers, and the problems on Check.

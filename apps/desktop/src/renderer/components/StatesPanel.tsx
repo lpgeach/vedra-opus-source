@@ -14,7 +14,12 @@ export function StatesPanel({ open, current }: { open: OpenProject; current: Cur
   const selected = selectedObjects(current.slide, selection);
   const object = selected.length === 1 ? selected[0]! : null;
   if (!object) {
-    return <p className="placeholder">Select one object to see and edit its states.</p>;
+    return (
+      <p className="placeholder" data-testid="empty-state">
+        Select one object to see and edit its states: how it looks when the learner points at it,
+        selects it, or in states of your own that triggers can switch to.
+      </p>
+    );
   }
   const { history } = open;
   const editing = activeStateEdit();
