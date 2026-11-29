@@ -44,6 +44,7 @@ import { join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
+import { downloadAddresses } from './mirrors.mjs';
 
 const VERSION = '26.8.3';
 const RELEASE = `https://download.documentfoundation.org/libreoffice/stable/${VERSION}`;
@@ -626,20 +627,36 @@ const work = mkdtempSync(join(tmpdir(), 'vedraopus-libreoffice-'));
 const staging = join(root, 'vendor', 'libreoffice', `.staging-${target}`);
 try {
   let archive = archiveArg;
-  if (!archive) {
-    archive = join(work, build.file);
-    const url = `${RELEASE}/${build.folder}/${build.file}`;
-    console.log(`Downloading ${build.file} (a few hundred MB) …`);
-    const response = await fetch(url);
-    if (!response.ok || !response.body)
-      throw new Error(`Download failed: ${response.status} ${response.statusText}`);
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(archive));
-  }
-  const sha256 = await sha256Of(archive);
-  if (sha256 !== build.sha256) {
-    throw new Error(
-      `Checksum mismatch for ${build.file}: expected ${build.sha256}, got ${sha256}. Nothing was unpacked.`,
-    );
+  // A mirror can serve a bad copy (alpha 8's CI run: the Intel Mac got the same wrong file
+  // twice). So a download whose checksum is wrong is fetched again from the next mirror on the
+  // file's list (`mirrors.mjs`); nothing is unpacked until the checksum is right. A file given on
+  // the command line is checked once.
+  const url = `${RELEASE}/${build.folder}/${build.file}`;
+  const addresses = archiveArg ? [archiveArg] : await downloadAddresses(url);
+  for (const [index, address] of addresses.entries()) {
+    if (!archiveArg) {
+      archive = join(work, build.file);
+      console.log(
+        index === 0
+          ? `Downloading ${build.file} (a few hundred MB) …`
+          : `Downloading it again from ${new URL(address).host} …`,
+      );
+      const response = await fetch(address);
+      if (!response.ok || !response.body) {
+        if (index < addresses.length - 1) continue;
+        throw new Error(`Download failed: ${response.status} ${response.statusText}`);
+      }
+      await pipeline(Readable.fromWeb(response.body), createWriteStream(archive));
+    }
+    const sha256 = await sha256Of(archive);
+    if (sha256 === build.sha256) break;
+    if (index === addresses.length - 1) {
+      throw new Error(
+        `Checksum mismatch for ${build.file}: expected ${build.sha256}, got ${sha256}${addresses.length > 1 ? ` (from ${addresses.length} places)` : ''}. Nothing was unpacked.`,
+      );
+    }
+    console.log(`Checksum mismatch for ${build.file}: not the published file.`);
+    rmSync(archive, { force: true });
   }
   console.log('Unpacking …');
   const unpacked = join(work, 'unpacked');
