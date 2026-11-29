@@ -95,9 +95,22 @@ export type Zoom = 'fit' | number;
 export const ZOOM_MIN = 0.1;
 export const ZOOM_MAX = 8;
 
+/** The Course Settings page's sections (B21). */
+export const COURSE_SECTIONS = [
+  'overview',
+  'tracking',
+  'player',
+  'variables',
+  'accessibility',
+  'publishing',
+] as const;
+export type CourseSection = (typeof COURSE_SECTIONS)[number];
+
 export interface EditorState {
   open: OpenProject | null;
   view: EditorView;
+  /** The Course Settings page, over the view, at this section; null when it is closed (B21). */
+  courseSettings: CourseSection | null;
   /**
    * The slide the author last chose. It may no longer exist (undo can remove
    * it), so read the slide being edited through `currentSlide`, not this.
@@ -191,6 +204,7 @@ export interface EditorState {
 let state: EditorState = {
   open: null,
   view: 'slide',
+  courseSettings: null,
   selectedSlideId: null,
   masterTargetId: null,
   stateEdit: null,
@@ -321,6 +335,7 @@ function adopt(project: Project, session: SessionInfo): void {
   setState({
     open: { history, project: history.project, session },
     view: 'slide',
+    courseSettings: null,
     selectedSlideId: null,
     selection: [],
     editingTextId: null,
@@ -507,6 +522,8 @@ export const editor = {
   },
 
   setView: (view: EditorView) => {
+    // Choosing a view leaves the Course Settings page (B21).
+    if (state.courseSettings !== null) setState({ courseSettings: null });
     if (view === state.view) return;
     // The selection belongs to the layer being shown, so it does not carry across views.
     const changesLayer = view === 'master' || state.view === 'master';
@@ -517,6 +534,8 @@ export const editor = {
     });
   },
 
+  /** Show the Course Settings page at a section, or leave it with null (B21). */
+  showCourseSettings: (courseSettings: CourseSection | null) => setState({ courseSettings }),
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
   setTranslationOpen: (translationOpen: boolean) => setState({ translationOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
@@ -565,7 +584,13 @@ export const editor = {
     const wanted = targetId ?? state.masterTargetId;
     const first = open.project.masters[0]?.id ?? null;
     const valid = wanted && findMasterTarget(open.project, wanted) ? wanted : first;
-    setState({ view: 'master', masterTargetId: valid, selection: [], editingTextId: null });
+    setState({
+      view: 'master',
+      courseSettings: null,
+      masterTargetId: valid,
+      selection: [],
+      editingTextId: null,
+    });
   },
 
   selectSlide: (slideId: string) => {
@@ -585,7 +610,7 @@ export const editor = {
   /** Open a slide for editing, from wherever the author is. */
   editSlide: (slideId: string) => {
     editor.selectSlide(slideId);
-    setState({ view: 'slide' });
+    setState({ view: 'slide', courseSettings: null });
   },
 
   /** Replace the selection with these top-level objects of the current slide. */

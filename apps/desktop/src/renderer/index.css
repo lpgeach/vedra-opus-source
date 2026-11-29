@@ -4539,3 +4539,122 @@ fieldset p.muted {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- Course Settings (B21) ----------
+   A page in place of the slide: the sections on the left, the chosen one on the right. */
+.course-settings {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 0;
+  margin: 0 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.course-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--chrome);
+  overflow: auto;
+}
+.course-settings-nav h2 {
+  margin: 4px 4px 0;
+  font-size: 16px;
+}
+.course-settings-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+}
+.course-settings-find {
+  width: 100%;
+}
+.course-settings-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.course-settings-nav li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+.course-settings-nav li button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.course-settings-nav li button[aria-current='page'] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+.course-settings-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning-fg);
+}
+.course-settings-page {
+  padding: 18px 24px;
+  overflow: auto;
+}
+.course-settings-page > h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.course-settings-page fieldset,
+.course-settings-page .field {
+  max-width: 620px;
+}
+.course-settings-page .dialog-actions {
+  justify-content: flex-start;
+}
+.course-settings-attention {
+  max-width: 620px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warning-fg);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.course-settings-actions {
+  display: flex;
+  gap: 8px;
+}
+.course-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 160px));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+.course-totals div {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.course-totals dt {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.course-totals dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+}

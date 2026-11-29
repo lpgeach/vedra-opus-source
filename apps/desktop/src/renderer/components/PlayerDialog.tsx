@@ -31,6 +31,36 @@ const NAVIGATION: [PlayerSettings['menu']['navigation'], string][] = [
 ];
 
 export function PlayerDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div
+        className="dialog player-dialog"
+        ref={takeFocus}
+        tabIndex={-1}
+        role="dialog"
+        aria-label="Player"
+        data-testid="player-dialog"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <h2>Player</h2>
+        <PlayerForm />
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The player's settings, in the Player window and on the Course Settings page (B21): each
+ * change applied at once.
+ */
+export function PlayerForm() {
   const { open } = useEditor();
   if (!open) return null;
   const { player } = open.project;
@@ -54,133 +84,115 @@ export function PlayerDialog({ onClose }: { onClose: () => void }) {
   const pictures = Object.entries(open.project.assets).filter(([, meta]) => meta.kind === 'image');
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <div
-        className="dialog player-dialog"
-        ref={takeFocus}
-        tabIndex={-1}
-        role="dialog"
-        aria-label="Player"
-        data-testid="player-dialog"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
-        }}
-      >
-        <h2>Player</h2>
-        <fieldset>
-          <legend>Features</legend>
-          <label className="field-check">
+    <>
+      <fieldset>
+        <legend>Features</legend>
+        <label className="field-check">
+          <input
+            type="checkbox"
+            checked={player.title}
+            onChange={(e) => set({ title: e.target.checked })}
+          />
+          Course title
+        </label>
+        <label className="field">
+          <span>Logo</span>
+          <select
+            aria-label="Logo"
+            value={player.logo ?? ''}
+            onChange={(e) => set({ logo: e.target.value || null })}
+          >
+            <option value="">None</option>
+            {pictures.map(([hash, meta]) => (
+              <option key={hash} value={hash}>
+                {meta.fileName}
+              </option>
+            ))}
+          </select>
+        </label>
+        {pictures.length === 0 && (
+          <p className="muted">Insert a picture into the course to use it as the logo.</p>
+        )}
+        <label className="field">
+          <span>Seekbar</span>
+          <select
+            aria-label="Seekbar"
+            value={player.controls.seekbar}
+            onChange={(e) =>
+              setControls({ seekbar: e.target.value as PlayerSettings['controls']['seekbar'] })
+            }
+          >
+            {SEEKBAR.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {CONTROLS.map(([key, label]) => (
+          <label key={key} className="field-check">
             <input
               type="checkbox"
-              checked={player.title}
-              onChange={(e) => set({ title: e.target.checked })}
+              checked={player.controls[key]}
+              onChange={(e) => setControls({ [key]: e.target.checked })}
             />
-            Course title
+            {label}
           </label>
-          <label className="field">
-            <span>Logo</span>
-            <select
-              aria-label="Logo"
-              value={player.logo ?? ''}
-              onChange={(e) => set({ logo: e.target.value || null })}
-            >
-              <option value="">None</option>
-              {pictures.map(([hash, meta]) => (
-                <option key={hash} value={hash}>
-                  {meta.fileName}
-                </option>
-              ))}
-            </select>
-          </label>
-          {pictures.length === 0 && (
-            <p className="muted">Insert a picture into the course to use it as the logo.</p>
-          )}
-          <label className="field">
-            <span>Seekbar</span>
-            <select
-              aria-label="Seekbar"
-              value={player.controls.seekbar}
-              onChange={(e) =>
-                setControls({ seekbar: e.target.value as PlayerSettings['controls']['seekbar'] })
-              }
-            >
-              {SEEKBAR.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {CONTROLS.map(([key, label]) => (
-            <label key={key} className="field-check">
-              <input
-                type="checkbox"
-                checked={player.controls[key]}
-                onChange={(e) => setControls({ [key]: e.target.checked })}
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Menu</legend>
+        <label className="field-check">
+          <input
+            type="checkbox"
+            checked={player.menu.show}
+            onChange={(e) => setMenu({ show: e.target.checked })}
+          />
+          Show the menu
+        </label>
+        <label className="field">
+          <span>Navigation</span>
+          <select
+            aria-label="Navigation"
+            value={player.menu.navigation}
+            onChange={(e) =>
+              setMenu({ navigation: e.target.value as PlayerSettings['menu']['navigation'] })
+            }
+          >
+            {NAVIGATION.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted">Leave a title blank for the slide’s own.</p>
+        {open.project.scenes.map((scene, sceneIndex) => (
+          <section key={scene.id} className="player-menu-scene">
+            <h3>{scene.title || 'Untitled scene'}</h3>
+            {scene.slides.map((slide, index) => (
+              <MenuEntry
+                key={slide.id}
+                slide={slide}
+                number={
+                  open.project.scenes
+                    .slice(0, sceneIndex)
+                    .reduce((n, each) => n + each.slides.length, 0) +
+                  index +
+                  1
+                }
+                title={player.menu.entries[slide.id]?.title ?? null}
+                hidden={player.menu.entries[slide.id]?.hidden ?? false}
+                onChange={(change) => setEntry(slide.id, change)}
               />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset>
-          <legend>Menu</legend>
-          <label className="field-check">
-            <input
-              type="checkbox"
-              checked={player.menu.show}
-              onChange={(e) => setMenu({ show: e.target.checked })}
-            />
-            Show the menu
-          </label>
-          <label className="field">
-            <span>Navigation</span>
-            <select
-              aria-label="Navigation"
-              value={player.menu.navigation}
-              onChange={(e) =>
-                setMenu({ navigation: e.target.value as PlayerSettings['menu']['navigation'] })
-              }
-            >
-              {NAVIGATION.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="muted">Leave a title blank for the slide’s own.</p>
-          {open.project.scenes.map((scene, sceneIndex) => (
-            <section key={scene.id} className="player-menu-scene">
-              <h3>{scene.title || 'Untitled scene'}</h3>
-              {scene.slides.map((slide, index) => (
-                <MenuEntry
-                  key={slide.id}
-                  slide={slide}
-                  number={
-                    open.project.scenes
-                      .slice(0, sceneIndex)
-                      .reduce((n, each) => n + each.slides.length, 0) +
-                    index +
-                    1
-                  }
-                  title={player.menu.entries[slide.id]?.title ?? null}
-                  hidden={player.menu.entries[slide.id]?.hidden ?? false}
-                  onChange={(change) => setEntry(slide.id, change)}
-                />
-              ))}
-            </section>
-          ))}
-        </fieldset>
-        <PlayerTabs open={open} />
-        <PlayerLook open={open} />
-        <PlayerWords open={open} />
-        <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+            ))}
+          </section>
+        ))}
+      </fieldset>
+      <PlayerTabs open={open} />
+      <PlayerLook open={open} />
+      <PlayerWords open={open} />
+    </>
   );
 }
 

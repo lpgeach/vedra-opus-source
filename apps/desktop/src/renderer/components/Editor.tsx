@@ -1,3 +1,4 @@
+import { CourseSettings } from './CourseSettings';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/settings';
 import { clampPanelSize, fitLayout, maxPanelSize, PANEL_MIN } from '../layout';
@@ -56,6 +57,7 @@ export function Editor({ open }: { open: OpenProject }) {
     libraryOpen,
     screenRecordingOpen,
     speechDialog,
+    courseSettings,
   } = useEditor();
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection).length;
@@ -64,7 +66,9 @@ export function Editor({ open }: { open: OpenProject }) {
   return (
     <div className="editor" data-testid="editor" data-view={view}>
       <Ribbon />
-      {view === 'slide' || view === 'master' ? (
+      {courseSettings !== null ? (
+        <CourseSettings open={open} section={courseSettings} />
+      ) : view === 'slide' || view === 'master' ? (
         <SlideView open={open} current={current} master={view === 'master'} />
       ) : (
         <Overview open={open} current={current} />

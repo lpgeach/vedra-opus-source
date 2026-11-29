@@ -69,6 +69,8 @@ export {
 } from './variables';
 export type { BuiltInVariableName, VariableUsage } from './variables';
 export { slideLinks, unreachableSlides } from './links';
+export { courseTotals, trackingAttention } from './course-totals';
+export type { CourseTotals, TrackingAttention } from './course-totals';
 export type { SlideLink } from './links';
 export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from './clone';
 export { prepareSlideImport } from './import-slides';

@@ -1,5 +1,5 @@
 import type { Tracking } from '@vedraopus/model';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { OpenProject } from '../project-store';
 import { NumericInput } from './NumericInput';
 import { takeFocus } from './dialog-focus';
@@ -18,6 +18,41 @@ const RESUME: [Tracking['resume'], string][] = [
 
 /** How the course counts as complete, what the LMS is told, and what returning learners get. */
 export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: () => void }) {
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div
+        className="dialog"
+        ref={takeFocus}
+        tabIndex={-1}
+        role="dialog"
+        aria-label="Tracking"
+        data-testid="tracking-dialog"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <h2>Tracking</h2>
+        <TrackingForm open={open} onApplied={onClose} onCancel={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The tracking settings, in the Tracking window and on the Course Settings page (B21): saved
+ * together by Apply, as one undo step. Without `onCancel` there is no Cancel button.
+ */
+export function TrackingForm({
+  open,
+  onApplied,
+  onCancel,
+}: {
+  open: OpenProject;
+  onApplied?: () => void;
+  onCancel?: () => void;
+}) {
+  // Its own radio group: the window and the Course Settings page can both be showing (B21).
+  const group = `completion-${useId()}`;
   const stored = open.project.tracking;
   const slides = open.project.scenes.reduce((n, scene) => n + scene.slides.length, 0);
   // Graded result slides the course can pass or fail by (P7.7).
@@ -57,127 +92,116 @@ export function TrackingDialog({ open, onClose }: { open: OpenProject; onClose: 
         resume,
       },
     });
-    onClose();
+    onApplied?.();
   };
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <div
-        className="dialog"
-        ref={takeFocus}
-        tabIndex={-1}
-        role="dialog"
-        aria-label="Tracking"
-        data-testid="tracking-dialog"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
-        }}
-      >
-        <h2>Tracking</h2>
-        <fieldset>
-          <legend>The course is complete when</legend>
-          <label>
-            <input
-              type="radio"
-              name="completion"
-              checked={completion === 'all'}
-              onChange={() => setCompletion('all')}
-            />
-            Every slide has been seen
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="completion"
-              checked={completion === 'count'}
-              onChange={() => setCompletion('count')}
-            />
-            This many slides have been seen:
-            <NumericInput
-              aria-label="Slides to see"
-              className="tracking-count"
-              min={1}
-              value={String(count)}
-              disabled={completion !== 'count'}
-              onValue={(value) => {
-                if (value !== null && value >= 1) setCount(Math.round(value));
-              }}
-            />
-            <span className="muted">of {slides}</span>
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="completion"
-              checked={completion === 'trigger'}
-              onChange={() => setCompletion('trigger')}
-            />
-            Only when a trigger completes it
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="completion"
-              checked={completion === 'result'}
-              disabled={resultSlides.length === 0}
-              onChange={() => setCompletion('result')}
-            />
-            The learner reaches a result slide, passing or failing by it:
-            <select
-              aria-label="Result slide"
-              value={resultSlide}
-              disabled={completion !== 'result'}
-              onChange={(event) => setResultSlide(event.target.value)}
-            >
-              {resultSlides.map((slide) => (
-                <option key={slide.id} value={slide.id}>
-                  {slide.title || 'Untitled'}
-                </option>
-              ))}
-            </select>
-          </label>
-          {resultSlides.length === 0 && (
-            <p className="muted">Insert a result slide to pass or fail the course by it.</p>
-          )}
-          <p className="muted">A “Complete the course” trigger completes it in every case.</p>
-        </fieldset>
-        <label className="field">
-          <span>Tell the LMS the course is</span>
+    <>
+      <fieldset>
+        <legend>The course is complete when</legend>
+        <label>
+          <input
+            type="radio"
+            name={group}
+            checked={completion === 'all'}
+            onChange={() => setCompletion('all')}
+          />
+          Every slide has been seen
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={group}
+            checked={completion === 'count'}
+            onChange={() => setCompletion('count')}
+          />
+          This many slides have been seen:
+          <NumericInput
+            aria-label="Slides to see"
+            className="tracking-count"
+            min={1}
+            value={String(count)}
+            disabled={completion !== 'count'}
+            onValue={(value) => {
+              if (value !== null && value >= 1) setCount(Math.round(value));
+            }}
+          />
+          <span className="muted">of {slides}</span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={group}
+            checked={completion === 'trigger'}
+            onChange={() => setCompletion('trigger')}
+          />
+          Only when a trigger completes it
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={group}
+            checked={completion === 'result'}
+            disabled={resultSlides.length === 0}
+            onChange={() => setCompletion('result')}
+          />
+          The learner reaches a result slide, passing or failing by it:
           <select
-            aria-label="Tell the LMS the course is"
-            value={reporting}
-            onChange={(e) => setReporting(e.target.value as Tracking['reporting'])}
+            aria-label="Result slide"
+            value={resultSlide}
+            disabled={completion !== 'result'}
+            onChange={(event) => setResultSlide(event.target.value)}
           >
-            {REPORTING.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {resultSlides.map((slide) => (
+              <option key={slide.id} value={slide.id}>
+                {slide.title || 'Untitled'}
               </option>
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>When a learner comes back</span>
-          <select
-            aria-label="When a learner comes back"
-            value={resume}
-            onChange={(e) => setResume(e.target.value as Tracking['resume'])}
-          >
-            {RESUME.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
+        {resultSlides.length === 0 && (
+          <p className="muted">Insert a result slide to pass or fail the course by it.</p>
+        )}
+        <p className="muted">A “Complete the course” trigger completes it in every case.</p>
+      </fieldset>
+      <label className="field">
+        <span>Tell the LMS the course is</span>
+        <select
+          aria-label="Tell the LMS the course is"
+          value={reporting}
+          onChange={(e) => setReporting(e.target.value as Tracking['reporting'])}
+        >
+          {REPORTING.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>When a learner comes back</span>
+        <select
+          aria-label="When a learner comes back"
+          value={resume}
+          onChange={(e) => setResume(e.target.value as Tracking['resume'])}
+        >
+          {RESUME.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="dialog-actions">
+        {onCancel && (
+          <button type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" onClick={apply}>
-            Apply
-          </button>
-        </div>
+        )}
+        <button type="button" onClick={apply}>
+          Apply
+        </button>
       </div>
-    </div>
+    </>
   );
 }
