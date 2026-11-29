@@ -5,6 +5,7 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
+- **Alpha 8 published** (2026-11-29, session 122): `0.1.0-alpha.8` and its sources on `vedra-opus-releases`, with the help's new pages and pictures; `docs/release-stages.md`. Next in the plan: B20 to B25.
 - **B31, the views on the View tab** (`wp/b31-view-tab-views`, session 122): a Views radio group (Overview, Slide View, Master View, Feedback Master) and a Zoom group (Zoom to Fit, Zoom to 100%). The tab's Master View opens the slide masters; the title bar's still reopens the last master edited. Alpha 8 is under way (`docs/PLAN.md` §8, "Alpha 8").
 - **B32, Help in the title bar** (`wp/b32-help-button`, session 122): before Feedback, opening the application menu's own Help submenu below itself (`app:showHelpMenu`). 
 - **B33 part A, the stage's right-click menu** (`wp/b33-context-menus`, session 122): New Trigger, States, Timing, Animations, Alt Text, Size and Position, Replace Picture; shortcuts shown with `aria-keyshortcuts`; Shift+F10 and the Menu key; kept inside the window. 
