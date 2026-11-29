@@ -7,7 +7,7 @@
 Under the slide's triggers, a folding section (as the Object panel's), summarised when folded ("2 missing alt text", or "Alt text · all set · 1 headings"):
 
 - **Missing alt text:** how many of the slide's objects have none, by the course's own accessibility check (so the two always agree). **Show** chooses those at the top of the base layer and shows the Object tab, where alt text is typed.
-- **Tab order:** the same list and choices as Slide Properties' (`TabOrder`), so the two agree.
+- **Tab order:** the list and choices that were in Slide Properties (`TabOrder`), now here only; Slide Properties has **Show Tab Order**, which leads here. Two copies of the same control confused screen readers and tests alike.
 - **Headings:** each text box on the base layer, as the learner hears it, with **Read as**: Body text, Heading 1, Heading 2 or Heading 3.
 
 ## Format 44

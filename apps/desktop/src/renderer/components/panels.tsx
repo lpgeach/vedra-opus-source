@@ -70,7 +70,6 @@ import { SlideAccessibility } from './SlideAccessibility';
 import { Timeline } from './Timeline';
 import { OBJECT_KINDS } from './object-kinds';
 import { PanoramaFormat } from './PanoramaFormat';
-import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { t } from '../../shared/strings';
@@ -914,7 +913,13 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
           Next
         </label>
       </fieldset>
-      <TabOrder slide={slide} set={(focusOrder) => set({ focusOrder })} />
+      {/* The Tab order is in the Slide tab's Accessibility section (B40), not twice. */}
+      <p className="muted slide-tab-order-moved">
+        The Tab order is with the slide&apos;s accessibility, in the Slide tab.{' '}
+        <button type="button" onClick={() => editor.showRightScope('slide')}>
+          Show Tab Order
+        </button>
+      </p>
     </section>
   );
 }

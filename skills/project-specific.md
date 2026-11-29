@@ -584,6 +584,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
 
+### 185. e2e tests read the fixtures and the model's source as they run
+**Issue**: In session 123 I started the next package (a format change to `fixtures/projects/*` and `packages/model`) while a full e2e run was going. 15 tests that open fixtures or import the model failed against the built app.
+**Rule**: while a full run is going, change nothing under `fixtures/`, `packages/` or `e2e/`, not only `apps/desktop/out`. Work on another clone, or wait.
+
 ### 184. `backdrop-filter`, `filter` or `transform` on a container moves its fixed menus
 **Issue**: B48 (session 123) put `backdrop-filter` on `.ribbon` for the glass. Any of `backdrop-filter`, `filter`, `transform` or `will-change` on those makes an element the containing block for its `position: fixed` descendants, so every menu opened from the ribbon (placed in window coordinates) was drawn off by the ribbon's own offset. 83 e2e tests timed out clicking menu items, in a 1.4-hour run.
 **Rule**: draw glass on a `::before` layer at `z-index: -1` behind the content (the parent, `.app`, isolates so the layer stays above its background), never on a box that holds menus or popovers. `e2e/glass.spec.ts` checks a ribbon menu opens under its button. `filter` on `.icon` is safe only because icons hold no children.

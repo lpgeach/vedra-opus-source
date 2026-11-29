@@ -80,7 +80,8 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
 
     // The author's Tab order: the right-hand button first.
     await canvas(page).click({ position: { x: 4, y: 4 } });
-    await rightTab(page, 'Slide Properties');
+    // In the Slide tab's Accessibility section (B40).
+    await rightTab(page, 'Slide');
     await page.getByLabel('Tab order', { exact: true }).selectOption('own');
     const rows = page.getByTestId('tab-order').getByTestId('tab-order-item');
     await expect(rows).toHaveCount(2);
@@ -120,7 +121,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
     await expect(canvas(page)).toBeVisible();
 
     // Everything came back.
-    await rightTab(page, 'Slide Properties');
+    await rightTab(page, 'Slide');
     await expect(page.getByLabel('Tab order', { exact: true })).toHaveValue('own');
     await expect(page.getByTestId('tab-order').getByTestId('tab-order-item').first()).toContainText(
       'Right',
