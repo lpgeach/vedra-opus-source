@@ -65,6 +65,10 @@ const api: VedraOpusApi = {
     cancelVideo: () => invoke('project:cancelVideo'),
     exportHandoutDocument: (request) => invoke('project:exportHandoutDocument', request),
   },
+  versions: {
+    list: () => invoke('versions:list'),
+    open: (id) => invoke('versions:open', id),
+  },
   template: {
     list: () => invoke('template:list'),
     saveCurrent: (projectJson, name) => invoke('template:saveCurrent', projectJson, name),

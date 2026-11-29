@@ -7,11 +7,12 @@ import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { AboutDialog } from './components/AboutDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { CommandFinder } from './components/CommandFinder';
+import { VersionHistoryDialog } from './components/VersionHistoryDialog';
 import { handleCommands } from './commands';
 import type { MenuCommand } from './commands';
 import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
-import { editor, useEditor } from './project-store';
+import { editor, getEditorState, useEditor } from './project-store';
 import { stage } from './stage/actions';
 
 function isTextField(element: Element | null): boolean {
@@ -45,6 +46,7 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -115,6 +117,8 @@ export function App() {
           return setSettingsOpen(true);
         case 'findCommand':
           return setFinderOpen(true);
+        case 'versionHistory':
+          return setVersionsOpen(getEditorState().open !== null);
         case 'openDemo':
           return void editor.openDemo();
         case 'preview':
@@ -169,6 +173,7 @@ export function App() {
       )}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {finderOpen && <CommandFinder onClose={() => setFinderOpen(false)} />}
+      {versionsOpen && <VersionHistoryDialog onClose={() => setVersionsOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
     </div>
   );

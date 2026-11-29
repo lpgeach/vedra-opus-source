@@ -533,9 +533,9 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: as its brief says.
       **Decided** (Luke, 2026-11-29): files only. The script and course data exported as a document or spreadsheet; reviewers get a review copy of the published course and their comments come back as a file the author imports. No server.
 
-- [ ] **B42 Version history.** Earlier versions of a project can be seen and brought back.
+- [x] **B42 Version history.** Earlier versions of a project can be seen and brought back.
       Done when: as its brief says.
-      **Decided** (Luke, 2026-11-29): a copy at each save in Vedra Opus's own folder on the computer, the last 20 per project; the project file is unchanged and versions do not travel with it.
+      **Decided** (Luke, 2026-11-29): a copy at each save in Vedra Opus's own folder on the computer, the last 20 per project; the project file is unchanged and versions do not travel with it. Brief: `docs/briefs/B42-version-history.md`.
 
 - [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
       Done when: as its brief says.

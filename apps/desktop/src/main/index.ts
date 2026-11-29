@@ -15,6 +15,7 @@ import { findSpeechProvider } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
+import { Versions } from './project/versions';
 import type { AppSettingsActions } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { findLibreOffice, libreOfficeVendorFolder } from './import/libreoffice';
@@ -252,6 +253,8 @@ if (!app.requestSingleInstanceLock()) {
       sendToRenderer(getWindow(), 'event:importProgress', progress);
     // Templates (P11.2): the author's own in the user data folder; the built-in ones beside
     // the app when packaged, or in the app's resources folder in development.
+    // Version history (B42): in the app's own folder, the last 20 of each project.
+    sessions.versions = new Versions(join(app.getPath('userData'), 'versions'));
     sessions.templates = {
       own: join(app.getPath('userData'), 'Templates'),
       builtIn: app.isPackaged

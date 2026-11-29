@@ -68,6 +68,13 @@ export interface ThirdPartyNotices {
 
 /** The project currently open in the window, as main sees it. */
 /** A menu bar item, for the command finder (B24): its place, menus and name, and whether it is on. */
+/** A kept version of the open project (B42): its file name, when it was saved, its size. */
+export interface VersionInfo {
+  id: string;
+  savedAt: string;
+  byteLength: number;
+}
+
 export interface MenuItemInfo {
   id: string;
   path: string[];
@@ -430,6 +437,10 @@ export const ipcChannels = {
   'template:open': { args: z.tuple([z.string().min(1).max(4096).nullable()]) },
   /** A new, unsaved copy of the demo course that ships with the app (B4). */
   'template:openDemo': { args: none },
+  /** The open project's kept versions, newest first (B42). */
+  'versions:list': { args: none },
+  /** One of them, by its file name, as a new unsaved copy (B42). */
+  'versions:open': { args: z.tuple([z.string().min(1).max(100)]) },
   /** Delete one of the author's own templates, after asking; true when it was deleted. */
   'template:remove': { args: z.tuple([z.string().min(1).max(4096)]) },
 
@@ -555,6 +566,8 @@ export interface IpcResults {
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
   'template:openDemo': OpenResult;
+  'versions:list': VersionInfo[];
+  'versions:open': OpenResult;
   'template:remove': boolean;
   'publish:chooseFolder': string | null;
   'publish:run': PublishResult;
@@ -598,6 +611,7 @@ export interface IpcEvents {
     | 'about'
     | 'settings'
     | 'findCommand'
+    | 'versionHistory'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -700,6 +714,10 @@ export interface VedraOpusApi {
     open(path: string | null): Promise<OpenResult>;
     openDemo(): Promise<OpenResult>;
     remove(path: string): Promise<boolean>;
+  };
+  versions: {
+    list(): Promise<VersionInfo[]>;
+    open(id: string): Promise<OpenResult>;
   };
   publish: {
     chooseFolder(): Promise<string | null>;
