@@ -35,6 +35,22 @@
   --success-fg: light-dark(#1e6b37, #9fdcb2);
   --warning-bg: light-dark(#fdf3dc, #3d3019);
   --warning-fg: light-dark(#7a5300, #f3cf7f);
+  /* Liquid glass (B48, Luke 2026-11-29): see-through, frosted surfaces over a soft colour wash. */
+  --glass: light-dark(rgb(255 255 255 / 0.55), rgb(38 42 52 / 0.55));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.8), rgb(60 65 80 / 0.72));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.14));
+  --glass-line: light-dark(rgb(20 23 31 / 0.08), rgb(255 255 255 / 0.08));
+  --glass-groove: light-dark(rgb(20 23 31 / 0.34), rgb(0 0 0 / 0.6));
+  --glass-shadow: 0 10px 30px light-dark(rgb(60 70 140 / 0.12), rgb(0 0 0 / 0.45));
+  /* Etched: a fine light line below each letter and icon, a faint shade above. */
+  --etch-text:
+    0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)),
+    0 -1px 0 light-dark(rgb(20 23 31 / 0.06), rgb(255 255 255 / 0.05));
+  --etch-icon: drop-shadow(0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)));
+  --wash:
+    radial-gradient(1200px 500px at 8% -10%, light-dark(#dfe2ff, #2a2d66) 0%, transparent 60%),
+    radial-gradient(900px 420px at 92% -20%, light-dark(#ffe3f3, #4a2350) 0%, transparent 60%),
+    radial-gradient(900px 500px at 50% 0%, light-dark(#e3f3ff, #133349) 0%, transparent 65%);
   --shadow:
     0 1px 2px light-dark(rgb(20 23 31 / 12%), rgb(0 0 0 / 40%)),
     0 4px 16px light-dark(rgb(20 23 31 / 10%), rgb(0 0 0 / 35%));
@@ -4255,4 +4271,152 @@ fieldset p.muted {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+
+/* ---------- Liquid glass (B48, Luke 2026-11-29) ----------
+   A soft colour wash behind the window's top; the ribbon a floating, frosted glass bar with a
+   bright top edge; tabs and the views as glass pills; the text and icons on the glass etched. */
+.app {
+  /* So the glass layers below (z-index −1) sit just above the wash, not behind it. */
+  isolation: isolate;
+  background: var(--wash), var(--bg);
+}
+.title-bar {
+  background: transparent;
+}
+/*
+ * The glass is drawn on a layer behind the content (::before), never on the bar itself: a
+ * backdrop-filter makes its element the frame for `position: fixed`, which would carry every
+ * menu opened from the ribbon away from where it was asked for.
+ */
+.ribbon::before,
+.ribbon-commands-over::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  backdrop-filter: blur(28px) saturate(170%);
+}
+.ribbon::before {
+  background: linear-gradient(180deg, var(--glass-strong), var(--glass));
+}
+.ribbon-commands-over::before {
+  background: var(--glass-strong);
+}
+.ribbon {
+  margin: 2px 10px 8px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: none;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12));
+}
+.ribbon-tab-row {
+  height: 36px;
+  padding: 4px 8px;
+  border-bottom-color: var(--glass-line);
+}
+.ribbon-tabs .tab {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 999px;
+}
+.ribbon-tabs .tab[aria-selected='true'] {
+  background: var(--glass-strong);
+  color: var(--accent);
+  box-shadow:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
+    inset 0 1px 0 var(--glass-edge);
+}
+/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it. */
+.ribbon-group {
+  padding: 0 10px;
+  border-right-color: var(--glass-groove);
+  box-shadow: 1px 0 0 var(--glass-edge);
+}
+.ribbon-group:last-child {
+  box-shadow: none;
+}
+.ribbon-button {
+  border-radius: 10px;
+}
+.ribbon-button:hover:not(:disabled) {
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
+}
+.ribbon-commands-over {
+  margin: 0 -1px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 0 0 16px 16px;
+  background: none;
+}
+.ribbon-views.segmented {
+  border-color: var(--glass-edge);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+}
+.ribbon-views.segmented button {
+  border-radius: 999px;
+}
+.ribbon-views.segmented button[aria-pressed='true'] {
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 1px 2px rgb(0 0 0 / 0.1);
+}
+/* Etched text and icons, on the glass: the ribbon and the title bar. */
+.ribbon,
+.title-bar {
+  text-shadow: var(--etch-text);
+}
+/* The browser's own button style drops text shadows; take the etch from the bar. */
+.ribbon button,
+.ribbon label,
+.title-bar button {
+  text-shadow: inherit;
+}
+.ribbon .icon,
+.title-bar .icon,
+.title-bar-mark {
+  filter: var(--etch-icon);
+}
+/* Coloured buttons keep their own crisp text. */
+.ribbon button.primary,
+.title-bar .donate-button {
+  text-shadow: none;
+}
+/* Less transparency, asked for by the computer: the glass turns solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .app {
+    background: var(--bg);
+  }
+  .ribbon::before,
+  .ribbon-commands-over::before,
+  .ribbon-views.segmented {
+    background: var(--chrome);
+    backdrop-filter: none;
+  }
+}
+/* Group names turned on their side (−90°), at the start of each group (Luke, 2026-11-29). */
+.ribbon-group {
+  flex-direction: row;
+  gap: 6px;
+  padding-left: 6px;
+}
+.ribbon-group-label {
+  order: -1;
+  align-self: stretch;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+  padding-left: 4px;
+  border-left: 1px solid var(--glass-line);
 }

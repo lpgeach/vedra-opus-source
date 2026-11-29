@@ -482,6 +482,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B46 Saved themes and a font list.** From feedback: save a theme's colours and fonts for any project; the Font list groups the theme's, common and installed fonts. Brief: `docs/briefs/B46-saved-themes-and-fonts.md`.
 - [x] **B47 Imported fonts.** From the same feedback: fonts the author brings in (`.ttf`, `.otf`, `.woff`, `.woff2`) work in the editor, Preview and published courses. No fonts bundled; the author is reminded to import only fonts they may embed.
       Done when: an imported font is listed and draws text in the editor, Preview and a published course (e2e).
+- [x] **B48 A liquid-glass ribbon.** Luke, 2026-11-29: the ribbon as frosted glass over a soft colour wash, with etched text and icons and clearer dividers between groups; solid when the computer asks for less transparency. Brief: `docs/briefs/B48-liquid-glass.md`.
+      Done when: the glass, the etching and the solid fallback are tested (e2e).
 
 #### Then: the panels, File and the course
 
