@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { downloadAddresses } from './mirrors.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -51,20 +52,30 @@ export const LIBREOFFICE_SOURCE = {
 const sha256Of = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 /** Download `url` to `path` unless a file with the right SHA-256 is there; then check it. */
-async function fetchChecked({ file, url, sha256 }, folder) {
+export async function fetchChecked({ file, url, sha256 }, folder) {
   const path = join(folder, file);
   if (existsSync(path) && sha256Of(path) === sha256) {
     console.log(`${file}: already here.`);
     return;
   }
-  console.log(`Downloading ${file} …`);
-  const response = await fetch(url);
-  if (!response.ok)
-    throw new Error(`Download failed for ${file}: ${response.status} ${response.statusText}`);
-  writeFileSync(path, Buffer.from(await response.arrayBuffer()));
-  const got = sha256Of(path);
-  if (got !== sha256)
-    throw new Error(`Checksum mismatch for ${file}: expected ${sha256}, got ${got}.`);
+  // A mirror can serve a bad copy: a wrong checksum is fetched again from the file's next mirror
+  // (`mirrors.mjs`; other servers are tried again as they are), up to three places in all.
+  const addresses = await downloadAddresses(url, 3);
+  const places = addresses.length > 1 ? addresses : [url, url, url];
+  for (const [index, address] of places.entries()) {
+    console.log(index === 0 ? `Downloading ${file} …` : `Downloading ${file} again …`);
+    const response = await fetch(address);
+    if (!response.ok)
+      throw new Error(`Download failed for ${file}: ${response.status} ${response.statusText}`);
+    writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+    const got = sha256Of(path);
+    if (got === sha256) return;
+    if (index === places.length - 1)
+      throw new Error(
+        `Checksum mismatch for ${file}: expected ${sha256}, got ${got} (${places.length} downloads).`,
+      );
+    console.log(`Checksum mismatch for ${file} (try ${index + 1} of ${places.length}).`);
+  }
 }
 
 /** The README that goes with the files. */
