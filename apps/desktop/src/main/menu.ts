@@ -1,6 +1,6 @@
 import { app, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
-import type { IpcEvents } from '../shared/ipc';
+import type { IpcEvents, MenuItemInfo } from '../shared/ipc';
 import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
 import { DONATE_URL, feedbackUrlHere, HELP_URL } from './feedback';
@@ -30,6 +30,18 @@ export interface UpdateMenu {
   setChannel(channel: UpdateChannel): void;
 }
 
+/** Settings… (B20): appearance, updates and crash reports, in one window. */
+function settingsItem(
+  onCommand: (command: IpcEvents['event:menuCommand']) => void,
+): MenuItemConstructorOptions {
+  return {
+    id: 'app.settings',
+    label: t('menu.settings'),
+    accelerator: 'CmdOrCtrl+,',
+    click: () => onCommand('settings'),
+  };
+}
+
 export function buildApplicationMenu(
   onCommand: (command: IpcEvents['event:menuCommand']) => void,
   crashReports?: CrashReportMenu,
@@ -43,6 +55,8 @@ export function buildApplicationMenu(
             label: app.name,
             submenu: [
               { id: 'app.about', label: t('menu.help.about'), click: () => onCommand('about') },
+              { type: 'separator' },
+              settingsItem(onCommand),
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -72,6 +86,11 @@ export function buildApplicationMenu(
           label: t('menu.file.saveAs'),
           accelerator: 'CmdOrCtrl+Shift+S',
           click: () => onCommand('saveAs'),
+        },
+        {
+          id: 'file.versionHistory',
+          label: t('menu.file.versionHistory'),
+          click: () => onCommand('versionHistory'),
         },
         {
           id: 'file.saveAsTemplate',
@@ -105,6 +124,21 @@ export function buildApplicationMenu(
           click: () => onCommand('exportVideo'),
         },
         {
+          id: 'file.importReviewComments',
+          label: t('menu.file.importReviewComments'),
+          click: () => onCommand('importReviewComments'),
+        },
+        {
+          id: 'file.exportScript',
+          label: t('menu.file.exportScript'),
+          click: () => onCommand('exportScript'),
+        },
+        {
+          id: 'file.exportCourseData',
+          label: t('menu.file.exportCourseData'),
+          click: () => onCommand('exportCourseData'),
+        },
+        {
           id: 'file.translation',
           label: t('menu.file.translation'),
           click: () => onCommand('translation'),
@@ -121,6 +155,8 @@ export function buildApplicationMenu(
           accelerator: 'F12',
           click: () => onCommand('preview'),
         },
+        // Settings… (B20): in the app menu on a Mac, as its other apps have it.
+        ...(isMac ? [] : [{ type: 'separator' as const }, settingsItem(onCommand)]),
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
@@ -176,6 +212,14 @@ export function buildApplicationMenu(
           label: t('menu.edit.selectAll'),
           accelerator: 'CmdOrCtrl+A',
           click: () => onCommand('selectAll'),
+        },
+        { type: 'separator' },
+        // B24: any command or slide, by name.
+        {
+          id: 'edit.findCommand',
+          label: t('menu.edit.findCommand'),
+          accelerator: 'CmdOrCtrl+K',
+          click: () => onCommand('findCommand'),
         },
       ],
     },
@@ -341,4 +385,35 @@ export function buildApplicationMenu(
     },
   ];
   return Menu.buildFromTemplate(template);
+}
+
+/** Drop a label's access-key marks ("&File" is "File"). */
+const plain = (label: string) => label.replace(/&(?!&)/g, '').replace(/&&/g, '&');
+
+/** Every item of the menu bar that does something, with its menus (B24). */
+export function listMenuItems(menu: Menu | null): MenuItemInfo[] {
+  const found: MenuItemInfo[] = [];
+  const walk = (items: Electron.MenuItem[], path: string[], at: number[]) => {
+    items.forEach((item, index) => {
+      if (item.type === 'separator' || !item.visible || !item.label) return;
+      const here = [...path, plain(item.label)];
+      if (item.submenu) walk(item.submenu.items, here, [...at, index]);
+      else found.push({ id: [...at, index].join('/'), path: here, enabled: item.enabled });
+    });
+  };
+  if (menu) walk(menu.items, [], []);
+  return found;
+}
+
+/** Choose a menu bar item by its id from `listMenuItems`; false when there is none, or it is off. */
+export function runMenuItem(menu: Menu | null, id: string): boolean {
+  let items = menu?.items;
+  let item: Electron.MenuItem | undefined;
+  for (const index of id.split('/').map(Number)) {
+    item = items?.[index];
+    items = item?.submenu?.items;
+  }
+  if (!item || !item.enabled || item.submenu) return false;
+  item.click();
+  return true;
 }

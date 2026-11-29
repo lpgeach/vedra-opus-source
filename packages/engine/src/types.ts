@@ -126,6 +126,8 @@ export interface ObjectPart {
   effect?: { phase: 'entrance' | 'exit'; time: number };
   /** Where its own motion paths have moved it, in stage units, when not zero (B8). */
   offset?: { x: number; y: number };
+  /** Its own emphasis playing now (B38), as for an object at the top of a layer. */
+  emphasis?: { id: string; time: number };
   value?: string;
   options?: string[];
   controlValue?: number;
@@ -157,6 +159,11 @@ export interface ObjectView {
   effect?: { phase: 'entrance' | 'exit'; time: number };
   /** How far motion paths have moved the object, in stage units; absent when not at all. */
   offset?: { x: number; y: number };
+  /**
+   * The emphasis playing now and how many seconds into it (docs/briefs/B38-emphasis.md);
+   * absent when none is.
+   */
+  emphasis?: { id: string; time: number };
   /** A text entry's or dropdown's value: what the learner typed or chose (P7.2). */
   value?: string;
   /** A slider's or dial's value (P9.4). */

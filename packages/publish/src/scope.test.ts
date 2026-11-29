@@ -61,6 +61,14 @@ describe('scopeProject', () => {
     expect(findReferenceIssues(scoped)).toEqual([]);
     expect(a.triggers).toHaveLength(2);
   });
+
+  it('plays from a slide to the end: it and every later slide, across scenes (B25)', () => {
+    const { project, b, c } = course();
+    const scoped = scopeProject(project, { kind: 'from', slideId: b.id });
+    expect(scoped.scenes.map((scene) => scene.slides.map((s) => s.id))).toEqual([[b.id], [c.id]]);
+    expect(findReferenceIssues(scoped)).toEqual([]);
+    expect(scopeProject(project, { kind: 'from', slideId: 'slide_nope' })).toBe(project);
+  });
 });
 
 describe('scopeProject and question banks (P7.6)', () => {

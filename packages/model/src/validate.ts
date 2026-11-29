@@ -27,6 +27,14 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     else seenIds.set(id, formatPath(path));
   };
 
+  // Named styles (B39): ids of their own, and the defaults name one the course has.
+  project.styles.forEach((style, index) => claimId(style.id, ['styles', index]));
+  for (const [kind, styleId] of Object.entries(project.defaultStyles)) {
+    if (styleId !== null && !project.styles.some((style) => style.id === styleId)) {
+      report(['defaultStyles', kind], `no style "${styleId}"`);
+    }
+  }
+
   const checkAsset = (hash: string, path: Path) => {
     if (!(hash in project.assets))
       report(path, `asset ${hash.slice(0, 12)}… is not in the project`);
@@ -543,6 +551,12 @@ function checkTrigger(
       report(at, `object "${object.name}" has no motion path "${pathId}"`);
     }
   };
+  const needEmphasis = (objectId: string, emphasisId: string, at: Path) => {
+    const object = objects.get(objectId);
+    if (object && !object.animations.emphasis.some((each) => each.id === emphasisId)) {
+      report(at, `object "${object.name}" has no emphasis "${emphasisId}"`);
+    }
+  };
   const needState = (objectId: string, stateId: string, at: Path) => {
     const object = objects.get(objectId);
     if (object && !object.states.some((state) => state.id === stateId)) {
@@ -701,6 +715,10 @@ function checkTrigger(
       case 'moveAlongPath':
         needObject(action.object, [...actionPath, 'object']);
         needPath(action.object, action.path, [...actionPath, 'path']);
+        break;
+      case 'playEmphasis':
+        needObject(action.object, [...actionPath, 'object']);
+        needEmphasis(action.object, action.emphasis, [...actionPath, 'emphasis']);
         break;
       case 'openUrl':
       case 'executeJavaScript':

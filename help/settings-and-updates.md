@@ -2,6 +2,16 @@
 
 [Help contents](README.md)
 
+## Settings
+
+**Settings…** (in the File panel; on a Mac also in the Vedra Opus menu, ⌘,) holds the app's own settings in one window:
+
+- **Appearance:** the same as the computer, light, or dark;
+- **Updates:** check automatically or not, the channel, and **Check Now**;
+- **Crash reports:** keep them on this computer or not, and **Show Crash Reports**.
+
+Each change is saved straight away. The same choices are in the menu's Help section too.
+
 ## Updates
 
 Vedra Opus never looks for updates unless you ask it to.

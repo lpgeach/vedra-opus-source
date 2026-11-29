@@ -28,7 +28,8 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     ).toHaveText(['Home', 'Insert', 'Slides', 'Design', 'Transitions', 'Animations', 'View']);
 
     const expected: [string, string[]][] = [
-      ['Home', ['Clipboard', 'Slides', 'Font', 'Paragraph', 'Editing', 'Arrange']],
+      // Styles (B39) between Editing and Arrange.
+      ['Home', ['Clipboard', 'Slides', 'Font', 'Paragraph', 'Editing', 'Styles', 'Arrange']],
       ['Insert', ['Slide', 'Media', 'Text', 'Interactive Objects']],
       ['Slides', ['Slide', 'Quizzing', 'Record']],
       ['Design', ['Stage', 'Theme', 'Background', 'Course']],
@@ -45,9 +46,13 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     await ribbonTab(page, 'Home');
     await page.getByRole('button', { name: 'Duplicate Slide', exact: true }).click();
     await expect(slides).toHaveCount(2);
-    // (An empty slide has no Tab order to set, so the slide's properties are what shows.)
+    // The Tab order is with the slide's accessibility, in the Slide tab (B40).
     await page.getByRole('button', { name: 'Tab Order', exact: true }).click();
-    await expect(page.getByTestId('right-lower').getByTestId('slide-properties')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Slide', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('slide-accessibility')).toBeVisible();
 
     // Insert → Slide Layer: a new layer, being edited.
     await ribbonTab(page, 'Insert');

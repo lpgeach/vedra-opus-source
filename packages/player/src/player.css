@@ -927,3 +927,86 @@
 .vo-player[data-text-view='on']:not([data-compact='true']) > .vo-player-footer {
   grid-area: footer;
 }
+
+/* A review copy's comment tools (B41): over the course, in its lower right corner. */
+.vo-review {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+.vo-review-toggle,
+.vo-review-add,
+.vo-review-save {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #3b3fc4;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vo-review-save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.vo-review-panel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1c2024;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.vo-review-heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.vo-review-list {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.vo-review-item {
+  padding: 6px 0;
+  border-bottom: 1px solid #e3e5ea;
+}
+.vo-review-item p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+.vo-review-when {
+  color: #666;
+}
+.vo-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vo-review-form input,
+.vo-review-form textarea {
+  padding: 6px 8px;
+  border: 1px solid #c8ccd4;
+  border-radius: 6px;
+  font: inherit;
+}
+.vo-review-add {
+  align-self: flex-end;
+}
+.vo-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: #666;
+}

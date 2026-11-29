@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 41;
+export const FORMAT_VERSION = 46;
 
 // ---------------------------------------------------------------- primitives
 
@@ -305,10 +305,28 @@ export const motionPathSchema = z
   );
 export type MotionPath = z.infer<typeof motionPathSchema>;
 
+/** What draws attention to an object already on the slide (docs/briefs/B38-emphasis.md). */
+export const emphasisKinds = ['pulse', 'wobble', 'grow', 'spin', 'flash'] as const;
+export type EmphasisKind = (typeof emphasisKinds)[number];
+
+export const emphasisSchema = z.strictObject({
+  id: idSchema,
+  kind: z.enum(emphasisKinds),
+  /** Seconds for one play. */
+  duration: finite.min(0.1).max(10),
+  /** Plays in a row. */
+  repeat: z.int().min(1).max(10),
+  /** Seconds on its layer's timeline; null: only when a trigger plays it. */
+  start: nonNegative.nullable(),
+});
+export type Emphasis = z.infer<typeof emphasisSchema>;
+
 export const animationsSchema = z.strictObject({
   entrance: effectSchema.nullable(),
   exit: effectSchema.nullable(),
   motionPaths: z.array(motionPathSchema),
+  /** Format 42 (B38). */
+  emphasis: z.array(emphasisSchema).max(20),
 });
 export type Animations = z.infer<typeof animationsSchema>;
 
@@ -319,6 +337,11 @@ const objectBase = {
   /** Author-facing name shown in the timeline and trigger wizard. */
   name: z.string().min(1),
   frame: frameSchema,
+  /**
+   * Where it is on the phone layout (docs/briefs/B43-phone-layout.md, format 46), or null when
+   * not placed there yet: then it goes where `phoneView` puts it.
+   */
+  phoneFrame: frameSchema.nullable(),
   timing: timingSchema,
   locked: z.boolean(),
   hiddenInEditor: z.boolean(),
@@ -351,6 +374,11 @@ export const textObjectSchema = z.strictObject({
      * layout), or as the slide's own copy of one. Ordinary text boxes are null.
      */
     placeholder: z.enum(['title', 'content']).nullable(),
+    /**
+     * Read as a heading of this level by screen readers in the course, or as body text when
+     * null (docs/briefs/B40-slide-accessibility.md, format 44).
+     */
+    heading: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
   }),
 });
 export type TextObject = z.infer<typeof textObjectSchema>;
@@ -1020,6 +1048,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printResults') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
+  /** Play one of the object's emphasis animations (docs/briefs/B38-emphasis.md). */
+  z.strictObject({ type: z.literal('playEmphasis'), object: idSchema, emphasis: idSchema }),
   /** Play a slide of the course over this one, which waits untouched (P8.4, plan section 5). */
   z.strictObject({ type: z.literal('openLightbox'), slide: idSchema, controls: z.boolean() }),
   z.strictObject({ type: z.literal('closeLightbox') }),
@@ -1833,7 +1863,8 @@ export const playerPresetSchema = z.strictObject({
 export type PlayerPreset = z.infer<typeof playerPresetSchema>;
 
 export const publishSettingsSchema = z.strictObject({
-  target: z.enum(['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
+  /** `review` (B41): for the web, with reviewers' comment tools; format 43. */
+  target: z.enum(['web', 'review', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
   scorm2004Edition: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   /** Empty: the project's title. */
   title: z.string().max(200),
@@ -1846,6 +1877,62 @@ export const publishSettingsSchema = z.strictObject({
   zip: z.boolean(),
 });
 export type PublishSettings = z.infer<typeof publishSettingsSchema>;
+
+/**
+ * A named look (docs/briefs/B39-named-styles.md): what the Format Painter copies, kept in the
+ * project under a name. Objects are not linked to it.
+ */
+export const styleLookSchema = z.strictObject({
+  /** A shape's or button's fill, line, shadow and opacity. */
+  appearance: appearanceSchema.optional(),
+  /** A button's corners. */
+  cornerRadius: nonNegative.optional(),
+  /** A picture's opacity. */
+  opacity: unitInterval.optional(),
+  /** A text box's fitting and padding. */
+  autofit: z.enum(['none', 'shrinkText', 'growShape']).optional(),
+  padding: nonNegative.optional(),
+});
+export type StyleLook = z.infer<typeof styleLookSchema>;
+
+export const styleSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1).max(100),
+  look: styleLookSchema,
+});
+export type Style = z.infer<typeof styleSchema>;
+
+/** The kinds of object a new one of which starts with a default style (B39). */
+export const STYLED_KINDS = ['shape', 'button', 'text', 'image'] as const;
+export type StyledKind = (typeof STYLED_KINDS)[number];
+
+/**
+ * A reviewer's comment, brought in from a review copy's comments file
+ * (docs/briefs/B41b-review-comments.md). Its slide may since have been deleted: the title it
+ * had then is kept.
+ */
+export const reviewCommentSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9_-]{4,80}$/),
+  slide: z.string().max(200),
+  slideTitle: z.string().max(1000),
+  author: z.string().max(200),
+  text: z.string().min(1).max(10_000),
+  /** When it was written (ISO time). */
+  at: z.string().max(40),
+  /** Seconds on the slide's timeline then. */
+  time: nonNegative,
+  resolved: z.boolean(),
+});
+export type ReviewComment = z.infer<typeof reviewCommentSchema>;
+
+/** A review copy's comments file, as the reviewer saves it (B41). */
+export const reviewFileSchema = z.object({
+  kind: z.literal('vedraopus-review-comments'),
+  version: z.literal(1),
+  course: z.object({ id: z.string().max(200), title: z.string().max(1000) }),
+  comments: z.array(reviewCommentSchema.omit({ resolved: true })).max(10_000),
+});
+export type ReviewFile = z.infer<typeof reviewFileSchema>;
 
 export const projectSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
@@ -1867,5 +1954,18 @@ export const projectSchema = z.strictObject({
   /** The course player's frame (P8.1). */
   player: playerSettingsSchema,
   publish: publishSettingsSchema,
+  /** Reviewers' comments (B41, format 43). */
+  reviewComments: z.array(reviewCommentSchema).max(50_000),
+  /** The phone layout's size (B43, format 46), or null: the course has none. */
+  phone: z.strictObject({ width: finite.int().min(1), height: finite.int().min(1) }).nullable(),
+  /** Named looks (B39, format 45). */
+  styles: z.array(styleSchema).max(200),
+  /** The style each kind of new object starts with, or none (B39). */
+  defaultStyles: z.strictObject({
+    shape: idSchema.nullable(),
+    button: idSchema.nullable(),
+    text: idSchema.nullable(),
+    image: idSchema.nullable(),
+  }),
 });
 export type Project = z.infer<typeof projectSchema>;

@@ -30,11 +30,18 @@ const api: VedraOpusApi = {
     openHelp: () => invoke('app:openHelp'),
     openSource: () => invoke('app:openSource'),
     setTitleBarColours: (colours) => invoke('app:setTitleBarColours', colours),
+    checkForUpdates: () => invoke('app:checkForUpdates'),
+    listMenuItems: () => invoke('app:listMenuItems'),
+    runMenuItem: (id) => invoke('app:runMenuItem', id),
+    showCrashReports: () => invoke('app:showCrashReports'),
   },
   project: {
     create: () => invoke('project:new'),
     open: () => invoke('project:open'),
     openPath: (path) => invoke('project:openPath', path),
+    saveScript: (script) => invoke('project:saveScript', script),
+    saveCourseData: (data) => invoke('project:saveCourseData', data),
+    openReviewComments: () => invoke('project:openReviewComments'),
     autosave: (projectJson) => invoke('project:autosave', projectJson),
     save: (projectJson) => invoke('project:save', projectJson),
     saveAs: (projectJson) => invoke('project:saveAs', projectJson),
@@ -60,6 +67,10 @@ const api: VedraOpusApi = {
     exportVideo: (request) => invoke('project:exportVideo', request),
     cancelVideo: () => invoke('project:cancelVideo'),
     exportHandoutDocument: (request) => invoke('project:exportHandoutDocument', request),
+  },
+  versions: {
+    list: () => invoke('versions:list'),
+    open: (id) => invoke('versions:open', id),
   },
   template: {
     list: () => invoke('template:list'),
@@ -89,6 +100,8 @@ const api: VedraOpusApi = {
   settings: {
     load: () => invoke('settings:load'),
     save: (settings) => invoke('settings:save', settings),
+    setUpdates: (updates) => invoke('settings:setUpdates', updates),
+    setKeepCrashReports: (keep) => invoke('settings:setKeepCrashReports', keep),
   },
   clipboard: {
     read: () => invoke('clipboard:read'),

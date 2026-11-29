@@ -5,6 +5,7 @@
  */
 import {
   calloutGeometry,
+  changesForLook,
   createAudioObject,
   createButtonObject,
   createGroupObject,
@@ -24,6 +25,7 @@ import {
   createTextObject,
   createVideoObject,
   createZoomRegion,
+  findObject,
   forEachObject,
 } from '@vedraopus/model';
 import type {
@@ -51,6 +53,7 @@ import { alignMoves, boundsOf, distributeMoves, moveFrame, unionRects } from './
 import type { Align, DistributeAxis, Point } from './geometry';
 import { changedOnly, leavesOf, selectionFrame, transformObjects } from './transform';
 import type { FrameUpdate } from './transform';
+import { frameChanges, shownProject } from '../device';
 
 /** How far a new object is shifted when the usual spot is taken, so it does not hide the last one. */
 const CASCADE = 16;
@@ -61,7 +64,8 @@ const MAX_PICTURE_SHARE = 0.8;
 function editing() {
   const { open, view, selectedSlideId, masterTargetId, selection } = getEditorState();
   if (!open) return null;
-  const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
+  // On the phone (B43), the slide as the phone shows it: every move works on phone frames.
+  const current = editedSlide(shownProject(open.project), view, selectedSlideId, masterTargetId);
   if (!current) return null;
   // Only the base layer is edited until slide layers arrive (P4.2).
   const layer = current.slide.baseLayer;
@@ -190,8 +194,20 @@ export const stage = {
     }
     object.frame.x = x;
     object.frame.y = y;
-    context.history.execute('object.add', { layerId: context.layer.id, object });
-    editor.select([object.id]);
+    // A new object starts with its kind's default style, if the course has one (B39).
+    const kind = object.type;
+    const styleId =
+      kind === 'shape' || kind === 'button' || kind === 'text' || kind === 'image'
+        ? context.project.defaultStyles[kind]
+        : null;
+    const style = context.project.styles.find((each) => each.id === styleId);
+    const styled = style ? changesForLook(object, style.look) : null;
+    const added =
+      styled && 'props' in object
+        ? ({ ...object, props: { ...object.props, ...styled } } as SceneObject)
+        : object;
+    context.history.execute('object.add', { layerId: context.layer.id, object: added });
+    editor.select([added.id]);
   },
 
   insertShape(geometry: ShapeGeometry, name: string): void {
@@ -578,7 +594,9 @@ export const stage = {
       now.set(object.id, object.frame);
     });
     for (const { objectId, frame } of changedOnly(updates, now)) {
-      context.history.execute('object.update', { objectId, changes: { frame } });
+      // The phone's frame on the phone (B43).
+      const changes = frameChanges(context.project, objectId, frame);
+      context.history.execute('object.update', { objectId, changes });
     }
   },
 
@@ -766,7 +784,11 @@ export const stage = {
   async copy(): Promise<void> {
     const context = editing();
     if (!context || context.selected.length === 0) return;
-    pendingWrite = window.vedraopus.clipboard.write(serializeObjects(context.selected));
+    // As stored, not as the phone shows them (B43): a copy keeps its desktop frame.
+    const stored = context.selected.map(
+      (object) => findObject(context.project, object.id)?.object ?? object,
+    );
+    pendingWrite = window.vedraopus.clipboard.write(serializeObjects(stored));
     await pendingWrite;
     copiedFrom = {
       workspaceId: getEditorState().open?.session.workspaceId ?? null,

@@ -28,6 +28,7 @@ describe('publishing for the target in the settings', () => {
   it('builds each target’s package', async () => {
     const marker: Record<PublishSettings['target'], string | null> = {
       web: null,
+      review: null,
       scorm12: 'imsmanifest.xml',
       scorm2004: 'imsmanifest.xml',
       xapi: 'tincan.xml',
@@ -41,7 +42,10 @@ describe('publishing for the target in the settings', () => {
       expect(report.files).toContain('index.html');
       if (file) expect(report.files).toContain(file);
       else expect(report.files.some((f) => /\.xml$/.test(f))).toBe(false);
-      expect(text('index.html')).toContain(target === 'web' ? 'startCourse(' : `lms: '${target}'`);
+      const web = target === 'web' || target === 'review';
+      expect(text('index.html')).toContain(web ? 'startCourse(' : `lms: '${target}'`);
+      // A review copy (B41) turns on the comment tools; nothing else does.
+      expect(text('index.html').includes('review: true')).toBe(target === 'review');
     }
     const second = await publish({ target: 'scorm2004', scorm2004Edition: 2 });
     expect(second.text('imsmanifest.xml')).toContain('<schemaversion>CAM 1.3</schemaversion>');

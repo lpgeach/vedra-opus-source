@@ -68,7 +68,14 @@ export {
   variableValueText,
 } from './variables';
 export type { BuiltInVariableName, VariableUsage } from './variables';
-export { slideLinks, unreachableSlides } from './links';
+export { courseLinks, slideLinks, unreachableSlides, unresolvedLinks } from './links';
+export type { CourseLink, LinkType, UnresolvedLink } from './links';
+export { courseTotals, trackingAttention } from './course-totals';
+export { slideSearchText, slideTexts } from './slide-text';
+export { changesForLook, kindsForLook, lookOf } from './styles';
+export { automaticPhoneFrame, PHONE_SIZE, phoneFrameOf, phoneView } from './phone';
+export type { SlideTexts } from './slide-text';
+export type { CourseTotals, TrackingAttention } from './course-totals';
 export type { SlideLink } from './links';
 export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from './clone';
 export { prepareSlideImport } from './import-slides';

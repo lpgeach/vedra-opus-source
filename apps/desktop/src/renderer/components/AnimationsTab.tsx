@@ -1,11 +1,19 @@
-import { createEffect, effectDirections, effectKinds } from '@vedraopus/model';
+import {
+  createEffect,
+  createEmphasis,
+  effectDirections,
+  effectKinds,
+  emphasisKinds,
+} from '@vedraopus/model';
 import type {
   Effect,
   EffectDirection,
   EffectKind,
+  Emphasis,
   MotionPath,
   SceneObject,
 } from '@vedraopus/model';
+import { EMPHASIS_WORDS, emphasisName } from '../emphasis-words';
 import { addMotionPath, defaultPathPoints, setAnimations } from '../animations-edit';
 import {
   editedSlide,
@@ -324,7 +332,138 @@ export function AnimationsTab() {
           )}
         </div>
       </Group>
+      <EmphasisGroup open={open} object={object} />
     </>
+  );
+}
+
+/**
+ * Emphasis (docs/briefs/B38-emphasis.md): a button per kind adds one to the object, starting
+ * where the object does on the timeline; then the chosen one's start (or only by a trigger),
+ * length, plays, and Delete.
+ */
+function EmphasisGroup({ open, object }: { open: OpenProject; object: SceneObject }) {
+  const { emphasis } = object.animations;
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const chosen = emphasis.find((each) => each.id === chosenId) ?? emphasis.at(-1);
+  const save = (next: Emphasis[], label: string) =>
+    setAnimations(open, object.id, { ...object.animations, emphasis: next }, label);
+  const change = (changed: Emphasis, label: string) =>
+    save(
+      emphasis.map((each) => (each.id === changed.id ? changed : each)),
+      label,
+    );
+  return (
+    <Group label="Emphasis">
+      <div className="anim-fields" data-testid="emphasis-group">
+        <div className="anim-row">
+          {emphasisKinds.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className="path-button"
+              aria-label={`Add ${EMPHASIS_WORDS[kind]}`}
+              title={`Add ${EMPHASIS_WORDS[kind]} to the object`}
+              disabled={emphasis.length >= 20}
+              onClick={() => {
+                const added = createEmphasis(kind, object.timing.start);
+                save([...emphasis, added], 'Add emphasis');
+                setChosenId(added.id);
+              }}
+            >
+              <span>{EMPHASIS_WORDS[kind]}</span>
+            </button>
+          ))}
+          {chosen && (
+            <select
+              className="ribbon-select"
+              aria-label="Emphasis"
+              value={chosen.id}
+              onChange={(event) => setChosenId(event.target.value)}
+            >
+              {emphasis.map((each) => (
+                <option key={each.id} value={each.id}>
+                  {emphasisName(object, each)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {chosen && (
+          <div className="anim-row">
+            <label className="ribbon-field">
+              <input
+                type="checkbox"
+                checked={chosen.start === null}
+                onChange={(event) =>
+                  change(
+                    { ...chosen, start: event.target.checked ? null : object.timing.start },
+                    'Change emphasis start',
+                  )
+                }
+              />
+              Only by a trigger
+            </label>
+            {chosen.start !== null && (
+              <NumericInput
+                className="ribbon-input ribbon-number"
+                aria-label="Emphasis start"
+                title="Seconds on the timeline"
+                value={String(chosen.start)}
+                min={0}
+                undoLabel="Change emphasis start"
+                onValue={(n) =>
+                  n !== null && n >= 0 && change({ ...chosen, start: n }, 'Change emphasis start')
+                }
+              />
+            )}
+            <NumericInput
+              className="ribbon-input ribbon-number"
+              aria-label="Emphasis length"
+              title="Seconds for one play"
+              value={String(chosen.duration)}
+              min={0.1}
+              max={10}
+              undoLabel="Change emphasis length"
+              onValue={(n) =>
+                n !== null &&
+                n >= 0.1 &&
+                n <= 10 &&
+                change({ ...chosen, duration: n }, 'Change emphasis length')
+              }
+            />
+            <select
+              className="ribbon-select"
+              aria-label="Emphasis plays"
+              value={chosen.repeat}
+              onChange={(event) =>
+                change({ ...chosen, repeat: Number(event.target.value) }, 'Change emphasis plays')
+              }
+            >
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? 'Once' : `${n} times`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="ribbon-button small"
+              aria-label="Delete emphasis"
+              onClick={() => {
+                save(
+                  emphasis.filter((each) => each.id !== chosen.id),
+                  'Delete emphasis',
+                );
+                setChosenId(null);
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </Group>
   );
 }
 

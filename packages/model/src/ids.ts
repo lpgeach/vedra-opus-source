@@ -18,6 +18,8 @@ export type IdPrefix =
   | 'cue'
   | 'caption'
   | 'path'
+  | 'emphasis'
+  | 'style'
   | 'choice'
   | 'master'
   | 'layout'

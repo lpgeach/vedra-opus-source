@@ -12,7 +12,7 @@
  */
 import type { AssetMeta, Project, ProjectIssue } from '@vedraopus/model';
 import { z } from 'zod';
-import { settingsSchema } from './settings';
+import { settingsSchema, UPDATE_CHANNELS } from './settings';
 import type { Settings } from './settings';
 
 export interface AppInfo {
@@ -67,6 +67,20 @@ export interface ThirdPartyNotices {
 }
 
 /** The project currently open in the window, as main sees it. */
+/** A menu bar item, for the command finder (B24): its place, menus and name, and whether it is on. */
+/** A kept version of the open project (B42): its file name, when it was saved, its size. */
+export interface VersionInfo {
+  id: string;
+  savedAt: string;
+  byteLength: number;
+}
+
+export interface MenuItemInfo {
+  id: string;
+  path: string[];
+  enabled: boolean;
+}
+
 export interface SessionInfo {
   /** Also the host of this project's asset URLs: `vedraopus-asset://<workspaceId>/<hash>`. */
   workspaceId: string;
@@ -301,6 +315,37 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /** Ask for reviewers' comments files (.json, B41) and read them; null when cancelled. */
+  'project:openReviewComments': { args: none },
+  /** Ask where to save the course's script (.docx, B41) and write it; the path, or null. */
+  'project:saveScript': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        title: z.string().max(1000),
+        rows: z
+          .array(
+            z.strictObject({
+              number: z.int().min(1),
+              title: z.string().max(10_000),
+              scene: z.string().max(10_000),
+              onScreen: z.array(z.string().max(200_000)).max(10_000),
+              notes: z.string().max(1_000_000),
+            }),
+          )
+          .max(100_000),
+      }),
+    ]),
+  },
+  /** Ask where to save the course's data (.csv, B41) and write it; the path, or null. */
+  'project:saveCourseData': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        text: z.string().max(100_000_000),
+      }),
+    ]),
+  },
   /** Ask where to save a translation file (XLIFF), adding .xlf; returns the path, or null when cancelled. */
   'project:saveTranslation': {
     args: z.tuple([
@@ -423,6 +468,10 @@ export const ipcChannels = {
   'template:open': { args: z.tuple([z.string().min(1).max(4096).nullable()]) },
   /** A new, unsaved copy of the demo course that ships with the app (B4). */
   'template:openDemo': { args: none },
+  /** The open project's kept versions, newest first (B42). */
+  'versions:list': { args: none },
+  /** One of them, by its file name, as a new unsaved copy (B42). */
+  'versions:open': { args: z.tuple([z.string().min(1).max(100)]) },
   /** Delete one of the author's own templates, after asking; true when it was deleted. */
   'template:remove': { args: z.tuple([z.string().min(1).max(4096)]) },
 
@@ -461,6 +510,7 @@ export const ipcChannels = {
           z.strictObject({ kind: z.literal('project') }),
           z.strictObject({ kind: z.literal('scene'), sceneId: z.string().min(1) }),
           z.strictObject({ kind: z.literal('slide'), slideId: z.string().min(1) }),
+          z.strictObject({ kind: z.literal('from'), slideId: z.string().min(1) }),
         ]),
       }),
     ]),
@@ -473,8 +523,25 @@ export const ipcChannels = {
   },
 
   'settings:load': { args: none },
-  /** Replace the stored settings. Main also applies the theme to native UI. */
+  /**
+   * Replace the stored settings. Main also applies the theme to native UI. Main keeps its own
+   * `updates` and `keepCrashReports` whatever the page sends (B20): change those below.
+   */
   'settings:save': { args: z.tuple([settingsSchema]) },
+  /** Updates: checked automatically or not, and the channel (B20). Returns the settings saved. */
+  'settings:setUpdates': {
+    args: z.tuple([z.strictObject({ automatic: z.boolean(), channel: z.enum(UPDATE_CHANNELS) })]),
+  },
+  /** Keep crash reports on this computer, from the next start (B20). Returns the settings saved. */
+  'settings:setKeepCrashReports': { args: z.tuple([z.boolean()]) },
+  /** The menu bar's items, for the command finder (B24). */
+  'app:listMenuItems': { args: none },
+  /** Choose a menu bar item by its id from `app:listMenuItems` (B24). */
+  'app:runMenuItem': { args: z.tuple([z.string().regex(/^\d+(\/\d+)*$/)]) },
+  /** Check for updates now, as Help → Check for Updates… does (B20). */
+  'app:checkForUpdates': { args: none },
+  /** Show the crash reports' folder, as Help → Show Crash Reports does (B20). */
+  'app:showCrashReports': { args: none },
 
   /** The text on the system clipboard, or an empty string when there is none. */
   'clipboard:read': { args: none },
@@ -530,6 +597,11 @@ export interface IpcResults {
   'template:saveCurrent': TemplateSaveResult;
   'template:open': OpenResult;
   'template:openDemo': OpenResult;
+  'versions:list': VersionInfo[];
+  'project:saveScript': string | null;
+  'project:openReviewComments': { fileName: string; text: string }[] | null;
+  'project:saveCourseData': string | null;
+  'versions:open': OpenResult;
   'template:remove': boolean;
   'publish:chooseFolder': string | null;
   'publish:run': PublishResult;
@@ -539,6 +611,12 @@ export interface IpcResults {
   'publish:view': void;
   'settings:load': Settings;
   'settings:save': void;
+  'settings:setUpdates': Settings;
+  'settings:setKeepCrashReports': Settings;
+  'app:checkForUpdates': void;
+  'app:listMenuItems': MenuItemInfo[];
+  'app:runMenuItem': boolean;
+  'app:showCrashReports': void;
   'clipboard:read': string;
   'clipboard:write': void;
 }
@@ -565,6 +643,12 @@ export interface IpcEvents {
     | 'thirdPartyNotices'
     | 'keyboardShortcuts'
     | 'about'
+    | 'settings'
+    | 'findCommand'
+    | 'versionHistory'
+    | 'exportScript'
+    | 'exportCourseData'
+    | 'importReviewComments'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -613,8 +697,19 @@ export interface VedraOpusApi {
     openHelp(): Promise<void>;
     openSource(): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
+    checkForUpdates(): Promise<void>;
+    listMenuItems(): Promise<MenuItemInfo[]>;
+    runMenuItem(id: string): Promise<boolean>;
+    showCrashReports(): Promise<void>;
   };
   project: {
+    saveScript(script: {
+      defaultName: string;
+      title: string;
+      rows: { number: number; title: string; scene: string; onScreen: string[]; notes: string }[];
+    }): Promise<string | null>;
+    saveCourseData(data: { defaultName: string; text: string }): Promise<string | null>;
+    openReviewComments(): Promise<{ fileName: string; text: string }[] | null>;
     create(): Promise<OpenResult>;
     open(): Promise<OpenResult>;
     openPath(path: string): Promise<OpenResult>;
@@ -664,6 +759,10 @@ export interface VedraOpusApi {
     openDemo(): Promise<OpenResult>;
     remove(path: string): Promise<boolean>;
   };
+  versions: {
+    list(): Promise<VersionInfo[]>;
+    open(id: string): Promise<OpenResult>;
+  };
   publish: {
     chooseFolder(): Promise<string | null>;
     run(request: {
@@ -691,12 +790,15 @@ export interface VedraOpusApi {
       scope:
         | { kind: 'project' }
         | { kind: 'scene'; sceneId: string }
-        | { kind: 'slide'; slideId: string };
+        | { kind: 'slide'; slideId: string }
+        | { kind: 'from'; slideId: string };
     }): Promise<void>;
   };
   settings: {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
+    setUpdates(updates: Settings['updates']): Promise<Settings>;
+    setKeepCrashReports(keep: boolean): Promise<Settings>;
   };
   clipboard: {
     read(): Promise<string>;

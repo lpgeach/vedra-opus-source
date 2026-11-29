@@ -6,6 +6,9 @@
  * How the panels are arranged is separate, in ui-store.ts: that belongs to the
  * installation, this belongs to the open project.
  */
+import { courseDataCsv, scriptRows } from './course-export';
+import { reviewFileSchema } from '@vedraopus/model';
+import type { ReviewComment } from '@vedraopus/model';
 import {
   allSlides,
   createHistory,
@@ -95,9 +98,26 @@ export type Zoom = 'fit' | number;
 export const ZOOM_MIN = 0.1;
 export const ZOOM_MAX = 8;
 
+/** The Course Settings page's sections (B21). */
+export const COURSE_SECTIONS = [
+  'overview',
+  'tracking',
+  'player',
+  'variables',
+  'accessibility',
+  'publishing',
+] as const;
+export type CourseSection = (typeof COURSE_SECTIONS)[number];
+
 export interface EditorState {
   open: OpenProject | null;
   view: EditorView;
+  /** The Course Settings page, over the view, at this section; null when it is closed (B21). */
+  courseSettings: CourseSection | null;
+  /** The layout the stage shows: the desktop's, or the phone's when the course has one (B43). */
+  device: 'desktop' | 'phone';
+  /** Scenes folded in the Slides panel, for as long as the project is open (B22). */
+  foldedScenes: readonly string[];
   /**
    * The slide the author last chose. It may no longer exist (undo can remove
    * it), so read the slide being edited through `currentSlide`, not this.
@@ -191,6 +211,9 @@ export interface EditorState {
 let state: EditorState = {
   open: null,
   view: 'slide',
+  courseSettings: null,
+  foldedScenes: [],
+  device: 'desktop',
   selectedSlideId: null,
   masterTargetId: null,
   stateEdit: null,
@@ -321,6 +344,9 @@ function adopt(project: Project, session: SessionInfo): void {
   setState({
     open: { history, project: history.project, session },
     view: 'slide',
+    courseSettings: null,
+    foldedScenes: [],
+    device: 'desktop',
     selectedSlideId: null,
     selection: [],
     editingTextId: null,
@@ -330,6 +356,18 @@ function adopt(project: Project, session: SessionInfo): void {
 }
 
 /** Apply the outcome of anything that opens a project. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** A course's title as a file name to suggest (B41): "Fire Safety – Script". */
+function fileTitle(title: string, what: string): string {
+  const safe = [...title]
+    .map((char) => ('<>:"/\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? ' ' : char))
+    .join('')
+    .trim()
+    .slice(0, 100);
+  return safe ? `${safe} – ${what}` : what;
+}
+
 function settle(result: OpenResult): void {
   if (result.status === 'opened') adopt(result.project, result.session);
   else if (result.status === 'failed') setState({ error: result.message });
@@ -372,6 +410,84 @@ export const editor = {
     const result = await window.vedraopus.template.open(path);
     if (result.status !== 'cancelled') setState({ templatesOpen: false });
     settle(result);
+  },
+  /**
+   * File → Import Review Comments… (B41 part B): reviewers' comments files, each read with its
+   * schema; their comments added once each, as one undo step; the Comments tab shown.
+   * Returns how many were new, or null when cancelled.
+   */
+  importReviewComments: async (): Promise<number | null> => {
+    const open = state.open;
+    if (!open) return null;
+    let files: { fileName: string; text: string }[] | null;
+    try {
+      files = await window.vedraopus.project.openReviewComments();
+    } catch (error) {
+      setState({ error: messageOf(error) });
+      return null;
+    }
+    if (!files) return null;
+    const comments: ReviewComment[] = [];
+    const refused: string[] = [];
+    for (const file of files) {
+      let parsed: ReturnType<typeof reviewFileSchema.safeParse>;
+      try {
+        parsed = reviewFileSchema.safeParse(JSON.parse(file.text));
+      } catch {
+        refused.push(file.fileName);
+        continue;
+      }
+      if (!parsed.success) refused.push(file.fileName);
+      else comments.push(...parsed.data.comments.map((each) => ({ ...each, resolved: false })));
+    }
+    const before = open.history.project.reviewComments.length;
+    if (comments.length > 0) open.history.execute('reviewComments.add', { comments });
+    const added = open.history.project.reviewComments.length - before;
+    if (refused.length > 0) {
+      setState({
+        error: `Not a review comments file: ${refused.join(', ')}. Comments come from a review copy's Save Comments.`,
+      });
+    }
+    ui.setCollapsed('bottom', false);
+    ui.showBottomTab('comments');
+    return added;
+  },
+  /** File → Export Script… (B41): the course's words and notes, as a Word document. */
+  exportScript: async (): Promise<string | null> => {
+    const open = state.open;
+    if (!open) return null;
+    const project = open.history.project;
+    try {
+      return await window.vedraopus.project.saveScript({
+        defaultName: fileTitle(project.title, 'Script'),
+        title: project.title || 'Untitled course',
+        rows: scriptRows(project),
+      });
+    } catch (error) {
+      setState({ error: `The script could not be saved: ${messageOf(error)}` });
+      return null;
+    }
+  },
+  /** File → Export Course Data… (B41): slides, objects, triggers and variables, as CSV. */
+  exportCourseData: async (): Promise<string | null> => {
+    const open = state.open;
+    if (!open) return null;
+    const project = open.history.project;
+    try {
+      return await window.vedraopus.project.saveCourseData({
+        defaultName: fileTitle(project.title, 'Course data'),
+        text: courseDataCsv(project),
+      });
+    } catch (error) {
+      setState({ error: `The course data could not be saved: ${messageOf(error)}` });
+      return null;
+    }
+  },
+  /** One of the open project's kept versions (B42), as a new, unsaved copy; false if cancelled. */
+  openVersion: async (id: string): Promise<boolean> => {
+    const result = await window.vedraopus.versions.open(id);
+    settle(result);
+    return result.status !== 'cancelled';
   },
   /** The demo course that ships with the app (B4), as a new, unsaved copy. */
   openDemo: async () => settle(await window.vedraopus.template.openDemo()),
@@ -507,6 +623,8 @@ export const editor = {
   },
 
   setView: (view: EditorView) => {
+    // Choosing a view leaves the Course Settings page (B21).
+    if (state.courseSettings !== null) setState({ courseSettings: null });
     if (view === state.view) return;
     // The selection belongs to the layer being shown, so it does not carry across views.
     const changesLayer = view === 'master' || state.view === 'master';
@@ -517,6 +635,15 @@ export const editor = {
     });
   },
 
+  /** Show the desktop or the phone layout on the stage (B43). */
+  setDevice: (device: 'desktop' | 'phone') => setState({ device, editingTextId: null }),
+  /** Fold or unfold a scene in the Slides panel (B22). */
+  foldScene: (sceneId: string, folded: boolean) => {
+    const others = state.foldedScenes.filter((id) => id !== sceneId);
+    setState({ foldedScenes: folded ? [...others, sceneId] : others });
+  },
+  /** Show the Course Settings page at a section, or leave it with null (B21). */
+  showCourseSettings: (courseSettings: CourseSection | null) => setState({ courseSettings }),
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),
   setTranslationOpen: (translationOpen: boolean) => setState({ translationOpen }),
   setVariablesOpen: (variablesOpen: boolean) => setState({ variablesOpen }),
@@ -534,8 +661,11 @@ export const editor = {
   drawPathFor: (drawingPathFor: string | null) => setState({ drawingPathFor }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),
 
-  /** Play the current slide, its scene or the whole project in the preview window. */
-  async preview(kind: 'slide' | 'scene' | 'project'): Promise<void> {
+  /**
+   * Play the current slide, its scene, the whole project, or the course from the current slide
+   * to its end (`from`, B25) in the preview window.
+   */
+  async preview(kind: 'slide' | 'scene' | 'project' | 'from'): Promise<void> {
     const open = state.open;
     if (!open) return;
     const current = currentSlide(open.project, state.selectedSlideId);
@@ -544,7 +674,9 @@ export const editor = {
         ? ({ kind: 'project' } as const)
         : kind === 'scene'
           ? ({ kind: 'scene', sceneId: current.scene.id } as const)
-          : ({ kind: 'slide', slideId: current.slide.id } as const);
+          : kind === 'from'
+            ? ({ kind: 'from', slideId: current.slide.id } as const)
+            : ({ kind: 'slide', slideId: current.slide.id } as const);
     try {
       await window.vedraopus.preview.open({
         workspaceId: open.session.workspaceId,
@@ -565,7 +697,13 @@ export const editor = {
     const wanted = targetId ?? state.masterTargetId;
     const first = open.project.masters[0]?.id ?? null;
     const valid = wanted && findMasterTarget(open.project, wanted) ? wanted : first;
-    setState({ view: 'master', masterTargetId: valid, selection: [], editingTextId: null });
+    setState({
+      view: 'master',
+      courseSettings: null,
+      masterTargetId: valid,
+      selection: [],
+      editingTextId: null,
+    });
   },
 
   selectSlide: (slideId: string) => {
@@ -585,7 +723,7 @@ export const editor = {
   /** Open a slide for editing, from wherever the author is. */
   editSlide: (slideId: string) => {
     editor.selectSlide(slideId);
-    setState({ view: 'slide' });
+    setState({ view: 'slide', courseSettings: null });
   },
 
   /** Replace the selection with these top-level objects of the current slide. */

@@ -1,5 +1,5 @@
 {
-  "formatVersion": 41,
+  "formatVersion": 46,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -45,6 +45,7 @@
                   "height": 96,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -67,7 +68,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -78,7 +80,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               },
               {
@@ -91,6 +94,7 @@
                   "height": 472,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -113,7 +117,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -124,7 +129,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               }
             ],
@@ -231,6 +237,7 @@
               "height": 40,
               "rotation": 0
             },
+            "phoneFrame": null,
             "timing": {
               "start": 0,
               "duration": "untilEnd"
@@ -253,7 +260,8 @@
             "animations": {
               "entrance": null,
               "exit": null,
-              "motionPaths": []
+              "motionPaths": [],
+              "emphasis": []
             },
             "drag": null,
             "type": "shape",
@@ -308,6 +316,7 @@
                   "height": 96,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -330,7 +339,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -351,7 +361,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               },
               {
@@ -364,6 +375,7 @@
                   "height": 472,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -386,7 +398,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -407,7 +420,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               }
             ],
@@ -444,6 +458,7 @@
                   "height": 96,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -466,7 +481,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -487,7 +503,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               }
             ],
@@ -572,6 +589,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -594,7 +612,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -633,6 +652,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -655,7 +675,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -676,7 +697,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -689,6 +711,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -711,7 +734,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -722,7 +746,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -735,6 +760,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -757,7 +783,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -824,6 +851,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -846,7 +874,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -885,6 +914,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -907,7 +937,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -928,7 +959,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -941,6 +973,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -963,7 +996,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -974,7 +1008,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -987,6 +1022,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1009,7 +1045,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1076,6 +1113,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1098,7 +1136,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1137,6 +1176,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1159,7 +1199,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1180,7 +1221,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1193,6 +1235,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1215,7 +1258,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1226,7 +1270,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1239,6 +1284,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1261,7 +1307,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1328,6 +1375,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1350,7 +1398,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1389,6 +1438,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1411,7 +1461,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1432,7 +1483,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1445,6 +1497,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1467,7 +1520,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1478,7 +1532,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1491,6 +1546,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1513,7 +1569,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1627,5 +1684,14 @@
     "version": "1.0",
     "description": "",
     "zip": false
-  }
+  },
+  "reviewComments": [],
+  "styles": [],
+  "defaultStyles": {
+    "shape": null,
+    "button": null,
+    "text": null,
+    "image": null
+  },
+  "phone": null
 }

@@ -2,9 +2,11 @@ import {
   createPanoramaSpot,
   findObject,
   forEachObject,
+  phoneView,
   tableLayout,
   withCell,
 } from '@vedraopus/model';
+import { frameChanges } from '../device';
 import type { Frame, RichText, SceneObject, TableObject } from '@vedraopus/model';
 import {
   applyTextAutofit,
@@ -22,6 +24,7 @@ import type {
 } from 'react';
 import { cancelFormatPainter, consumeFormatFor, getFormatPainterState } from '../format-painter';
 import {
+  editedSlide,
   editorAssetUrl,
   editor,
   getEditorState,
@@ -123,7 +126,13 @@ function boxAround(selected: readonly SceneObject[]): Frame | null {
  * geometry.ts and transform.ts; this file turns pointer and key events into
  * calls to them. See docs/briefs/P2.2-stage.md.
  */
-export function Stage({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
+export function Stage({
+  open: stored,
+  current: storedCurrent,
+}: {
+  open: OpenProject;
+  current: CurrentSlide | undefined;
+}) {
   const {
     selection,
     zoom: zoomSetting,
@@ -132,7 +141,22 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
     playhead,
     timelinePreview,
     stateEdit,
+    device,
+    view: editorView,
+    selectedSlideId,
+    masterTargetId,
   } = useEditor();
+  // On the phone (B43), the course and the slide as the phone shows them: drawn, measured and
+  // dragged by the same code as the desktop. Commands still go to the stored course's history.
+  const phone = device === 'phone' && stored.project.phone !== null;
+  const shownCourse = useMemo(
+    () => (phone ? phoneView(stored.project) : stored.project),
+    [phone, stored.project],
+  );
+  const open = phone ? { ...stored, project: shownCourse } : stored;
+  const current = phone
+    ? editedSlide(shownCourse, editorView, selectedSlideId, masterTargetId)
+    : storedCurrent;
   // While the timeline plays or is scrubbed, draw only what the engine shows at that time.
   const slideForPreview = current?.isMaster ? undefined : current?.slide;
   const preview = useMemo(
@@ -456,9 +480,15 @@ export function Stage({ open, current }: { open: OpenProject; current: CurrentSl
       editor.stopEditingText();
       return;
     }
-    const changes: { props: { text: RichText }; frame?: Partial<Frame> } = { props: { text: doc } };
-    if (framePatch && Object.keys(framePatch).length > 0) changes.frame = framePatch;
-    openState.history.execute('object.update', { objectId: id, changes });
+    // The box grown to fit, on the layout shown (B43).
+    const grown =
+      framePatch && Object.keys(framePatch).length > 0
+        ? frameChanges(openState.project, id, framePatch)
+        : {};
+    openState.history.execute('object.update', {
+      objectId: id,
+      changes: { props: { text: doc }, ...grown },
+    });
     editor.stopEditingText();
   };
 

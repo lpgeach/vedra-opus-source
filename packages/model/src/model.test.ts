@@ -29,6 +29,7 @@ function shape(id: string): ShapeObject {
     name: 'Rectangle',
     type: 'shape',
     frame: { x: 0, y: 0, width: 100, height: 50, rotation: 0 },
+    phoneFrame: null,
     timing: { start: 0, duration: 'untilEnd' },
     locked: false,
     hiddenInEditor: false,
@@ -36,7 +37,7 @@ function shape(id: string): ShapeObject {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
-    animations: { entrance: null, exit: null, motionPaths: [] },
+    animations: { entrance: null, exit: null, motionPaths: [], emphasis: [] },
     drag: null,
     props: {
       geometry: { kind: 'rect' },

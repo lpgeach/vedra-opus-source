@@ -893,7 +893,7 @@ test('objects stay on their own slide, and the selection does not follow to anot
     await insertShape(page, 'Triangle');
     await expect(objects(page)).toHaveCount(2);
 
-    await page.getByTestId('slide-list').getByRole('button').first().click();
+    await page.getByTestId('slide-list').locator('.slide-item').first().click();
     await expect(objects(page)).toHaveCount(1);
     await expect(status(page)).not.toContainText('selected');
   } finally {
@@ -922,7 +922,7 @@ test('copy and cut move objects between slides; paste offsets on the same slide'
     await expect(objects(page)).toHaveCount(1);
 
     // Back on the slide the objects were copied from, paste shifts the copy.
-    await page.getByTestId('slide-list').getByRole('button').first().click();
+    await page.getByTestId('slide-list').locator('.slide-item').first().click();
     await chooseMenuItem(app, 'edit.paste');
     await expect(objects(page)).toHaveCount(2);
     expect(await frameOf(objects(page).nth(1))).toMatchObject({ x: 316, y: 156 });

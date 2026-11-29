@@ -34,6 +34,8 @@ import type {
   TransitionKind,
   Effect,
   EffectKind,
+  Emphasis,
+  EmphasisKind,
   MotionPath,
   Appearance,
   AssetHash,
@@ -176,6 +178,10 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     tracking: defaultTracking(),
     player: defaultPlayer(),
     publish: defaultPublishSettings(),
+    reviewComments: [],
+    styles: [],
+    phone: null,
+    defaultStyles: { shape: null, button: null, text: null, image: null },
   };
 }
 
@@ -213,6 +219,7 @@ function objectBase(name: string, frame: FrameInput) {
     id: createId('obj'),
     name,
     frame: { ...DEFAULT_FRAME, ...frame },
+    phoneFrame: null,
     timing: { start: 0, duration: 'untilEnd' as const },
     locked: false,
     hiddenInEditor: false,
@@ -227,10 +234,15 @@ function objectBase(name: string, frame: FrameInput) {
 
 /** No entrance, no exit, no motion paths. */
 export function noAnimations(): Animations {
-  return { entrance: null, exit: null, motionPaths: [] };
+  return { entrance: null, exit: null, motionPaths: [], emphasis: [] };
 }
 
 /** An effect of this kind with its default direction, half a second long. */
+/** An emphasis (B38): once, for a second, starting at `start` (null: only by a trigger). */
+export function createEmphasis(kind: EmphasisKind, start: number | null = 0): Emphasis {
+  return { id: createId('emphasis'), kind, duration: 1, repeat: 1, start };
+}
+
 export function createEffect(kind: EffectKind, duration = 0.5): Effect {
   return { kind, duration, direction: effectDirections[kind][0] ?? null, byParagraph: false };
 }
@@ -1491,7 +1503,13 @@ export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text
   return {
     ...objectBase(name, frame),
     type: 'text',
-    props: { text: plainRichText(text), autofit: 'none', padding: 8, placeholder: null },
+    props: {
+      text: plainRichText(text),
+      autofit: 'none',
+      padding: 8,
+      placeholder: null,
+      heading: null,
+    },
   };
 }
 

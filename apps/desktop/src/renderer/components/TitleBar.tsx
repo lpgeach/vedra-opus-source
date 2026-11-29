@@ -5,6 +5,12 @@ import type { OpenProject } from '../project-store';
 import { Icon } from './icons';
 import { BrandMark } from './BrandLockup';
 import { PreviewButton } from './Ribbon';
+import { IS_MAC, MenuPanel } from './MenuPanel';
+import { runCommand } from '../commands';
+import { stepWords } from '../step-words';
+
+/** How many recent steps the list beside Undo offers (B23). */
+const RECENT_STEPS = 15;
 
 /** `rgb(r, g, b)` as `#rrggbb`; null for anything else. */
 export function toHex(rgb: string): string | null {
@@ -30,6 +36,8 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
   // its nearer side allows, up to 420 px; when centring would leave it narrower than 160 px, it
   // fills the space between the two sides instead, rather than run into a button.
   const [centredWidth, setCentredWidth] = useState<number | null>(null);
+  // The list of recent steps beside Undo (B23), where it opened.
+  const [stepsAt, setStepsAt] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     if (!open) return;
     const measure = () => {
@@ -116,6 +124,21 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
               <Icon name="undo" />
             </button>
             <button
+              className="icon-button title-bar-steps"
+              aria-label={t('topBar.recentSteps')}
+              title={t('topBar.recentSteps')}
+              aria-haspopup="menu"
+              aria-expanded={stepsAt !== null}
+              disabled={!open.history.canUndo}
+              data-testid="recent-steps"
+              onClick={(event) => {
+                const box = event.currentTarget.getBoundingClientRect();
+                setStepsAt(stepsAt ? null : { x: Math.round(box.left), y: Math.round(box.bottom) });
+              }}
+            >
+              <Icon name="chevronDown" size={12} />
+            </button>
+            <button
               className="icon-button"
               aria-label={t('topBar.redo')}
               title={t('topBar.redo')}
@@ -124,6 +147,29 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
             >
               <Icon name="redo" />
             </button>
+            {/* Whether the project is saved (B23). */}
+            <span className="title-bar-saved" data-testid="save-state">
+              {open.session.sourcePath === null
+                ? t('topBar.notSavedYet')
+                : open.session.dirty
+                  ? t('topBar.unsaved')
+                  : t('topBar.saved')}
+            </span>
+            {stepsAt && (
+              <MenuPanel
+                at={stepsAt}
+                label={t('topBar.recentStepsMenu')}
+                testId="recent-steps-menu"
+                onClose={() => setStepsAt(null)}
+                // Choosing a step undoes it and every step after it.
+                entries={open.history.undoLabels.slice(0, RECENT_STEPS).map((label, index) => ({
+                  label: stepWords(label),
+                  onChoose: () => {
+                    for (let step = 0; step <= index; step++) open.history.undo();
+                  },
+                }))}
+              />
+            )}
           </>
         )}
       </div>
@@ -161,6 +207,17 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
         )}
         {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
             alike, whichever ribbon tab is showing. Help opens the help in the browser (B45). */}
+        {/* Find a Command or Slide (B24), before Help. */}
+        <button
+          className="icon-button"
+          data-testid="find-command"
+          aria-label={t('finder.button')}
+          aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
+          title={`${t('finder.button')} (${IS_MAC ? '⌘K' : 'Ctrl+K'})`}
+          onClick={() => runCommand('findCommand')}
+        >
+          <Icon name="find" />
+        </button>
         <button
           className="top-bar-button quiet"
           data-testid="help"

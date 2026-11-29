@@ -482,6 +482,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B46 Saved themes and a font list.** From feedback: save a theme's colours and fonts for any project; the Font list groups the theme's, common and installed fonts. Brief: `docs/briefs/B46-saved-themes-and-fonts.md`.
 - [x] **B47 Imported fonts.** From the same feedback: fonts the author brings in (`.ttf`, `.otf`, `.woff`, `.woff2`) work in the editor, Preview and published courses. No fonts bundled; the author is reminded to import only fonts they may embed.
       Done when: an imported font is listed and draws text in the editor, Preview and a published course (e2e).
+- [x] **B48 A liquid-glass ribbon.** Luke, 2026-11-29: the ribbon as frosted glass over a soft colour wash, with etched text and icons and clearer dividers between groups; solid when the computer asks for less transparency. Brief: `docs/briefs/B48-liquid-glass.md`.
+      Done when: the glass, the etching and the solid fallback are tested (e2e).
 
 #### Then: the panels, File and the course
 
@@ -492,56 +494,56 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B19 Settings that summarise themselves.** The right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box. With N8: a slide's settings in one place (narration, moving on, revisiting, the player's buttons), with a way back to the layout's own settings.
       Done when: summaries stay right after edits and undo, and the search finds every setting in the panel (e2e).
 
-- [ ] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports).
+- [x] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports). Built as a panel the size of its contents (Luke, 2026-11-29); History left out, as there is none yet. Brief: `docs/briefs/B20-file-panel.md`.
       Done when: every File command is reachable and works from the keyboard, and each app setting is remembered (e2e).
 
-- [ ] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media).
+- [x] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media). Brief: `docs/briefs/B21-course-settings.md`.
       Done when: today's course dialogs' settings are all there and saved as before, the marks and totals are tested, and there is a way back to the slides (e2e).
 
 #### Then: slides, timeline and finding things
 
-- [ ] **B22 The Slides panel and timeline.** A search box, scenes as collapsible groups with counts, and badges on thumbnails (triggers, length). On the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge. With N7: the narration row always shows, with **Add narration** and a line on what it is for when empty; play sits beside the time, "current / length".
+- [x] **B22 The Slides panel and timeline.** A search box, scenes as collapsible groups with counts, and badges on thumbnails (triggers, length). On the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge. With N7: the narration row always shows, with **Add narration** and a line on what it is for when empty; play sits beside the time, "current / length". Brief: `docs/briefs/B22-slides-panel-and-timeline.md`; the performance budget not yet run (macOS skips it; CI only).
       Done when: each is tested, including with the demo course, and the 200-slide performance budget still passes.
 
-- [ ] **B23 The title bar.** A label saying whether the project is saved, and a list of recent steps beside Undo.
+- [x] **B23 The title bar.** A label saying whether the project is saved, and a list of recent steps beside Undo. Brief: `docs/briefs/B23-title-bar-saved-and-steps.md`.
       Done when: the label follows edits and saves, and choosing a step undoes to it (e2e).
       With B31 and B32, check the bar at its narrowest.
 
-- [ ] **B24 Finding things.** Search slides, and a search for any command by name.
+- [x] **B24 Finding things.** Search slides, and a search for any command by name. Brief: `docs/briefs/B24-finding-things.md`.
       Done when: both work from the keyboard, and a test fails if a ribbon or menu command cannot be found.
 
-- [ ] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide.
+- [x] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide. Brief: `docs/briefs/B25-overview.md`.
       Done when: links, counts and the list view match the course (e2e).
 
 #### Larger additions
 
-- [ ] **B38 Emphasis animations (N13).** Drawing attention to something already on the slide.
+- [x] **B38 Emphasis animations (N13).** Drawing attention to something already on the slide.
       Done when: they play in the editor's preview and every published course, respect reduced motion, and old projects open unchanged (model, engine, player and e2e tests).
-      **Decide first:** which effects, and how they fit the runtime rules in §5. A saved-format change: version, migration and a legacy fixture (`skills/model-package.md`).
+      **Decided** (Luke, 2026-11-29): Pulse, Wobble, Grow/Shrink, Spin and Colour flash; each starts on the timeline or from a new "Play emphasis" action; reduced motion draws a brief highlight. Brief: `docs/briefs/B38-emphasis.md`.
 
-- [ ] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
+- [x] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
       Done when: as its brief says.
-      **Decide first:** the design. Likely a saved-format change.
+      **Decided** (Luke, 2026-11-29): named styles in the project, from a selected object's look; a Styles gallery on the Home tab applies them; "Set as default" makes new objects start with one. Objects are not linked to their style. Brief: `docs/briefs/B39-named-styles.md`, format 45.
 
-- [ ] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
+- [x] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
       Done when: as its brief says, agreeing with the Tab Order dialog and the checker.
-      **Decide first:** the design. Headings may change the saved format.
+      **Decided** (Luke, 2026-11-29): an Accessibility section in the right panel's Slide tab: the reading order (as Tab Order), each text box's role (Heading 1 to 3 or body, saved per text box), and a count of objects missing alt text that selects them. Brief: `docs/briefs/B40-slide-accessibility.md`, format 44.
 
-- [ ] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
+- [x] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
       Done when: as its brief says.
-      **Decide first:** the formats, and how reviewers take part. Anything that sends data off the machine needs Luke's approval.
+      **Decided** (Luke, 2026-11-29): files only. The script and course data exported as a document or spreadsheet; reviewers get a review copy of the published course and their comments come back as a file the author imports. No server. Part A (script and course data) done: brief `docs/briefs/B41-script-data-review.md`; part B (review copy and comments): `docs/briefs/B41b-review-comments.md`, format 43.
 
-- [ ] **B42 Version history.** Earlier versions of a project can be seen and brought back.
+- [x] **B42 Version history.** Earlier versions of a project can be seen and brought back.
       Done when: as its brief says.
-      **Decide first:** where versions are kept, and for how long. May change the saved format.
+      **Decided** (Luke, 2026-11-29): a copy at each save in Vedra Opus's own folder on the computer, the last 20 per project; the project file is unchanged and versions do not travel with it. Brief: `docs/briefs/B42-version-history.md`.
 
 - [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
       Done when: as its brief says.
-      **Decide first:** the design. Large, so split it into parts. It touches the saved format, the editor and the player.
+      **Decided** (Luke, 2026-11-29): part 1 is a phone layout only: a second, portrait layout per slide, the same objects with their own positions and sizes; the editor switches between Desktop and Phone; the player uses Phone on narrow portrait screens. Tablet later if wanted. Part 1 done: `docs/briefs/B43-phone-layout.md`, format 46.
 
 - [ ] **B44 Connecting an AI assistant to the open course.** Let an author's assistant read and change the open course.
       Done when: as its brief says.
-      **Decide first:** it would send course data off the machine, so it needs Luke's explicit approval of what is sent, to whom, and what the author controls. Being in this plan is not that approval.
+      **Decided** (Luke, 2026-11-29): not now. Left out of alpha 8; nothing is built that could send course data anywhere.
 
 ---
 

@@ -1,3 +1,5 @@
+import { FilePanel } from './FilePanel';
+import { StylesGroup } from './StylesGroup';
 import {
   BUILT_IN_VARIABLES,
   createId,
@@ -6,6 +8,7 @@ import {
   shapePreset,
   shapePresetLabel,
   shapePresetNames,
+  PHONE_SIZE,
 } from '@vedraopus/model';
 import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
@@ -64,7 +67,7 @@ import {
 import { importedFonts } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
-const RIBBON_TABS = [
+export const RIBBON_TABS = [
   'home',
   'insert',
   'slides',
@@ -73,7 +76,7 @@ const RIBBON_TABS = [
   'animations',
   'view',
 ] as const satisfies readonly RibbonTab[];
-const tabWords = (id: RibbonTab) => ({ id, label: t(`ribbon.tab.${id}`) });
+export const tabWords = (id: RibbonTab) => ({ id, label: t(`ribbon.tab.${id}`) });
 
 const PANEL_BUTTONS: Record<PanelName, { label: string; icon: IconName }> = {
   left: { label: 'Left Panel', icon: 'panelLeft' },
@@ -116,16 +119,20 @@ export function Ribbon() {
       ref={ribbon}
     >
       <div className="ribbon-tab-row" data-testid="ribbon-tab-row">
-        <Tabs
-          label="Ribbon"
-          className="ribbon-tabs"
-          tabs={tabs}
-          active={tab}
-          onSelect={(id) => {
-            editor.setRibbonTab(id);
-            if (ribbonCollapsed) setPeek(id !== tab || !peek);
-          }}
-        />
+        <div className="ribbon-tabs-start">
+          {/* File, before the tabs (B20): a panel of the project's commands, not a tab. */}
+          <FilePanel />
+          <Tabs
+            label="Ribbon"
+            className="ribbon-tabs"
+            tabs={tabs}
+            active={tab}
+            onSelect={(id) => {
+              editor.setRibbonTab(id);
+              if (ribbonCollapsed) setPeek(id !== tab || !peek);
+            }}
+          />
+        </div>
         {/* The views, centred under the course's title (Luke, 2026-11-28), out of the crowded
             title bar. */}
         <div className="segmented ribbon-views" role="group" aria-label={t('topBar.views')}>
@@ -176,18 +183,28 @@ export function Ribbon() {
               event.currentTarget.scrollLeft += event.deltaY;
           }}
         >
-          <FoldedGroups.Provider value={groupFit}>
-            {tab === 'home' && <HomeTab />}
-            {tab === 'insert' && <InsertTab />}
-            {tab === 'slides' && <SlidesTab />}
-            {tab === 'design' && <DesignTab />}
-            {tab === 'transitions' && <TransitionsTab />}
-            {tab === 'animations' && <AnimationsTab />}
-            {tab === 'view' && <ViewTab />}
-          </FoldedGroups.Provider>
+          <RibbonTabCommands tab={tab} fit={groupFit} />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * One tab's commands. The ribbon draws the chosen tab's, fitted to the window; the command finder
+ * (B24) draws every tab's, hidden and all open, to read their names.
+ */
+export function RibbonTabCommands({ tab, fit = ALL_OPEN }: { tab: RibbonTab; fit?: GroupFit }) {
+  return (
+    <FoldedGroups.Provider value={fit}>
+      {tab === 'home' && <HomeTab />}
+      {tab === 'insert' && <InsertTab />}
+      {tab === 'slides' && <SlidesTab />}
+      {tab === 'design' && <DesignTab />}
+      {tab === 'transitions' && <TransitionsTab />}
+      {tab === 'animations' && <AnimationsTab />}
+      {tab === 'view' && <ViewTab />}
+    </FoldedGroups.Provider>
   );
 }
 
@@ -1265,8 +1282,9 @@ function HomeTab() {
             icon="order"
             label={t('ribbon.tabOrder')}
             onClick={() => {
+              // With the slide's accessibility, in the Slide tab (B40).
               ui.setCollapsed('right', false);
-              editor.showSlidePanel('properties');
+              editor.showRightScope('slide');
             }}
           />
           <LayoutChooser />
@@ -1284,6 +1302,8 @@ function HomeTab() {
         </Stack>
       </Group>
       {finding && open && <FindReplaceDialog open={open} onClose={() => setFinding(false)} />}
+      {/* Named styles (B39). */}
+      <StylesGroup />
       <Group label={t('ribbon.arrange')} icon="align">
         <Stack>
           <Command small icon="group" label={t('ribbon.group')} onClick={stage.group} />
@@ -1892,6 +1912,23 @@ function DesignTab() {
           label="Stage Size"
           onClick={open ? () => setShowStage(true) : undefined}
         />
+        {/* The phone layout (B43): on, the stage can show Desktop or Phone. */}
+        <Command
+          icon="phone"
+          label="Phone Layout"
+          pressed={Boolean(open?.project.phone)}
+          onClick={
+            open
+              ? () => {
+                  const on = open.project.phone === null;
+                  open.history.execute('project.setPhone', {
+                    phone: on ? { ...PHONE_SIZE } : null,
+                  });
+                  if (!on) editor.setDevice('desktop');
+                }
+              : undefined
+          }
+        />
       </Group>
       <Group label="Theme" icon="palette">
         {open && (
@@ -1964,6 +2001,11 @@ function DesignTab() {
       </Group>
       <BackgroundGroup />
       <Group label="Course" icon="tracking">
+        <Command
+          icon="settings"
+          label={t('course.open')}
+          onClick={open ? () => editor.showCourseSettings('overview') : undefined}
+        />
         <Stack>
           <Command
             small

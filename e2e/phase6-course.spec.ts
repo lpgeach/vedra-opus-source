@@ -53,7 +53,7 @@ const selectRow = (page: Page, name: string) => row(page, name).locator('.timeli
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 
 /** Play the course in a page, preview or published: what Phase 6 added, as the learner meets it. */

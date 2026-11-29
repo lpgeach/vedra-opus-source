@@ -13,8 +13,9 @@ type Phase =
   | { kind: 'done'; path: string; output: 'folder' | 'zip'; files: number; warnings: string[] }
   | { kind: 'failed'; message: string };
 
-const TARGETS: [PublishSettings['target'], string][] = [
+export const TARGETS: [PublishSettings['target'], string][] = [
   ['web', 'Web'],
+  ['review', 'Review copy (web, with comments)'],
   ['scorm12', 'SCORM 1.2'],
   ['scorm2004', 'SCORM 2004'],
   ['xapi', 'xAPI'],
@@ -132,10 +133,13 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
             disabled={working}
             onChange={(event) => {
               const target = event.target.value as PublishSettings['target'];
-              // An LMS takes a zip; moving from the web to an LMS suggests one.
+              // An LMS takes a zip; moving from the web to an LMS suggests one. A review copy
+              // (B41) is a web course.
+              const forWeb = (each: PublishSettings['target']) =>
+                each === 'web' || each === 'review';
               change({
                 target,
-                ...(settings.target === 'web' && target !== 'web' ? { zip: true } : {}),
+                ...(forWeb(settings.target) && !forWeb(target) ? { zip: true } : {}),
               });
             }}
           >

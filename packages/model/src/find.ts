@@ -146,6 +146,7 @@ export function idsInObject(object: SceneObject): string[] {
       for (const cue of each.props.captions) ids.push(cue.id);
     }
     for (const motion of each.animations.motionPaths) ids.push(motion.id);
+    for (const emphasis of each.animations.emphasis) ids.push(emphasis.id);
     if (each.type === 'panorama') for (const spot of each.props.spots) ids.push(spot.id);
   });
   return ids;
@@ -179,6 +180,7 @@ export function idsInProject(project: Project): Set<string> {
     ...project.scenes.flatMap(idsInScene),
     ...project.banks.flatMap(idsInScene),
     ...project.variables.map((variable) => variable.id),
+    ...project.styles.map((style) => style.id),
     ...project.masters.flatMap((master) => [
       master.id,
       ...idsInLayer(master.layer),
@@ -212,6 +214,7 @@ export function triggerReferences(trigger: Trigger): Set<string> {
     if ('layer' in action) ids.add(action.layer);
     if ('variable' in action) ids.add(action.variable);
     if (action.type === 'moveAlongPath') ids.add(action.path);
+    if (action.type === 'playEmphasis') ids.add(action.emphasis);
     if (action.type === 'setVariable' && action.operand.kind === 'variable') {
       ids.add(action.operand.variable);
     }

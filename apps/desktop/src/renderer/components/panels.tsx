@@ -12,7 +12,15 @@ import {
   accessibilityIssues,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
-import { useDeferredValue, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
 import { Splitter } from './Splitter';
 import { clampRightSplit, RIGHT_PART_MIN } from '../layout';
@@ -33,12 +41,14 @@ import type {
 } from '@vedraopus/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import { CaptionsPanel } from './CaptionsPanel';
+import { CommentsPanel } from './CommentsPanel';
 import { NotesPanel } from './NotesPanel';
 import type { PanelName } from '../../shared/settings';
 import {
   editorAssetUrl,
   editor,
   findMasterTarget,
+  getEditorState,
   selectedObjects,
   slideNumbers,
   useEditor,
@@ -56,9 +66,11 @@ import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
+import { SlideAccessibility } from './SlideAccessibility';
+import { frameChanges, shownFrame } from '../device';
 import { Timeline } from './Timeline';
+import { OBJECT_KINDS } from './object-kinds';
 import { PanoramaFormat } from './PanoramaFormat';
-import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { t } from '../../shared/strings';
@@ -70,6 +82,7 @@ const TAB_LABELS = {
   states: 'States',
   notes: 'Notes',
   captions: 'Captions',
+  comments: 'Comments',
 } as const;
 const leftTabs = LEFT_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
 const bottomTabs = BOTTOM_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
@@ -335,8 +348,36 @@ export function MasterPanel({ open, size }: { open: OpenProject; size: number })
   );
 }
 
+/** A slide's badges, in words: its triggers and its length (B22). */
+function slideFacts(slide: Slide): string {
+  const triggers = slide.triggers.length;
+  const seconds = slide.baseLayer.timeline.duration;
+  const length = `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  return triggers === 0
+    ? length
+    : `${triggers} ${triggers === 1 ? 'trigger' : 'triggers'}, ${length}`;
+}
+
 function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   const numbers = slideNumbers(open.project);
+  const { foldedScenes } = useEditor();
+  // Find a slide (B22): by number or name, in every scene and bank.
+  const [query, setQuery] = useState('');
+  const words = query.trim().toLowerCase();
+  const matches = (slide: Slide) =>
+    words === '' ||
+    slide.title.toLowerCase().includes(words) ||
+    String(numbers.get(slide.id) ?? '').startsWith(words);
+  const factsId = useId();
+  // A slide chosen elsewhere (the Overview, a link) unfolds its scene.
+  const currentScene = open.project.scenes.find((scene) =>
+    scene.slides.some((slide) => slide.id === current?.slide.id),
+  )?.id;
+  useEffect(() => {
+    if (currentScene && getEditorState().foldedScenes.includes(currentScene)) {
+      editor.foldScene(currentScene, false);
+    }
+  }, [currentScene, current?.slide.id]);
   // A slide's right-click menu (B33 part B), and the slide being renamed in place.
   const [menu, setMenu] = useState<{ slideId: string; at: { x: number; y: number } } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -364,6 +405,7 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
         <button
           className="slide-item"
           aria-current={selected ? 'true' : undefined}
+          aria-describedby={`${factsId}-${slide.id}`}
           aria-haspopup="menu"
           data-transition={slide.properties.transition?.kind}
           onClick={() => editor.selectSlide(slide.id)}
@@ -411,8 +453,24 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
             </span>
           )}
           <SlideThumbnail slide={slide} context={context} className="slide-thumb" />
-          <span className="slide-name">{slide.title}</span>
+          <span className="slide-text">
+            <span className="slide-name">{slide.title}</span>
+            {/* Its triggers and length (B22); read as the button's description. */}
+            <span className="slide-badges" aria-hidden="true" data-testid="slide-badges">
+              {slide.triggers.length > 0 && (
+                <span className="slide-badge" title={`${slide.triggers.length} triggers`}>
+                  <Icon name="transition" size={10} />
+                  {slide.triggers.length}
+                </span>
+              )}
+              <span className="slide-badge">{slide.baseLayer.timeline.duration} s</span>
+            </span>
+          </span>
         </button>
+        {/* Outside the button, so it describes it without joining its name. */}
+        <span className="visually-hidden" id={`${factsId}-${slide.id}`}>
+          {slideFacts(slide)}
+        </span>
         {renaming === slide.id && (
           <input
             className="overview-rename slide-rename"
@@ -439,17 +497,56 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
   };
   return (
     <nav className="slide-list" data-testid="slide-list" aria-label="Scenes and slides">
-      {open.project.scenes.map((scene) => (
-        <section key={scene.id}>
-          <h3 className="scene-title">{scene.title}</h3>
-          {scene.slides.length === 0 && (
-            <EmptyState action={{ label: 'New Slide', onClick: () => overview.addSlide(scene.id) }}>
-              No slides in this scene.
-            </EmptyState>
-          )}
-          <ol>{scene.slides.map(row)}</ol>
-        </section>
-      ))}
+      <input
+        type="search"
+        className="slide-find"
+        placeholder="Find a slide"
+        aria-label="Find a slide"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === 'Escape') setQuery('');
+        }}
+      />
+      {open.project.scenes.map((scene) => {
+        const shown = scene.slides.filter(matches);
+        if (words !== '' && shown.length === 0) return null;
+        // While searching, every scene with a match shows unfolded.
+        const folded = words === '' && foldedScenes.includes(scene.id);
+        const count = `${scene.slides.length} ${scene.slides.length === 1 ? 'slide' : 'slides'}`;
+        return (
+          <section key={scene.id} data-testid="slide-list-scene">
+            <h3 className="scene-title">
+              <button
+                className="scene-fold"
+                aria-expanded={!folded}
+                aria-label={`${scene.title}, ${count}`}
+                onClick={() => editor.foldScene(scene.id, !folded)}
+              >
+                <Icon name={folded ? 'chevronRight' : 'chevronDown'} />
+                <span className="scene-fold-title">{scene.title}</span>
+                <span className="scene-count" aria-hidden="true">
+                  {scene.slides.length}
+                </span>
+              </button>
+            </h3>
+            {!folded && scene.slides.length === 0 && (
+              <EmptyState
+                action={{ label: 'New Slide', onClick: () => overview.addSlide(scene.id) }}
+              >
+                No slides in this scene.
+              </EmptyState>
+            )}
+            {!folded && <ol>{shown.map(row)}</ol>}
+          </section>
+        );
+      })}
+      {words !== '' &&
+        open.project.scenes.every((scene) => !scene.slides.some(matches)) &&
+        open.project.banks.every((bank) => !bank.slides.some(matches)) && (
+          <p className="muted slide-find-none">No slide matches “{query.trim()}”.</p>
+        )}
       {menu && menuSlide && (
         <MenuPanel
           at={menu.at}
@@ -514,7 +611,7 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                 Delete
               </button>
             </div>
-            <ol>{bank.slides.map(row)}</ol>
+            <ol>{bank.slides.filter(matches).map(row)}</ol>
           </section>
         ))}
         {open.project.banks.length === 0 && (
@@ -646,14 +743,16 @@ export function BottomPanel({ open, current, size }: WithProject) {
   const label = 'Timeline, states and notes panel';
   return (
     <Panel name="bottom" label={label} size={size}>
-      <header className="panel-header">
+      {/* The tabs down the panel's left edge (B22), leaving its height to the timeline. */}
+      <header className="panel-header bottom-tabs">
+        <CollapseButton name="bottom" label={label} />
         <Tabs
           label="Bottom panel"
           tabs={bottomTabs}
           active={bottomTab}
           onSelect={ui.showBottomTab}
+          vertical
         />
-        <CollapseButton name="bottom" label={label} />
       </header>
       <div className="panel-body" role="tabpanel" aria-label={TAB_LABELS[bottomTab]}>
         {bottomTab === 'timeline' &&
@@ -681,6 +780,7 @@ export function BottomPanel({ open, current, size }: WithProject) {
             </EmptyState>
           ))}
         {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
+        {bottomTab === 'comments' && <CommentsPanel open={open} current={current} />}
       </div>
     </Panel>
   );
@@ -814,33 +914,16 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
           Next
         </label>
       </fieldset>
-      <TabOrder slide={slide} set={(focusOrder) => set({ focusOrder })} />
+      {/* The Tab order is in the Slide tab's Accessibility section (B40), not twice. */}
+      <p className="muted slide-tab-order-moved">
+        The Tab order is with the slide&apos;s accessibility, in the Slide tab.{' '}
+        <button type="button" onClick={() => editor.showRightScope('slide')}>
+          Show Tab Order
+        </button>
+      </p>
     </section>
   );
 }
-
-/** What kind of object it is, in words (B19). */
-const OBJECT_KINDS: Partial<Record<SceneObject['type'], string>> = {
-  text: 'Text box',
-  shape: 'Shape',
-  image: 'Picture',
-  video: 'Video',
-  audio: 'Sound',
-  button: 'Button',
-  group: 'Group',
-  table: 'Table',
-  graphic: 'Graphic',
-  choice: 'Choice',
-  slider: 'Slider',
-  dial: 'Dial',
-  textEntry: 'Text entry',
-  dropdown: 'Drop-down',
-  hotspot: 'Hotspot',
-  marker: 'Marker',
-  web: 'Web object',
-  panorama: '360° image',
-  zoomRegion: 'Zoom region',
-};
 
 function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
   const { selection } = useEditor();
@@ -876,7 +959,8 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
   const updateFrame = (
     patch: Partial<{ x: number; y: number; width: number; height: number; rotation: number }>,
   ) => {
-    updateSelected(() => ({ frame: patch }));
+    // On the phone layout, its phone frame (B43).
+    updateSelected((o) => frameChanges(open.project, o.id, patch));
   };
 
   const hasAppearance = selected.every((o) => o.type === 'shape' || o.type === 'button');
@@ -922,11 +1006,11 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           <FormatSection
             title="Position and size"
             summary={(() => {
-              const x = shared((o) => o.frame.x);
-              const y = shared((o) => o.frame.y);
-              const w = shared((o) => o.frame.width);
-              const h = shared((o) => o.frame.height);
-              const r = shared((o) => o.frame.rotation);
+              const x = shared((o) => shownFrame(open.project, o).x);
+              const y = shared((o) => shownFrame(open.project, o).y);
+              const w = shared((o) => shownFrame(open.project, o).width);
+              const h = shared((o) => shownFrame(open.project, o).height);
+              const r = shared((o) => shownFrame(open.project, o).rotation);
               const num = (v: number | 'mixed') => (v === 'mixed' ? '–' : String(Math.round(v)));
               return `${num(x)}, ${num(y)} · ${num(w)} × ${num(h)}${r !== 0 ? ` · ${num(r)}°` : ''}`;
             })()}
@@ -934,27 +1018,27 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             <div className="field-grid">
               <NumberField
                 label="X"
-                value={shared((o) => o.frame.x)}
+                value={shared((o) => shownFrame(open.project, o).x)}
                 onChange={(v) => updateFrame({ x: v })}
               />
               <NumberField
                 label="Y"
-                value={shared((o) => o.frame.y)}
+                value={shared((o) => shownFrame(open.project, o).y)}
                 onChange={(v) => updateFrame({ y: v })}
               />
               <NumberField
                 label="W"
-                value={shared((o) => o.frame.width)}
+                value={shared((o) => shownFrame(open.project, o).width)}
                 onChange={(v) => updateFrame({ width: Math.max(1, Math.round(v)) })}
               />
               <NumberField
                 label="H"
-                value={shared((o) => o.frame.height)}
+                value={shared((o) => shownFrame(open.project, o).height)}
                 onChange={(v) => updateFrame({ height: Math.max(1, Math.round(v)) })}
               />
               <NumberField
                 label="Rotation"
-                value={shared((o) => o.frame.rotation)}
+                value={shared((o) => shownFrame(open.project, o).rotation)}
                 onChange={(v) => updateFrame({ rotation: v })}
               />
             </div>
@@ -1884,6 +1968,10 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
         <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
           <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
+            {/* The slide's accessibility (B40). */}
+            {scope === 'slide' && current && !current.isMaster && (
+              <SlideAccessibility open={open} current={current} />
+            )}
           </section>
           <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />

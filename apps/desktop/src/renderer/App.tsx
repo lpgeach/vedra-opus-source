@@ -5,9 +5,14 @@ import { TemplateChooser } from './components/TemplateChooser';
 import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { AboutDialog } from './components/AboutDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { CommandFinder } from './components/CommandFinder';
+import { VersionHistoryDialog } from './components/VersionHistoryDialog';
+import { handleCommands } from './commands';
+import type { MenuCommand } from './commands';
 import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
-import { editor, useEditor } from './project-store';
+import { editor, getEditorState, useEditor } from './project-store';
 import { stage } from './stage/actions';
 
 function isTextField(element: Element | null): boolean {
@@ -39,10 +44,14 @@ export function App() {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
-    const stopMenu = events.onMenuCommand((command) => {
+    // From the menu bar, or from the File panel (B20): the same code either way.
+    const run = (command: MenuCommand) => {
       // While an import runs, the window is covered: nothing in the menu, or its shortcuts,
       // may start anything else (B7).
       if (editor.isImporting()) return;
@@ -98,12 +107,24 @@ export function App() {
           return editor.setHandoutOpen(true);
         case 'exportVideo':
           return editor.setVideoOpen(true);
+        case 'exportScript':
+          return void editor.exportScript();
+        case 'exportCourseData':
+          return void editor.exportCourseData();
+        case 'importReviewComments':
+          return void editor.importReviewComments();
         case 'thirdPartyNotices':
           return setNoticesOpen(true);
         case 'keyboardShortcuts':
           return setShortcutsOpen(true);
         case 'about':
           return setAboutOpen(true);
+        case 'settings':
+          return setSettingsOpen(true);
+        case 'findCommand':
+          return setFinderOpen(true);
+        case 'versionHistory':
+          return setVersionsOpen(getEditorState().open !== null);
         case 'openDemo':
           return void editor.openDemo();
         case 'preview':
@@ -117,7 +138,9 @@ export function App() {
         case 'insertButton':
           return stage.insertButton();
       }
-    });
+    };
+    const stopMenu = events.onMenuCommand(run);
+    const stopCommands = handleCommands(run);
     const stopImport = events.onImportProgress((progress) => editor.showImportProgress(progress));
     const stopOpen = events.onOpenRequest((path) => {
       if (!editor.isImporting()) void editor.openPath(path);
@@ -128,6 +151,7 @@ export function App() {
     });
     return () => {
       stopMenu();
+      stopCommands();
       stopImport();
       stopOpen();
       stopPreviewEdit();
@@ -153,6 +177,9 @@ export function App() {
           onShowNotices={() => setNoticesOpen(true)}
         />
       )}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {finderOpen && <CommandFinder onClose={() => setFinderOpen(false)} />}
+      {versionsOpen && <VersionHistoryDialog onClose={() => setVersionsOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
     </div>
   );

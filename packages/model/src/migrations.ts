@@ -55,6 +55,45 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  45: (doc) => {
+    // v46 (docs/briefs/B43-phone-layout.md): a phone layout; no course had one.
+    const copy = structuredCloneJson(doc);
+    copy['phone'] ??= null;
+    eachSavedObjectV27(copy, (object) => {
+      object['phoneFrame'] ??= null;
+    });
+    return copy;
+  },
+  44: (doc) => {
+    // v45 (docs/briefs/B39-named-styles.md): named styles, and defaults for new objects; none.
+    const copy = structuredCloneJson(doc);
+    copy['styles'] ??= [];
+    copy['defaultStyles'] ??= { shape: null, button: null, text: null, image: null };
+    return copy;
+  },
+  43: (doc) => {
+    // v44 (docs/briefs/B40-slide-accessibility.md): a text box may be read as a heading; none was.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (object['type'] === 'text' && isRecord(object['props']))
+        object['props']['heading'] ??= null;
+    });
+    return copy;
+  },
+  42: (doc) => {
+    // v43 (docs/briefs/B41b-review-comments.md): reviewers' comments; none before.
+    const copy = structuredCloneJson(doc);
+    copy['reviewComments'] ??= [];
+    return copy;
+  },
+  41: (doc) => {
+    // v42 (docs/briefs/B38-emphasis.md): an object may have emphasis animations; none had.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (isRecord(object['animations'])) object['animations']['emphasis'] ??= [];
+    });
+    return copy;
+  },
   40: (doc) => {
     // v41 (docs/briefs/B17-ribbon-and-panels.md): a slide may have its own background and
     // leave out its layout's objects. Older slides have neither, which is how they looked.

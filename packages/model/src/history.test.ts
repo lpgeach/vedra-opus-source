@@ -88,6 +88,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     name,
     type: 'shape',
     frame: { x: 0, y: 0, width: 100, height: 50, rotation: 0 },
+    phoneFrame: null,
     timing: { start: 0, duration: 'untilEnd' },
     locked: false,
     hiddenInEditor: false,
@@ -95,7 +96,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
-    animations: { entrance: null, exit: null, motionPaths: [] },
+    animations: { entrance: null, exit: null, motionPaths: [], emphasis: [] },
     drag: null,
     props: {
       geometry: { kind: 'rect' },
@@ -251,6 +252,20 @@ describe('undo and redo', () => {
     expect(history.canRedo).toBe(false);
     history.redo();
     expect(history.project.title).toBe('Other');
+  });
+
+  it('lists the steps undo would revert, newest first (B23)', () => {
+    const { history } = setup();
+    expect(history.undoLabels).toEqual([]);
+    history.execute('project.rename', { title: 'One' });
+    history.beginGesture('Move');
+    history.execute('project.rename', { title: 'Two' });
+    expect(history.undoLabels).toEqual(['Move', 'project.rename']);
+    history.commitGesture();
+    history.execute('project.setStageSize', { width: 800, height: 600 });
+    expect(history.undoLabels).toEqual(['project.setStageSize', 'Move', 'project.rename']);
+    history.undo();
+    expect(history.undoLabels).toEqual(['Move', 'project.rename']);
   });
 
   it('keeps only the most recent steps up to the limit', () => {
@@ -1912,6 +1927,7 @@ function runStep(history: History, step: Step): void {
               entrance: createEffect(kinds[step.number % kinds.length]!),
               exit: step.number % 3 ? createEffect('fade', 0.3) : null,
               motionPaths: [...object.animations.motionPaths, path],
+              emphasis: object.animations.emphasis,
             },
           },
         });

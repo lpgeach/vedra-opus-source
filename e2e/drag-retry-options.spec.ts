@@ -15,7 +15,7 @@ const ribbon = (page: Page, name: string) =>
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 const onePerTarget = (page: Page) =>
   page

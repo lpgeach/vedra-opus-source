@@ -11,6 +11,7 @@ import { describeSystem, DONATE_URL, feedbackUrlHere, HELP_URL, SOURCE_URL } fro
 import { findElectronDir, folderWithSource, NOTICES_FILE, thirdPartyNotices } from './third-party';
 import { locale, t } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
+import { writeScriptDocument } from './script-document';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
@@ -27,6 +28,12 @@ import type { ProjectSessions } from './project/session';
 import type { Previews } from './preview';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import type { SettingsStore } from './settings';
+import { listMenuItems, runMenuItem } from './menu';
+import { fromPage } from '../shared/settings';
+import type { Settings } from '../shared/settings';
+
+/** The largest comments file read (B41). */
+const MAX_REVIEW_FILE = 20 * 1024 * 1024;
 
 type Handlers = {
   [C in IpcChannel]: (...args: IpcArgs<C>) => IpcResults[C] | Promise<IpcResults[C]>;
@@ -42,6 +49,16 @@ export interface IpcContext {
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
   launchPath: string | null;
+  /** The settings main owns (B20), as the Help menu changes them. */
+  appSettings: AppSettingsActions;
+}
+
+/** Updates and crash reports, changed in main and shown in the Help menu (B20). */
+export interface AppSettingsActions {
+  setUpdates(updates: Settings['updates']): void;
+  setKeepCrashReports(keep: boolean): void;
+  checkForUpdates(): void;
+  showCrashReports(): void;
 }
 
 /** A course title made safe to suggest as a file name on any system. */
@@ -57,6 +74,26 @@ function safeFileTitle(title: string): string {
 
 export function registerIpcHandlers(context: IpcContext): void {
   const { sessions, settings } = context;
+  /** Ask where to save a file of one kind (B41), adding its extension; null when cancelled. */
+  const askSavePath = async (
+    defaultName: string,
+    title: string,
+    kind: string,
+    extension: string,
+  ): Promise<string | null> => {
+    const window = context.getWindow();
+    const options = {
+      title,
+      defaultPath: `${defaultName}.${extension}`,
+      filters: [{ name: kind, extensions: [extension] }],
+    };
+    const result = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return null;
+    const chosen = result.filePath;
+    return extname(chosen).toLowerCase() === `.${extension}` ? chosen : `${chosen}.${extension}`;
+  };
   let publishing: { aborted: boolean } | null = null;
   let video: { cancelled: boolean } | null = null;
   const locatePlayer = () =>
@@ -163,6 +200,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     'template:list': () => sessions.listTemplates(),
     'template:saveCurrent': (projectJson, name) => sessions.saveAsTemplate(projectJson, name),
     'template:open': (path) => sessions.newFromTemplate(path),
+    'versions:list': () => sessions.listVersions(),
+    'versions:open': (id) => sessions.openVersion(id),
     'template:openDemo': () => sessions.openDemoCourse(),
     'template:remove': (path) => sessions.removeTemplate(path),
     'project:openTranslation': async () => {
@@ -205,6 +244,43 @@ export function registerIpcHandlers(context: IpcContext): void {
       const chosen = result.filePath;
       const path = extname(chosen).toLowerCase() === '.docx' ? chosen : `${chosen}.docx`;
       await writeTranslationDocument(path, document);
+      return path;
+    },
+    'project:openReviewComments': async () => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Import review comments',
+        properties: ['openFile' as const, 'multiSelections' as const],
+        filters: [{ name: 'Review comments', extensions: ['json'] }],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      if (result.canceled || result.filePaths.length === 0) return null;
+      return Promise.all(
+        result.filePaths.map(async (path) => {
+          // A comments file is small; anything far larger is not one.
+          if ((await stat(path)).size > MAX_REVIEW_FILE) {
+            throw new Error(`"${basename(path)}" is too large to be a comments file (over 20 MB).`);
+          }
+          return { fileName: basename(path), text: await readFile(path, 'utf8') };
+        }),
+      );
+    },
+    'project:saveScript': async ({ defaultName, title, rows }) => {
+      const path = await askSavePath(defaultName, 'Export the script', 'Word document', 'docx');
+      if (path) await writeScriptDocument(path, title, rows);
+      return path;
+    },
+    'project:saveCourseData': async ({ defaultName, text }) => {
+      const path = await askSavePath(
+        defaultName,
+        'Export the course data',
+        'Spreadsheet (CSV)',
+        'csv',
+      );
+      // A byte-order mark, so spreadsheet programs read accented letters as written.
+      if (path) await writeFile(path, `\uFEFF${text}`, 'utf8');
       return path;
     },
     'project:saveTranslation': async ({ defaultName, text }) => {
@@ -373,7 +449,19 @@ export function registerIpcHandlers(context: IpcContext): void {
     },
 
     'settings:load': () => settings.current,
-    'settings:save': (next) => settings.save(next),
+    'settings:save': (next) => settings.save(fromPage(settings.current, next)),
+    'settings:setUpdates': (updates) => {
+      context.appSettings.setUpdates(updates);
+      return settings.current;
+    },
+    'settings:setKeepCrashReports': (keep) => {
+      context.appSettings.setKeepCrashReports(keep);
+      return settings.current;
+    },
+    'app:checkForUpdates': () => context.appSettings.checkForUpdates(),
+    'app:listMenuItems': () => listMenuItems(Menu.getApplicationMenu()),
+    'app:runMenuItem': (id) => runMenuItem(Menu.getApplicationMenu(), id),
+    'app:showCrashReports': () => context.appSettings.showCrashReports(),
 
     'clipboard:read': () => clipboard.readText(),
     'clipboard:write': (text) => clipboard.writeText(text),

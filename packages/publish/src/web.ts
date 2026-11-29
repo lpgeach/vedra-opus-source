@@ -28,6 +28,8 @@ export interface WebPublishOptions {
    * placeholder instead of loading, so nothing leaves the machine.
    */
   preview?: boolean;
+  /** A review copy (B41): the player shows reviewers' comment tools. */
+  review?: boolean;
   /**
    * The licence notices of the icons and illustrations library (P9.8), by set.
    * A course that uses a set carries its notice in `THIRD-PARTY-NOTICES.txt`;
@@ -193,6 +195,7 @@ export function indexHtml(
   lms?: LmsTarget,
   description = '',
   preview = false,
+  review = false,
 ): string {
   const connect = connectOptions(lms);
   return `<!doctype html>
@@ -211,7 +214,7 @@ ${description.trim() ? `<meta name="description" content="${escapeHtml(descripti
 <script>
 window.VEDRAOPUS_PLAYER = VedraOpusPlayer.startCourse(document.getElementById('course'), window.VEDRAOPUS_COURSE, {
   ${connect}assetUrl: function (hash, ext) { return 'content/assets/' + hash + '.' + ext; },
-  webUrl: function (id, path) { return 'content/web/' + id + '/' + path; }${preview ? ',\n  remoteWeb: false' : ''}
+  webUrl: function (id, path) { return 'content/web/' + id + '/' + path; }${preview ? ',\n  remoteWeb: false' : ''}${review ? ',\n  review: true' : ''}
 });
 </script>
 </body>
@@ -288,6 +291,9 @@ export async function publishWeb(
     }
   }
   if (notices !== null) await put('THIRD-PARTY-NOTICES.txt', notices);
-  await put('index.html', indexHtml(title, options.lms, options.description, options.preview));
+  await put(
+    'index.html',
+    indexHtml(title, options.lms, options.description, options.preview, options.review),
+  );
   return { files };
 }

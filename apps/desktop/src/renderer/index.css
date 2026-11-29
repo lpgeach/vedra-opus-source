@@ -35,6 +35,22 @@
   --success-fg: light-dark(#1e6b37, #9fdcb2);
   --warning-bg: light-dark(#fdf3dc, #3d3019);
   --warning-fg: light-dark(#7a5300, #f3cf7f);
+  /* Liquid glass (B48, Luke 2026-11-29): see-through, frosted surfaces over a soft colour wash. */
+  --glass: light-dark(rgb(255 255 255 / 0.55), rgb(38 42 52 / 0.55));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.8), rgb(60 65 80 / 0.72));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.14));
+  --glass-line: light-dark(rgb(20 23 31 / 0.08), rgb(255 255 255 / 0.08));
+  --glass-groove: light-dark(rgb(20 23 31 / 0.34), rgb(0 0 0 / 0.6));
+  --glass-shadow: 0 10px 30px light-dark(rgb(60 70 140 / 0.12), rgb(0 0 0 / 0.45));
+  /* Etched: a fine light line below each letter and icon, a faint shade above. */
+  --etch-text:
+    0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)),
+    0 -1px 0 light-dark(rgb(20 23 31 / 0.06), rgb(255 255 255 / 0.05));
+  --etch-icon: drop-shadow(0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)));
+  --wash:
+    radial-gradient(1200px 500px at 8% -10%, light-dark(#dfe2ff, #2a2d66) 0%, transparent 60%),
+    radial-gradient(900px 420px at 92% -20%, light-dark(#ffe3f3, #4a2350) 0%, transparent 60%),
+    radial-gradient(900px 500px at 50% 0%, light-dark(#e3f3ff, #133349) 0%, transparent 65%);
   --shadow:
     0 1px 2px light-dark(rgb(20 23 31 / 12%), rgb(0 0 0 / 40%)),
     0 4px 16px light-dark(rgb(20 23 31 / 10%), rgb(0 0 0 / 35%));
@@ -4255,4 +4271,929 @@ fieldset p.muted {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+
+/* ---------- Liquid glass (B48, Luke 2026-11-29) ----------
+   A soft colour wash behind the window's top; the ribbon a floating, frosted glass bar with a
+   bright top edge; tabs and the views as glass pills; the text and icons on the glass etched. */
+.app {
+  /* So the glass layers below (z-index −1) sit just above the wash, not behind it. */
+  isolation: isolate;
+  background: var(--wash), var(--bg);
+}
+.title-bar {
+  background: transparent;
+}
+/*
+ * The glass is drawn on a layer behind the content (::before), never on the bar itself: a
+ * backdrop-filter makes its element the frame for `position: fixed`, which would carry every
+ * menu opened from the ribbon away from where it was asked for.
+ */
+.ribbon::before,
+.ribbon-commands-over::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  backdrop-filter: blur(28px) saturate(170%);
+}
+.ribbon::before {
+  background: linear-gradient(180deg, var(--glass-strong), var(--glass));
+}
+.ribbon-commands-over::before {
+  background: var(--glass-strong);
+}
+.ribbon {
+  margin: 2px 10px 8px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: none;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12));
+}
+.ribbon-tab-row {
+  height: 36px;
+  padding: 4px 8px;
+  border-bottom-color: var(--glass-line);
+}
+.ribbon-tabs .tab {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 999px;
+}
+.ribbon-tabs .tab[aria-selected='true'] {
+  background: var(--glass-strong);
+  color: var(--accent);
+  box-shadow:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
+    inset 0 1px 0 var(--glass-edge);
+}
+/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it. */
+.ribbon-group {
+  padding: 0 10px;
+  border-right-color: var(--glass-groove);
+  box-shadow: 1px 0 0 var(--glass-edge);
+}
+.ribbon-group:last-child {
+  box-shadow: none;
+}
+.ribbon-button {
+  border-radius: 10px;
+}
+.ribbon-button:hover:not(:disabled) {
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
+}
+.ribbon-commands-over {
+  margin: 0 -1px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 0 0 16px 16px;
+  background: none;
+}
+.ribbon-views.segmented {
+  border-color: var(--glass-edge);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+}
+.ribbon-views.segmented button {
+  border-radius: 999px;
+}
+.ribbon-views.segmented button[aria-pressed='true'] {
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 1px 2px rgb(0 0 0 / 0.1);
+}
+/* Etched text and icons, on the glass: the ribbon and the title bar. */
+.ribbon,
+.title-bar {
+  text-shadow: var(--etch-text);
+}
+/* The browser's own button style drops text shadows; take the etch from the bar. */
+.ribbon button,
+.ribbon label,
+.title-bar button {
+  text-shadow: inherit;
+}
+.ribbon .icon,
+.title-bar .icon,
+.title-bar-mark {
+  filter: var(--etch-icon);
+}
+/* Coloured buttons keep their own crisp text. */
+.ribbon button.primary,
+.title-bar .donate-button {
+  text-shadow: none;
+}
+/* Less transparency, asked for by the computer: the glass turns solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .app {
+    background: var(--bg);
+  }
+  .ribbon::before,
+  .ribbon-commands-over::before,
+  .ribbon-views.segmented {
+    background: var(--chrome);
+    backdrop-filter: none;
+  }
+}
+/* Group names turned on their side (−90°), at the start of each group (Luke, 2026-11-29). */
+.ribbon-group {
+  flex-direction: row;
+  gap: 6px;
+  padding-left: 6px;
+}
+.ribbon-group-label {
+  order: -1;
+  align-self: stretch;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+  padding-left: 4px;
+  border-left: 1px solid var(--glass-line);
+}
+
+/* ---------- File (B20) ----------
+   A button before the ribbon's tabs, and a panel as big as its contents: four columns of
+   commands, each with a line saying what it does. */
+.file-button {
+  padding: 3px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-shadow: none;
+}
+.file-button:hover:not(:disabled),
+.file-button[aria-expanded='true'] {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+.ribbon .file-button {
+  text-shadow: none;
+}
+.ribbon-tabs-start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+.file-panel {
+  z-index: 60;
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  text-shadow: none;
+}
+.file-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 180px;
+  max-width: 270px;
+  padding: 0 4px;
+}
+.file-column + .file-column {
+  border-left: 1px solid var(--glass-line);
+  padding-left: 8px;
+}
+.file-column h3 {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.file-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  text-shadow: none;
+}
+.file-item:hover:not(:disabled),
+.file-item:focus-visible {
+  background: var(--hover);
+}
+.file-item-name {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.file-item-keys {
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+.file-item-about {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.file-recent p.file-item-about {
+  padding: 0 8px;
+}
+.file-settings {
+  margin-top: auto;
+  border-top: 1px solid var(--glass-line);
+  border-radius: 0 0 8px 8px;
+  padding-top: 8px;
+}
+.settings-dialog {
+  width: 440px;
+}
+.settings-dialog fieldset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.settings-note {
+  margin: 0 0 4px 22px;
+  font-size: 12px;
+}
+.file-recent .file-item-about {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Course Settings (B21) ----------
+   A page in place of the slide: the sections on the left, the chosen one on the right. */
+.course-settings {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 0;
+  margin: 0 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.course-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--chrome);
+  overflow: auto;
+}
+.course-settings-nav h2 {
+  margin: 4px 4px 0;
+  font-size: 16px;
+}
+.course-settings-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+}
+.course-settings-find {
+  width: 100%;
+}
+.course-settings-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.course-settings-nav li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+.course-settings-nav li button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.course-settings-nav li button[aria-current='page'] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+.course-settings-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning-fg);
+}
+.course-settings-page {
+  padding: 18px 24px;
+  overflow: auto;
+}
+.course-settings-page > h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.course-settings-page fieldset,
+.course-settings-page .field {
+  max-width: 620px;
+}
+.course-settings-page .dialog-actions {
+  justify-content: flex-start;
+}
+.course-settings-attention {
+  max-width: 620px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warning-fg);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+.course-settings-actions {
+  display: flex;
+  gap: 8px;
+}
+.course-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 160px));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+.course-totals div {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.course-totals dt {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.course-totals dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* ---------- The Slides panel (B22): find, folding scenes, badges ---------- */
+.slide-find {
+  width: calc(100% - 16px);
+  margin: 4px 8px 4px;
+}
+.slide-find-none {
+  padding: 8px 12px;
+}
+.scene-title {
+  padding: 4px 6px 2px;
+}
+.scene-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+.scene-fold-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scene-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.slide-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slide-badges {
+  display: flex;
+  gap: 6px;
+  color: var(--fg-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.slide-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---------- The bottom panel (B22): tabs down its left edge; the timeline's sections ---------- */
+.panel-bottom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.panel-bottom > .bottom-tabs {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  padding: 4px;
+  border-right: 1px solid var(--border);
+  border-bottom: none;
+}
+.bottom-tabs .tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bottom-tabs .tab {
+  justify-content: flex-start;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+}
+.bottom-tabs .tab[aria-selected='true'] {
+  background: var(--active);
+  color: var(--accent);
+}
+.bottom-tabs > .icon-button {
+  align-self: flex-start;
+}
+.timeline-section {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.timeline-section-name {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.timeline-section-note {
+  color: var(--fg-muted);
+}
+.timeline-section-add {
+  padding: 1px 10px;
+  font-size: 12px;
+}
+.timeline-kind {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+/* Room for each row's name and its kind (B22). */
+.timeline-grid {
+  grid-template-columns: 230px max-content;
+}
+
+/* ---------- The title bar's recent steps and saved label (B23) ---------- */
+.title-bar-steps {
+  width: 16px;
+  margin-left: -4px;
+}
+.title-bar-saved {
+  margin-left: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------- Find a Command or Slide (B24) ---------- */
+.finder-backdrop {
+  align-items: flex-start;
+  padding-top: 72px;
+}
+.finder {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 70vh;
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+.finder-input {
+  margin: 10px;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+.finder-list {
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+  list-style: none;
+}
+.finder-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.finder-option[aria-selected='true'] {
+  background: var(--active);
+}
+.finder-option[aria-disabled='true'] {
+  color: var(--fg-muted);
+  cursor: default;
+}
+.finder-name {
+  font-weight: 500;
+}
+.finder-where {
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.finder-none {
+  margin: 0 16px 14px;
+  color: var(--fg-muted);
+}
+
+/* ---------- The Overview (B25): legend, list, details and map ---------- */
+.overview-page {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.overview-toolbar {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.overview-layout button {
+  padding: 2px 12px;
+}
+.overview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.overview-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.overview-legend-line {
+  width: 18px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+.overview-legend-count {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Each link type its own line: next plain, a click solid accent, a jump dashed, unresolved red. */
+.link-next {
+  color: var(--fg-muted);
+}
+.link-click {
+  color: var(--accent);
+}
+.link-jump {
+  color: light-dark(#0f7b6c, #4cc9b0);
+}
+.link-jump .overview-legend-line {
+  border-top-style: dashed;
+}
+.link-unresolved {
+  color: var(--danger-fg);
+}
+.link-unresolved .overview-legend-line {
+  border-top-style: dotted;
+}
+.overview-links path.link-jump {
+  stroke: light-dark(#0f7b6c, #4cc9b0);
+  stroke-dasharray: 6 4;
+}
+.overview-first {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 10px;
+  font-weight: 600;
+}
+.overview-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.overview-details {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  font-size: 13px;
+}
+.overview-details h2 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+.overview-details h3 {
+  margin: 14px 0 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.overview-details-picture {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.overview-details-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+.overview-details-facts div {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+.overview-details-facts dt {
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+.overview-details-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.overview-details-actions {
+  display: flex;
+  gap: 6px;
+}
+.overview-details-links,
+.overview-details-layers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-details-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+.overview-link-type {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.overview-details-unresolved {
+  color: var(--danger-fg);
+}
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 2px;
+}
+.overview-map {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+.overview-map-scene {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.overview-map-slide {
+  width: 14px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--hover);
+}
+.overview-map-slide[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.overview-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.overview-list th,
+.overview-list td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.overview-list thead th {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.overview-list tr[aria-current='true'] {
+  background: var(--active);
+}
+
+/* ---------- Emphasis on the timeline (B38) ---------- */
+.timeline-emphasis {
+  position: absolute;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: light-dark(#f5a623, #ffc857);
+  pointer-events: none;
+}
+
+/* ---------- Version History (B42) ---------- */
+.versions-dialog {
+  width: 460px;
+}
+.versions-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.versions-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---------- Review comments (B41 part B) ---------- */
+.comments-panel {
+  padding: 8px 12px;
+}
+.comment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.comment-item[data-resolved='true'] .comment-text {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.comment-text {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.comment-resolved {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--success-bg);
+  color: var(--success-fg);
+  font-size: 11px;
+}
+.comment-actions {
+  display: flex;
+  gap: 6px;
+}
+.comment-section {
+  margin: 12px 0 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+/* ---------- The slide's accessibility (B40) ---------- */
+.slide-a11y-alt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.slide-a11y-headings .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.slide-a11y-headings .field > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Named styles on the Home tab (B39) ---------- */
+.styles-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 360px;
+}
+.style-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--glass-line);
+  border-radius: 8px;
+}
+.style-apply,
+.style-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: none;
+  background: none;
+  font-size: 12px;
+}
+.style-more {
+  padding: 3px 4px;
+  color: var(--fg-muted);
+}
+.style-sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 12px;
+  border: 1px solid var(--border);
+  font-size: 8px;
+}
+.style-default {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+/* ---------- Desktop or Phone (B43) ---------- */
+.device-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px;
+  font-size: 12px;
+}
+.device-reset {
+  padding: 1px 8px;
+  font-size: 12px;
 }

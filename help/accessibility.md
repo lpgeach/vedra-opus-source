@@ -21,7 +21,7 @@ Text boxes are read by their words, so they need no alt text. A group with alt t
 
 Learners using the keyboard move through a slide's objects with Tab. By default they go in the slide's layout order, top to bottom and left to right.
 
-**Home → Tab Order** opens the slide's **Tab order** (in **Slide Properties**):
+**Home → Tab Order** opens the slide's **Tab order** (in the right panel's **Slide** tab, under **Accessibility**):
 
 - **Follow the layout**, the default;
 - **My own order:** list the objects in the order you want, with the arrows to move them. Objects you leave out come after, in layout order.
@@ -33,6 +33,18 @@ Give narration and videos [captions](audio-and-video.md#captions), so learners w
 ### Colours
 
 Text needs enough contrast with what is behind it to be read easily: 4.5 to 1, or 3 to 1 for large text. The accessibility check, on the **Course** tab, tells you where it falls short.
+
+### Headings
+
+A text box can be read as a **heading** by screen readers: in the right panel's **Slide** tab, under **Accessibility**, choose **Read as**: Body text, Heading 1, Heading 2 or Heading 3. It looks the same; screen reader users can jump between headings.
+
+### The slide's accessibility
+
+The **Slide** tab's **Accessibility** section shows, for the slide you are on:
+
+- how many objects have no alt text (**Show** selects them);
+- the **Tab order** (see above);
+- each text box's heading level.
 
 ## The accessibility check
 

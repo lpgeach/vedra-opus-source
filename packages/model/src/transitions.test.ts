@@ -99,7 +99,9 @@ it('refuses animations on a zoom region when asked through a command', () => {
   expect(() =>
     history.execute('object.update', {
       objectId: region.id,
-      changes: { animations: { entrance: createEffect('fade'), exit: null, motionPaths: [] } },
+      changes: {
+        animations: { entrance: createEffect('fade'), exit: null, motionPaths: [], emphasis: [] },
+      },
     }),
   ).toThrow('A zoom region cannot have animations');
 });

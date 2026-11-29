@@ -402,6 +402,19 @@ const paths = {
     </>
   ),
   dark: <path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" />,
+  // The phone layout (B43): a phone, upright.
+  phone: <path d="M5 1.75h6v12.5H5zM7.25 12h1.5" />,
+  // Save as Style… (B39): a plus.
+  plus: <path d="M8 3v10M3 8h10" />,
+  // Course Settings (B21): three sliders.
+  settings: (
+    <>
+      <path d="M2.5 4H4M7 4h6.5M2.5 8H9M12 8h1.5M2.5 12h3M8.5 12h5" />
+      <circle cx="5.5" cy="4" r="1.5" />
+      <circle cx="10.5" cy="8" r="1.5" />
+      <circle cx="7" cy="12" r="1.5" />
+    </>
+  ),
   chevronLeft: <path d="M9.75 3.75 5.5 8l4.25 4.25" />,
   chevronRight: <path d="M6.25 3.75 10.5 8l-4.25 4.25" />,
   chevronDown: <path d="M3.75 6.25 8 10.5l4.25-4.25" />,
