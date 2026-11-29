@@ -386,6 +386,11 @@ export const en = {
     'From the next time Vedra Opus starts. They stay on this computer: nothing is sent anywhere.',
   'settings.showCrashReports': 'Show Crash Reports',
   'settings.close': 'Close',
+  // Script and course data (B41).
+  'menu.file.exportScript': 'Export Script…',
+  'menu.file.exportCourseData': 'Export Course Data…',
+  'file.exportScript.about': 'Every slide’s words and notes, as a document.',
+  'file.exportCourseData.about': 'Slides, objects and triggers, as a spreadsheet.',
   // Version history (B42).
   'menu.file.versionHistory': 'Version History…',
   'file.versionHistory.about': 'Open a copy of an earlier save.',

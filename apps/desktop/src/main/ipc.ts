@@ -11,6 +11,7 @@ import { describeSystem, DONATE_URL, feedbackUrlHere, HELP_URL, SOURCE_URL } fro
 import { findElectronDir, folderWithSource, NOTICES_FILE, thirdPartyNotices } from './third-party';
 import { locale, t } from '../shared/strings';
 import { readTranslationDocument, writeTranslationDocument } from './translation-document';
+import { writeScriptDocument } from './script-document';
 
 /** Captions files are text; anything bigger than this is not one. */
 const MAX_CAPTION_FILE = 2 * 1024 * 1024;
@@ -70,6 +71,26 @@ function safeFileTitle(title: string): string {
 
 export function registerIpcHandlers(context: IpcContext): void {
   const { sessions, settings } = context;
+  /** Ask where to save a file of one kind (B41), adding its extension; null when cancelled. */
+  const askSavePath = async (
+    defaultName: string,
+    title: string,
+    kind: string,
+    extension: string,
+  ): Promise<string | null> => {
+    const window = context.getWindow();
+    const options = {
+      title,
+      defaultPath: `${defaultName}.${extension}`,
+      filters: [{ name: kind, extensions: [extension] }],
+    };
+    const result = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return null;
+    const chosen = result.filePath;
+    return extname(chosen).toLowerCase() === `.${extension}` ? chosen : `${chosen}.${extension}`;
+  };
   let publishing: { aborted: boolean } | null = null;
   let video: { cancelled: boolean } | null = null;
   const locatePlayer = () =>
@@ -220,6 +241,22 @@ export function registerIpcHandlers(context: IpcContext): void {
       const chosen = result.filePath;
       const path = extname(chosen).toLowerCase() === '.docx' ? chosen : `${chosen}.docx`;
       await writeTranslationDocument(path, document);
+      return path;
+    },
+    'project:saveScript': async ({ defaultName, title, rows }) => {
+      const path = await askSavePath(defaultName, 'Export the script', 'Word document', 'docx');
+      if (path) await writeScriptDocument(path, title, rows);
+      return path;
+    },
+    'project:saveCourseData': async ({ defaultName, text }) => {
+      const path = await askSavePath(
+        defaultName,
+        'Export the course data',
+        'Spreadsheet (CSV)',
+        'csv',
+      );
+      // A byte-order mark, so spreadsheet programs read accented letters as written.
+      if (path) await writeFile(path, `\uFEFF${text}`, 'utf8');
       return path;
     },
     'project:saveTranslation': async ({ defaultName, text }) => {

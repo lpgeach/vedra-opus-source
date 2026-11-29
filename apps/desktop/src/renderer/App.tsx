@@ -107,6 +107,10 @@ export function App() {
           return editor.setHandoutOpen(true);
         case 'exportVideo':
           return editor.setVideoOpen(true);
+        case 'exportScript':
+          return void editor.exportScript();
+        case 'exportCourseData':
+          return void editor.exportCourseData();
         case 'thirdPartyNotices':
           return setNoticesOpen(true);
         case 'keyboardShortcuts':

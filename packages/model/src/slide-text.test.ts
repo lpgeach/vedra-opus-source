@@ -8,7 +8,7 @@ import {
   createTextObject,
   plainRichText,
 } from './index';
-import { slideSearchText } from './slide-text';
+import { slideSearchText, slideTexts } from './slide-text';
 
 /** Finding slides by their words (docs/briefs/B24-finding-things.md). */
 describe('slideSearchText', () => {
@@ -40,5 +40,22 @@ describe('slideSearchText', () => {
     const text = slideSearchText(project);
     expect(text.has(bank.slides[0]!.id)).toBe(true);
     expect(text.size).toBe(3);
+  });
+});
+
+describe('slideTexts (B41)', () => {
+  it('keeps what is on screen apart from the notes, and leaves the title out of both', () => {
+    const project = createEmptyProject();
+    const slide = project.scenes[0]!.slides[0]!;
+    slide.title = 'Welcome';
+    slide.baseLayer.objects.push(createTextObject('On the base'));
+    const layer = createLayer('More');
+    layer.objects.push(createTextObject('On a layer'));
+    slide.layers.push(layer);
+    slide.notes = plainRichText('The script');
+    expect(slideTexts(project).get(slide.id)).toEqual({
+      onScreen: ['On the base', 'On a layer'],
+      notes: 'The script',
+    });
   });
 });

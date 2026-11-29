@@ -6,6 +6,7 @@
  * How the panels are arranged is separate, in ui-store.ts: that belongs to the
  * installation, this belongs to the open project.
  */
+import { courseDataCsv, scriptRows } from './course-export';
 import {
   allSlides,
   createHistory,
@@ -349,6 +350,18 @@ function adopt(project: Project, session: SessionInfo): void {
 }
 
 /** Apply the outcome of anything that opens a project. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** A course's title as a file name to suggest (B41): "Fire Safety – Script". */
+function fileTitle(title: string, what: string): string {
+  const safe = [...title]
+    .map((char) => ('<>:"/\\|?*'.includes(char) || char.charCodeAt(0) < 32 ? ' ' : char))
+    .join('')
+    .trim()
+    .slice(0, 100);
+  return safe ? `${safe} – ${what}` : what;
+}
+
 function settle(result: OpenResult): void {
   if (result.status === 'opened') adopt(result.project, result.session);
   else if (result.status === 'failed') setState({ error: result.message });
@@ -391,6 +404,37 @@ export const editor = {
     const result = await window.vedraopus.template.open(path);
     if (result.status !== 'cancelled') setState({ templatesOpen: false });
     settle(result);
+  },
+  /** File → Export Script… (B41): the course's words and notes, as a Word document. */
+  exportScript: async (): Promise<string | null> => {
+    const open = state.open;
+    if (!open) return null;
+    const project = open.history.project;
+    try {
+      return await window.vedraopus.project.saveScript({
+        defaultName: fileTitle(project.title, 'Script'),
+        title: project.title || 'Untitled course',
+        rows: scriptRows(project),
+      });
+    } catch (error) {
+      setState({ error: `The script could not be saved: ${messageOf(error)}` });
+      return null;
+    }
+  },
+  /** File → Export Course Data… (B41): slides, objects, triggers and variables, as CSV. */
+  exportCourseData: async (): Promise<string | null> => {
+    const open = state.open;
+    if (!open) return null;
+    const project = open.history.project;
+    try {
+      return await window.vedraopus.project.saveCourseData({
+        defaultName: fileTitle(project.title, 'Course data'),
+        text: courseDataCsv(project),
+      });
+    } catch (error) {
+      setState({ error: `The course data could not be saved: ${messageOf(error)}` });
+      return null;
+    }
   },
   /** One of the open project's kept versions (B42), as a new, unsaved copy; false if cancelled. */
   openVersion: async (id: string): Promise<boolean> => {

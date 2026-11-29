@@ -30,14 +30,14 @@ export class TranslationDocumentError extends Error {}
 
 const MAX_DOCUMENT_XML = 50 * 1024 * 1024;
 
-const escape = (text: string) =>
+export const escapeXml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
 /** A run of text, with spaces kept. */
 const run = (text: string, props = '') =>
-  `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${escape(text)}</w:t></w:r>`;
+  `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
 const paragraph = (runs: string) => `<w:p>${runs}</w:p>`;
 const cell = (width: number, paragraphs: string) =>
   `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${paragraphs || '<w:p/>'}</w:tc>`;
@@ -113,17 +113,22 @@ const RELATIONSHIPS =
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
   '</Relationships>';
 
+/** Write a Word document (.docx) of one `document.xml` to `path` (also the script, B41). */
+export async function writeWordDocument(path: string, xml: string): Promise<void> {
+  const zip = new ZipFile();
+  zip.addBuffer(Buffer.from(CONTENT_TYPES), '[Content_Types].xml');
+  zip.addBuffer(Buffer.from(RELATIONSHIPS), '_rels/.rels');
+  zip.addBuffer(Buffer.from(xml), 'word/document.xml');
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream(path));
+}
+
 /** Write a translation document to `path`. */
 export async function writeTranslationDocument(
   path: string,
   options: Parameters<typeof documentXml>[0],
 ): Promise<void> {
-  const zip = new ZipFile();
-  zip.addBuffer(Buffer.from(CONTENT_TYPES), '[Content_Types].xml');
-  zip.addBuffer(Buffer.from(RELATIONSHIPS), '_rels/.rels');
-  zip.addBuffer(Buffer.from(documentXml(options)), 'word/document.xml');
-  zip.end();
-  await pipeline(zip.outputStream, createWriteStream(path));
+  await writeWordDocument(path, documentXml(options));
 }
 
 // ------------------------------------------------------------------ reading
