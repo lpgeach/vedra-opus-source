@@ -51,20 +51,27 @@ export const LIBREOFFICE_SOURCE = {
 const sha256Of = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 /** Download `url` to `path` unless a file with the right SHA-256 is there; then check it. */
-async function fetchChecked({ file, url, sha256 }, folder) {
+export async function fetchChecked({ file, url, sha256 }, folder) {
   const path = join(folder, file);
   if (existsSync(path) && sha256Of(path) === sha256) {
     console.log(`${file}: already here.`);
     return;
   }
-  console.log(`Downloading ${file} …`);
-  const response = await fetch(url);
-  if (!response.ok)
-    throw new Error(`Download failed for ${file}: ${response.status} ${response.statusText}`);
-  writeFileSync(path, Buffer.from(await response.arrayBuffer()));
-  const got = sha256Of(path);
-  if (got !== sha256)
-    throw new Error(`Checksum mismatch for ${file}: expected ${sha256}, got ${got}.`);
+  // A mirror can serve a bad copy: a wrong checksum is fetched again, up to three times.
+  for (let attempt = 1; ; attempt++) {
+    console.log(`Downloading ${file} …`);
+    const response = await fetch(url);
+    if (!response.ok)
+      throw new Error(`Download failed for ${file}: ${response.status} ${response.statusText}`);
+    writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+    const got = sha256Of(path);
+    if (got === sha256) return;
+    if (attempt >= 3)
+      throw new Error(
+        `Checksum mismatch for ${file}: expected ${sha256}, got ${got} (3 downloads).`,
+      );
+    console.log(`Checksum mismatch for ${file} (try ${attempt} of 3): downloading it again …`);
+  }
 }
 
 /** The README that goes with the files. */
