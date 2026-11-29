@@ -5,8 +5,8 @@ import type { Project } from '@vedraopus/model';
 /** What the engine shows on a layer at a time: which objects, and how each is animated. */
 export interface PreviewAt {
   visible: Set<string>;
-  /** Each object's entrance or exit time and motion offset, as the engine reports them. */
-  motion: Map<string, Pick<ObjectView, 'effect' | 'offset'>>;
+  /** Each object's entrance or exit time, motion offset and emphasis, as the engine reports them. */
+  motion: Map<string, Pick<ObjectView, 'effect' | 'offset' | 'emphasis'>>;
 }
 
 /**
@@ -44,6 +44,7 @@ export function previewAt(
         {
           ...(object.effect ? { effect: object.effect } : {}),
           ...(object.offset ? { offset: object.offset } : {}),
+          ...(object.emphasis ? { emphasis: object.emphasis } : {}),
         },
       ]),
     ),

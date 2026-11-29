@@ -1,5 +1,5 @@
 {
-  "formatVersion": 41,
+  "formatVersion": 42,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -67,7 +67,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -137,7 +138,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -216,7 +218,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -295,7 +298,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -360,7 +364,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -416,7 +421,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -501,7 +507,8 @@
                   "animations": {
                     "entrance": null,
                     "exit": null,
-                    "motionPaths": []
+                    "motionPaths": [],
+                    "emphasis": []
                   },
                   "drag": null,
                   "type": "text",
@@ -576,7 +583,8 @@
                   "animations": {
                     "entrance": null,
                     "exit": null,
-                    "motionPaths": []
+                    "motionPaths": [],
+                    "emphasis": []
                   },
                   "drag": null,
                   "type": "text",
@@ -651,7 +659,8 @@
                   "animations": {
                     "entrance": null,
                     "exit": null,
-                    "motionPaths": []
+                    "motionPaths": [],
+                    "emphasis": []
                   },
                   "drag": null,
                   "type": "text",
@@ -726,7 +735,8 @@
                   "animations": {
                     "entrance": null,
                     "exit": null,
-                    "motionPaths": []
+                    "motionPaths": [],
+                    "emphasis": []
                   },
                   "drag": null,
                   "type": "text",
@@ -1113,7 +1123,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1241,7 +1252,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1302,7 +1314,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1358,7 +1371,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1404,7 +1418,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1493,7 +1508,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1554,7 +1570,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1610,7 +1627,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1656,7 +1674,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1745,7 +1764,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1806,7 +1826,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1862,7 +1883,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1908,7 +1930,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1997,7 +2020,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -2058,7 +2082,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -2114,7 +2139,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -2160,7 +2186,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",

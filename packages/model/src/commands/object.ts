@@ -57,19 +57,26 @@ export const objectCommands: ObjectCommands = {
       if (stateId !== undefined && stateId !== 'normal') {
         throw new CommandError('Animations belong to the object, not to one of its states');
       }
-      const { entrance, exit, motionPaths } = changes.animations;
-      if (object.type === 'zoomRegion' && (entrance || exit || motionPaths.length > 0)) {
+      const { entrance, exit, motionPaths, emphasis } = changes.animations;
+      if (
+        object.type === 'zoomRegion' &&
+        (entrance || exit || motionPaths.length > 0 || emphasis.length > 0)
+      ) {
         throw new CommandError('A zoom region cannot have animations');
       }
-      const kept = new Set(motionPaths.map((motion) => motion.id));
+      // Motion paths and emphases taken away: the triggers that run them go too (B38).
+      const kept = new Set([...motionPaths, ...emphasis].map((each) => each.id));
       const removedPaths = new Set(
-        object.animations.motionPaths.map((motion) => motion.id).filter((id) => !kept.has(id)),
+        [...object.animations.motionPaths, ...object.animations.emphasis]
+          .map((each) => each.id)
+          .filter((id) => !kept.has(id)),
+      );
+      const had = new Set(
+        [...object.animations.motionPaths, ...object.animations.emphasis].map((each) => each.id),
       );
       assertIdsAreNew(
         draft,
-        motionPaths
-          .map((motion) => motion.id)
-          .filter((id) => !object.animations.motionPaths.some((motion) => motion.id === id)),
+        [...motionPaths, ...emphasis].map((each) => each.id).filter((id) => !had.has(id)),
       );
       if (slide)
         slide.triggers = withoutAnimationTriggers(
@@ -259,7 +266,7 @@ export const objectCommands: ObjectCommands = {
 };
 
 /**
- * `triggers` without those that run a removed motion path, or wait for an
+ * `triggers` without those that run a removed motion path or emphasis, or wait for an
  * animation the object no longer has (`next` is what it will have).
  */
 function withoutAnimationTriggers(

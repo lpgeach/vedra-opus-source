@@ -126,8 +126,8 @@ export function forMasters(objects: readonly SceneObject[]): {
       return false;
     })
     .map((object) => {
-      const { entrance, exit, motionPaths } = object.animations;
-      if (!entrance && !exit && motionPaths.length === 0) return object;
+      const { entrance, exit, motionPaths, emphasis } = object.animations;
+      if (!entrance && !exit && motionPaths.length === 0 && emphasis.length === 0) return object;
       changed = true;
       return { ...object, animations: noAnimations() };
     });

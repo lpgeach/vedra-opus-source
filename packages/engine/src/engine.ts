@@ -20,6 +20,7 @@ import type {
   AudioObject,
   VideoObject,
   Layer,
+  Emphasis,
   MotionPath,
   Question,
   Project,
@@ -115,6 +116,8 @@ interface SlideRuntime {
   media: Map<string, MediaRuntime>;
   /** The motion path each object is running now, if any (docs/briefs/P6.5-animations.md). */
   runs: Map<string, PathRun>;
+  /** The emphasis a trigger is playing on each object now, if any (B38). */
+  emphases: Map<string, EmphasisRun>;
   /** Where motion paths left objects (stage units), when not where they started. */
   offsets: Map<string, Point>;
   /** The layer each top-level object is on. */
@@ -125,6 +128,14 @@ interface SlideRuntime {
   controls: Map<string, number>;
   /** The spots opened in each 360° image (P9.10), by object id. */
   spots: Map<string, Set<string>>;
+}
+
+/** One play of an emphasis started by a trigger (B38): it moves on with its layer's clock. */
+interface EmphasisRun {
+  emphasis: Emphasis;
+  layer: LayerRuntime;
+  /** Seconds into it. */
+  time: number;
 }
 
 /** One run of a motion path. */
@@ -483,6 +494,61 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     advanceRuns(rt, credit, (_, each) => each === run);
   };
 
+  /** An emphasis's whole length: each play, as many times as it repeats. */
+  const emphasisLength = (emphasis: Emphasis) => emphasis.duration * emphasis.repeat;
+
+  /** Move emphases a trigger is playing on by `seconds`, as `advanceRuns` does paths (B38). */
+  const advanceEmphases = (
+    rt: SlideRuntime,
+    seconds: number,
+    only?: (run: EmphasisRun) => boolean,
+  ) => {
+    if (seconds <= 0) return;
+    for (const [objectId, run] of [...rt.emphases]) {
+      if (only ? !only(run) : !run.layer.shown || isPaused(rt, run.layer)) continue;
+      run.time += seconds;
+      if (run.time >= emphasisLength(run.emphasis)) rt.emphases.delete(objectId);
+    }
+  };
+
+  /** Play one of an object's emphases, in place of any a trigger is playing on it (B38). */
+  const startEmphasis = (
+    rt: SlideRuntime,
+    objectId: string,
+    emphasisId: string,
+    credit: number,
+  ) => {
+    const layer = treeOf(rt).layer.get(objectId);
+    const emphasis = objectsOf(rt)
+      .find((object) => object.id === objectId)
+      ?.animations.emphasis.find((each) => each.id === emphasisId);
+    if (!layer || !emphasis) return;
+    const run: EmphasisRun = { emphasis, layer, time: 0 };
+    rt.emphases.set(objectId, run);
+    advanceEmphases(rt, credit, (each) => each === run);
+  };
+
+  /**
+   * The emphasis to draw on an object now: one a trigger is playing, else the latest one on
+   * the timeline whose time the playhead is in.
+   */
+  const emphasisView = (
+    rt: SlideRuntime,
+    object: SceneObject,
+    playhead: number,
+  ): { id: string; time: number } | null => {
+    const run = rt.emphases.get(object.id);
+    if (run) return { id: run.emphasis.id, time: run.time };
+    let found: { id: string; time: number } | null = null;
+    for (const emphasis of object.animations.emphasis) {
+      if (emphasis.start === null) continue;
+      const time = playhead - emphasis.start;
+      if (time < 0 || time >= emphasisLength(emphasis)) continue;
+      if (!found || time < found.time) found = { id: emphasis.id, time };
+    }
+    return found;
+  };
+
   /** An object whose exit has played out while it is still on stage (it lasts until the end). */
   const hasExited = (layer: LayerRuntime, object: SceneObject): boolean => {
     const { exit } = object.animations;
@@ -652,6 +718,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       spots: new Map(),
       media: new Map(),
       runs: new Map(),
+      emphases: new Map(),
       offsets: new Map(),
       layerOfObject: new Map(),
     };
@@ -1966,6 +2033,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     // Moving on counts as time passing for the paths running on this layer;
     // moving back leaves them where they are.
     advanceRuns(rt, layer.playhead - from, (_, run) => run.layer === layer);
+    advanceEmphases(rt, layer.playhead - from, (run) => run.layer === layer);
     settle(rt, layer, Math.min(from, layer.playhead), true);
   };
 
@@ -2175,6 +2243,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       }
     }
     advanceRuns(rt, seconds);
+    advanceEmphases(rt, seconds);
     advanceTransitions(rt, seconds);
     checkMediaEnds(rt);
     flush();
@@ -2259,6 +2328,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       // Its objects, groups' members too, start again from their own places.
       forEachObject(layer.layer.objects, (object) => {
         rt.runs.delete(object.id);
+        rt.emphases.delete(object.id);
         rt.offsets.delete(object.id);
       });
     }
@@ -2601,6 +2671,18 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         return retryQuiz(rt);
       case 'printResults':
         return printResults(rt);
+      case 'playEmphasis': {
+        const layer = treeOf(rt).layer.get(action.object);
+        if (!layer) return false;
+        const at = runningEvent ? eventTime(runningEvent, layer) : null;
+        startEmphasis(
+          rt,
+          action.object,
+          action.emphasis,
+          at === null ? 0 : Math.max(0, layer.playhead - at),
+        );
+        return false;
+      }
       case 'moveAlongPath': {
         const layer = treeOf(rt).layer.get(action.object);
         if (!layer) return false;
@@ -2936,11 +3018,13 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           !baseHidden &&
           !rt.scriptHidden.has(object.id) &&
           !isSpot;
-        const motion: Pick<ObjectView, 'effect' | 'offset'> = {};
+        const motion: Pick<ObjectView, 'effect' | 'offset' | 'emphasis'> = {};
         const effect = onStage
           ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
           : null;
         if (effect) motion.effect = effect;
+        const emphasis = onStage ? emphasisView(rt, object, layer.playhead) : null;
+        if (emphasis) motion.emphasis = emphasis;
         const moved = shownOffsetOf(rt, object.id);
         const swapped = shuffleOffset(rt, object.id) ?? placeOffset(rt, object.id);
         const offset =
@@ -3016,6 +3100,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
               ? effectAt(child, layer.playhead, layer.layer.timeline.duration)
               : null;
             if (childEffect) part.effect = childEffect;
+            const childEmphasis = childOnStage ? emphasisView(rt, child, layer.playhead) : null;
+            if (childEmphasis) part.emphasis = childEmphasis;
             const childMoved = shownOffsetOf(rt, child.id);
             if (childMoved && (childMoved.x !== 0 || childMoved.y !== 0)) part.offset = childMoved;
             // A field, control or 360° image inside a group works as one outside it.

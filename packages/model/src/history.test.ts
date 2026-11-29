@@ -95,7 +95,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     states: [normalState()],
     a11y: { altText: '', visibleToAssistiveTech: true },
     buttonSet: null,
-    animations: { entrance: null, exit: null, motionPaths: [] },
+    animations: { entrance: null, exit: null, motionPaths: [], emphasis: [] },
     drag: null,
     props: {
       geometry: { kind: 'rect' },
@@ -1926,6 +1926,7 @@ function runStep(history: History, step: Step): void {
               entrance: createEffect(kinds[step.number % kinds.length]!),
               exit: step.number % 3 ? createEffect('fade', 0.3) : null,
               motionPaths: [...object.animations.motionPaths, path],
+              emphasis: object.animations.emphasis,
             },
           },
         });

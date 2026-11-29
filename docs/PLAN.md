@@ -517,9 +517,9 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 #### Larger additions
 
-- [ ] **B38 Emphasis animations (N13).** Drawing attention to something already on the slide.
+- [x] **B38 Emphasis animations (N13).** Drawing attention to something already on the slide.
       Done when: they play in the editor's preview and every published course, respect reduced motion, and old projects open unchanged (model, engine, player and e2e tests).
-      **Decide first:** which effects, and how they fit the runtime rules in §5. A saved-format change: version, migration and a legacy fixture (`skills/model-package.md`).
+      **Decided** (Luke, 2026-11-29): Pulse, Wobble, Grow/Shrink, Spin and Colour flash; each starts on the timeline or from a new "Play emphasis" action; reduced motion draws a brief highlight. Brief: `docs/briefs/B38-emphasis.md`.
 
 - [ ] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
       Done when: as its brief says.
@@ -531,11 +531,11 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [ ] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
       Done when: as its brief says.
-      **Decide first:** the formats, and how reviewers take part. Anything that sends data off the machine needs Luke's approval.
+      **Decided** (Luke, 2026-11-29): files only. The script and course data exported as a document or spreadsheet; reviewers get a review copy of the published course and their comments come back as a file the author imports. No server.
 
 - [ ] **B42 Version history.** Earlier versions of a project can be seen and brought back.
       Done when: as its brief says.
-      **Decide first:** where versions are kept, and for how long. May change the saved format.
+      **Decided** (Luke, 2026-11-29): a copy at each save in Vedra Opus's own folder on the computer, the last 20 per project; the project file is unchanged and versions do not travel with it.
 
 - [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
       Done when: as its brief says.
@@ -543,7 +543,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [ ] **B44 Connecting an AI assistant to the open course.** Let an author's assistant read and change the open course.
       Done when: as its brief says.
-      **Decide first:** it would send course data off the machine, so it needs Luke's explicit approval of what is sent, to whom, and what the author controls. Being in this plan is not that approval.
+      **Decided** (Luke, 2026-11-29): not now. Left out of alpha 8; nothing is built that could send course data anywhere.
 
 ---
 

@@ -1,4 +1,11 @@
-import type { Effect, EffectDirection, Frame, SceneObject } from '@vedraopus/model';
+import type {
+  Effect,
+  EffectDirection,
+  Emphasis,
+  EmphasisKind,
+  Frame,
+  SceneObject,
+} from '@vedraopus/model';
 import { num } from './node';
 import { TEXT_CLASS } from './text';
 
@@ -237,6 +244,54 @@ export function effectKeyframes(effect: Effect, options: EffectOptions): EffectF
 export interface AnimationState {
   effect?: { phase: 'entrance' | 'exit'; time: number };
   offset?: { x: number; y: number };
+  /** The emphasis playing now, and how far into it (B38). */
+  emphasis?: { id: string; time: number };
+}
+
+/** How an emphasis draws the object at a moment: its own scale, turn and brightness (B38). */
+export interface EmphasisFrame {
+  scale: number;
+  /** Degrees. */
+  rotate: number;
+  brightness: number;
+}
+
+const STILL: EmphasisFrame = { scale: 1, rotate: 0, brightness: 1 };
+
+/**
+ * An emphasis at `progress` (0 to 1) through one play (docs/briefs/B38-emphasis.md). With less
+ * motion every kind is the flash: a brief brightening, nothing moving.
+ */
+export function emphasisFrame(
+  kind: EmphasisKind,
+  progress: number,
+  reduced = false,
+): EmphasisFrame {
+  const p = Math.min(1, Math.max(0, progress));
+  const swell = Math.sin(Math.PI * p);
+  if (reduced || kind === 'flash') return { ...STILL, brightness: 1 + 0.6 * swell };
+  switch (kind) {
+    case 'pulse':
+      // Two quick beats.
+      return { ...STILL, scale: 1 + 0.08 * Math.abs(Math.sin(2 * Math.PI * p)) };
+    case 'wobble':
+      // A rocking that settles.
+      return { ...STILL, rotate: 8 * Math.sin(4 * Math.PI * p) * (1 - p) };
+    case 'grow':
+      return { ...STILL, scale: 1 + 0.2 * swell };
+    case 'spin': {
+      const eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      return { ...STILL, rotate: 360 * eased };
+    }
+  }
+}
+
+/** Where an emphasis is at `time`: the frame of the play it is in. */
+export function emphasisAt(emphasis: Emphasis, time: number, reduced = false): EmphasisFrame {
+  const length = emphasis.duration * emphasis.repeat;
+  if (time < 0 || time >= length) return STILL;
+  const into = time % emphasis.duration;
+  return emphasisFrame(emphasis.kind, into / emphasis.duration, reduced);
 }
 
 /** The paragraphs of a drawn text object that animate one by one: top-level paragraphs and list items. */
@@ -266,6 +321,9 @@ export function createAnimator(
   { reduced = false }: { reduced?: boolean } = {},
 ): Animator {
   const held = new WeakMap<HTMLElement, Held>();
+  // The filter each element had before an emphasis added its brightness, and what was set then,
+  // so the brightness can be taken off again (B38).
+  const brightened = new WeakMap<HTMLElement, { own: string; set: string }>();
 
   const clear = (element: HTMLElement) => {
     const was = held.get(element);
@@ -333,6 +391,23 @@ export function createAnimator(
       const translate = state.offset ? `${px(state.offset.x)} ${px(state.offset.y)}` : '';
       // Set every frame: drawing an object again in another state rewrites its style.
       element.style.translate = translate;
+      // The emphasis (B38): the element's own scale and turn, which compose with its rotation,
+      // and a brightness added after its own filter (a shadow).
+      const emphasis =
+        state.emphasis && object.animations.emphasis.find((each) => each.id === state.emphasis!.id);
+      const frame = emphasis ? emphasisAt(emphasis, state.emphasis!.time, reduced) : STILL;
+      element.style.scale = frame.scale === 1 ? '' : String(num(frame.scale));
+      element.style.rotate = frame.rotate === 0 ? '' : `${num(frame.rotate)}deg`;
+      const was = brightened.get(element);
+      // Drawn again, the element has its own filter afresh.
+      const own = was && element.style.filter === was.set ? was.own : element.style.filter;
+      if (frame.brightness === 1) {
+        element.style.filter = own;
+        brightened.delete(element);
+      } else {
+        element.style.filter = `${own} brightness(${num(frame.brightness)})`.trim();
+        brightened.set(element, { own, set: element.style.filter });
+      }
       const effect = state.effect && object.animations[state.effect.phase];
       if (!state.effect || !effect) {
         clear(element);

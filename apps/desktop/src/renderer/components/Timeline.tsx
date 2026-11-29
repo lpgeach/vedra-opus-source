@@ -9,6 +9,7 @@ import { useTimelinePictures, useTimelineSound } from '../timeline-sound';
 import { spaceBelongsTo, spaceKey } from '../space-key';
 import { NumericInput } from './NumericInput';
 import { OBJECT_KINDS } from './object-kinds';
+import { emphasisName } from '../emphasis-words';
 import { EmptyState } from './EmptyState';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
 import { focusFormatField, stage } from '../stage/actions';
@@ -345,6 +346,21 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
               />
             );
           })}
+          {/* Where each emphasis plays (B38), for as long as it plays. */}
+          {object.animations.emphasis.map((emphasis) =>
+            emphasis.start === null ? null : (
+              <span
+                key={emphasis.id}
+                className="timeline-emphasis"
+                data-testid="timeline-emphasis"
+                title={`${emphasisName(object, emphasis)} at ${emphasis.start} s`}
+                style={{
+                  left: (emphasis.start - object.timing.start) * pps,
+                  width: Math.max(3, emphasis.duration * emphasis.repeat * pps),
+                }}
+              />
+            ),
+          )}
           <span
             className="timeline-handle timeline-handle-start"
             data-testid="timeline-bar-start"
