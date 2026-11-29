@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { downloadAddresses } from './mirrors.mjs';
 
 const root = join(import.meta.dirname, '..');
 
@@ -57,20 +58,23 @@ export async function fetchChecked({ file, url, sha256 }, folder) {
     console.log(`${file}: already here.`);
     return;
   }
-  // A mirror can serve a bad copy: a wrong checksum is fetched again, up to three times.
-  for (let attempt = 1; ; attempt++) {
-    console.log(`Downloading ${file} …`);
-    const response = await fetch(url);
+  // A mirror can serve a bad copy: a wrong checksum is fetched again from the file's next mirror
+  // (`mirrors.mjs`; other servers are tried again as they are), up to three places in all.
+  const addresses = await downloadAddresses(url, 3);
+  const places = addresses.length > 1 ? addresses : [url, url, url];
+  for (const [index, address] of places.entries()) {
+    console.log(index === 0 ? `Downloading ${file} …` : `Downloading ${file} again …`);
+    const response = await fetch(address);
     if (!response.ok)
       throw new Error(`Download failed for ${file}: ${response.status} ${response.statusText}`);
     writeFileSync(path, Buffer.from(await response.arrayBuffer()));
     const got = sha256Of(path);
     if (got === sha256) return;
-    if (attempt >= 3)
+    if (index === places.length - 1)
       throw new Error(
-        `Checksum mismatch for ${file}: expected ${sha256}, got ${got} (3 downloads).`,
+        `Checksum mismatch for ${file}: expected ${sha256}, got ${got} (${places.length} downloads).`,
       );
-    console.log(`Checksum mismatch for ${file} (try ${attempt} of 3): downloading it again …`);
+    console.log(`Checksum mismatch for ${file} (try ${index + 1} of ${places.length}).`);
   }
 }
 
