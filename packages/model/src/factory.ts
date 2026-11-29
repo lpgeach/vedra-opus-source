@@ -34,6 +34,8 @@ import type {
   TransitionKind,
   Effect,
   EffectKind,
+  Emphasis,
+  EmphasisKind,
   MotionPath,
   Appearance,
   AssetHash,
@@ -227,10 +229,15 @@ function objectBase(name: string, frame: FrameInput) {
 
 /** No entrance, no exit, no motion paths. */
 export function noAnimations(): Animations {
-  return { entrance: null, exit: null, motionPaths: [] };
+  return { entrance: null, exit: null, motionPaths: [], emphasis: [] };
 }
 
 /** An effect of this kind with its default direction, half a second long. */
+/** An emphasis (B38): once, for a second, starting at `start` (null: only by a trigger). */
+export function createEmphasis(kind: EmphasisKind, start: number | null = 0): Emphasis {
+  return { id: createId('emphasis'), kind, duration: 1, repeat: 1, start };
+}
+
 export function createEffect(kind: EffectKind, duration = 0.5): Effect {
   return { kind, duration, direction: effectDirections[kind][0] ?? null, byParagraph: false };
 }

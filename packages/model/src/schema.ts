@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 41;
+export const FORMAT_VERSION = 42;
 
 // ---------------------------------------------------------------- primitives
 
@@ -305,10 +305,28 @@ export const motionPathSchema = z
   );
 export type MotionPath = z.infer<typeof motionPathSchema>;
 
+/** What draws attention to an object already on the slide (docs/briefs/B38-emphasis.md). */
+export const emphasisKinds = ['pulse', 'wobble', 'grow', 'spin', 'flash'] as const;
+export type EmphasisKind = (typeof emphasisKinds)[number];
+
+export const emphasisSchema = z.strictObject({
+  id: idSchema,
+  kind: z.enum(emphasisKinds),
+  /** Seconds for one play. */
+  duration: finite.min(0.1).max(10),
+  /** Plays in a row. */
+  repeat: z.int().min(1).max(10),
+  /** Seconds on its layer's timeline; null: only when a trigger plays it. */
+  start: nonNegative.nullable(),
+});
+export type Emphasis = z.infer<typeof emphasisSchema>;
+
 export const animationsSchema = z.strictObject({
   entrance: effectSchema.nullable(),
   exit: effectSchema.nullable(),
   motionPaths: z.array(motionPathSchema),
+  /** Format 42 (B38). */
+  emphasis: z.array(emphasisSchema).max(20),
 });
 export type Animations = z.infer<typeof animationsSchema>;
 
@@ -1020,6 +1038,8 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printResults') }),
   /** Run one of the object's motion paths (docs/briefs/P6.5-animations.md). */
   z.strictObject({ type: z.literal('moveAlongPath'), object: idSchema, path: idSchema }),
+  /** Play one of the object's emphasis animations (docs/briefs/B38-emphasis.md). */
+  z.strictObject({ type: z.literal('playEmphasis'), object: idSchema, emphasis: idSchema }),
   /** Play a slide of the course over this one, which waits untouched (P8.4, plan section 5). */
   z.strictObject({ type: z.literal('openLightbox'), slide: idSchema, controls: z.boolean() }),
   z.strictObject({ type: z.literal('closeLightbox') }),

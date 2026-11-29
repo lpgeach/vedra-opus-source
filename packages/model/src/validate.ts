@@ -543,6 +543,12 @@ function checkTrigger(
       report(at, `object "${object.name}" has no motion path "${pathId}"`);
     }
   };
+  const needEmphasis = (objectId: string, emphasisId: string, at: Path) => {
+    const object = objects.get(objectId);
+    if (object && !object.animations.emphasis.some((each) => each.id === emphasisId)) {
+      report(at, `object "${object.name}" has no emphasis "${emphasisId}"`);
+    }
+  };
   const needState = (objectId: string, stateId: string, at: Path) => {
     const object = objects.get(objectId);
     if (object && !object.states.some((state) => state.id === stateId)) {
@@ -701,6 +707,10 @@ function checkTrigger(
       case 'moveAlongPath':
         needObject(action.object, [...actionPath, 'object']);
         needPath(action.object, action.path, [...actionPath, 'path']);
+        break;
+      case 'playEmphasis':
+        needObject(action.object, [...actionPath, 'object']);
+        needEmphasis(action.object, action.emphasis, [...actionPath, 'emphasis']);
         break;
       case 'openUrl':
       case 'executeJavaScript':

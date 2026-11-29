@@ -1,3 +1,4 @@
+import { emphasisName } from '../emphasis-words';
 import { BUILT_IN_STATE_NAMES, createId } from '@vedraopus/model';
 import type {
   PanoramaObject,
@@ -32,6 +33,7 @@ const ACTIONS: [ActionType, string][] = [
   ['pauseMedia', 'Pause media'],
   ['stopMedia', 'Stop media'],
   ['moveAlongPath', 'Move along path'],
+  ['playEmphasis', 'Play emphasis'],
   ['openUrl', 'Open web page'],
   ['openFile', 'Open a file'],
   ['sendEmail', 'Send an email'],
@@ -109,6 +111,8 @@ function choices(open: OpenProject, slide: Slide) {
   const media = objects.filter((o) => o.type === 'audio' || o.type === 'video');
   /** Objects with motion paths, and with any animation at all. */
   const withPaths = objects.filter((o) => o.animations.motionPaths.length > 0);
+  /** Objects with an emphasis (B38). */
+  const withEmphasis = objects.filter((o) => o.animations.emphasis.length > 0);
   const animated = objects.filter(
     (o) => o.animations.entrance || o.animations.exit || o.animations.motionPaths.length > 0,
   );
@@ -126,6 +130,7 @@ function choices(open: OpenProject, slide: Slide) {
     /** Objects the learner can drag, for "dragged over" and "dropped on" (P9.7). */
     draggables: objects.filter((o) => o.drag !== null),
     withPaths,
+    withEmphasis,
     animated,
     layers,
     overlays,
@@ -171,6 +176,10 @@ const pathsOf = (c: Choices, objectId: string): [string, string][] =>
     path.id,
     path.name,
   ]);
+const emphasesOf = (c: Choices, objectId: string): [string, string][] => {
+  const object = c.objects.find((o) => o.id === objectId);
+  return (object?.animations.emphasis ?? []).map((each) => [each.id, emphasisName(object!, each)]);
+};
 type Animation = Extract<TriggerEvent, { type: 'animationCompletes' }>['animation'];
 /** An object's animations as choices: its entrance, its exit and each path. */
 const animationsOf = (c: Choices, objectId: string): [string, string][] => {
@@ -231,6 +240,12 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
       const moving = c.withPaths[0];
       return moving
         ? { type, object: moving.id, path: moving.animations.motionPaths[0]!.id }
+        : null;
+    }
+    case 'playEmphasis': {
+      const emphasised = c.withEmphasis[0];
+      return emphasised
+        ? { type, object: emphasised.id, emphasis: emphasised.animations.emphasis[0]!.id }
         : null;
     }
     case 'openUrl':
@@ -484,6 +499,26 @@ function ActionFields({
             value={action.path}
             options={pathsOf(c, action.object)}
             onChange={(path) => onChange({ ...action, path })}
+          />
+        </>
+      );
+    case 'playEmphasis':
+      return (
+        <>
+          <Pick
+            label={`${label} emphasis`}
+            value={action.emphasis}
+            options={emphasesOf(c, action.object)}
+            onChange={(emphasis) => onChange({ ...action, emphasis })}
+          />
+          <span>on</span>
+          <Pick
+            label={`${label} object`}
+            value={action.object}
+            options={c.withEmphasis.map((o) => [o.id, o.name] as const)}
+            onChange={(object) =>
+              onChange({ ...action, object, emphasis: emphasesOf(c, object)[0]?.[0] ?? '' })
+            }
           />
         </>
       );

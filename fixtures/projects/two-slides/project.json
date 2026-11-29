@@ -1,5 +1,5 @@
 {
-  "formatVersion": 41,
+  "formatVersion": 42,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -67,7 +67,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -123,7 +124,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -195,7 +197,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "image",
@@ -251,7 +254,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -406,7 +410,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -462,7 +467,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "group",
@@ -499,7 +505,8 @@
                     "animations": {
                       "entrance": null,
                       "exit": null,
-                      "motionPaths": []
+                      "motionPaths": [],
+                      "emphasis": []
                     },
                     "drag": null,
                     "type": "shape",
@@ -551,7 +558,8 @@
                     "animations": {
                       "entrance": null,
                       "exit": null,
-                      "motionPaths": []
+                      "motionPaths": [],
+                      "emphasis": []
                     },
                     "drag": null,
                     "type": "shape",
@@ -722,7 +730,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -783,7 +792,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -839,7 +849,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -885,7 +896,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -974,7 +986,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1035,7 +1048,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1091,7 +1105,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1137,7 +1152,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1226,7 +1242,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1287,7 +1304,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1343,7 +1361,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1389,7 +1408,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",
@@ -1478,7 +1498,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "shape",
@@ -1539,7 +1560,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1595,7 +1617,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "text",
@@ -1641,7 +1664,8 @@
                 "animations": {
                   "entrance": null,
                   "exit": null,
-                  "motionPaths": []
+                  "motionPaths": [],
+                  "emphasis": []
                 },
                 "drag": null,
                 "type": "button",

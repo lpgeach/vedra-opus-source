@@ -55,6 +55,14 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  41: (doc) => {
+    // v42 (docs/briefs/B38-emphasis.md): an object may have emphasis animations; none had.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (isRecord(object['animations'])) object['animations']['emphasis'] ??= [];
+    });
+    return copy;
+  },
   40: (doc) => {
     // v41 (docs/briefs/B17-ribbon-and-panels.md): a slide may have its own background and
     // leave out its layout's objects. Older slides have neither, which is how they looked.

@@ -5054,3 +5054,13 @@ fieldset p.muted {
 .overview-list tr[aria-current='true'] {
   background: var(--active);
 }
+
+/* ---------- Emphasis on the timeline (B38) ---------- */
+.timeline-emphasis {
+  position: absolute;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: light-dark(#f5a623, #ffc857);
+  pointer-events: none;
+}

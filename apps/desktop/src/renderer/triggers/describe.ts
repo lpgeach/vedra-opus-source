@@ -1,3 +1,4 @@
+import { emphasisName } from '../emphasis-words';
 import { BUILT_IN_STATE_NAMES } from '@vedraopus/model';
 import type {
   Condition,
@@ -24,6 +25,8 @@ export interface Names {
   file(hash: string): string;
   /** An object's motion path by its id. */
   path(objectId: string, pathId: string): string;
+  /** An object's emphasis by its id (B38). */
+  emphasis(objectId: string, emphasisId: string): string;
   /** A 360° image's spot by its id (P9.10). */
   spot(objectId: string, spotId: string): string;
 }
@@ -56,6 +59,11 @@ export function namesFor(project: Project, slide: Slide): Names {
     file: (hash) => project.assets[hash]?.fileName ?? 'a missing file',
     tab: (id) =>
       project.player.tabs.custom.find((each) => each.id === id)?.label ?? 'a missing tab',
+    emphasis: (objectId, emphasisId) => {
+      const object = objects.get(objectId);
+      const emphasis = object?.animations.emphasis.find((each) => each.id === emphasisId);
+      return object && emphasis ? emphasisName(object, emphasis) : 'a missing emphasis';
+    },
     path: (objectId, pathId) =>
       objects.get(objectId)?.animations.motionPaths.find((each) => each.id === pathId)?.name ??
       'a missing path',
@@ -122,6 +130,8 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Stop media ${names.object(action.object)}`;
     case 'moveAlongPath':
       return `Move ${names.object(action.object)} along ${names.path(action.object, action.path)}`;
+    case 'playEmphasis':
+      return `Play ${names.emphasis(action.object, action.emphasis)} on ${names.object(action.object)}`;
     case 'openUrl':
       return `Open ${action.url}`;
     case 'completeCourse':

@@ -185,7 +185,7 @@ describe('effects and paths in the saved format', () => {
     const before = { ...migrated, masters: migrated.masters.slice(0, 1) };
     expect(
       JSON.stringify(before).match(
-        /"animations":\{"entrance":null,"exit":null,"motionPaths":\[\]\}/g,
+        /"animations":\{"entrance":null,"exit":null,"motionPaths":\[\],"emphasis":\[\]\}/g,
       ),
     ).toHaveLength(6);
     expect(JSON.stringify(v8)).not.toContain('animations');
@@ -203,14 +203,26 @@ describe('commands and copies', () => {
     const box = createShapeObject({ kind: 'rect' });
     const across = createMotionPath('line', 'Across');
     const down = createMotionPath('line', 'Down');
-    box.animations = { entrance: null, exit: createEffect('fade'), motionPaths: [across, down] };
+    box.animations = {
+      entrance: null,
+      exit: createEffect('fade'),
+      motionPaths: [across, down],
+      emphasis: [],
+    };
     const { history, slide } = setup(
       [box],
       [run(box, across.id), run(box, down.id), waitFor(box, { kind: 'exit' })],
     );
     history.execute('object.update', {
       objectId: box.id,
-      changes: { animations: { entrance: null, exit: createEffect('fade'), motionPaths: [down] } },
+      changes: {
+        animations: {
+          entrance: null,
+          exit: createEffect('fade'),
+          motionPaths: [down],
+          emphasis: [],
+        },
+      },
     });
     expect(slide().triggers.map((each) => each.action)).toEqual([
       { type: 'moveAlongPath', object: box.id, path: down.id },
@@ -218,7 +230,7 @@ describe('commands and copies', () => {
     ]);
     history.execute('object.update', {
       objectId: box.id,
-      changes: { animations: { entrance: null, exit: null, motionPaths: [down] } },
+      changes: { animations: { entrance: null, exit: null, motionPaths: [down], emphasis: [] } },
     });
     expect(slide().triggers).toHaveLength(1);
     history.undo();
@@ -230,7 +242,12 @@ describe('commands and copies', () => {
     const one = createShapeObject({ kind: 'rect' });
     const two = createShapeObject({ kind: 'ellipse' });
     const path = createMotionPath('line', 'Across');
-    one.animations = { entrance: createEffect('fade'), exit: null, motionPaths: [path] };
+    one.animations = {
+      entrance: createEffect('fade'),
+      exit: null,
+      motionPaths: [path],
+      emphasis: [],
+    };
     const { history, slide } = setup([one, two], [run(one, path.id)]);
     const group = createGroupObject([]);
     group.children = [];
@@ -241,7 +258,9 @@ describe('commands and copies', () => {
     expect(slide().triggers).toHaveLength(1);
     history.execute('object.update', {
       objectId: two.id,
-      changes: { animations: { entrance: null, exit: createEffect('fade'), motionPaths: [] } },
+      changes: {
+        animations: { entrance: null, exit: createEffect('fade'), motionPaths: [], emphasis: [] },
+      },
     });
     expect(findObject(history.project, two.id)!.object.animations.exit).toMatchObject({
       kind: 'fade',

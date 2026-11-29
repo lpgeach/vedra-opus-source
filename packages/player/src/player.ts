@@ -961,12 +961,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   /** Play a group's members' own effects and paths on their elements (B8). */
   const animateParts = (element: HTMLElement, group: SceneObject, parts: Parts | undefined) => {
     for (const [id, part] of Object.entries(parts ?? {})) {
-      if (!part.effect && !part.offset && !animated.has(id)) continue;
+      if (!part.effect && !part.offset && !part.emphasis && !animated.has(id)) continue;
       const inner = element.querySelector<HTMLElement>(`[data-object-id="${CSS.escape(id)}"]`);
       const member = memberOf(group, id);
       if (!inner || !member) continue;
       animator.apply(inner, resolveObjectState(member, part.state), part);
-      if (part.effect || part.offset) animated.add(id);
+      if (part.effect || part.offset || part.emphasis) animated.add(id);
       else animated.delete(id);
     }
   };
@@ -1147,16 +1147,16 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     sliders.sync(live, elements);
     panoramas.sync(live, elements);
     drawMark(view, dom);
-    // Entrances, exits and motion paths move with the engine's time on every frame: a
+    // Entrances, exits, motion paths and emphases (B38) move with the engine's time on every frame: a
     // group's members' too (B8), inside their group as it moves.
     for (const layer of view.layers) {
       for (const object of layer.objects) {
         const element = dom.objects.get(object.id);
         const drawn = dom.drawn.get(object.id);
         if (!element || !drawn) continue;
-        if (object.effect || object.offset || animated.has(object.id)) {
+        if (object.effect || object.offset || object.emphasis || animated.has(object.id)) {
           animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
-          if (object.effect || object.offset) animated.add(object.id);
+          if (object.effect || object.offset || object.emphasis) animated.add(object.id);
           else animated.delete(object.id);
         }
         animateParts(element, drawn.object, object.parts);
@@ -1213,7 +1213,7 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
           element.dataset['state'] = object.state;
           // Drawing again rewrote its style and made its members' elements new: its own
           // effect and path go back on, and its members' go on the new elements (B8).
-          if (object.effect || object.offset || animated.has(object.id)) {
+          if (object.effect || object.offset || object.emphasis || animated.has(object.id)) {
             animator.apply(element, resolveObjectState(drawn.object, drawn.state), object);
           }
           if (object.parts) animateParts(element, drawn.object, object.parts);

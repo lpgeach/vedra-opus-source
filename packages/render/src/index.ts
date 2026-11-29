@@ -32,7 +32,21 @@ export {
 } from './objects';
 export { TEXT_CLASS, renderRichText } from './text';
 export { applyTextAutofit, measureGrowHeight } from './autofit';
-export { createAnimator, effectKeyframes, objectBounds, rotatedBounds } from './animation';
-export type { AnimationState, Animator, Box, EffectFrames, EffectOptions } from './animation';
+export {
+  createAnimator,
+  effectKeyframes,
+  emphasisAt,
+  emphasisFrame,
+  objectBounds,
+  rotatedBounds,
+} from './animation';
+export type {
+  AnimationState,
+  Animator,
+  Box,
+  EffectFrames,
+  EffectOptions,
+  EmphasisFrame,
+} from './animation';
 export { layerTransitionKeyframes, transitionKeyframes } from './transition';
 export type { TransitionFrames } from './transition';
