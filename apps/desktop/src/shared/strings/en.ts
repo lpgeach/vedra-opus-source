@@ -386,6 +386,12 @@ export const en = {
     'From the next time Vedra Opus starts. They stay on this computer: nothing is sent anywhere.',
   'settings.showCrashReports': 'Show Crash Reports',
   'settings.close': 'Close',
+  // The title bar's recent steps and saved label (B23).
+  'topBar.recentSteps': 'Recent steps',
+  'topBar.recentStepsMenu': 'Undo back to',
+  'topBar.saved': 'Saved',
+  'topBar.unsaved': 'Unsaved changes',
+  'topBar.notSavedYet': 'Not saved yet',
   // The Course Settings page (B21).
   'course.open': 'Course Settings',
   'course.title': 'Course Settings',

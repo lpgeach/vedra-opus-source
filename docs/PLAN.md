@@ -505,7 +505,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B22 The Slides panel and timeline.** A search box, scenes as collapsible groups with counts, and badges on thumbnails (triggers, length). On the timeline, narration as the top row, a type tag on each row, and Timeline and Notes as tabs down the panel's edge. With N7: the narration row always shows, with **Add narration** and a line on what it is for when empty; play sits beside the time, "current / length". Brief: `docs/briefs/B22-slides-panel-and-timeline.md`; the performance budget not yet run (macOS skips it; CI only).
       Done when: each is tested, including with the demo course, and the 200-slide performance budget still passes.
 
-- [ ] **B23 The title bar.** A label saying whether the project is saved, and a list of recent steps beside Undo.
+- [x] **B23 The title bar.** A label saying whether the project is saved, and a list of recent steps beside Undo. Brief: `docs/briefs/B23-title-bar-saved-and-steps.md`.
       Done when: the label follows edits and saves, and choosing a step undoes to it (e2e).
       With B31 and B32, check the bar at its narrowest.
 

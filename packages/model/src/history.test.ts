@@ -253,6 +253,20 @@ describe('undo and redo', () => {
     expect(history.project.title).toBe('Other');
   });
 
+  it('lists the steps undo would revert, newest first (B23)', () => {
+    const { history } = setup();
+    expect(history.undoLabels).toEqual([]);
+    history.execute('project.rename', { title: 'One' });
+    history.beginGesture('Move');
+    history.execute('project.rename', { title: 'Two' });
+    expect(history.undoLabels).toEqual(['Move', 'project.rename']);
+    history.commitGesture();
+    history.execute('project.setStageSize', { width: 800, height: 600 });
+    expect(history.undoLabels).toEqual(['project.setStageSize', 'Move', 'project.rename']);
+    history.undo();
+    expect(history.undoLabels).toEqual(['Move', 'project.rename']);
+  });
+
   it('keeps only the most recent steps up to the limit', () => {
     const history = createHistory(createEmptyProject(), { limit: 3 });
     for (const title of ['1', '2', '3', '4', '5']) history.execute('project.rename', { title });

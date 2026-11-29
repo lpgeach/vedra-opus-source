@@ -47,6 +47,8 @@ export interface History {
   readonly redoLabel: string | undefined;
   /** Number of steps on the undo stack. */
   readonly undoDepth: number;
+  /** The labels of the steps `undo()` would revert, newest first (B23: the title bar's list). */
+  readonly undoLabels: readonly string[];
 
   /**
    * Apply a command. Throws CommandError, leaving the project untouched, if it
@@ -138,6 +140,10 @@ export function createHistory(initial: Project, options: HistoryOptions = {}): H
     },
     get undoDepth() {
       return undoStack.length;
+    },
+    get undoLabels() {
+      const labels = undoStack.map((step) => step.label).reverse();
+      return gesture ? [gesture.label, ...labels] : labels;
     },
     get inGesture() {
       return gesture !== undefined;
