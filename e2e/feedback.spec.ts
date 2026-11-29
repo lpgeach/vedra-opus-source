@@ -21,7 +21,7 @@ async function type(page: Page, label: string, text: string) {
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 
 test('the feedback master’s layouts make a question’s layers; Form View edits and remakes them; the course shows them', async () => {

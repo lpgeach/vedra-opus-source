@@ -15,16 +15,26 @@ interface TabsProps<T extends string> {
   active: T;
   onSelect: (id: T) => void;
   className?: string;
+  /** Tabs in a column (B22): Up and Down move between them. */
+  vertical?: boolean;
 }
 
 /**
- * A row of tabs. Left and Right move between them, as in any desktop tab
- * strip; only the active tab is in the Tab order.
+ * A row of tabs (or a column, `vertical`). Left and Right (Up and Down) move between them, as in
+ * any desktop tab strip; only the active tab is in the Tab order.
  */
-export function Tabs<T extends string>({ label, tabs, active, onSelect, className }: TabsProps<T>) {
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  active,
+  onSelect,
+  className,
+  vertical = false,
+}: TabsProps<T>) {
   const id = useId();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const [forward, back] = vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
+    const step = event.key === forward ? 1 : event.key === back ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
     const index = tabs.findIndex((tab) => tab.id === active);
@@ -54,6 +64,7 @@ export function Tabs<T extends string>({ label, tabs, active, onSelect, classNam
         className={`tabs ${className ?? ''}`}
         role="tablist"
         aria-label={label}
+        aria-orientation={vertical ? 'vertical' : undefined}
         onKeyDown={onKeyDown}
       >
         {tabs.map((tab) => {

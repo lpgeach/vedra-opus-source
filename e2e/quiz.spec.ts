@@ -13,7 +13,7 @@ const form = (page: Page) => page.getByTestId('question-form');
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 /** Type into a field of the form and leave it, which keeps what was typed. */
 async function type(page: Page, label: string, text: string) {

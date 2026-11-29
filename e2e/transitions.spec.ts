@@ -13,7 +13,7 @@ const marks = (page: Page) => page.getByTestId('slide-transition-mark');
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 const layerRow = (page: Page, name: string) =>
   page.getByTestId('layer-row').filter({ hasText: name }).locator('.layer-name');
