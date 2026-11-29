@@ -104,6 +104,16 @@ const columns = (): readonly { title: string; items: readonly FileItem[] }[] => 
         about: t('file.exportVideo.about'),
       },
       {
+        command: 'exportScript',
+        label: t('menu.file.exportScript'),
+        about: t('file.exportScript.about'),
+      },
+      {
+        command: 'exportCourseData',
+        label: t('menu.file.exportCourseData'),
+        about: t('file.exportCourseData.about'),
+      },
+      {
         command: 'translation',
         label: t('menu.file.translation'),
         about: t('file.translation.about'),

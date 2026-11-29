@@ -315,6 +315,35 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /** Ask where to save the course's script (.docx, B41) and write it; the path, or null. */
+  'project:saveScript': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        title: z.string().max(1000),
+        rows: z
+          .array(
+            z.strictObject({
+              number: z.int().min(1),
+              title: z.string().max(10_000),
+              scene: z.string().max(10_000),
+              onScreen: z.array(z.string().max(200_000)).max(10_000),
+              notes: z.string().max(1_000_000),
+            }),
+          )
+          .max(100_000),
+      }),
+    ]),
+  },
+  /** Ask where to save the course's data (.csv, B41) and write it; the path, or null. */
+  'project:saveCourseData': {
+    args: z.tuple([
+      z.strictObject({
+        defaultName: z.string().min(1).max(200),
+        text: z.string().max(100_000_000),
+      }),
+    ]),
+  },
   /** Ask where to save a translation file (XLIFF), adding .xlf; returns the path, or null when cancelled. */
   'project:saveTranslation': {
     args: z.tuple([
@@ -567,6 +596,8 @@ export interface IpcResults {
   'template:open': OpenResult;
   'template:openDemo': OpenResult;
   'versions:list': VersionInfo[];
+  'project:saveScript': string | null;
+  'project:saveCourseData': string | null;
   'versions:open': OpenResult;
   'template:remove': boolean;
   'publish:chooseFolder': string | null;
@@ -612,6 +643,8 @@ export interface IpcEvents {
     | 'settings'
     | 'findCommand'
     | 'versionHistory'
+    | 'exportScript'
+    | 'exportCourseData'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -666,6 +699,12 @@ export interface VedraOpusApi {
     showCrashReports(): Promise<void>;
   };
   project: {
+    saveScript(script: {
+      defaultName: string;
+      title: string;
+      rows: { number: number; title: string; scene: string; onScreen: string[]; notes: string }[];
+    }): Promise<string | null>;
+    saveCourseData(data: { defaultName: string; text: string }): Promise<string | null>;
     create(): Promise<OpenResult>;
     open(): Promise<OpenResult>;
     openPath(path: string): Promise<OpenResult>;

@@ -124,6 +124,16 @@ export function buildApplicationMenu(
           click: () => onCommand('exportVideo'),
         },
         {
+          id: 'file.exportScript',
+          label: t('menu.file.exportScript'),
+          click: () => onCommand('exportScript'),
+        },
+        {
+          id: 'file.exportCourseData',
+          label: t('menu.file.exportCourseData'),
+          click: () => onCommand('exportCourseData'),
+        },
+        {
           id: 'file.translation',
           label: t('menu.file.translation'),
           click: () => onCommand('translation'),
