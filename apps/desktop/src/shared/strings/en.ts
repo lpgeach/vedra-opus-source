@@ -386,6 +386,17 @@ export const en = {
     'From the next time Vedra Opus starts. They stay on this computer: nothing is sent anywhere.',
   'settings.showCrashReports': 'Show Crash Reports',
   'settings.close': 'Close',
+  // Version history (B42).
+  'menu.file.versionHistory': 'Version History…',
+  'file.versionHistory.about': 'Open a copy of an earlier save.',
+  'versions.title': 'Version History',
+  'versions.where': 'Kept on this computer each time you save: the last 20.',
+  'versions.none': 'No versions yet. Each time you save, a copy is kept here.',
+  'versions.open': 'Open a Copy',
+  'versions.openHint': 'Opens it as a new, unsaved project; the one open now is not changed.',
+  'versions.close': 'Close',
+  'versions.today': 'Today, {time}',
+  'dialog.version.missing': 'That version is no longer kept.',
   // Find a Command or Slide (B24).
   'menu.edit.findCommand': 'Find a Command or Slide…',
   'finder.title': 'Find a command or slide',

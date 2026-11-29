@@ -2,6 +2,8 @@
  * The project open in the main window, and everything that happens to it on
  * disk. One window, one project: opening another replaces the current one.
  */
+import type { Versions } from './versions';
+import type { VersionInfo } from '../../shared/ipc';
 import {
   createEmptyProject,
   createId,
@@ -279,6 +281,23 @@ export class ProjectSessions {
 
   /** Where templates are (P11.2), once main has said; none until then. */
   templates: TemplateFolders | null = null;
+  /** Version history (B42): a copy kept at each save. */
+  versions: Versions | null = null;
+
+  /** The open project's versions, newest first (B42). */
+  async listVersions(): Promise<VersionInfo[]> {
+    const session = this.session;
+    return session && this.versions ? this.versions.list(session.project.id) : [];
+  }
+
+  /** One of the open project's versions as a new, unsaved copy (B42), as a template opens. */
+  async openVersion(id: string): Promise<OpenResult> {
+    const session = this.session;
+    const path =
+      session && this.versions ? await this.versions.pathOf(session.project.id, id) : null;
+    if (!path) return { status: 'failed', message: t('dialog.version.missing'), issues: [] };
+    return this.newFromTemplate(path);
+  }
 
   listTemplates(): Promise<TemplateInfo[]> {
     return this.templates ? listTemplates(this.templates) : Promise.resolve([]);
@@ -526,6 +545,10 @@ export class ProjectSessions {
     session.dirty = false;
     await this.writeInfo(session);
     await this.remember(target);
+    // A copy for version history (B42); one that fails does not fail the save.
+    await this.versions?.keep(session.project.id, target).catch((error: unknown) => {
+      console.error('Could not keep a version:', error);
+    });
     this.updateWindow();
     return { status: 'saved', session: this.info(session) };
   }

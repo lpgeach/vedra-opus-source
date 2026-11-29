@@ -53,6 +53,11 @@ const columns = (): readonly { title: string; items: readonly FileItem[] }[] => 
         accelerator: 'CmdOrCtrl+Shift+S',
       },
       {
+        command: 'versionHistory',
+        label: t('menu.file.versionHistory'),
+        about: t('file.versionHistory.about'),
+      },
+      {
         command: 'saveAsTemplate',
         label: t('menu.file.saveAsTemplate'),
         about: t('file.saveAsTemplate.about'),

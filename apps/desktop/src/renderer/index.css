@@ -5064,3 +5064,21 @@ fieldset p.muted {
   background: light-dark(#f5a623, #ffc857);
   pointer-events: none;
 }
+
+/* ---------- Version History (B42) ---------- */
+.versions-dialog {
+  width: 460px;
+}
+.versions-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.versions-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}

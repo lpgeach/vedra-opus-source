@@ -88,6 +88,11 @@ export function buildApplicationMenu(
           click: () => onCommand('saveAs'),
         },
         {
+          id: 'file.versionHistory',
+          label: t('menu.file.versionHistory'),
+          click: () => onCommand('versionHistory'),
+        },
+        {
           id: 'file.saveAsTemplate',
           label: t('menu.file.saveAsTemplate'),
           click: () => onCommand('saveAsTemplate'),
