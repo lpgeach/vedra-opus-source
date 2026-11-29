@@ -404,6 +404,10 @@ const paths = {
   dark: <path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" />,
   // The phone layout (B43): a phone, upright.
   phone: <path d="M5 1.75h6v12.5H5zM7.25 12h1.5" />,
+  // Add Emphasis (B38): a star.
+  emphasis: (
+    <path d="M8 2l1.75 3.85 4.1.45-3.05 2.8.85 4.05L8 11.1l-3.65 2.05.85-4.05-3.05-2.8 4.1-.45z" />
+  ),
   // Save as Style… (B39): a plus.
   plus: <path d="M8 3v10M3 8h10" />,
   // Course Settings (B21): three sliders.

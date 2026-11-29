@@ -51,7 +51,8 @@ test('emphasis: on the timeline and by a trigger, scrubbed in the editor and pla
     await ribbon(page, 'Animations');
 
     // Grow and Shrink from 1 s, for 2 s.
-    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Grow and Shrink' }).click();
+    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Emphasis' }).click();
+    await page.getByRole('menuitem', { name: 'Grow and Shrink' }).click();
     await (await emphasisGroup(page)).getByLabel('Emphasis start').fill('1');
     await (await emphasisGroup(page)).getByLabel('Emphasis start').press('Enter');
     await (await emphasisGroup(page)).getByLabel('Emphasis length').fill('2');
@@ -73,7 +74,8 @@ test('emphasis: on the timeline and by a trigger, scrubbed in the editor and pla
       .toBe('');
 
     // Spin, only by a trigger: no mark on the timeline.
-    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Spin' }).click();
+    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Emphasis' }).click();
+    await page.getByRole('menuitem', { name: 'Spin' }).click();
     await (await emphasisGroup(page)).getByLabel('Only by a trigger').check();
     await expect(marks).toHaveCount(1);
     await expect(

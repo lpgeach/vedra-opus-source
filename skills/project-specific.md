@@ -115,7 +115,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ### 7. CI displays are small
 **Issue**: The Windows CI runner's screen is 1024×768. A window created larger than the screen is clamped, so a test that saved 1111×777 got 1024×720 back on relaunch.
-**Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600).
+**Solution**: Keep window sizes in tests within 1000×650 (the app's minimum is 960×600). The macOS runners' screens are small too (alpha 9's failures there matched a 1024-pixel window): see #187.
 
 ### 8. npm install-script warnings
 **Issue**: npm 11 reports `electron-winstaller` has an install script not covered by `allowScripts`.
@@ -585,6 +585,14 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 169. A hidden layer stays in the page: test that its text is hidden, not gone
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
+
+### 187. The CI test machines' screens are 1024 pixels wide: the ribbon must fit there
+**Issue**: Alpha 9's first public CI run (session 123) failed 23 e2e tests on macOS and Windows, none on Linux. The Windows runner's screen is 1024 × 768 (#7) and the macOS failures matched the same width, so the app's window is clamped to about that, and the wider B48 groups (rotated names, grooves) folded Home's Font, Paragraph, Editing, Styles and Arrange and Animations' Motion Paths and Emphasis. Tests then could not find the buttons. Locally (1440 × 900) nothing folded. Folding also made Home wider: a folded Editing or Styles button is wider than its two icons.
+**Rule**: before a release, run the ribbon-heavy specs with `DEFAULT_SIZE` in `apps/desktop/src/main/window-state.ts` set to 1024 × 768 and to 1008 × 768 (a framed Windows window), then put it back. `ribbon-tabs.spec.ts` checks Home and Animations stay open at 1024 with a text box and a motion path. The fold logic now folds only groups that folding makes narrower.
+
+### 186. A narrow text box with a list of choices: the click lands on its arrow
+**Issue**: A tight ribbon group's number fields went to 44 px. The Font size box has a `list` (a datalist of sizes); in Chromium its drop-down arrow then fills the middle, so a click there opens the list and typed digits went nowhere (`text-edit.spec.ts:76`, value "").
+**Rule**: do not narrow an `<input list>` below about 56 px; the tight-group rule skips `[list]`.
 
 ### 185. e2e tests read the fixtures and the model's source as they run
 **Issue**: In session 123 I started the next package (a format change to `fixtures/projects/*` and `packages/model`) while a full e2e run was going. 15 tests that open fixtures or import the model failed against the built app.

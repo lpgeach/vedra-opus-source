@@ -141,3 +141,34 @@ test('the ribbon never runs off the side: narrow, groups go to icons; narrower s
     await app.close();
   }
 });
+
+test('a small laptop (1024 pixels) keeps Home and Animations open with a text box and its motion path (alpha 9)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    // The test machines' screens are 1024 pixels wide.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768));
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await ribbonTab(page, 'Insert');
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const commands = page.getByTestId('ribbon').getByRole('tabpanel');
+    const overflow = () => commands.evaluate((row) => row.scrollWidth - row.clientWidth);
+    const folded = page.getByTestId('ribbon').locator('.ribbon-group-folded');
+
+    await ribbonTab(page, 'Home');
+    await expect.poll(overflow).toBeLessThanOrEqual(0);
+    await expect(folded).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Align left', exact: true })).toBeVisible();
+    // A tight group's list keeps its words whole.
+    const font = page.getByLabel('Font', { exact: true });
+    expect(await font.evaluate((list) => list.scrollWidth <= list.clientWidth + 1)).toBe(true);
+
+    await ribbonTab(page, 'Animations');
+    await page.getByRole('button', { name: 'Add arc path', exact: true }).click();
+    await expect.poll(overflow).toBeLessThanOrEqual(0);
+    await expect(folded).toHaveCount(0);
+    await expect(page.getByLabel('Motion path', { exact: true })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});

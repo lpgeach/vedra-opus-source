@@ -32,6 +32,7 @@ import { popupPlace, useDismiss } from './popover';
 import { TileGallery } from './tile-gallery';
 import type { Tile } from './tile-gallery';
 import { Command, Group } from './ribbon-parts';
+import { CommandMenu } from './Ribbon';
 import { cancelFormatPainter, pickAnimations, useFormatPainter } from '../format-painter';
 
 const EFFECT_NAMES: Record<EffectKind, string> = {
@@ -357,23 +358,21 @@ function EmphasisGroup({ open, object }: { open: OpenProject; object: SceneObjec
     <Group label="Emphasis">
       <div className="anim-fields" data-testid="emphasis-group">
         <div className="anim-row">
-          {emphasisKinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="path-button"
-              aria-label={`Add ${EMPHASIS_WORDS[kind]}`}
-              title={`Add ${EMPHASIS_WORDS[kind]} to the object`}
-              disabled={emphasis.length >= 20}
-              onClick={() => {
+          {/* One menu, not a button a kind: the ribbon must fit a small laptop (alpha 9 CI). */}
+          <CommandMenu
+            small
+            icon="emphasis"
+            label="Add Emphasis"
+            items={emphasisKinds.map((kind) => ({
+              label: EMPHASIS_WORDS[kind],
+              onClick: () => {
+                if (emphasis.length >= 20) return;
                 const added = createEmphasis(kind, object.timing.start);
                 save([...emphasis, added], 'Add emphasis');
                 setChosenId(added.id);
-              }}
-            >
-              <span>{EMPHASIS_WORDS[kind]}</span>
-            </button>
-          ))}
+              },
+            }))}
+          />
           {chosen && (
             <select
               className="ribbon-select"

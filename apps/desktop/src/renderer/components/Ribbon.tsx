@@ -230,7 +230,8 @@ function useFolding(tab: RibbonTab) {
     const resized = new ResizeObserver(() => remeasure());
     const changed = new MutationObserver(() => remeasure());
     resized.observe(row);
-    changed.observe(row, { childList: true, subtree: true });
+    // Text too: a group's name changes (Font (whole box) → Font (selected text)).
+    changed.observe(row, { childList: true, subtree: true, characterData: true });
     return () => {
       resized.disconnect();
       changed.disconnect();
@@ -259,11 +260,24 @@ ${form}`;
       parseFloat(style.paddingRight);
     const labels = groups.map(labelOf);
     let next: GroupFit | null = null;
+    // Folding helps only a group wider tight than folded: a group of two icons is narrower than
+    // the button that would hold them (alpha 9: Editing and Styles folded made Home wider).
+    const foldingSaves = (label: string) => {
+      const folded = widths.current.get(key(label, 'folded'));
+      const tight = widths.current.get(key(label, 'tight'));
+      return folded === undefined || tight === undefined || folded < tight;
+    };
     if (used > room + 1) {
-      // Too wide: tighten the last open group; when all are tight, fold the last unfolded one.
+      // Too wide: tighten the last open group; when all are tight, fold the last unfolded one
+      // that folding makes narrower, after opening any that folding made wider.
       const open = [...labels].reverse().find((label) => formOf(label) === 'open');
-      const unfolded = [...labels].reverse().find((label) => formOf(label) !== 'folded');
+      const wider = labels.find((label) => formOf(label) === 'folded' && !foldingSaves(label));
+      const unfolded = [...labels]
+        .reverse()
+        .find((label) => formOf(label) !== 'folded' && foldingSaves(label));
       if (open !== undefined) next = { ...fit, tight: new Set([...fit.tight, open]) };
+      else if (wider !== undefined)
+        next = { ...fit, folded: new Set([...fit.folded].filter((each) => each !== wider)) };
       else if (unfolded !== undefined)
         next = { ...fit, folded: new Set([...fit.folded, unfolded]) };
     } else {
@@ -1447,7 +1461,7 @@ const SURVEY_KINDS: [Question['kind'], string][] = [
   ['ranking', 'Ranking'],
 ];
 
-function CommandMenu({
+export function CommandMenu({
   icon,
   label,
   items,
