@@ -30,6 +30,18 @@ export interface UpdateMenu {
   setChannel(channel: UpdateChannel): void;
 }
 
+/** Settings… (B20): appearance, updates and crash reports, in one window. */
+function settingsItem(
+  onCommand: (command: IpcEvents['event:menuCommand']) => void,
+): MenuItemConstructorOptions {
+  return {
+    id: 'app.settings',
+    label: t('menu.settings'),
+    accelerator: 'CmdOrCtrl+,',
+    click: () => onCommand('settings'),
+  };
+}
+
 export function buildApplicationMenu(
   onCommand: (command: IpcEvents['event:menuCommand']) => void,
   crashReports?: CrashReportMenu,
@@ -43,6 +55,8 @@ export function buildApplicationMenu(
             label: app.name,
             submenu: [
               { id: 'app.about', label: t('menu.help.about'), click: () => onCommand('about') },
+              { type: 'separator' },
+              settingsItem(onCommand),
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -121,6 +135,8 @@ export function buildApplicationMenu(
           accelerator: 'F12',
           click: () => onCommand('preview'),
         },
+        // Settings… (B20): in the app menu on a Mac, as its other apps have it.
+        ...(isMac ? [] : [{ type: 'separator' as const }, settingsItem(onCommand)]),
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],

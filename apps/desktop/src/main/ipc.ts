@@ -27,6 +27,8 @@ import type { ProjectSessions } from './project/session';
 import type { Previews } from './preview';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import type { SettingsStore } from './settings';
+import { fromPage } from '../shared/settings';
+import type { Settings } from '../shared/settings';
 
 type Handlers = {
   [C in IpcChannel]: (...args: IpcArgs<C>) => IpcResults[C] | Promise<IpcResults[C]>;
@@ -42,6 +44,16 @@ export interface IpcContext {
   getWindow: () => BrowserWindow | undefined;
   /** A project file passed on the command line or by the OS at launch. */
   launchPath: string | null;
+  /** The settings main owns (B20), as the Help menu changes them. */
+  appSettings: AppSettingsActions;
+}
+
+/** Updates and crash reports, changed in main and shown in the Help menu (B20). */
+export interface AppSettingsActions {
+  setUpdates(updates: Settings['updates']): void;
+  setKeepCrashReports(keep: boolean): void;
+  checkForUpdates(): void;
+  showCrashReports(): void;
 }
 
 /** A course title made safe to suggest as a file name on any system. */
@@ -373,7 +385,17 @@ export function registerIpcHandlers(context: IpcContext): void {
     },
 
     'settings:load': () => settings.current,
-    'settings:save': (next) => settings.save(next),
+    'settings:save': (next) => settings.save(fromPage(settings.current, next)),
+    'settings:setUpdates': (updates) => {
+      context.appSettings.setUpdates(updates);
+      return settings.current;
+    },
+    'settings:setKeepCrashReports': (keep) => {
+      context.appSettings.setKeepCrashReports(keep);
+      return settings.current;
+    },
+    'app:checkForUpdates': () => context.appSettings.checkForUpdates(),
+    'app:showCrashReports': () => context.appSettings.showCrashReports(),
 
     'clipboard:read': () => clipboard.readText(),
     'clipboard:write': (text) => clipboard.writeText(text),

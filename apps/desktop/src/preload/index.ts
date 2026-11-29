@@ -30,6 +30,8 @@ const api: VedraOpusApi = {
     openHelp: () => invoke('app:openHelp'),
     openSource: () => invoke('app:openSource'),
     setTitleBarColours: (colours) => invoke('app:setTitleBarColours', colours),
+    checkForUpdates: () => invoke('app:checkForUpdates'),
+    showCrashReports: () => invoke('app:showCrashReports'),
   },
   project: {
     create: () => invoke('project:new'),
@@ -89,6 +91,8 @@ const api: VedraOpusApi = {
   settings: {
     load: () => invoke('settings:load'),
     save: (settings) => invoke('settings:save', settings),
+    setUpdates: (updates) => invoke('settings:setUpdates', updates),
+    setKeepCrashReports: (keep) => invoke('settings:setKeepCrashReports', keep),
   },
   clipboard: {
     read: () => invoke('clipboard:read'),

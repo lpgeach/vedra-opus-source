@@ -4420,3 +4420,122 @@ fieldset p.muted {
   padding-left: 4px;
   border-left: 1px solid var(--glass-line);
 }
+
+/* ---------- File (B20) ----------
+   A button before the ribbon's tabs, and a panel as big as its contents: four columns of
+   commands, each with a line saying what it does. */
+.file-button {
+  padding: 3px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-shadow: none;
+}
+.file-button:hover:not(:disabled),
+.file-button[aria-expanded='true'] {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+.ribbon .file-button {
+  text-shadow: none;
+}
+.ribbon-tabs-start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+.file-panel {
+  z-index: 60;
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  text-shadow: none;
+}
+.file-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 180px;
+  max-width: 270px;
+  padding: 0 4px;
+}
+.file-column + .file-column {
+  border-left: 1px solid var(--glass-line);
+  padding-left: 8px;
+}
+.file-column h3 {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.file-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  text-shadow: none;
+}
+.file-item:hover:not(:disabled),
+.file-item:focus-visible {
+  background: var(--hover);
+}
+.file-item-name {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.file-item-keys {
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+.file-item-about {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.file-recent p.file-item-about {
+  padding: 0 8px;
+}
+.file-settings {
+  margin-top: auto;
+  border-top: 1px solid var(--glass-line);
+  border-radius: 0 0 8px 8px;
+  padding-top: 8px;
+}
+.settings-dialog {
+  width: 440px;
+}
+.settings-dialog fieldset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.settings-note {
+  margin: 0 0 4px 22px;
+  font-size: 12px;
+}
+.file-recent .file-item-about {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

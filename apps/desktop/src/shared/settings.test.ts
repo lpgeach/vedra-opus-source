@@ -1,6 +1,6 @@
 import { createEmptyProject, DEFAULT_THEME, presetOf } from '@vedraopus/model';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettings, settingsSchema } from './settings';
+import { DEFAULT_SETTINGS, fromPage, parseSettings, settingsSchema } from './settings';
 
 describe('parseSettings', () => {
   it('returns the defaults for anything that is not a settings object', () => {
@@ -166,5 +166,21 @@ describe('parseSettings', () => {
     for (const raw of [null, {}, { layout: 7 }, { theme: 'dark', layout: { left: null } }]) {
       expect(settingsSchema.safeParse(parseSettings(raw)).success).toBe(true);
     }
+  });
+});
+
+describe('fromPage (B20)', () => {
+  it('saves what the page arranged, but keeps main’s updates and crash reports', () => {
+    const current = {
+      ...DEFAULT_SETTINGS,
+      keepCrashReports: true,
+      updates: { automatic: true, channel: 'beta' as const },
+    };
+    // The page's copy was loaded before the author changed those in the Help menu.
+    const page = { ...DEFAULT_SETTINGS, theme: 'dark' as const };
+    const saved = fromPage(current, page);
+    expect(saved.theme).toBe('dark');
+    expect(saved.keepCrashReports).toBe(true);
+    expect(saved.updates).toEqual({ automatic: true, channel: 'beta' });
   });
 });

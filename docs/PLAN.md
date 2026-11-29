@@ -494,7 +494,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B19 Settings that summarise themselves.** The right panel's sections collapse to one line saying what is set ("Link · none"), with a "Find a setting" box. With N8: a slide's settings in one place (narration, moving on, revisiting, the player's buttons), with a way back to the layout's own settings.
       Done when: summaries stay right after edits and undo, and the search finds every setting in the panel (e2e).
 
-- [ ] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports).
+- [x] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports). Built as a panel the size of its contents (Luke, 2026-11-29); History left out, as there is none yet. Brief: `docs/briefs/B20-file-panel.md`.
       Done when: every File command is reachable and works from the keyboard, and each app setting is remembered (e2e).
 
 - [ ] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media).
