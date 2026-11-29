@@ -90,7 +90,13 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
   };
 
   return (
-    <header className="title-bar" ref={bar} data-testid="title-bar">
+    // Windows and Linux draw the window's own buttons over the bar in its colour: there the bar
+    // keeps a solid colour, so they match (B48's glass is clear only on a Mac).
+    <header
+      className={IS_MAC ? 'title-bar' : 'title-bar title-bar-solid'}
+      ref={bar}
+      data-testid="title-bar"
+    >
       <div className="title-bar-group" ref={left}>
         {/* The app's mark, left of the menu (B45). */}
         <BrandMark />

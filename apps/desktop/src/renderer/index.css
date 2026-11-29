@@ -657,7 +657,7 @@ button.link {
   display: flex;
   /* Three stacked small commands and the group's name (B17). */
   height: 86px;
-  padding: 4px 8px;
+  padding: 4px;
   /*
    * A narrow window scrolls the commands sideways, not the whole window (Phase 9
    * review): by the wheel, by Tab, or by a command scrolling into view. No
@@ -750,7 +750,30 @@ button.link {
 }
 
 .ribbon-group-tight .ribbon-stack-select {
+  max-width: 84px;
+}
+
+/* Its large commands' names on two lines (Animation Painter, New Slide). */
+.ribbon-group-tight .ribbon-button:not(.compact) > span {
+  max-width: 76px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* Its lists and number fields narrower too, so a 1024-pixel window keeps Home's groups open. */
+.ribbon-group-tight select {
   max-width: 96px;
+  padding: 0 2px 0 4px;
+  font-size: 11px;
+}
+.ribbon-group-tight .ribbon-field {
+  font-size: 11px;
+}
+/* Not one with a list of choices (Font size): its arrow would fill a narrow box. */
+.ribbon-group-tight .ribbon-input.ribbon-number:not([list]),
+.ribbon-group-tight .ribbon-input[type='number']:not([list]) {
+  width: 44px;
 }
 
 /* A group folded into a drop-down when the window is too narrow for the tab (B17). */
@@ -4331,9 +4354,10 @@ fieldset p.muted {
     0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
     inset 0 1px 0 var(--glass-edge);
 }
-/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it. */
+/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it.
+   No wider than alpha 8's groups: a small laptop's ribbon must not fold more (alpha 9 CI). */
 .ribbon-group {
-  padding: 0 10px;
+  padding: 0 4px;
   border-right-color: var(--glass-groove);
   box-shadow: 1px 0 0 var(--glass-edge);
 }
@@ -4406,8 +4430,8 @@ fieldset p.muted {
 /* Group names turned on their side (−90°), at the start of each group (Luke, 2026-11-29). */
 .ribbon-group {
   flex-direction: row;
-  gap: 6px;
-  padding-left: 6px;
+  gap: 2px;
+  padding-left: 2px;
 }
 .ribbon-group-label {
   order: -1;
@@ -4415,10 +4439,16 @@ fieldset p.muted {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   white-space: normal;
-  line-height: 1.1;
+  font-size: 10px;
+  line-height: 1.05;
   text-align: center;
-  padding-left: 4px;
+  padding-left: 2px;
   border-left: 1px solid var(--glass-line);
+}
+/* A folded group's button already names it: only the line before it stays. */
+.ribbon-group-folded .ribbon-group-label {
+  font-size: 0;
+  padding-left: 0;
 }
 
 /* ---------- File (B20) ----------
@@ -5196,4 +5226,10 @@ fieldset p.muted {
 .device-reset {
   padding: 1px 8px;
   font-size: 12px;
+}
+
+/* Windows and Linux (B48 follow-up): the window's buttons are drawn over the title bar in one
+   colour, taken from it; a clear bar gave them black. There the bar stays solid. */
+.title-bar.title-bar-solid {
+  background: var(--chrome);
 }

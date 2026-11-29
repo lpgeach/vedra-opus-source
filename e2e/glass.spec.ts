@@ -12,6 +12,14 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     const ribbon = page.getByTestId('ribbon');
     await expect(ribbon).toBeVisible();
+    // As a computer that asks for nothing: some (CI's Intel Mac) ask for less transparency.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }],
+    });
+    await expect
+      .poll(() => ribbon.evaluate((el) => getComputedStyle(el, '::before').backdropFilter))
+      .toContain('blur(');
 
     const look = () =>
       ribbon.evaluate((el) => {
@@ -58,7 +66,6 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     await page.keyboard.press('Escape');
 
     // The computer's "reduce transparency" setting turns the glass solid.
-    const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {
       features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
     });
