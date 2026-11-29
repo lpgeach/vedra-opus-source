@@ -512,7 +512,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B24 Finding things.** Search slides, and a search for any command by name. Brief: `docs/briefs/B24-finding-things.md`.
       Done when: both work from the keyboard, and a test fails if a ribbon or menu command cannot be found.
 
-- [ ] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide.
+- [x] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide. Brief: `docs/briefs/B25-overview.md`.
       Done when: links, counts and the list view match the course (e2e).
 
 #### Larger additions

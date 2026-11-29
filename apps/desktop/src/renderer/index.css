@@ -4854,3 +4854,203 @@ fieldset p.muted {
   margin: 0 16px 14px;
   color: var(--fg-muted);
 }
+
+/* ---------- The Overview (B25): legend, list, details and map ---------- */
+.overview-page {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.overview-toolbar {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.overview-layout button {
+  padding: 2px 12px;
+}
+.overview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.overview-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.overview-legend-line {
+  width: 18px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+.overview-legend-count {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Each link type its own line: next plain, a click solid accent, a jump dashed, unresolved red. */
+.link-next {
+  color: var(--fg-muted);
+}
+.link-click {
+  color: var(--accent);
+}
+.link-jump {
+  color: light-dark(#0f7b6c, #4cc9b0);
+}
+.link-jump .overview-legend-line {
+  border-top-style: dashed;
+}
+.link-unresolved {
+  color: var(--danger-fg);
+}
+.link-unresolved .overview-legend-line {
+  border-top-style: dotted;
+}
+.overview-links path.link-jump {
+  stroke: light-dark(#0f7b6c, #4cc9b0);
+  stroke-dasharray: 6 4;
+}
+.overview-first {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 10px;
+  font-weight: 600;
+}
+.overview-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.overview-details {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  font-size: 13px;
+}
+.overview-details h2 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+.overview-details h3 {
+  margin: 14px 0 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.overview-details-picture {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.overview-details-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+.overview-details-facts div {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+.overview-details-facts dt {
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+.overview-details-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.overview-details-actions {
+  display: flex;
+  gap: 6px;
+}
+.overview-details-links,
+.overview-details-layers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-details-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+.overview-link-type {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.overview-details-unresolved {
+  color: var(--danger-fg);
+}
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 2px;
+}
+.overview-map {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+.overview-map-scene {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.overview-map-slide {
+  width: 14px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--hover);
+}
+.overview-map-slide[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.overview-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.overview-list th,
+.overview-list td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.overview-list thead th {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.overview-list tr[aria-current='true'] {
+  background: var(--active);
+}

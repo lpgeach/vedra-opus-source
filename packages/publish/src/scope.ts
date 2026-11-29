@@ -2,7 +2,11 @@ import { triggerReferencesAny, withoutBranchesTo } from '@vedraopus/model';
 import type { PlayerSettings, Project, Slide } from '@vedraopus/model';
 
 export type PreviewScope =
-  { kind: 'project' } | { kind: 'scene'; sceneId: string } | { kind: 'slide'; slideId: string };
+  | { kind: 'project' }
+  | { kind: 'scene'; sceneId: string }
+  | { kind: 'slide'; slideId: string }
+  /** From this slide to the course's end (B25: the Overview's Preview from Here). */
+  | { kind: 'from'; slideId: string };
 
 /**
  * The part of a project a preview plays: all of it, one scene or one slide.
@@ -75,10 +79,16 @@ export function scopeProject(project: Project, scope: PreviewScope): Project {
           : project.tracking,
     };
   }
+  // From a slide: it and every slide after it, in course order.
+  const order = project.scenes.flatMap((scene) => scene.slides.map((slide) => slide.id));
+  const from = scope.kind === 'from' ? order.indexOf(scope.slideId) : -1;
+  const later = new Set(from >= 0 ? order.slice(from) : []);
   const scenes = project.scenes
     .map((scene) => {
       if (scope.kind === 'scene') return scene.id === scope.sceneId ? scene : null;
-      const slides = scene.slides.filter((slide) => slide.id === scope.slideId);
+      const slides = scene.slides.filter((slide) =>
+        scope.kind === 'from' ? later.has(slide.id) : slide.id === scope.slideId,
+      );
       return slides.length > 0 ? { ...scene, slides } : null;
     })
     .filter((scene) => scene !== null);
