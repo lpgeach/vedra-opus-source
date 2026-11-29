@@ -5,7 +5,8 @@ import type { OpenProject } from '../project-store';
 import { Icon } from './icons';
 import { BrandMark } from './BrandLockup';
 import { PreviewButton } from './Ribbon';
-import { MenuPanel } from './MenuPanel';
+import { IS_MAC, MenuPanel } from './MenuPanel';
+import { runCommand } from '../commands';
 import { stepWords } from '../step-words';
 
 /** How many recent steps the list beside Undo offers (B23). */
@@ -206,6 +207,17 @@ export function TitleBar({ open }: { open: OpenProject | null }) {
         )}
         {/* Help (B32), Feedback (B29) and Donate (B9): on the Welcome screen and in the editor
             alike, whichever ribbon tab is showing. Help opens the help in the browser (B45). */}
+        {/* Find a Command or Slide (B24), before Help. */}
+        <button
+          className="icon-button"
+          data-testid="find-command"
+          aria-label={t('finder.button')}
+          aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
+          title={`${t('finder.button')} (${IS_MAC ? '⌘K' : 'Ctrl+K'})`}
+          onClick={() => runCommand('findCommand')}
+        >
+          <Icon name="find" />
+        </button>
         <button
           className="top-bar-button quiet"
           data-testid="help"

@@ -50,6 +50,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { label: 'Paste', keys: one('CmdOrCtrl+V') },
       { label: 'Duplicate', keys: one('CmdOrCtrl+D') },
       { label: 'Select All', keys: one('CmdOrCtrl+A') },
+      { label: 'Find a Command or Slide', keys: one('CmdOrCtrl+K') },
       { label: 'Delete', keys: () => ['Delete', 'Backspace'] },
     ],
   },

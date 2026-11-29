@@ -70,6 +70,7 @@ export {
 export type { BuiltInVariableName, VariableUsage } from './variables';
 export { slideLinks, unreachableSlides } from './links';
 export { courseTotals, trackingAttention } from './course-totals';
+export { slideSearchText } from './slide-text';
 export type { CourseTotals, TrackingAttention } from './course-totals';
 export type { SlideLink } from './links';
 export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from './clone';

@@ -65,7 +65,7 @@ import {
 import { importedFonts } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
-const RIBBON_TABS = [
+export const RIBBON_TABS = [
   'home',
   'insert',
   'slides',
@@ -74,7 +74,7 @@ const RIBBON_TABS = [
   'animations',
   'view',
 ] as const satisfies readonly RibbonTab[];
-const tabWords = (id: RibbonTab) => ({ id, label: t(`ribbon.tab.${id}`) });
+export const tabWords = (id: RibbonTab) => ({ id, label: t(`ribbon.tab.${id}`) });
 
 const PANEL_BUTTONS: Record<PanelName, { label: string; icon: IconName }> = {
   left: { label: 'Left Panel', icon: 'panelLeft' },
@@ -181,18 +181,28 @@ export function Ribbon() {
               event.currentTarget.scrollLeft += event.deltaY;
           }}
         >
-          <FoldedGroups.Provider value={groupFit}>
-            {tab === 'home' && <HomeTab />}
-            {tab === 'insert' && <InsertTab />}
-            {tab === 'slides' && <SlidesTab />}
-            {tab === 'design' && <DesignTab />}
-            {tab === 'transitions' && <TransitionsTab />}
-            {tab === 'animations' && <AnimationsTab />}
-            {tab === 'view' && <ViewTab />}
-          </FoldedGroups.Provider>
+          <RibbonTabCommands tab={tab} fit={groupFit} />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * One tab's commands. The ribbon draws the chosen tab's, fitted to the window; the command finder
+ * (B24) draws every tab's, hidden and all open, to read their names.
+ */
+export function RibbonTabCommands({ tab, fit = ALL_OPEN }: { tab: RibbonTab; fit?: GroupFit }) {
+  return (
+    <FoldedGroups.Provider value={fit}>
+      {tab === 'home' && <HomeTab />}
+      {tab === 'insert' && <InsertTab />}
+      {tab === 'slides' && <SlidesTab />}
+      {tab === 'design' && <DesignTab />}
+      {tab === 'transitions' && <TransitionsTab />}
+      {tab === 'animations' && <AnimationsTab />}
+      {tab === 'view' && <ViewTab />}
+    </FoldedGroups.Provider>
   );
 }
 

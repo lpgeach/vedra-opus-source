@@ -6,6 +6,7 @@ import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { AboutDialog } from './components/AboutDialog';
 import { SettingsDialog } from './components/SettingsDialog';
+import { CommandFinder } from './components/CommandFinder';
 import { handleCommands } from './commands';
 import type { MenuCommand } from './commands';
 import { TitleBar } from './components/TitleBar';
@@ -43,6 +44,7 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -111,6 +113,8 @@ export function App() {
           return setAboutOpen(true);
         case 'settings':
           return setSettingsOpen(true);
+        case 'findCommand':
+          return setFinderOpen(true);
         case 'openDemo':
           return void editor.openDemo();
         case 'preview':
@@ -164,6 +168,7 @@ export function App() {
         />
       )}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {finderOpen && <CommandFinder onClose={() => setFinderOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
     </div>
   );

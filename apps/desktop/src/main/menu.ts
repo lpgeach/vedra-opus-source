@@ -1,6 +1,6 @@
 import { app, Menu, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
-import type { IpcEvents } from '../shared/ipc';
+import type { IpcEvents, MenuItemInfo } from '../shared/ipc';
 import type { UpdateChannel } from '../shared/settings';
 import { t } from '../shared/strings';
 import { DONATE_URL, feedbackUrlHere, HELP_URL } from './feedback';
@@ -193,6 +193,14 @@ export function buildApplicationMenu(
           accelerator: 'CmdOrCtrl+A',
           click: () => onCommand('selectAll'),
         },
+        { type: 'separator' },
+        // B24: any command or slide, by name.
+        {
+          id: 'edit.findCommand',
+          label: t('menu.edit.findCommand'),
+          accelerator: 'CmdOrCtrl+K',
+          click: () => onCommand('findCommand'),
+        },
       ],
     },
     {
@@ -357,4 +365,35 @@ export function buildApplicationMenu(
     },
   ];
   return Menu.buildFromTemplate(template);
+}
+
+/** Drop a label's access-key marks ("&File" is "File"). */
+const plain = (label: string) => label.replace(/&(?!&)/g, '').replace(/&&/g, '&');
+
+/** Every item of the menu bar that does something, with its menus (B24). */
+export function listMenuItems(menu: Menu | null): MenuItemInfo[] {
+  const found: MenuItemInfo[] = [];
+  const walk = (items: Electron.MenuItem[], path: string[], at: number[]) => {
+    items.forEach((item, index) => {
+      if (item.type === 'separator' || !item.visible || !item.label) return;
+      const here = [...path, plain(item.label)];
+      if (item.submenu) walk(item.submenu.items, here, [...at, index]);
+      else found.push({ id: [...at, index].join('/'), path: here, enabled: item.enabled });
+    });
+  };
+  if (menu) walk(menu.items, [], []);
+  return found;
+}
+
+/** Choose a menu bar item by its id from `listMenuItems`; false when there is none, or it is off. */
+export function runMenuItem(menu: Menu | null, id: string): boolean {
+  let items = menu?.items;
+  let item: Electron.MenuItem | undefined;
+  for (const index of id.split('/').map(Number)) {
+    item = items?.[index];
+    items = item?.submenu?.items;
+  }
+  if (!item || !item.enabled || item.submenu) return false;
+  item.click();
+  return true;
 }

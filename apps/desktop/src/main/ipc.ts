@@ -27,6 +27,7 @@ import type { ProjectSessions } from './project/session';
 import type { Previews } from './preview';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import type { SettingsStore } from './settings';
+import { listMenuItems, runMenuItem } from './menu';
 import { fromPage } from '../shared/settings';
 import type { Settings } from '../shared/settings';
 
@@ -395,6 +396,8 @@ export function registerIpcHandlers(context: IpcContext): void {
       return settings.current;
     },
     'app:checkForUpdates': () => context.appSettings.checkForUpdates(),
+    'app:listMenuItems': () => listMenuItems(Menu.getApplicationMenu()),
+    'app:runMenuItem': (id) => runMenuItem(Menu.getApplicationMenu(), id),
     'app:showCrashReports': () => context.appSettings.showCrashReports(),
 
     'clipboard:read': () => clipboard.readText(),
