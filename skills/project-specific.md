@@ -5,6 +5,8 @@
 Project-specific knowledge that is not obvious from the code. Update it whenever something surprises you.
 
 ## Current State
+- **Luke's decisions, 2026-11-29 (second set):** B39 named styles, not linked; B40 a section in the Slide tab; B43 part 1 a phone layout only (in `docs/PLAN.md` §8).
+- **B40, the slide's accessibility** (`wp/b40-slide-a11y`, session 123): **format 44** (`props.heading` on text boxes: 1, 2, 3 or null; legacy fixture `v43-two-slides`), drawn as `role="heading"` with `aria-level`. The Slide tab's Accessibility section (`SlideAccessibility.tsx`): missing alt text from `accessibilityIssues`, the shared `TabOrder`, a Read as choice per text box.
 - **B41 part B, review copy and comments** (`wp/b41b-review`, session 123): **format 43** (`reviewComments`, publish target `review`; legacy fixture `v42-two-slides`). The player's `review` option (`packages/player/src/review.ts`) adds Comment, keeps comments in local storage and downloads them as `<course> comments.json` (`reviewFileSchema`). File → Import Review Comments… adds them once each (`reviewComments.add`); the bottom panel's Comments tab resolves and deletes. Nothing is sent anywhere.
 - **B41 part A, script and course data** (`wp/b41-script-export`, session 123): File → Export Script… (.docx via `main/script-document.ts`, sharing `writeWordDocument`) and Export Course Data… (.csv with a BOM; `csvCell` keeps cells from running as formulas). Rows built in `renderer/course-export.ts`; words from the model's `slideTexts`. 
 - **B42, version history** (`wp/b42-versions`, session 123): `main/project/versions.ts` keeps a copy at each save in `<userData>/versions/<project id>/`, the newest 20; File → Version History… (and the File panel) lists them; Open a Copy goes through `newFromTemplate` (a new id, unsaved). Calls `versions:list`, `versions:open`.
@@ -581,6 +583,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 169. A hidden layer stays in the page: test that its text is hidden, not gone
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
+
+### 185. e2e tests read the fixtures and the model's source as they run
+**Issue**: In session 123 I started the next package (a format change to `fixtures/projects/*` and `packages/model`) while a full e2e run was going. 15 tests that open fixtures or import the model failed against the built app.
+**Rule**: while a full run is going, change nothing under `fixtures/`, `packages/` or `e2e/`, not only `apps/desktop/out`. Work on another clone, or wait.
 
 ### 184. `backdrop-filter`, `filter` or `transform` on a container moves its fixed menus
 **Issue**: B48 (session 123) put `backdrop-filter` on `.ribbon` for the glass. Any of `backdrop-filter`, `filter`, `transform` or `will-change` on those makes an element the containing block for its `position: fixed` descendants, so every menu opened from the ribbon (placed in window coordinates) was drawn off by the ribbon's own offset. 83 e2e tests timed out clicking menu items, in a 1.4-hour run.

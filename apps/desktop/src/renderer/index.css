@@ -5122,3 +5122,23 @@ fieldset p.muted {
   font-size: 11px;
   text-transform: uppercase;
 }
+
+/* ---------- The slide's accessibility (B40) ---------- */
+.slide-a11y-alt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.slide-a11y-headings .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.slide-a11y-headings .field > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

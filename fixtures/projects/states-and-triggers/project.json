@@ -1,5 +1,5 @@
 {
-  "formatVersion": 43,
+  "formatVersion": 44,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -89,7 +89,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -386,7 +387,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -529,7 +531,8 @@
                     },
                     "autofit": "none",
                     "padding": 8,
-                    "placeholder": null
+                    "placeholder": null,
+                    "heading": null
                   }
                 }
               ],
@@ -605,7 +608,8 @@
                     },
                     "autofit": "none",
                     "padding": 8,
-                    "placeholder": null
+                    "placeholder": null,
+                    "heading": null
                   }
                 }
               ],
@@ -681,7 +685,8 @@
                     },
                     "autofit": "none",
                     "padding": 8,
-                    "placeholder": null
+                    "placeholder": null,
+                    "heading": null
                   }
                 }
               ],
@@ -757,7 +762,8 @@
                     },
                     "autofit": "none",
                     "padding": 8,
-                    "placeholder": null
+                    "placeholder": null,
+                    "heading": null
                   }
                 }
               ],
@@ -1145,7 +1151,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               }
             ],
@@ -1336,7 +1343,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1383,7 +1391,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1592,7 +1601,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1639,7 +1649,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1848,7 +1859,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1895,7 +1907,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -2104,7 +2117,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -2151,7 +2165,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {

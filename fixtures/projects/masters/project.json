@@ -1,5 +1,5 @@
 {
-  "formatVersion": 43,
+  "formatVersion": 44,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -79,7 +79,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               },
               {
@@ -126,7 +127,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               }
             ],
@@ -355,7 +357,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               },
               {
@@ -412,7 +415,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               }
             ],
@@ -493,7 +497,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "title"
+                  "placeholder": "title",
+                  "heading": null
                 }
               }
             ],
@@ -684,7 +689,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -731,7 +737,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -940,7 +947,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -987,7 +995,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1196,7 +1205,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1243,7 +1253,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {
@@ -1452,7 +1463,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": null
+                  "placeholder": null,
+                  "heading": null
                 }
               },
               {
@@ -1499,7 +1511,8 @@
                   },
                   "autofit": "none",
                   "padding": 8,
-                  "placeholder": "content"
+                  "placeholder": "content",
+                  "heading": null
                 }
               },
               {

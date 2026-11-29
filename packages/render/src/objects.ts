@@ -766,9 +766,13 @@ function renderDropdown(object: DropdownObject, context: RenderContext): RenderN
 }
 
 function renderText(object: TextObject, context: RenderContext): RenderNode {
-  const { text, padding, autofit } = object.props;
+  const { text, padding, autofit, heading } = object.props;
+  const block = renderTextBlock(text, context, { padding, align: 'start', autofit });
+  // A heading for screen readers (B40); it looks as it did.
   return wrapper(object, {}, [
-    renderTextBlock(text, context, { padding, align: 'start', autofit }),
+    heading === null
+      ? block
+      : h('div', { attrs: { role: 'heading', 'aria-level': String(heading) } }, [block]),
   ]);
 }
 

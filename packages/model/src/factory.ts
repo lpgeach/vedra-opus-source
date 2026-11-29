@@ -1499,7 +1499,13 @@ export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text
   return {
     ...objectBase(name, frame),
     type: 'text',
-    props: { text: plainRichText(text), autofit: 'none', padding: 8, placeholder: null },
+    props: {
+      text: plainRichText(text),
+      autofit: 'none',
+      padding: 8,
+      placeholder: null,
+      heading: null,
+    },
   };
 }
 

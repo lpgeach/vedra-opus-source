@@ -66,10 +66,10 @@ import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
+import { SlideAccessibility } from './SlideAccessibility';
 import { Timeline } from './Timeline';
 import { OBJECT_KINDS } from './object-kinds';
 import { PanoramaFormat } from './PanoramaFormat';
-import { TabOrder } from './TabOrder';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { t } from '../../shared/strings';
@@ -913,7 +913,13 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
           Next
         </label>
       </fieldset>
-      <TabOrder slide={slide} set={(focusOrder) => set({ focusOrder })} />
+      {/* The Tab order is in the Slide tab's Accessibility section (B40), not twice. */}
+      <p className="muted slide-tab-order-moved">
+        The Tab order is with the slide&apos;s accessibility, in the Slide tab.{' '}
+        <button type="button" onClick={() => editor.showRightScope('slide')}>
+          Show Tab Order
+        </button>
+      </p>
     </section>
   );
 }
@@ -1960,6 +1966,10 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
         <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
           <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
+            {/* The slide's accessibility (B40). */}
+            {scope === 'slide' && current && !current.isMaster && (
+              <SlideAccessibility open={open} current={current} />
+            )}
           </section>
           <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />

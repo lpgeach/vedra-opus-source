@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 43;
+export const FORMAT_VERSION = 44;
 
 // ---------------------------------------------------------------- primitives
 
@@ -369,6 +369,11 @@ export const textObjectSchema = z.strictObject({
      * layout), or as the slide's own copy of one. Ordinary text boxes are null.
      */
     placeholder: z.enum(['title', 'content']).nullable(),
+    /**
+     * Read as a heading of this level by screen readers in the course, or as body text when
+     * null (docs/briefs/B40-slide-accessibility.md, format 44).
+     */
+    heading: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
   }),
 });
 export type TextObject = z.infer<typeof textObjectSchema>;

@@ -55,6 +55,15 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  43: (doc) => {
+    // v44 (docs/briefs/B40-slide-accessibility.md): a text box may be read as a heading; none was.
+    const copy = structuredCloneJson(doc);
+    eachSavedObjectV27(copy, (object) => {
+      if (object['type'] === 'text' && isRecord(object['props']))
+        object['props']['heading'] ??= null;
+    });
+    return copy;
+  },
   42: (doc) => {
     // v43 (docs/briefs/B41b-review-comments.md): reviewers' comments; none before.
     const copy = structuredCloneJson(doc);
