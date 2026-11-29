@@ -27,6 +27,14 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
     else seenIds.set(id, formatPath(path));
   };
 
+  // Named styles (B39): ids of their own, and the defaults name one the course has.
+  project.styles.forEach((style, index) => claimId(style.id, ['styles', index]));
+  for (const [kind, styleId] of Object.entries(project.defaultStyles)) {
+    if (styleId !== null && !project.styles.some((style) => style.id === styleId)) {
+      report(['defaultStyles', kind], `no style "${styleId}"`);
+    }
+  }
+
   const checkAsset = (hash: string, path: Path) => {
     if (!(hash in project.assets))
       report(path, `asset ${hash.slice(0, 12)}… is not in the project`);

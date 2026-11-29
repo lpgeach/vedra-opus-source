@@ -1,5 +1,5 @@
 {
-  "formatVersion": 44,
+  "formatVersion": 45,
   "id": "project_states_and_triggers",
   "title": "States and Triggers",
   "stage": {
@@ -2342,5 +2342,12 @@
     "description": "",
     "zip": false
   },
-  "reviewComments": []
+  "reviewComments": [],
+  "styles": [],
+  "defaultStyles": {
+    "shape": null,
+    "button": null,
+    "text": null,
+    "image": null
+  }
 }

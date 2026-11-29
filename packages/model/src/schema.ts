@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 44;
+export const FORMAT_VERSION = 45;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1874,6 +1874,34 @@ export const publishSettingsSchema = z.strictObject({
 export type PublishSettings = z.infer<typeof publishSettingsSchema>;
 
 /**
+ * A named look (docs/briefs/B39-named-styles.md): what the Format Painter copies, kept in the
+ * project under a name. Objects are not linked to it.
+ */
+export const styleLookSchema = z.strictObject({
+  /** A shape's or button's fill, line, shadow and opacity. */
+  appearance: appearanceSchema.optional(),
+  /** A button's corners. */
+  cornerRadius: nonNegative.optional(),
+  /** A picture's opacity. */
+  opacity: unitInterval.optional(),
+  /** A text box's fitting and padding. */
+  autofit: z.enum(['none', 'shrinkText', 'growShape']).optional(),
+  padding: nonNegative.optional(),
+});
+export type StyleLook = z.infer<typeof styleLookSchema>;
+
+export const styleSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1).max(100),
+  look: styleLookSchema,
+});
+export type Style = z.infer<typeof styleSchema>;
+
+/** The kinds of object a new one of which starts with a default style (B39). */
+export const STYLED_KINDS = ['shape', 'button', 'text', 'image'] as const;
+export type StyledKind = (typeof STYLED_KINDS)[number];
+
+/**
  * A reviewer's comment, brought in from a review copy's comments file
  * (docs/briefs/B41b-review-comments.md). Its slide may since have been deleted: the title it
  * had then is kept.
@@ -1923,5 +1951,14 @@ export const projectSchema = z.strictObject({
   publish: publishSettingsSchema,
   /** Reviewers' comments (B41, format 43). */
   reviewComments: z.array(reviewCommentSchema).max(50_000),
+  /** Named looks (B39, format 45). */
+  styles: z.array(styleSchema).max(200),
+  /** The style each kind of new object starts with, or none (B39). */
+  defaultStyles: z.strictObject({
+    shape: idSchema.nullable(),
+    button: idSchema.nullable(),
+    text: idSchema.nullable(),
+    image: idSchema.nullable(),
+  }),
 });
 export type Project = z.infer<typeof projectSchema>;

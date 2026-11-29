@@ -179,6 +179,8 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     player: defaultPlayer(),
     publish: defaultPublishSettings(),
     reviewComments: [],
+    styles: [],
+    defaultStyles: { shape: null, button: null, text: null, image: null },
   };
 }
 

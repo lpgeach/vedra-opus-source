@@ -402,6 +402,8 @@ const paths = {
     </>
   ),
   dark: <path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" />,
+  // Save as Style… (B39): a plus.
+  plus: <path d="M8 3v10M3 8h10" />,
   // Course Settings (B21): three sliders.
   settings: (
     <>

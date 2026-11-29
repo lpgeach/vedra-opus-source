@@ -5,6 +5,7 @@
  */
 import {
   calloutGeometry,
+  changesForLook,
   createAudioObject,
   createButtonObject,
   createGroupObject,
@@ -190,8 +191,20 @@ export const stage = {
     }
     object.frame.x = x;
     object.frame.y = y;
-    context.history.execute('object.add', { layerId: context.layer.id, object });
-    editor.select([object.id]);
+    // A new object starts with its kind's default style, if the course has one (B39).
+    const kind = object.type;
+    const styleId =
+      kind === 'shape' || kind === 'button' || kind === 'text' || kind === 'image'
+        ? context.project.defaultStyles[kind]
+        : null;
+    const style = context.project.styles.find((each) => each.id === styleId);
+    const styled = style ? changesForLook(object, style.look) : null;
+    const added =
+      styled && 'props' in object
+        ? ({ ...object, props: { ...object.props, ...styled } } as SceneObject)
+        : object;
+    context.history.execute('object.add', { layerId: context.layer.id, object: added });
+    editor.select([added.id]);
   },
 
   insertShape(geometry: ShapeGeometry, name: string): void {

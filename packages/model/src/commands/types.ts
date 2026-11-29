@@ -17,6 +17,8 @@ import type {
   Project,
   PublishSettings,
   ReviewComment,
+  Style,
+  StyledKind,
   Scene,
   SceneObject,
   Slide,
@@ -100,6 +102,11 @@ export interface CommandMap {
   'reviewComments.add': { comments: ReviewComment[] };
   'reviewComment.setResolved': { commentId: string; resolved: boolean };
   'reviewComment.remove': { commentId: string };
+  /** Named styles (B39). */
+  'style.add': { style: Style; index?: number };
+  'style.rename': { styleId: string; name: string };
+  'style.remove': { styleId: string };
+  'style.setDefault': { kind: StyledKind; styleId: string | null };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;
