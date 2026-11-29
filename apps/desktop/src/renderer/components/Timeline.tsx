@@ -8,6 +8,7 @@ import { assetUrl, editor, getEditorState, useEditor } from '../project-store';
 import { useTimelinePictures, useTimelineSound } from '../timeline-sound';
 import { spaceBelongsTo, spaceKey } from '../space-key';
 import { NumericInput } from './NumericInput';
+import { OBJECT_KINDS } from './object-kinds';
 import { EmptyState } from './EmptyState';
 import { MenuPanel, middleOf, opensMenu } from './MenuPanel';
 import { focusFormatField, stage } from '../stage/actions';
@@ -95,7 +96,11 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
   const [playing, setPlaying] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [selectedCue, setSelectedCue] = useState<string | null>(null);
-  const rows = [...layer.objects].reverse();
+  // The slide's sounds first, as its narration (B22); then the objects, front first.
+  const objectRows = [...layer.objects].reverse();
+  const narration = objectRows.filter((object) => object.type === 'audio');
+  const rows = [...narration, ...objectRows.filter((object) => object.type !== 'audio')];
+  const [narrationMenu, setNarrationMenu] = useState<{ x: number; y: number } | null>(null);
   const selected = layer.objects.filter((object) => selection.includes(object.id));
   const width = duration * pps;
 
@@ -407,12 +412,149 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
       history.execute('object.rename', { objectId: object.id, name });
   };
 
+  /** One object's row: its name, kind and controls, then its bar; a chosen group's members below. */
+  const rowOf = (object: SceneObject) => {
+    const index = layer.objects.indexOf(object);
+    return (
+      <Fragment key={object.id}>
+        <div
+          className="timeline-row"
+          data-testid="timeline-row"
+          data-object-id={object.id}
+          aria-current={selection.includes(object.id) ? 'true' : undefined}
+        >
+          <div
+            className="timeline-label"
+            onClick={() => editor.select([object.id])}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              openMenu(object.id, { x: event.clientX, y: event.clientY });
+            }}
+            onKeyDown={(event) => {
+              if (!opensMenu(event)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              openMenu(object.id, middleOf(event.currentTarget));
+            }}
+          >
+            <button
+              aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
+              aria-pressed={object.hiddenInEditor}
+              title={object.hiddenInEditor ? 'Show in editor' : 'Hide in editor'}
+              onClick={(event) => {
+                event.stopPropagation();
+                update(object.id, { hiddenInEditor: !object.hiddenInEditor });
+              }}
+            >
+              {object.hiddenInEditor ? '○' : '●'}
+            </button>
+            <button
+              aria-label={`${object.locked ? 'Unlock' : 'Lock'} ${object.name}`}
+              aria-pressed={object.locked}
+              title={object.locked ? 'Unlock' : 'Lock'}
+              onClick={(event) => {
+                event.stopPropagation();
+                update(object.id, { locked: !object.locked });
+              }}
+            >
+              {object.locked ? '🔒' : '🔓'}
+            </button>
+            {renaming === object.id ? (
+              <input
+                className="overview-rename"
+                aria-label="Object name"
+                defaultValue={object.name}
+                autoFocus
+                onFocus={(event) => event.currentTarget.select()}
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === 'Enter') finishRename(object, event.currentTarget.value);
+                  else if (event.key === 'Escape') finishRename(object, null);
+                }}
+                onBlur={(event) => finishRename(object, event.currentTarget.value)}
+              />
+            ) : (
+              <span
+                className="timeline-name"
+                title="Double-click to rename"
+                onDoubleClick={() => setRenaming(object.id)}
+              >
+                {object.name}
+              </span>
+            )}
+            <span className="timeline-kind" data-testid="timeline-kind">
+              {OBJECT_KINDS[object.type] ?? object.type}
+            </span>
+            <button
+              aria-label={`Bring ${object.name} forward`}
+              title="Bring forward"
+              disabled={index >= layer.objects.length - 1}
+              onClick={(event) => {
+                event.stopPropagation();
+                history.execute('object.reorder', {
+                  objectId: object.id,
+                  index: index + 1,
+                });
+              }}
+            >
+              ▲
+            </button>
+            <button
+              aria-label={`Send ${object.name} backward`}
+              title="Send backward"
+              disabled={index <= 0}
+              onClick={(event) => {
+                event.stopPropagation();
+                history.execute('object.reorder', {
+                  objectId: object.id,
+                  index: index - 1,
+                });
+              }}
+            >
+              ▼
+            </button>
+          </div>
+          {barFor(object)}
+        </div>
+        {selection.length === 1 &&
+          selection[0] === object.id &&
+          object.type === 'group' &&
+          membersOf(object).map(({ member, depth }) => (
+            <div
+              key={member.id}
+              className="timeline-row timeline-member"
+              data-testid="timeline-member-row"
+              data-object-id={member.id}
+              aria-current={groupPart === member.id ? 'true' : undefined}
+            >
+              <div
+                className="timeline-label"
+                style={{ paddingLeft: depth * 16 }}
+                onClick={() => editor.chooseGroupPart(member.id)}
+              >
+                <span className="timeline-name" title={`In ${object.name}`}>
+                  {member.name}
+                </span>
+              </div>
+              {barFor(member, () => editor.chooseGroupPart(member.id))}
+            </div>
+          ))}
+      </Fragment>
+    );
+  };
+
   return (
     <div className="timeline" data-testid="timeline">
       <div className="timeline-toolbar" role="toolbar" aria-label="Timeline">
         <button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
-        <span className="timeline-time" data-testid="timeline-time">
-          {playhead.toFixed(1)} s
+        {/* Where the playhead is, of how long (B22). */}
+        <span
+          className="timeline-time"
+          data-testid="timeline-time"
+          aria-label={`${playhead.toFixed(1)} of ${duration.toFixed(1)} seconds`}
+        >
+          {playhead.toFixed(1)} / {duration.toFixed(1)} s
         </span>
         <label>
           Length
@@ -556,7 +698,33 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
               style={{ left: playhead * pps }}
             />
           </div>
-          {rows.length === 0 && (
+          <div className="timeline-section" data-testid="timeline-narration">
+            <span className="timeline-section-name">Narration</span>
+            {narration.length === 0 && (
+              <span className="timeline-section-note">
+                A voice or sound that plays with this slide.
+              </span>
+            )}
+            <button
+              className="timeline-section-add"
+              aria-haspopup="menu"
+              aria-expanded={narrationMenu !== null}
+              onClick={(event) =>
+                setNarrationMenu(
+                  narrationMenu ? null : middleOf(event.currentTarget as HTMLElement),
+                )
+              }
+            >
+              Add narration
+            </button>
+          </div>
+          {narration.map((object) => rowOf(object))}
+          {narration.length > 0 && rows.length > narration.length && (
+            <div className="timeline-section timeline-section-objects">
+              <span className="timeline-section-name">Objects</span>
+            </div>
+          )}
+          {rows.length === narration.length && (
             <EmptyState
               action={{
                 label: 'Open the Insert Tab',
@@ -567,137 +735,31 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
               Insert tab; each gets a row here, with when it appears and for how long.
             </EmptyState>
           )}
-          {rows.map((object, rowIndex) => {
-            const index = layer.objects.length - 1 - rowIndex;
-            return (
-              <Fragment key={object.id}>
-                <div
-                  className="timeline-row"
-                  data-testid="timeline-row"
-                  data-object-id={object.id}
-                  aria-current={selection.includes(object.id) ? 'true' : undefined}
-                >
-                  <div
-                    className="timeline-label"
-                    onClick={() => editor.select([object.id])}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      openMenu(object.id, { x: event.clientX, y: event.clientY });
-                    }}
-                    onKeyDown={(event) => {
-                      if (!opensMenu(event)) return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      openMenu(object.id, middleOf(event.currentTarget));
-                    }}
-                  >
-                    <button
-                      aria-label={`${object.hiddenInEditor ? 'Show' : 'Hide'} ${object.name}`}
-                      aria-pressed={object.hiddenInEditor}
-                      title={object.hiddenInEditor ? 'Show in editor' : 'Hide in editor'}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        update(object.id, { hiddenInEditor: !object.hiddenInEditor });
-                      }}
-                    >
-                      {object.hiddenInEditor ? '○' : '●'}
-                    </button>
-                    <button
-                      aria-label={`${object.locked ? 'Unlock' : 'Lock'} ${object.name}`}
-                      aria-pressed={object.locked}
-                      title={object.locked ? 'Unlock' : 'Lock'}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        update(object.id, { locked: !object.locked });
-                      }}
-                    >
-                      {object.locked ? '🔒' : '🔓'}
-                    </button>
-                    {renaming === object.id ? (
-                      <input
-                        className="overview-rename"
-                        aria-label="Object name"
-                        defaultValue={object.name}
-                        autoFocus
-                        onFocus={(event) => event.currentTarget.select()}
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => {
-                          event.stopPropagation();
-                          if (event.key === 'Enter')
-                            finishRename(object, event.currentTarget.value);
-                          else if (event.key === 'Escape') finishRename(object, null);
-                        }}
-                        onBlur={(event) => finishRename(object, event.currentTarget.value)}
-                      />
-                    ) : (
-                      <span
-                        className="timeline-name"
-                        title="Double-click to rename"
-                        onDoubleClick={() => setRenaming(object.id)}
-                      >
-                        {object.name}
-                      </span>
-                    )}
-                    <button
-                      aria-label={`Bring ${object.name} forward`}
-                      title="Bring forward"
-                      disabled={index >= layer.objects.length - 1}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        history.execute('object.reorder', {
-                          objectId: object.id,
-                          index: index + 1,
-                        });
-                      }}
-                    >
-                      ▲
-                    </button>
-                    <button
-                      aria-label={`Send ${object.name} backward`}
-                      title="Send backward"
-                      disabled={index <= 0}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        history.execute('object.reorder', {
-                          objectId: object.id,
-                          index: index - 1,
-                        });
-                      }}
-                    >
-                      ▼
-                    </button>
-                  </div>
-                  {barFor(object)}
-                </div>
-                {selection.length === 1 &&
-                  selection[0] === object.id &&
-                  object.type === 'group' &&
-                  membersOf(object).map(({ member, depth }) => (
-                    <div
-                      key={member.id}
-                      className="timeline-row timeline-member"
-                      data-testid="timeline-member-row"
-                      data-object-id={member.id}
-                      aria-current={groupPart === member.id ? 'true' : undefined}
-                    >
-                      <div
-                        className="timeline-label"
-                        style={{ paddingLeft: depth * 16 }}
-                        onClick={() => editor.chooseGroupPart(member.id)}
-                      >
-                        <span className="timeline-name" title={`In ${object.name}`}>
-                          {member.name}
-                        </span>
-                      </div>
-                      {barFor(member, () => editor.chooseGroupPart(member.id))}
-                    </div>
-                  ))}
-              </Fragment>
-            );
-          })}
+          {rows.slice(narration.length).map((object) => rowOf(object))}
         </div>
       </div>
       {menu && rowMenu(menu)}
+      {narrationMenu && (
+        <MenuPanel
+          at={narrationMenu}
+          label="Add narration"
+          testId="narration-menu"
+          onClose={() => setNarrationMenu(null)}
+          entries={[
+            { label: 'Record Audio…', onChoose: () => editor.setRecordingOpen(true) },
+            { label: 'Text to Speech…', onChoose: () => editor.openSpeech(null) },
+            {
+              label: 'Import a Sound…',
+              onChoose: () =>
+                void stage
+                  .insertAudioFromFile()
+                  .catch((error: unknown) =>
+                    editor.showError(error instanceof Error ? error.message : String(error)),
+                  ),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

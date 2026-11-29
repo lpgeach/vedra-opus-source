@@ -4658,3 +4658,132 @@ fieldset p.muted {
   font-size: 22px;
   font-weight: 600;
 }
+
+/* ---------- The Slides panel (B22): find, folding scenes, badges ---------- */
+.slide-find {
+  width: calc(100% - 16px);
+  margin: 4px 8px 4px;
+}
+.slide-find-none {
+  padding: 8px 12px;
+}
+.scene-title {
+  padding: 4px 6px 2px;
+}
+.scene-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+.scene-fold-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scene-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.slide-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slide-badges {
+  display: flex;
+  gap: 6px;
+  color: var(--fg-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.slide-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---------- The bottom panel (B22): tabs down its left edge; the timeline's sections ---------- */
+.panel-bottom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.panel-bottom > .bottom-tabs {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  padding: 4px;
+  border-right: 1px solid var(--border);
+  border-bottom: none;
+}
+.bottom-tabs .tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bottom-tabs .tab {
+  justify-content: flex-start;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+}
+.bottom-tabs .tab[aria-selected='true'] {
+  background: var(--active);
+  color: var(--accent);
+}
+.bottom-tabs > .icon-button {
+  align-self: flex-start;
+}
+.timeline-section {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.timeline-section-name {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.timeline-section-note {
+  color: var(--fg-muted);
+}
+.timeline-section-add {
+  padding: 1px 10px;
+  font-size: 12px;
+}
+.timeline-kind {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--fg-muted);
+  font-size: 10px;
+}
+/* Room for each row's name and its kind (B22). */
+.timeline-grid {
+  grid-template-columns: 230px max-content;
+}

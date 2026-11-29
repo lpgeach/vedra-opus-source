@@ -111,6 +111,8 @@ export interface EditorState {
   view: EditorView;
   /** The Course Settings page, over the view, at this section; null when it is closed (B21). */
   courseSettings: CourseSection | null;
+  /** Scenes folded in the Slides panel, for as long as the project is open (B22). */
+  foldedScenes: readonly string[];
   /**
    * The slide the author last chose. It may no longer exist (undo can remove
    * it), so read the slide being edited through `currentSlide`, not this.
@@ -205,6 +207,7 @@ let state: EditorState = {
   open: null,
   view: 'slide',
   courseSettings: null,
+  foldedScenes: [],
   selectedSlideId: null,
   masterTargetId: null,
   stateEdit: null,
@@ -336,6 +339,7 @@ function adopt(project: Project, session: SessionInfo): void {
     open: { history, project: history.project, session },
     view: 'slide',
     courseSettings: null,
+    foldedScenes: [],
     selectedSlideId: null,
     selection: [],
     editingTextId: null,
@@ -534,6 +538,11 @@ export const editor = {
     });
   },
 
+  /** Fold or unfold a scene in the Slides panel (B22). */
+  foldScene: (sceneId: string, folded: boolean) => {
+    const others = state.foldedScenes.filter((id) => id !== sceneId);
+    setState({ foldedScenes: folded ? [...others, sceneId] : others });
+  },
   /** Show the Course Settings page at a section, or leave it with null (B21). */
   showCourseSettings: (courseSettings: CourseSection | null) => setState({ courseSettings }),
   setPublishOpen: (publishOpen: boolean) => setState({ publishOpen }),

@@ -15,7 +15,7 @@ const form = (page: Page) => page.getByTestId('question-form');
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 
 /** Insert a shape from the gallery and put it at `x` with the Format panel. */

@@ -65,7 +65,7 @@ test('previews the whole project in a sandboxed window; Replay, Edit and Close w
 test('previews just this slide or this scene, and Close closes the window', async () => {
   const { app, page } = await start();
   try {
-    await page.getByTestId('slide-list').getByRole('button').nth(1).click();
+    await page.getByTestId('slide-list').locator('.slide-item').nth(1).click();
     await expect(page.getByTestId('project-status')).toContainText('Slide 2 of 2');
 
     const slide = await openPreview(app, page, 'This Slide');

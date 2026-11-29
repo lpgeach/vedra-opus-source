@@ -24,7 +24,7 @@ async function type(page: Page, label: string, text: string) {
 const slideItem = (page: Page, n: number) =>
   page
     .getByTestId('slide-list')
-    .getByRole('button')
+    .locator('.slide-item')
     .nth(n - 1);
 
 test('fill in the blank and matching: set up in Form View, kept, and answered in the course', async () => {
