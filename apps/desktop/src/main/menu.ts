@@ -124,6 +124,11 @@ export function buildApplicationMenu(
           click: () => onCommand('exportVideo'),
         },
         {
+          id: 'file.importReviewComments',
+          label: t('menu.file.importReviewComments'),
+          click: () => onCommand('importReviewComments'),
+        },
+        {
           id: 'file.exportScript',
           label: t('menu.file.exportScript'),
           click: () => onCommand('exportScript'),

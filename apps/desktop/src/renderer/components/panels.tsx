@@ -41,6 +41,7 @@ import type {
 } from '@vedraopus/model';
 import { BOTTOM_TABS, LEFT_TABS } from '../../shared/settings';
 import { CaptionsPanel } from './CaptionsPanel';
+import { CommentsPanel } from './CommentsPanel';
 import { NotesPanel } from './NotesPanel';
 import type { PanelName } from '../../shared/settings';
 import {
@@ -80,6 +81,7 @@ const TAB_LABELS = {
   states: 'States',
   notes: 'Notes',
   captions: 'Captions',
+  comments: 'Comments',
 } as const;
 const leftTabs = LEFT_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
 const bottomTabs = BOTTOM_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
@@ -777,6 +779,7 @@ export function BottomPanel({ open, current, size }: WithProject) {
             </EmptyState>
           ))}
         {bottomTab === 'captions' && <CaptionsPanel open={open} current={current} />}
+        {bottomTab === 'comments' && <CommentsPanel open={open} current={current} />}
       </div>
     </Panel>
   );

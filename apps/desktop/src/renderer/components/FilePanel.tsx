@@ -78,6 +78,11 @@ const columns = (): readonly { title: string; items: readonly FileItem[] }[] => 
         about: t('file.importStoryline.about'),
       },
       {
+        command: 'importReviewComments',
+        label: t('menu.file.importReviewComments'),
+        about: t('file.importReviewComments.about'),
+      },
+      {
         command: 'importSlides',
         label: t('menu.file.importSlides'),
         about: t('file.importSlides.about'),

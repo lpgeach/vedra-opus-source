@@ -386,6 +386,9 @@ export const en = {
     'From the next time Vedra Opus starts. They stay on this computer: nothing is sent anywhere.',
   'settings.showCrashReports': 'Show Crash Reports',
   'settings.close': 'Close',
+  // Review comments (B41 part B).
+  'menu.file.importReviewComments': 'Import Review Comments…',
+  'file.importReviewComments.about': 'Reviewers’ comments, saved from a review copy.',
   // Script and course data (B41).
   'menu.file.exportScript': 'Export Script…',
   'menu.file.exportCourseData': 'Export Course Data…',

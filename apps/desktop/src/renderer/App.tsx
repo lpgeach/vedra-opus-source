@@ -111,6 +111,8 @@ export function App() {
           return void editor.exportScript();
         case 'exportCourseData':
           return void editor.exportCourseData();
+        case 'importReviewComments':
+          return void editor.importReviewComments();
         case 'thirdPartyNotices':
           return setNoticesOpen(true);
         case 'keyboardShortcuts':

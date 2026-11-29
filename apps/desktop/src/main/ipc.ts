@@ -32,6 +32,9 @@ import { listMenuItems, runMenuItem } from './menu';
 import { fromPage } from '../shared/settings';
 import type { Settings } from '../shared/settings';
 
+/** The largest comments file read (B41). */
+const MAX_REVIEW_FILE = 20 * 1024 * 1024;
+
 type Handlers = {
   [C in IpcChannel]: (...args: IpcArgs<C>) => IpcResults[C] | Promise<IpcResults[C]>;
 };
@@ -242,6 +245,27 @@ export function registerIpcHandlers(context: IpcContext): void {
       const path = extname(chosen).toLowerCase() === '.docx' ? chosen : `${chosen}.docx`;
       await writeTranslationDocument(path, document);
       return path;
+    },
+    'project:openReviewComments': async () => {
+      const window = context.getWindow();
+      const options = {
+        title: 'Import review comments',
+        properties: ['openFile' as const, 'multiSelections' as const],
+        filters: [{ name: 'Review comments', extensions: ['json'] }],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      if (result.canceled || result.filePaths.length === 0) return null;
+      return Promise.all(
+        result.filePaths.map(async (path) => {
+          // A comments file is small; anything far larger is not one.
+          if ((await stat(path)).size > MAX_REVIEW_FILE) {
+            throw new Error(`"${basename(path)}" is too large to be a comments file (over 20 MB).`);
+          }
+          return { fileName: basename(path), text: await readFile(path, 'utf8') };
+        }),
+      );
     },
     'project:saveScript': async ({ defaultName, title, rows }) => {
       const path = await askSavePath(defaultName, 'Export the script', 'Word document', 'docx');

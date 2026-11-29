@@ -10,12 +10,14 @@ import { isXmlName, xmlId } from './xml';
 /** The fields a target uses, so the Publish dialog shows only those. */
 export function settingsFields(target: PublishSettings['target']) {
   const scorm = target === 'scorm12' || target === 'scorm2004';
+  // A review copy (B41) is published for the web.
+  const web = target === 'web' || target === 'review';
   return {
     edition: target === 'scorm2004',
-    identifier: target !== 'web',
+    identifier: !web,
     version: scorm,
     description: !scorm,
-    reporting: target !== 'web',
+    reporting: !web,
   };
 }
 
@@ -23,6 +25,7 @@ export function settingsFields(target: PublishSettings['target']) {
 export function defaultIdentifier(project: Project, target: PublishSettings['target']): string {
   switch (target) {
     case 'web':
+    case 'review':
       return '';
     case 'scorm12':
     case 'scorm2004':
@@ -89,6 +92,8 @@ export async function publishCourse(
   switch (settings.target) {
     case 'web':
       return { ...(await publishWeb(project, common)), warnings: [] };
+    case 'review':
+      return { ...(await publishWeb(project, { ...common, review: true })), warnings: [] };
     case 'scorm12': {
       const { files, warnings } = await publishScorm12(project, { ...common, ...manifest });
       return { files, warnings };

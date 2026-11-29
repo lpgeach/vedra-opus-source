@@ -5082,3 +5082,43 @@ fieldset p.muted {
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
 }
+
+/* ---------- Review comments (B41 part B) ---------- */
+.comments-panel {
+  padding: 8px 12px;
+}
+.comment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.comment-item[data-resolved='true'] .comment-text {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.comment-text {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.comment-resolved {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--success-bg);
+  color: var(--success-fg);
+  font-size: 11px;
+}
+.comment-actions {
+  display: flex;
+  gap: 6px;
+}
+.comment-section {
+  margin: 12px 0 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}

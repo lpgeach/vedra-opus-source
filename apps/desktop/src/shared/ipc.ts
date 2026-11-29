@@ -315,6 +315,8 @@ export const ipcChannels = {
       }),
     ]),
   },
+  /** Ask for reviewers' comments files (.json, B41) and read them; null when cancelled. */
+  'project:openReviewComments': { args: none },
   /** Ask where to save the course's script (.docx, B41) and write it; the path, or null. */
   'project:saveScript': {
     args: z.tuple([
@@ -597,6 +599,7 @@ export interface IpcResults {
   'template:openDemo': OpenResult;
   'versions:list': VersionInfo[];
   'project:saveScript': string | null;
+  'project:openReviewComments': { fileName: string; text: string }[] | null;
   'project:saveCourseData': string | null;
   'versions:open': OpenResult;
   'template:remove': boolean;
@@ -645,6 +648,7 @@ export interface IpcEvents {
     | 'versionHistory'
     | 'exportScript'
     | 'exportCourseData'
+    | 'importReviewComments'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -705,6 +709,7 @@ export interface VedraOpusApi {
       rows: { number: number; title: string; scene: string; onScreen: string[]; notes: string }[];
     }): Promise<string | null>;
     saveCourseData(data: { defaultName: string; text: string }): Promise<string | null>;
+    openReviewComments(): Promise<{ fileName: string; text: string }[] | null>;
     create(): Promise<OpenResult>;
     open(): Promise<OpenResult>;
     openPath(path: string): Promise<OpenResult>;
