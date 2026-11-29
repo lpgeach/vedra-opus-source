@@ -68,7 +68,8 @@ export {
   variableValueText,
 } from './variables';
 export type { BuiltInVariableName, VariableUsage } from './variables';
-export { slideLinks, unreachableSlides } from './links';
+export { courseLinks, slideLinks, unreachableSlides, unresolvedLinks } from './links';
+export type { CourseLink, LinkType, UnresolvedLink } from './links';
 export { courseTotals, trackingAttention } from './course-totals';
 export { slideSearchText } from './slide-text';
 export type { CourseTotals, TrackingAttention } from './course-totals';

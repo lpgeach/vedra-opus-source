@@ -562,8 +562,11 @@ export const editor = {
   drawPathFor: (drawingPathFor: string | null) => setState({ drawingPathFor }),
   setTimelinePreview: (timelinePreview: boolean) => setState({ timelinePreview }),
 
-  /** Play the current slide, its scene or the whole project in the preview window. */
-  async preview(kind: 'slide' | 'scene' | 'project'): Promise<void> {
+  /**
+   * Play the current slide, its scene, the whole project, or the course from the current slide
+   * to its end (`from`, B25) in the preview window.
+   */
+  async preview(kind: 'slide' | 'scene' | 'project' | 'from'): Promise<void> {
     const open = state.open;
     if (!open) return;
     const current = currentSlide(open.project, state.selectedSlideId);
@@ -572,7 +575,9 @@ export const editor = {
         ? ({ kind: 'project' } as const)
         : kind === 'scene'
           ? ({ kind: 'scene', sceneId: current.scene.id } as const)
-          : ({ kind: 'slide', slideId: current.slide.id } as const);
+          : kind === 'from'
+            ? ({ kind: 'from', slideId: current.slide.id } as const)
+            : ({ kind: 'slide', slideId: current.slide.id } as const);
     try {
       await window.vedraopus.preview.open({
         workspaceId: open.session.workspaceId,

@@ -468,6 +468,7 @@ export const ipcChannels = {
           z.strictObject({ kind: z.literal('project') }),
           z.strictObject({ kind: z.literal('scene'), sceneId: z.string().min(1) }),
           z.strictObject({ kind: z.literal('slide'), slideId: z.string().min(1) }),
+          z.strictObject({ kind: z.literal('from'), slideId: z.string().min(1) }),
         ]),
       }),
     ]),
@@ -727,7 +728,8 @@ export interface VedraOpusApi {
       scope:
         | { kind: 'project' }
         | { kind: 'scene'; sceneId: string }
-        | { kind: 'slide'; slideId: string };
+        | { kind: 'slide'; slideId: string }
+        | { kind: 'from'; slideId: string };
     }): Promise<void>;
   };
   settings: {
