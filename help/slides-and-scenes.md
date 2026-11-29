@@ -21,7 +21,11 @@ A course is made of **slides**, grouped into **scenes**. A scene is a chapter: "
 **Above the scenes:**
 
 - **Add slide** and **Add scene**.
-- **Show links between slides:** arrows from each slide to the slides its triggers jump to.
+- **Show links between slides:** arrows from each slide to the slides its triggers jump to: solid for **On click**, dashed for other **Jumps**.
+- **Cards** or **List:** the list has a row for each slide, with where it leads, where it is reached from, its triggers and its length.
+- **The legend:** how many links of each kind the course has: **Next** (the player's Next and Previous buttons, and moving on by itself), **On click**, **Jump**, and **Unresolved** (a jump with nowhere to go, such as Next on the last slide).
+
+**Beside the scenes,** the chosen slide in detail: a larger picture, how many objects, triggers and layers it has, its length, its layers, where it leads and where it is reached from, **Open**, and **Preview from Here** (the course from this slide to its end). Below it, a small **map** of the whole course: click a mark to go to that slide. The course's first slide is marked **Start**.
 
 **On each scene:**
 
@@ -93,6 +97,18 @@ A font that is only on your computer shows in the published course only where le
 
 - **Scale content to new stage:** everything is resized to fit the new size;
 - **Keep content size (crop/margins):** everything keeps its size, so a smaller stage crops it and a larger one leaves margins.
+
+## Course Settings
+
+![Course Settings, at its Overview: the course's totals](images/course-settings.png)
+
+**Design → Course Settings** opens a page with the course's settings in one place: a list of sections on the left, **Find a setting** above it, and a mark on a section that needs attention (such as a course that can never be completed).
+
+- **Overview:** the course's title, its stage size, and totals (slides, objects, triggers, variables, questions and media).
+- **Tracking** and **Player:** the same settings as their windows.
+- **Variables**, **Accessibility** and **Publishing:** how things stand, and the windows to change them.
+
+**Back to Slides**, or Escape, returns to where you were.
 
 ## Next
 

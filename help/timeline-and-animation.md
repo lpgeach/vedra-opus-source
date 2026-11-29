@@ -128,6 +128,16 @@ In the course, the view zooms smoothly to fit the frame, and back out when its b
 
 The demo course's slide 5 (_Where it happens_) zooms in on a map.
 
+## Emphasis
+
+An **emphasis** draws attention to an object already on the slide. Select the object, then on the **Animations** tab, under **Emphasis**, choose **Pulse**, **Wobble**, **Grow and Shrink**, **Spin** or **Colour Flash**.
+
+- It starts where the object starts on the timeline; change **Emphasis start**, its length (one play), and how many times it plays.
+- Tick **Only by a trigger** to play it only when a trigger says so: add a trigger with the action **Play emphasis**.
+- Its time shows as a short band on the object's bar in the timeline.
+
+For learners who ask their computer for less motion, every emphasis is a brief brightening instead.
+
 ## Next
 
 - [Audio and video](audio-and-video.md)
