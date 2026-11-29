@@ -523,11 +523,11 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [ ] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
       Done when: as its brief says.
-      **Decide first:** the design. Likely a saved-format change.
+      **Decided** (Luke, 2026-11-29): named styles in the project, from a selected object's look; a Styles gallery on the Home tab applies them; "Set as default" makes new objects start with one. Objects are not linked to their style.
 
-- [ ] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
+- [x] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
       Done when: as its brief says, agreeing with the Tab Order dialog and the checker.
-      **Decide first:** the design. Headings may change the saved format.
+      **Decided** (Luke, 2026-11-29): an Accessibility section in the right panel's Slide tab: the reading order (as Tab Order), each text box's role (Heading 1 to 3 or body, saved per text box), and a count of objects missing alt text that selects them. Brief: `docs/briefs/B40-slide-accessibility.md`, format 44.
 
 - [x] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
       Done when: as its brief says.
@@ -539,7 +539,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
       Done when: as its brief says.
-      **Decide first:** the design. Large, so split it into parts. It touches the saved format, the editor and the player.
+      **Decided** (Luke, 2026-11-29): part 1 is a phone layout only: a second, portrait layout per slide, the same objects with their own positions and sizes; the editor switches between Desktop and Phone; the player uses Phone on narrow portrait screens. Tablet later if wanted.
 
 - [ ] **B44 Connecting an AI assistant to the open course.** Let an author's assistant read and change the open course.
       Done when: as its brief says.

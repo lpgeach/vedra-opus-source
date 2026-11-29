@@ -66,6 +66,7 @@ import { CommitField } from './PlayerTabs';
 import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
+import { SlideAccessibility } from './SlideAccessibility';
 import { Timeline } from './Timeline';
 import { OBJECT_KINDS } from './object-kinds';
 import { PanoramaFormat } from './PanoramaFormat';
@@ -1960,6 +1961,10 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
         <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
           <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
+            {/* The slide's accessibility (B40). */}
+            {scope === 'slide' && current && !current.isMaster && (
+              <SlideAccessibility open={open} current={current} />
+            )}
           </section>
           <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />
