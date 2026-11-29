@@ -12,7 +12,7 @@
  */
 import type { AssetMeta, Project, ProjectIssue } from '@vedraopus/model';
 import { z } from 'zod';
-import { settingsSchema } from './settings';
+import { settingsSchema, UPDATE_CHANNELS } from './settings';
 import type { Settings } from './settings';
 
 export interface AppInfo {
@@ -473,8 +473,21 @@ export const ipcChannels = {
   },
 
   'settings:load': { args: none },
-  /** Replace the stored settings. Main also applies the theme to native UI. */
+  /**
+   * Replace the stored settings. Main also applies the theme to native UI. Main keeps its own
+   * `updates` and `keepCrashReports` whatever the page sends (B20): change those below.
+   */
   'settings:save': { args: z.tuple([settingsSchema]) },
+  /** Updates: checked automatically or not, and the channel (B20). Returns the settings saved. */
+  'settings:setUpdates': {
+    args: z.tuple([z.strictObject({ automatic: z.boolean(), channel: z.enum(UPDATE_CHANNELS) })]),
+  },
+  /** Keep crash reports on this computer, from the next start (B20). Returns the settings saved. */
+  'settings:setKeepCrashReports': { args: z.tuple([z.boolean()]) },
+  /** Check for updates now, as Help → Check for Updates… does (B20). */
+  'app:checkForUpdates': { args: none },
+  /** Show the crash reports' folder, as Help → Show Crash Reports does (B20). */
+  'app:showCrashReports': { args: none },
 
   /** The text on the system clipboard, or an empty string when there is none. */
   'clipboard:read': { args: none },
@@ -539,6 +552,10 @@ export interface IpcResults {
   'publish:view': void;
   'settings:load': Settings;
   'settings:save': void;
+  'settings:setUpdates': Settings;
+  'settings:setKeepCrashReports': Settings;
+  'app:checkForUpdates': void;
+  'app:showCrashReports': void;
   'clipboard:read': string;
   'clipboard:write': void;
 }
@@ -565,6 +582,7 @@ export interface IpcEvents {
     | 'thirdPartyNotices'
     | 'keyboardShortcuts'
     | 'about'
+    | 'settings'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -613,6 +631,8 @@ export interface VedraOpusApi {
     openHelp(): Promise<void>;
     openSource(): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
+    checkForUpdates(): Promise<void>;
+    showCrashReports(): Promise<void>;
   };
   project: {
     create(): Promise<OpenResult>;
@@ -697,6 +717,8 @@ export interface VedraOpusApi {
   settings: {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
+    setUpdates(updates: Settings['updates']): Promise<Settings>;
+    setKeepCrashReports(keep: boolean): Promise<Settings>;
   };
   clipboard: {
     read(): Promise<string>;

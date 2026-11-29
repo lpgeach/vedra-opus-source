@@ -39,6 +39,11 @@ function tidyGuides(lines: readonly number[]): number[] {
   return [...new Set(lines)].sort((a, b) => a - b);
 }
 
+/** The settings main owns (`fromPage`), from main's copy; the rest stays the page's. */
+function takeMainsOwn(saved: Settings): void {
+  set({ ...settings, updates: saved.updates, keepCrashReports: saved.keepCrashReports });
+}
+
 function persist(): void {
   void window.vedraopus.settings.save(settings);
 }
@@ -126,6 +131,21 @@ export const ui = {
   setTheme(theme: ThemeChoice): void {
     set({ ...settings, theme });
     persist();
+  },
+
+  /** Updates, changed in main (B20); the page's copy takes what main saved. */
+  async setUpdates(updates: Settings['updates']): Promise<void> {
+    takeMainsOwn(await window.vedraopus.settings.setUpdates(updates));
+  },
+
+  /** Keep crash reports or not, changed in main (B20). */
+  async setKeepCrashReports(keep: boolean): Promise<void> {
+    takeMainsOwn(await window.vedraopus.settings.setKeepCrashReports(keep));
+  },
+
+  /** Read main's own settings again: the Help menu may have changed them (B20). */
+  async refreshMainsOwn(): Promise<void> {
+    takeMainsOwn(await window.vedraopus.settings.load());
   },
 
   /** Turn rulers, grid, guides or snapping on or off. */

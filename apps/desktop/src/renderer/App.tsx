@@ -5,6 +5,9 @@ import { TemplateChooser } from './components/TemplateChooser';
 import { ThirdPartyNoticesDialog } from './components/ThirdPartyNoticesDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { AboutDialog } from './components/AboutDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { handleCommands } from './commands';
+import type { MenuCommand } from './commands';
 import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
 import { editor, useEditor } from './project-store';
@@ -39,10 +42,12 @@ export function App() {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
-    const stopMenu = events.onMenuCommand((command) => {
+    // From the menu bar, or from the File panel (B20): the same code either way.
+    const run = (command: MenuCommand) => {
       // While an import runs, the window is covered: nothing in the menu, or its shortcuts,
       // may start anything else (B7).
       if (editor.isImporting()) return;
@@ -104,6 +109,8 @@ export function App() {
           return setShortcutsOpen(true);
         case 'about':
           return setAboutOpen(true);
+        case 'settings':
+          return setSettingsOpen(true);
         case 'openDemo':
           return void editor.openDemo();
         case 'preview':
@@ -117,7 +124,9 @@ export function App() {
         case 'insertButton':
           return stage.insertButton();
       }
-    });
+    };
+    const stopMenu = events.onMenuCommand(run);
+    const stopCommands = handleCommands(run);
     const stopImport = events.onImportProgress((progress) => editor.showImportProgress(progress));
     const stopOpen = events.onOpenRequest((path) => {
       if (!editor.isImporting()) void editor.openPath(path);
@@ -128,6 +137,7 @@ export function App() {
     });
     return () => {
       stopMenu();
+      stopCommands();
       stopImport();
       stopOpen();
       stopPreviewEdit();
@@ -153,6 +163,7 @@ export function App() {
           onShowNotices={() => setNoticesOpen(true)}
         />
       )}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
     </div>
   );

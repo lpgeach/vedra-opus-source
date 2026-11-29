@@ -1,3 +1,4 @@
+import { FilePanel } from './FilePanel';
 import {
   BUILT_IN_VARIABLES,
   createId,
@@ -116,16 +117,20 @@ export function Ribbon() {
       ref={ribbon}
     >
       <div className="ribbon-tab-row" data-testid="ribbon-tab-row">
-        <Tabs
-          label="Ribbon"
-          className="ribbon-tabs"
-          tabs={tabs}
-          active={tab}
-          onSelect={(id) => {
-            editor.setRibbonTab(id);
-            if (ribbonCollapsed) setPeek(id !== tab || !peek);
-          }}
-        />
+        <div className="ribbon-tabs-start">
+          {/* File, before the tabs (B20): a panel of the project's commands, not a tab. */}
+          <FilePanel />
+          <Tabs
+            label="Ribbon"
+            className="ribbon-tabs"
+            tabs={tabs}
+            active={tab}
+            onSelect={(id) => {
+              editor.setRibbonTab(id);
+              if (ribbonCollapsed) setPeek(id !== tab || !peek);
+            }}
+          />
+        </div>
         {/* The views, centred under the course's title (Luke, 2026-11-28), out of the crowded
             title bar. */}
         <div className="segmented ribbon-views" role="group" aria-label={t('topBar.views')}>

@@ -37,6 +37,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { label: 'Save As', keys: one('CmdOrCtrl+Shift+S') },
       { label: 'Publish', keys: one('F10') },
       { label: 'Preview', keys: one('F12') },
+      { label: 'Settings', keys: one('CmdOrCtrl+,') },
     ],
   },
   {

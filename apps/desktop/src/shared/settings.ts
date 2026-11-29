@@ -236,3 +236,13 @@ function structuredDefaults(): Settings {
     updates: { ...DEFAULT_SETTINGS.updates },
   };
 }
+
+/**
+ * Settings the page sends to be saved, with main's own kept (B20). The page holds a copy of
+ * every setting and writes the whole copy back when the author arranges the editor; updates and
+ * crash reports are changed in main (the Help menu, the Settings window), so the page's copy of
+ * those may be out of date and must not undo them.
+ */
+export function fromPage(current: Settings, next: Settings): Settings {
+  return { ...next, updates: current.updates, keepCrashReports: current.keepCrashReports };
+}
