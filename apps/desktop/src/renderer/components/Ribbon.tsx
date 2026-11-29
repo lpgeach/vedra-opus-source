@@ -1969,6 +1969,11 @@ function DesignTab() {
       </Group>
       <BackgroundGroup />
       <Group label="Course" icon="tracking">
+        <Command
+          icon="settings"
+          label={t('course.open')}
+          onClick={open ? () => editor.showCourseSettings('overview') : undefined}
+        />
         <Stack>
           <Command
             small

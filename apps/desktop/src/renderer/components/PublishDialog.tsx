@@ -13,7 +13,7 @@ type Phase =
   | { kind: 'done'; path: string; output: 'folder' | 'zip'; files: number; warnings: string[] }
   | { kind: 'failed'; message: string };
 
-const TARGETS: [PublishSettings['target'], string][] = [
+export const TARGETS: [PublishSettings['target'], string][] = [
   ['web', 'Web'],
   ['scorm12', 'SCORM 1.2'],
   ['scorm2004', 'SCORM 2004'],

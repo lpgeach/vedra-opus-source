@@ -497,7 +497,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B20 File as a full-height sheet.** Project, Publish, Translation, History, Options and Recent, each item with a line saying what it does. With N11: one Settings window for the app (appearance, updates, crash reports). Built as a panel the size of its contents (Luke, 2026-11-29); History left out, as there is none yet. Brief: `docs/briefs/B20-file-panel.md`.
       Done when: every File command is reachable and works from the keyboard, and each app setting is remembered (e2e).
 
-- [ ] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media).
+- [x] **B21 Course settings as a page.** A list of sections on the left, a search, and a mark on sections that need attention (such as completion not set). With N9: course totals (slides, objects, triggers, variables, questions, media). Brief: `docs/briefs/B21-course-settings.md`.
       Done when: today's course dialogs' settings are all there and saved as before, the marks and totals are tested, and there is a way back to the slides (e2e).
 
 #### Then: slides, timeline and finding things
