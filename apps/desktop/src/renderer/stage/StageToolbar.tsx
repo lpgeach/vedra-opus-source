@@ -1,8 +1,8 @@
-import { findSlide } from '@vedraopus/model';
+import { findSlide, forEachObject } from '@vedraopus/model';
 import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { CurrentSlide, OpenProject } from '../project-store';
-import { editor, useEditor } from '../project-store';
+import { editor, getEditorState, useEditor } from '../project-store';
 import { Icon } from '../components/icons';
 import { popupPlace, useDismiss } from '../components/popover';
 
@@ -35,6 +35,8 @@ export function StageToolbar({ open, current, zoom, fitting, onStep, onZoom }: S
       )}
       {current && !current.isMaster && <LayerChooser open={open} slideId={current.slide.id} />}
       <span className="stage-toolbar-gap" />
+      {/* The course's two layouts (B43), when it has a phone one. */}
+      {open.project.phone && <DeviceSwitch open={open} current={current} />}
       <span className="muted" data-testid="stage-size" title="Slide size">
         {width} × {height}
       </span>
@@ -136,5 +138,59 @@ function ZoomMenu({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Desktop or Phone (docs/briefs/B43-phone-layout.md): which layout the stage shows and edits;
+ * on the phone, Reset Phone Layout puts the slide's objects back to their automatic places.
+ */
+function DeviceSwitch({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
+  const { device } = useEditor();
+  const reset = () => {
+    const stored = getEditorState().open;
+    if (!stored || !current) return;
+    const ids: string[] = [];
+    for (const layer of [current.slide.baseLayer, ...current.slide.layers]) {
+      forEachObject(layer.objects, (object) => {
+        if (object.phoneFrame !== null) ids.push(object.id);
+      });
+    }
+    if (ids.length === 0) return;
+    editor.beginGesture('Reset phone layout');
+    try {
+      for (const objectId of ids) {
+        stored.history.execute('object.update', { objectId, changes: { phoneFrame: null } });
+      }
+    } finally {
+      editor.commitGesture();
+    }
+  };
+  return (
+    <>
+      <div
+        className="segmented device-switch"
+        role="group"
+        aria-label="Layout"
+        data-testid="device-switch"
+      >
+        <button aria-pressed={device === 'desktop'} onClick={() => editor.setDevice('desktop')}>
+          Desktop
+        </button>
+        <button aria-pressed={device === 'phone'} onClick={() => editor.setDevice('phone')}>
+          <Icon name="phone" size={12} />
+          Phone
+        </button>
+      </div>
+      {device === 'phone' && open.project.phone && (
+        <button
+          className="device-reset"
+          onClick={reset}
+          title="Put this slide’s objects back where the phone places them"
+        >
+          Reset Phone Layout
+        </button>
+      )}
+    </>
   );
 }

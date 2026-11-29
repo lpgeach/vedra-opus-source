@@ -58,6 +58,7 @@ export const projectCommands: Pick<
   | 'project.setPlayer'
   | 'project.translate'
   | 'project.setPublishSettings'
+  | 'project.setPhone'
   | 'asset.add'
 > = {
   'project.rename': (draft, { title }) => {
@@ -129,6 +130,15 @@ export const projectCommands: Pick<
   'project.setTracking': (draft, { tracking }) => {
     Object.assign(draft.tracking, tracking);
     assertValid(trackingSchema, draft.tracking, 'tracking');
+  },
+
+  'project.setPhone': (draft, { phone }) => {
+    if (phone && (!(phone.width >= 1) || !(phone.height >= 1))) {
+      throw new CommandError('A phone layout needs a width and a height');
+    }
+    draft.phone = phone
+      ? { width: Math.round(phone.width), height: Math.round(phone.height) }
+      : null;
   },
 
   'project.setPublishSettings': (draft, { settings }) => {

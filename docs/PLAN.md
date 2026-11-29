@@ -539,7 +539,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [ ] **B43 Layouts per device.** Desktop, tablet and phone layouts of a slide.
       Done when: as its brief says.
-      **Decided** (Luke, 2026-11-29): part 1 is a phone layout only: a second, portrait layout per slide, the same objects with their own positions and sizes; the editor switches between Desktop and Phone; the player uses Phone on narrow portrait screens. Tablet later if wanted.
+      **Decided** (Luke, 2026-11-29): part 1 is a phone layout only: a second, portrait layout per slide, the same objects with their own positions and sizes; the editor switches between Desktop and Phone; the player uses Phone on narrow portrait screens. Tablet later if wanted. Part 1 done: `docs/briefs/B43-phone-layout.md`, format 46.
 
 - [ ] **B44 Connecting an AI assistant to the open course.** Let an author's assistant read and change the open course.
       Done when: as its brief says.

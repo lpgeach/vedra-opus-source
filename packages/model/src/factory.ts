@@ -180,6 +180,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     publish: defaultPublishSettings(),
     reviewComments: [],
     styles: [],
+    phone: null,
     defaultStyles: { shape: null, button: null, text: null, image: null },
   };
 }
@@ -218,6 +219,7 @@ function objectBase(name: string, frame: FrameInput) {
     id: createId('obj'),
     name,
     frame: { ...DEFAULT_FRAME, ...frame },
+    phoneFrame: null,
     timing: { start: 0, duration: 'untilEnd' as const },
     locked: false,
     hiddenInEditor: false,

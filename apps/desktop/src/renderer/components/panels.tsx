@@ -67,6 +67,7 @@ import { LayersPanel } from './LayersPanel';
 import { Tabs } from './Tabs';
 import { TriggersPanel } from '../triggers/TriggersPanel';
 import { SlideAccessibility } from './SlideAccessibility';
+import { frameChanges, shownFrame } from '../device';
 import { Timeline } from './Timeline';
 import { OBJECT_KINDS } from './object-kinds';
 import { PanoramaFormat } from './PanoramaFormat';
@@ -958,7 +959,8 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
   const updateFrame = (
     patch: Partial<{ x: number; y: number; width: number; height: number; rotation: number }>,
   ) => {
-    updateSelected(() => ({ frame: patch }));
+    // On the phone layout, its phone frame (B43).
+    updateSelected((o) => frameChanges(open.project, o.id, patch));
   };
 
   const hasAppearance = selected.every((o) => o.type === 'shape' || o.type === 'button');
@@ -1004,11 +1006,11 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           <FormatSection
             title="Position and size"
             summary={(() => {
-              const x = shared((o) => o.frame.x);
-              const y = shared((o) => o.frame.y);
-              const w = shared((o) => o.frame.width);
-              const h = shared((o) => o.frame.height);
-              const r = shared((o) => o.frame.rotation);
+              const x = shared((o) => shownFrame(open.project, o).x);
+              const y = shared((o) => shownFrame(open.project, o).y);
+              const w = shared((o) => shownFrame(open.project, o).width);
+              const h = shared((o) => shownFrame(open.project, o).height);
+              const r = shared((o) => shownFrame(open.project, o).rotation);
               const num = (v: number | 'mixed') => (v === 'mixed' ? '–' : String(Math.round(v)));
               return `${num(x)}, ${num(y)} · ${num(w)} × ${num(h)}${r !== 0 ? ` · ${num(r)}°` : ''}`;
             })()}
@@ -1016,27 +1018,27 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
             <div className="field-grid">
               <NumberField
                 label="X"
-                value={shared((o) => o.frame.x)}
+                value={shared((o) => shownFrame(open.project, o).x)}
                 onChange={(v) => updateFrame({ x: v })}
               />
               <NumberField
                 label="Y"
-                value={shared((o) => o.frame.y)}
+                value={shared((o) => shownFrame(open.project, o).y)}
                 onChange={(v) => updateFrame({ y: v })}
               />
               <NumberField
                 label="W"
-                value={shared((o) => o.frame.width)}
+                value={shared((o) => shownFrame(open.project, o).width)}
                 onChange={(v) => updateFrame({ width: Math.max(1, Math.round(v)) })}
               />
               <NumberField
                 label="H"
-                value={shared((o) => o.frame.height)}
+                value={shared((o) => shownFrame(open.project, o).height)}
                 onChange={(v) => updateFrame({ height: Math.max(1, Math.round(v)) })}
               />
               <NumberField
                 label="Rotation"
-                value={shared((o) => o.frame.rotation)}
+                value={shared((o) => shownFrame(open.project, o).rotation)}
                 onChange={(v) => updateFrame({ rotation: v })}
               />
             </div>

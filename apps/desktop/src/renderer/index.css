@@ -5184,3 +5184,16 @@ fieldset p.muted {
   color: var(--accent);
   font-size: 10px;
 }
+
+/* ---------- Desktop or Phone (B43) ---------- */
+.device-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px;
+  font-size: 12px;
+}
+.device-reset {
+  padding: 1px 8px;
+  font-size: 12px;
+}

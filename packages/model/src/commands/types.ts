@@ -58,6 +58,8 @@ export interface ObjectChanges {
   /** Top-level objects only: the learner may drag it (P9.7), or null. */
   drag?: { returnToStart: boolean } | null;
   frame?: Partial<Frame>;
+  /** Where it is on the phone layout (B43), whole; null puts it back to its automatic place. */
+  phoneFrame?: Frame | null;
   timing?: Partial<Timing>;
   a11y?: Partial<SceneObject['a11y']>;
   /** Keys of the object's own `props`; checked against that object type's schema. */
@@ -102,6 +104,8 @@ export interface CommandMap {
   'reviewComments.add': { comments: ReviewComment[] };
   'reviewComment.setResolved': { commentId: string; resolved: boolean };
   'reviewComment.remove': { commentId: string };
+  /** The phone layout (B43): turned on at a size, or off (objects keep their phone frames). */
+  'project.setPhone': { phone: { width: number; height: number } | null };
   /** Named styles (B39). */
   'style.add': { style: Style; index?: number };
   'style.rename': { styleId: string; name: string };

@@ -8,6 +8,7 @@ import {
   shapePreset,
   shapePresetLabel,
   shapePresetNames,
+  PHONE_SIZE,
 } from '@vedraopus/model';
 import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
@@ -1909,6 +1910,23 @@ function DesignTab() {
           icon="stageSize"
           label="Stage Size"
           onClick={open ? () => setShowStage(true) : undefined}
+        />
+        {/* The phone layout (B43): on, the stage can show Desktop or Phone. */}
+        <Command
+          icon="phone"
+          label="Phone Layout"
+          pressed={Boolean(open?.project.phone)}
+          onClick={
+            open
+              ? () => {
+                  const on = open.project.phone === null;
+                  open.history.execute('project.setPhone', {
+                    phone: on ? { ...PHONE_SIZE } : null,
+                  });
+                  if (!on) editor.setDevice('desktop');
+                }
+              : undefined
+          }
         />
       </Group>
       <Group label="Theme" icon="palette">

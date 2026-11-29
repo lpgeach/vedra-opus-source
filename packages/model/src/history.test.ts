@@ -88,6 +88,7 @@ function shape(name = 'Rectangle'): ShapeObject {
     name,
     type: 'shape',
     frame: { x: 0, y: 0, width: 100, height: 50, rotation: 0 },
+    phoneFrame: null,
     timing: { start: 0, duration: 'untilEnd' },
     locked: false,
     hiddenInEditor: false,

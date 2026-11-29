@@ -1,5 +1,5 @@
 {
-  "formatVersion": 45,
+  "formatVersion": 46,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -45,6 +45,7 @@
                   "height": 90,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -103,6 +104,7 @@
                   "height": 360,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0.5,
                   "duration": "untilEnd"
@@ -176,6 +178,7 @@
                   "height": 360,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 1,
                   "duration": 3
@@ -219,6 +222,7 @@
                   "height": 56,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -389,6 +393,7 @@
                   "height": 90,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -447,6 +452,7 @@
                   "height": 120,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -485,6 +491,7 @@
                       "height": 120,
                       "rotation": 0
                     },
+                    "phoneFrame": null,
                     "timing": {
                       "start": 0,
                       "duration": "untilEnd"
@@ -538,6 +545,7 @@
                       "height": 40,
                       "rotation": 0
                     },
+                    "phoneFrame": null,
                     "timing": {
                       "start": 0,
                       "duration": "untilEnd"
@@ -710,6 +718,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -772,6 +781,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -830,6 +840,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -878,6 +889,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -968,6 +980,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1030,6 +1043,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1088,6 +1102,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1136,6 +1151,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1226,6 +1242,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1288,6 +1305,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1346,6 +1364,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1394,6 +1413,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1484,6 +1504,7 @@
                   "height": 210,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1546,6 +1567,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1604,6 +1626,7 @@
                   "height": 118,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1652,6 +1675,7 @@
                   "height": 48,
                   "rotation": 0
                 },
+                "phoneFrame": null,
                 "timing": {
                   "start": 0,
                   "duration": "untilEnd"
@@ -1814,5 +1838,6 @@
     "button": null,
     "text": null,
     "image": null
-  }
+  },
+  "phone": null
 }
