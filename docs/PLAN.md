@@ -521,9 +521,9 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: they play in the editor's preview and every published course, respect reduced motion, and old projects open unchanged (model, engine, player and e2e tests).
       **Decided** (Luke, 2026-11-29): Pulse, Wobble, Grow/Shrink, Spin and Colour flash; each starts on the timeline or from a new "Play emphasis" action; reduced motion draws a brief highlight. Brief: `docs/briefs/B38-emphasis.md`.
 
-- [ ] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
+- [x] **B39 Object styles and defaults for new objects.** Save a look and apply it, and choose how new objects start.
       Done when: as its brief says.
-      **Decided** (Luke, 2026-11-29): named styles in the project, from a selected object's look; a Styles gallery on the Home tab applies them; "Set as default" makes new objects start with one. Objects are not linked to their style.
+      **Decided** (Luke, 2026-11-29): named styles in the project, from a selected object's look; a Styles gallery on the Home tab applies them; "Set as default" makes new objects start with one. Objects are not linked to their style. Brief: `docs/briefs/B39-named-styles.md`, format 45.
 
 - [x] **B40 Accessibility in the slide's own panel.** Focus order, headings and a count of missing alt text.
       Done when: as its brief says, agreeing with the Tab Order dialog and the checker.

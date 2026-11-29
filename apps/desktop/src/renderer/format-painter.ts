@@ -1,12 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { Animations, Appearance, SceneObject } from '@vedraopus/model';
+import { changesForLook, lookOf } from '@vedraopus/model';
+import type { Animations, SceneObject, StyleLook } from '@vedraopus/model';
 
-interface CopiedFormat {
-  appearance?: Appearance;
-  cornerRadius?: number;
-  opacity?: number;
-  autofit?: 'none' | 'shrinkText' | 'growShape';
-  padding?: number;
+/** An object's look (shared with named styles, B39), or the Animation Painter's copy. */
+interface CopiedFormat extends StyleLook {
   /** The Animation Painter's copy (B17): an object's entrance and exit. */
   animations?: Pick<Animations, 'entrance' | 'exit'>;
 }
@@ -64,20 +61,9 @@ export function canPickFormat(object: SceneObject | undefined): boolean {
 }
 
 export function pickFormat(object: SceneObject, lock = false): void {
-  if (object.type === 'shape') {
-    copied = { appearance: structuredClone(object.props.appearance) };
-  } else if (object.type === 'button') {
-    copied = {
-      appearance: structuredClone(object.props.appearance),
-      cornerRadius: object.props.cornerRadius,
-    };
-  } else if (object.type === 'image') {
-    copied = { opacity: object.props.opacity };
-  } else if (object.type === 'text') {
-    copied = { autofit: object.props.autofit, padding: object.props.padding };
-  } else {
-    return;
-  }
+  const look = lookOf(object);
+  if (!look) return;
+  copied = look;
   armed = true;
   locked = lock;
   emit();
@@ -106,16 +92,9 @@ export function consumeFormatFor(object: SceneObject): Record<string, unknown> |
   let changes: Record<string, unknown> | null = null;
   if (copied.animations) {
     changes = { animations: { ...object.animations, ...structuredClone(copied.animations) } };
-  } else if ((object.type === 'shape' || object.type === 'button') && copied.appearance) {
-    const props: Record<string, unknown> = { appearance: structuredClone(copied.appearance) };
-    if (object.type === 'button' && copied.cornerRadius !== undefined) {
-      props.cornerRadius = copied.cornerRadius;
-    }
-    changes = { props };
-  } else if (object.type === 'image' && copied.opacity !== undefined) {
-    changes = { props: { opacity: copied.opacity } };
-  } else if (object.type === 'text' && copied.autofit !== undefined) {
-    changes = { props: { autofit: copied.autofit, padding: copied.padding } };
+  } else {
+    const props = changesForLook(object, copied);
+    if (props) changes = { props };
   }
   if (changes && !locked) armed = false;
   emit();

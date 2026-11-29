@@ -1,5 +1,5 @@
 {
-  "formatVersion": 44,
+  "formatVersion": 45,
   "id": "project_minimal",
   "title": "Minimal",
   "stage": {
@@ -1196,5 +1196,12 @@
     "description": "",
     "zip": false
   },
-  "reviewComments": []
+  "reviewComments": [],
+  "styles": [],
+  "defaultStyles": {
+    "shape": null,
+    "button": null,
+    "text": null,
+    "image": null
+  }
 }

@@ -180,6 +180,7 @@ export function idsInProject(project: Project): Set<string> {
     ...project.scenes.flatMap(idsInScene),
     ...project.banks.flatMap(idsInScene),
     ...project.variables.map((variable) => variable.id),
+    ...project.styles.map((style) => style.id),
     ...project.masters.flatMap((master) => [
       master.id,
       ...idsInLayer(master.layer),

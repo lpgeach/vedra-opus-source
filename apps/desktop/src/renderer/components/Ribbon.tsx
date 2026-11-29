@@ -1,4 +1,5 @@
 import { FilePanel } from './FilePanel';
+import { StylesGroup } from './StylesGroup';
 import {
   BUILT_IN_VARIABLES,
   createId,
@@ -1299,6 +1300,8 @@ function HomeTab() {
         </Stack>
       </Group>
       {finding && open && <FindReplaceDialog open={open} onClose={() => setFinding(false)} />}
+      {/* Named styles (B39). */}
+      <StylesGroup />
       <Group label={t('ribbon.arrange')} icon="align">
         <Stack>
           <Command small icon="group" label={t('ribbon.group')} onClick={stage.group} />

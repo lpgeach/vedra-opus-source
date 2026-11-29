@@ -28,7 +28,8 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     ).toHaveText(['Home', 'Insert', 'Slides', 'Design', 'Transitions', 'Animations', 'View']);
 
     const expected: [string, string[]][] = [
-      ['Home', ['Clipboard', 'Slides', 'Font', 'Paragraph', 'Editing', 'Arrange']],
+      // Styles (B39) between Editing and Arrange.
+      ['Home', ['Clipboard', 'Slides', 'Font', 'Paragraph', 'Editing', 'Styles', 'Arrange']],
       ['Insert', ['Slide', 'Media', 'Text', 'Interactive Objects']],
       ['Slides', ['Slide', 'Quizzing', 'Record']],
       ['Design', ['Stage', 'Theme', 'Background', 'Course']],

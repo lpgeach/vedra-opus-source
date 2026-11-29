@@ -67,6 +67,10 @@ const COMMAND_WORDS: Record<CommandName, string> = {
   'reviewComments.add': 'Import review comments',
   'reviewComment.setResolved': 'Resolve a comment',
   'reviewComment.remove': 'Delete a comment',
+  'style.add': 'Save a style',
+  'style.rename': 'Rename a style',
+  'style.remove': 'Delete a style',
+  'style.setDefault': 'Choose a style for new objects',
 };
 
 /** A step's label in words: a command's words, or a gesture's own. */

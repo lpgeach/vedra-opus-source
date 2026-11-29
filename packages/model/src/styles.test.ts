@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import {
+  changesForLook,
+  createButtonObject,
+  createEmptyProject,
+  createHistory,
+  createId,
+  createShapeObject,
+  createTextObject,
+  kindsForLook,
+  lookOf,
+  migrateToCurrent,
+  parseProject,
+} from './index';
+import type { Style } from './index';
+
+/** Named styles (docs/briefs/B39-named-styles.md). */
+
+describe('looks', () => {
+  it('copies a shape’s appearance onto a button and back, and a text box’s fitting', () => {
+    const shape = createShapeObject({ kind: 'rect' });
+    shape.props.appearance.opacity = 0.5;
+    const look = lookOf(shape)!;
+    expect(kindsForLook(look)).toEqual(['shape', 'button']);
+    const button = createButtonObject();
+    expect(changesForLook(button, look)).toEqual({ appearance: shape.props.appearance });
+    const text = createTextObject('Hi');
+    expect(changesForLook(text, look)).toBeNull();
+    const textLook = { ...lookOf(text)!, padding: 20 };
+    expect(changesForLook(createTextObject('Other'), textLook)).toEqual({
+      autofit: 'none',
+      padding: 20,
+    });
+  });
+});
+
+describe('styles in the saved format', () => {
+  const style = (name: string): Style => ({
+    id: createId('style'),
+    name,
+    look: lookOf(createShapeObject({ kind: 'rect' }))!,
+  });
+
+  it('are added, renamed, chosen for new objects, and removed with their defaults, each undoable', () => {
+    const history = createHistory(createEmptyProject(), { validate: true });
+    const callout = style('Callout');
+    history.execute('style.add', { style: callout });
+    history.execute('style.rename', { styleId: callout.id, name: 'Note' });
+    history.execute('style.setDefault', { kind: 'shape', styleId: callout.id });
+    expect(history.project.styles[0]!.name).toBe('Note');
+    expect(history.project.defaultStyles.shape).toBe(callout.id);
+    history.execute('style.remove', { styleId: callout.id });
+    expect(history.project.styles).toEqual([]);
+    expect(history.project.defaultStyles.shape).toBeNull();
+    history.undo();
+    expect(history.project.defaultStyles.shape).toBe(callout.id);
+    expect(() =>
+      history.execute('style.setDefault', { kind: 'text', styleId: 'style_none' }),
+    ).toThrow();
+    expect(() => history.execute('style.rename', { styleId: callout.id, name: '  ' })).toThrow();
+  });
+
+  it('refuse a default naming a style the course does not have', () => {
+    const project = createEmptyProject();
+    project.defaultStyles.shape = 'style_missing';
+    expect(() => parseProject(JSON.parse(JSON.stringify(project)))).toThrow(/no style/);
+  });
+
+  it('an older project has none (migration 44 to 45)', () => {
+    const old = JSON.parse(
+      JSON.stringify({ ...createEmptyProject(), formatVersion: 44 }),
+    ) as Record<string, unknown>;
+    delete old['styles'];
+    delete old['defaultStyles'];
+    const migrated = parseProject(migrateToCurrent(old));
+    expect(migrated.styles).toEqual([]);
+    expect(migrated.defaultStyles).toEqual({ shape: null, button: null, text: null, image: null });
+  });
+});

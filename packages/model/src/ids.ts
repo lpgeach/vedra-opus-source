@@ -19,6 +19,7 @@ export type IdPrefix =
   | 'caption'
   | 'path'
   | 'emphasis'
+  | 'style'
   | 'choice'
   | 'master'
   | 'layout'

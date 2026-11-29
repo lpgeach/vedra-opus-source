@@ -1,5 +1,5 @@
 {
-  "formatVersion": 44,
+  "formatVersion": 45,
   "id": "project_two_slides",
   "title": "Two Slides",
   "stage": {
@@ -1807,5 +1807,12 @@
     "description": "",
     "zip": false
   },
-  "reviewComments": []
+  "reviewComments": [],
+  "styles": [],
+  "defaultStyles": {
+    "shape": null,
+    "button": null,
+    "text": null,
+    "image": null
+  }
 }
