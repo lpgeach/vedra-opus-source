@@ -11,6 +11,19 @@ import { answerDialogs, launchApp } from './launch';
  * played by a trigger made in the wizard; both playing in a published course.
  */
 
+/**
+ * The Animations tab's Emphasis group. In a narrow window (CI's) the ribbon folds it into a
+ * drop-down, which closes when a command is used: open it again when it is not showing.
+ */
+async function emphasisGroup(page: Page) {
+  const group = page.getByTestId('emphasis-group');
+  if (!(await group.isVisible())) {
+    await page.getByTestId('ribbon').getByRole('button', { name: 'Emphasis', exact: true }).click();
+  }
+  await expect(group).toBeVisible();
+  return group;
+}
+
 const ribbon = (page: Page, name: string) =>
   page.getByTestId('ribbon').getByRole('tab', { name, exact: true }).click();
 const onStage = (page: Page) =>
@@ -36,14 +49,13 @@ test('emphasis: on the timeline and by a trigger, scrubbed in the editor and pla
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
     await ribbon(page, 'Animations');
-    const group = page.getByTestId('emphasis-group');
 
     // Grow and Shrink from 1 s, for 2 s.
-    await group.getByRole('button', { name: 'Add Grow and Shrink' }).click();
-    await group.getByLabel('Emphasis start').fill('1');
-    await group.getByLabel('Emphasis start').press('Enter');
-    await group.getByLabel('Emphasis length').fill('2');
-    await group.getByLabel('Emphasis length').press('Enter');
+    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Grow and Shrink' }).click();
+    await (await emphasisGroup(page)).getByLabel('Emphasis start').fill('1');
+    await (await emphasisGroup(page)).getByLabel('Emphasis start').press('Enter');
+    await (await emphasisGroup(page)).getByLabel('Emphasis length').fill('2');
+    await (await emphasisGroup(page)).getByLabel('Emphasis length').press('Enter');
     const marks = page.getByTestId('timeline').getByTestId('timeline-emphasis');
     await expect(marks).toHaveCount(1);
 
@@ -61,15 +73,15 @@ test('emphasis: on the timeline and by a trigger, scrubbed in the editor and pla
       .toBe('');
 
     // Spin, only by a trigger: no mark on the timeline.
-    await group.getByRole('button', { name: 'Add Spin' }).click();
-    await group.getByLabel('Only by a trigger').check();
+    await (await emphasisGroup(page)).getByRole('button', { name: 'Add Spin' }).click();
+    await (await emphasisGroup(page)).getByLabel('Only by a trigger').check();
     await expect(marks).toHaveCount(1);
-    await expect(group.getByLabel('Emphasis', { exact: true }).locator('option')).toHaveText([
-      'Grow and Shrink',
-      'Spin',
-    ]);
+    await expect(
+      (await emphasisGroup(page)).getByLabel('Emphasis', { exact: true }).locator('option'),
+    ).toHaveText(['Grow and Shrink', 'Spin']);
 
-    // A trigger that plays the spin when the button is clicked.
+    // A trigger that plays the spin when the button is clicked (the folded group closed first).
+    if (await page.locator('.ribbon-group-panel').isVisible()) await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
