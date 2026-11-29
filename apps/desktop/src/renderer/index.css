@@ -4787,3 +4787,15 @@ fieldset p.muted {
 .timeline-grid {
   grid-template-columns: 230px max-content;
 }
+
+/* ---------- The title bar's recent steps and saved label (B23) ---------- */
+.title-bar-steps {
+  width: 16px;
+  margin-left: -4px;
+}
+.title-bar-saved {
+  margin-left: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
