@@ -82,6 +82,33 @@ Branches, questions and clicks are not taken, so a video suits a linear course, 
 - **Slides:** **All slides**, or **This scene only**;
 - **Export PDF…** or **Export Word…**.
 
+## Review copies and comments
+
+To have someone review the course without sending it anywhere:
+
+1. **Publish → Publish to → Review copy (web, with comments)**, and send the folder (or a zip of it) to your reviewers.
+2. They open the course in a browser and use **Comment** in its corner: their name, their comment on the slide they are on, **Add**. Their comments stay in their browser until they choose **Save Comments**, which saves them as a file to send back to you.
+3. **File → Import Review Comments…** brings in the files you receive. Each comment shows in the bottom panel's **Comments** tab on its slide, with **Resolve** (and **Reopen**) and **Delete**. Importing the same file again adds nothing new.
+
+Nothing is sent anywhere by Vedra Opus or by the review copy.
+
+## Script and course data
+
+- **File → Export Script…** saves a Word document of every slide's words on screen and its notes (the narration script): for reviewers, voice artists and subject experts.
+- **File → Export Course Data…** saves a spreadsheet (CSV) with a row for every slide, object, trigger and variable.
+
+## A phone layout
+
+A course can have a second, portrait layout for phones:
+
+1. **Design → Phone Layout** turns it on (720 × 1280).
+2. Above the stage, **Desktop** and **Phone** switch between the two layouts. On the phone, move and resize objects to suit; the desktop layout does not change. Objects you have not placed sit where the phone puts them: the desktop slide, scaled to the phone's width.
+3. **Reset Phone Layout** puts the slide's objects back where the phone puts them.
+
+![The phone layout, the slide placed for a phone held upright](images/phone-layout.png)
+
+Text keeps its size, so make text boxes the size you need on the phone. A published course shows the phone layout on a phone held upright (a window narrower than 700 pixels and taller than wide), and changes when it is turned.
+
 ## Next
 
 - [Accessibility](accessibility.md)

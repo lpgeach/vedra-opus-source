@@ -1282,8 +1282,9 @@ function HomeTab() {
             icon="order"
             label={t('ribbon.tabOrder')}
             onClick={() => {
+              // With the slide's accessibility, in the Slide tab (B40).
               ui.setCollapsed('right', false);
-              editor.showSlidePanel('properties');
+              editor.showRightScope('slide');
             }}
           />
           <LayoutChooser />

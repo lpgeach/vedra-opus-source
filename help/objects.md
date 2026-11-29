@@ -139,6 +139,16 @@ The **Object** tab of the right-hand panel shows the selected object's settings,
 
 With several objects selected, a change applies to all of them in one step.
 
+## Styles
+
+A **style** is a look you name and use again: the fill, outline, shadow and opacity of a shape or button, a button's corners, a picture's opacity, or how a text box fits its text.
+
+- **Save as Style…** (Home → Styles) names the selected object's look.
+- **Click a style** to give the selected objects that look.
+- **Each style's ▾:** **Use for New Shapes** (or Buttons, Text Boxes, Pictures), so new ones start with it (marked ★); **Rename…**; **Delete**.
+
+Objects are not tied to a style: changing or deleting a style changes no object.
+
 ## Next
 
 - [States and layers](states-and-layers.md): objects that change.

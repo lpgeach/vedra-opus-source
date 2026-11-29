@@ -57,6 +57,34 @@ Vedra Opus keeps a working copy of the open project as you go. If the app or the
 - **Recover** opens the project as it was, with your changes. Save it to keep them.
 - **Discard** throws the changes away.
 
+## The File panel
+
+**File**, at the start of the ribbon's tab row, opens a panel of the project's commands, each with a line saying what it does:
+
+![The File panel](images/file-panel.png)
+
+- **Project:** New Project, Open…, New from Template…, Save, Save As…, Version History… and Save as Template…;
+- **Bring in:** Import PowerPoint…, Import Articulate Storyline Course…, Import Review Comments… and Import Slides…;
+- **Share:** Publish…, Export Handout…, Export Video…, Export Script…, Export Course Data… and Translation…;
+- **Recent:** your recent projects, and **Settings…** (see [Settings and updates](settings-and-updates.md#settings)).
+
+Escape, or a click outside it, closes it. The arrow keys move through its commands.
+
+### Version history
+
+Each time you save, Vedra Opus keeps a copy of the project on this computer: the last 20. **File → Version History…** lists them by when they were saved. **Open a Copy** opens one as a new, unsaved project, so the project you have open is never changed.
+
+## Finding a command or slide
+
+**The magnifying glass** in the title bar, or **Ctrl+K** (**⌘K** on a Mac), opens a box that finds:
+
+- any **command** on the ribbon or in the menu, by its name (with where it is, such as "Insert › Media");
+- any **slide**, by its number, its name, or the words on it and in its notes.
+
+Type, use **↑** and **↓**, and press **Enter**. Escape closes it.
+
+![Find a command or slide, with slides found by the words on them](images/command-finder.png)
+
 ## The menu
 
 The ☰ button at the top left opens the menu: **File**, **Edit**, **View**, **Insert** and **Help**. Most of what is in it is also on the ribbon; the menu adds:

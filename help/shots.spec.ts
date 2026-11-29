@@ -402,3 +402,38 @@ test('the downloads page: the editor with the demo course, light and dark', asyn
     await app.close();
   }
 });
+
+test('alpha 9: the File panel, Find a Command or Slide, Course Settings, the phone layout', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await windowSize(app);
+    await openDemo(page);
+    await theme(page, 'Light');
+    await slide(page, 0);
+
+    // File, before the ribbon's tabs.
+    await page.getByTestId('file-button').click();
+    await part(page, 'file-panel', 'file-panel');
+    await page.keyboard.press('Escape');
+
+    // Find a Command or Slide.
+    await page.getByTestId('find-command').click();
+    await page.keyboard.type('sat');
+    await part(page, 'command-finder', 'command-finder');
+    await page.keyboard.press('Escape');
+
+    // Course Settings, at its totals.
+    await ribbonTab(page, 'Design');
+    await page.getByRole('button', { name: 'Course Settings', exact: true }).click();
+    await shot(page, 'course-settings');
+    await page.getByRole('button', { name: 'Back to Slides' }).click();
+
+    // The phone layout, the slide placed for a phone.
+    await page.getByRole('button', { name: 'Phone Layout', exact: true }).click();
+    await page.getByTestId('device-switch').getByRole('button', { name: 'Phone' }).click();
+    await shot(page, 'phone-layout');
+  } finally {
+    await app.close();
+  }
+});
