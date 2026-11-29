@@ -31,6 +31,8 @@ const api: VedraOpusApi = {
     openSource: () => invoke('app:openSource'),
     setTitleBarColours: (colours) => invoke('app:setTitleBarColours', colours),
     checkForUpdates: () => invoke('app:checkForUpdates'),
+    listMenuItems: () => invoke('app:listMenuItems'),
+    runMenuItem: (id) => invoke('app:runMenuItem', id),
     showCrashReports: () => invoke('app:showCrashReports'),
   },
   project: {

@@ -509,7 +509,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: the label follows edits and saves, and choosing a step undoes to it (e2e).
       With B31 and B32, check the bar at its narrowest.
 
-- [ ] **B24 Finding things.** Search slides, and a search for any command by name.
+- [x] **B24 Finding things.** Search slides, and a search for any command by name. Brief: `docs/briefs/B24-finding-things.md`.
       Done when: both work from the keyboard, and a test fails if a ribbon or menu command cannot be found.
 
 - [ ] **B25 The Overview.** A legend for link types (next, on click, jump, unresolved), what a slide leads to and arrives from, Preview from here, a minimap, and a list view. With N10: a details panel with a larger picture, counts, layers, Open and Preview from here, and a mark on the first slide.

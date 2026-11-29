@@ -4799,3 +4799,58 @@ fieldset p.muted {
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* ---------- Find a Command or Slide (B24) ---------- */
+.finder-backdrop {
+  align-items: flex-start;
+  padding-top: 72px;
+}
+.finder {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 70vh;
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+.finder-input {
+  margin: 10px;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+.finder-list {
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+  list-style: none;
+}
+.finder-option {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.finder-option[aria-selected='true'] {
+  background: var(--active);
+}
+.finder-option[aria-disabled='true'] {
+  color: var(--fg-muted);
+  cursor: default;
+}
+.finder-name {
+  font-weight: 500;
+}
+.finder-where {
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.finder-none {
+  margin: 0 16px 14px;
+  color: var(--fg-muted);
+}

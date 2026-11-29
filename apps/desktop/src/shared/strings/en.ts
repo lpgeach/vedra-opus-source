@@ -386,6 +386,15 @@ export const en = {
     'From the next time Vedra Opus starts. They stay on this computer: nothing is sent anywhere.',
   'settings.showCrashReports': 'Show Crash Reports',
   'settings.close': 'Close',
+  // Find a Command or Slide (B24).
+  'menu.edit.findCommand': 'Find a Command or Slide…',
+  'finder.title': 'Find a command or slide',
+  'finder.placeholder': 'Type a command or a slide’s words',
+  'finder.button': 'Find a command or slide',
+  'finder.results': 'Matches',
+  'finder.none': 'Nothing matches.',
+  'finder.slide': 'Slide {number}',
+  'finder.off': 'not available now',
   // The title bar's recent steps and saved label (B23).
   'topBar.recentSteps': 'Recent steps',
   'topBar.recentStepsMenu': 'Undo back to',

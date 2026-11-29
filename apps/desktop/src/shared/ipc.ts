@@ -67,6 +67,13 @@ export interface ThirdPartyNotices {
 }
 
 /** The project currently open in the window, as main sees it. */
+/** A menu bar item, for the command finder (B24): its place, menus and name, and whether it is on. */
+export interface MenuItemInfo {
+  id: string;
+  path: string[];
+  enabled: boolean;
+}
+
 export interface SessionInfo {
   /** Also the host of this project's asset URLs: `vedraopus-asset://<workspaceId>/<hash>`. */
   workspaceId: string;
@@ -484,6 +491,10 @@ export const ipcChannels = {
   },
   /** Keep crash reports on this computer, from the next start (B20). Returns the settings saved. */
   'settings:setKeepCrashReports': { args: z.tuple([z.boolean()]) },
+  /** The menu bar's items, for the command finder (B24). */
+  'app:listMenuItems': { args: none },
+  /** Choose a menu bar item by its id from `app:listMenuItems` (B24). */
+  'app:runMenuItem': { args: z.tuple([z.string().regex(/^\d+(\/\d+)*$/)]) },
   /** Check for updates now, as Help → Check for Updates… does (B20). */
   'app:checkForUpdates': { args: none },
   /** Show the crash reports' folder, as Help → Show Crash Reports does (B20). */
@@ -555,6 +566,8 @@ export interface IpcResults {
   'settings:setUpdates': Settings;
   'settings:setKeepCrashReports': Settings;
   'app:checkForUpdates': void;
+  'app:listMenuItems': MenuItemInfo[];
+  'app:runMenuItem': boolean;
   'app:showCrashReports': void;
   'clipboard:read': string;
   'clipboard:write': void;
@@ -583,6 +596,7 @@ export interface IpcEvents {
     | 'keyboardShortcuts'
     | 'about'
     | 'settings'
+    | 'findCommand'
     | 'openDemo'
     | 'undo'
     | 'redo'
@@ -632,6 +646,8 @@ export interface VedraOpusApi {
     openSource(): Promise<void>;
     setTitleBarColours(colours: { color: string; symbolColor: string }): Promise<void>;
     checkForUpdates(): Promise<void>;
+    listMenuItems(): Promise<MenuItemInfo[]>;
+    runMenuItem(id: string): Promise<boolean>;
     showCrashReports(): Promise<void>;
   };
   project: {
