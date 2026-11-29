@@ -146,6 +146,26 @@ ecff5b8e37dc785580fdeefc1c6db69b5cdebfc405f137be2d8bb4d4240b9c2e  Vedra-Opus-0.1
 
 Saved format 41, as alpha 5 and 6. The `.deb` still names the placeholder maintainer (`electron-builder.yml`). See `logs/2026-11-28-session-121.md`.
 
+## Alpha 8 (published 2026-11-29)
+
+**What it is:** alpha 7, plus the first part of the alpha 8 plan (`docs/PLAN.md` §8): the views on the View tab (B31), Help in one click, About and the logo left to right (B32, B45), fuller right-click menus (B33), keyboard shortcuts (B34), empty panels that say what to do (B35), counts on panel tabs (B36), Object / Slide / Course on the right (B37), the Object panel organised (B19), the right panels' makeover, the course's title centred with the views under it and Preview and Publish top right, and, from feedback on the feedback site, saved themes, a fuller font list and imported fonts (B46, B47). The help's pages and pictures brought up to date.
+
+**Built by CI:** run 46246779685 on the public `vedra-opus-source`, at `40c233b`, tagged `v0.1.0-alpha.8`. Every job passed. An earlier run (46201285865, at `5db5b1c`) failed on both Macs: a LibreOffice mirror served a bad copy, and the Intel Mac got the same wrong file again when re-run; `fetch-libreoffice.mjs` now tries the next mirror (PR #182), the source was published again and the tag, used by no release, moved to it.
+
+**Where** (on https://github.com/lpgeach/vedra-opus-releases, as pre-releases): `v0.1.0-alpha.8` (the Windows installer, its `.blockmap` and `latest.yml`; both `.dmg`s; the AppImage, the `.deb` and `latest-linux.yml`) and `sources-0.1.0-alpha.8` (ten files).
+
+**SHA-256:**
+
+```
+88d48f16b9225c9a3170f1d2943b5c391011789f3749d2ef6968b4fdbb300da9  Vedra-Opus-0.1.0-alpha.8-x64.exe
+550fefccb07f7a72d54532da74e63b48eefd4efc01eec08128e696f69c67ab31  Vedra-Opus-0.1.0-alpha.8-arm64.dmg
+cb7f992ae22869ddee667d5b1219b670321f79b0e34f39c10e11d68a239b369d  Vedra-Opus-0.1.0-alpha.8-x64.dmg
+f1a0498d736edd1e074917bf2faf98924b5431adef470a4d0d8493835c566a89  Vedra-Opus-0.1.0-alpha.8-x86_64.AppImage
+84e0dfc4ca7a473ba9698b0aecb313735490203434db0c338eb19b80520821b7  Vedra-Opus-0.1.0-alpha.8-amd64.deb
+```
+
+Saved format 41, as alpha 5 to 7. The notes thank the feedback's sender without naming them (Luke). See `logs/2026-11-28-session-122.md`.
+
 ## Beta (to come)
 
 **Look and name:**
