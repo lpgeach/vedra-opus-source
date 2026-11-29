@@ -114,6 +114,8 @@ export interface EditorState {
   view: EditorView;
   /** The Course Settings page, over the view, at this section; null when it is closed (B21). */
   courseSettings: CourseSection | null;
+  /** The layout the stage shows: the desktop's, or the phone's when the course has one (B43). */
+  device: 'desktop' | 'phone';
   /** Scenes folded in the Slides panel, for as long as the project is open (B22). */
   foldedScenes: readonly string[];
   /**
@@ -211,6 +213,7 @@ let state: EditorState = {
   view: 'slide',
   courseSettings: null,
   foldedScenes: [],
+  device: 'desktop',
   selectedSlideId: null,
   masterTargetId: null,
   stateEdit: null,
@@ -343,6 +346,7 @@ function adopt(project: Project, session: SessionInfo): void {
     view: 'slide',
     courseSettings: null,
     foldedScenes: [],
+    device: 'desktop',
     selectedSlideId: null,
     selection: [],
     editingTextId: null,
@@ -631,6 +635,8 @@ export const editor = {
     });
   },
 
+  /** Show the desktop or the phone layout on the stage (B43). */
+  setDevice: (device: 'desktop' | 'phone') => setState({ device, editingTextId: null }),
   /** Fold or unfold a scene in the Slides panel (B22). */
   foldScene: (sceneId: string, folded: boolean) => {
     const others = state.foldedScenes.filter((id) => id !== sceneId);

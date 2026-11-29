@@ -12,6 +12,7 @@ const COMMAND_WORDS: Record<CommandName, string> = {
   'project.setPlayer': 'Change the player',
   'project.translate': 'Bring in a translation',
   'project.setPublishSettings': 'Change publish settings',
+  'project.setPhone': 'Change the phone layout',
   'project.updateTheme': 'Change the theme',
   'asset.add': 'Add media',
   'scene.add': 'Add a scene',

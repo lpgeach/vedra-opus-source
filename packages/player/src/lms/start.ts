@@ -1,8 +1,8 @@
 import { mountReview } from '../review';
 import { interactionsOf } from './interactions';
 import { reportStatus } from '@vedraopus/engine';
-import type { Engine } from '@vedraopus/engine';
-import { everySlide, labelText } from '@vedraopus/model';
+import type { Engine, SessionState } from '@vedraopus/engine';
+import { everySlide, labelText, phoneView } from '@vedraopus/model';
 import type { Project } from '@vedraopus/model';
 import { mountPlayer } from '../player';
 import type { Player, PlayerOptions } from '../player';
@@ -128,12 +128,23 @@ export function startCourse(
     });
   };
 
-  const mount = () => {
+  // The phone layout (B43): shown in a narrow, portrait window when the course has one.
+  const onPhone = () =>
+    project.phone !== null && window.innerWidth < 700 && window.innerHeight > window.innerWidth;
+  let phoneShown = onPhone();
+  const shown = () => (phoneShown ? phoneView(project) : project);
+
+  const mount = (carried?: SessionState) => {
     if (destroyed) return;
     loading?.remove();
     const restore =
-      connected && driver!.isResuming() ? decodeSession(project, driver!.getSuspendData()) : null;
-    player = mountPlayer(container, project, {
+      carried ??
+      (connected && driver!.isResuming() ? decodeSession(project, driver!.getSuspendData()) : null);
+    // Drawn again after the window turned: carry straight on, without asking to continue.
+    const course = carried
+      ? { ...shown(), tracking: { ...project.tracking, resume: 'always' as const } }
+      : shown();
+    player = mountPlayer(container, course, {
       ...options,
       onWarning: warn,
       ...(restore ? { restore } : {}),
@@ -183,10 +194,22 @@ export function startCourse(
     loading.setAttribute('role', 'status');
     loading.textContent = labelText(project.player.labels, 'loading');
     container.append(loading);
-    void driver.ready().then(mount);
+    void driver.ready().then(() => mount());
   } else {
     mount();
   }
+
+  // The window turned or was resized across the phone's line: the course again in the other
+  // layout, where the learner was (B43).
+  const relayout = () => {
+    if (destroyed || !player || onPhone() === phoneShown) return;
+    phoneShown = onPhone();
+    const state = player.engine?.getState();
+    player.destroy();
+    player = null;
+    mount(state ?? undefined);
+  };
+  if (project.phone !== null) window.addEventListener('resize', relayout);
 
   const finish = () => {
     if (finished || !connected || !driver) return;
@@ -216,6 +239,7 @@ export function startCourse(
       finish();
       window.removeEventListener('pagehide', finish);
       window.removeEventListener('beforeunload', finish);
+      window.removeEventListener('resize', relayout);
       loading?.remove();
       review?.destroy();
       player?.destroy();

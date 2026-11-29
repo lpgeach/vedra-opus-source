@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 45;
+export const FORMAT_VERSION = 46;
 
 // ---------------------------------------------------------------- primitives
 
@@ -337,6 +337,11 @@ const objectBase = {
   /** Author-facing name shown in the timeline and trigger wizard. */
   name: z.string().min(1),
   frame: frameSchema,
+  /**
+   * Where it is on the phone layout (docs/briefs/B43-phone-layout.md, format 46), or null when
+   * not placed there yet: then it goes where `phoneView` puts it.
+   */
+  phoneFrame: frameSchema.nullable(),
   timing: timingSchema,
   locked: z.boolean(),
   hiddenInEditor: z.boolean(),
@@ -1951,6 +1956,8 @@ export const projectSchema = z.strictObject({
   publish: publishSettingsSchema,
   /** Reviewers' comments (B41, format 43). */
   reviewComments: z.array(reviewCommentSchema).max(50_000),
+  /** The phone layout's size (B43, format 46), or null: the course has none. */
+  phone: z.strictObject({ width: finite.int().min(1), height: finite.int().min(1) }).nullable(),
   /** Named looks (B39, format 45). */
   styles: z.array(styleSchema).max(200),
   /** The style each kind of new object starts with, or none (B39). */
