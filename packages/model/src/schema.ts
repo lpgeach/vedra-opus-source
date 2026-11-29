@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 42;
+export const FORMAT_VERSION = 43;
 
 // ---------------------------------------------------------------- primitives
 
@@ -1853,7 +1853,8 @@ export const playerPresetSchema = z.strictObject({
 export type PlayerPreset = z.infer<typeof playerPresetSchema>;
 
 export const publishSettingsSchema = z.strictObject({
-  target: z.enum(['web', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
+  /** `review` (B41): for the web, with reviewers' comment tools; format 43. */
+  target: z.enum(['web', 'review', 'scorm12', 'scorm2004', 'xapi', 'cmi5']),
   scorm2004Edition: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   /** Empty: the project's title. */
   title: z.string().max(200),
@@ -1866,6 +1867,34 @@ export const publishSettingsSchema = z.strictObject({
   zip: z.boolean(),
 });
 export type PublishSettings = z.infer<typeof publishSettingsSchema>;
+
+/**
+ * A reviewer's comment, brought in from a review copy's comments file
+ * (docs/briefs/B41b-review-comments.md). Its slide may since have been deleted: the title it
+ * had then is kept.
+ */
+export const reviewCommentSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9_-]{4,80}$/),
+  slide: z.string().max(200),
+  slideTitle: z.string().max(1000),
+  author: z.string().max(200),
+  text: z.string().min(1).max(10_000),
+  /** When it was written (ISO time). */
+  at: z.string().max(40),
+  /** Seconds on the slide's timeline then. */
+  time: nonNegative,
+  resolved: z.boolean(),
+});
+export type ReviewComment = z.infer<typeof reviewCommentSchema>;
+
+/** A review copy's comments file, as the reviewer saves it (B41). */
+export const reviewFileSchema = z.object({
+  kind: z.literal('vedraopus-review-comments'),
+  version: z.literal(1),
+  course: z.object({ id: z.string().max(200), title: z.string().max(1000) }),
+  comments: z.array(reviewCommentSchema.omit({ resolved: true })).max(10_000),
+});
+export type ReviewFile = z.infer<typeof reviewFileSchema>;
 
 export const projectSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
@@ -1887,5 +1916,7 @@ export const projectSchema = z.strictObject({
   /** The course player's frame (P8.1). */
   player: playerSettingsSchema,
   publish: publishSettingsSchema,
+  /** Reviewers' comments (B41, format 43). */
+  reviewComments: z.array(reviewCommentSchema).max(50_000),
 });
 export type Project = z.infer<typeof projectSchema>;

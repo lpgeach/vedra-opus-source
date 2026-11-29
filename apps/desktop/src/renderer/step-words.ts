@@ -64,6 +64,9 @@ const COMMAND_WORDS: Record<CommandName, string> = {
   'object.rename': 'Rename an object',
   'object.group': 'Group',
   'object.ungroup': 'Ungroup',
+  'reviewComments.add': 'Import review comments',
+  'reviewComment.setResolved': 'Resolve a comment',
+  'reviewComment.remove': 'Delete a comment',
 };
 
 /** A step's label in words: a command's words, or a gesture's own. */

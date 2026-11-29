@@ -19,7 +19,7 @@ Two parts, one branch each.
 
 ## Part B: review copy and comments
 
-To be designed in its own brief before building: a review copy of the published course with a comment button and a way to save the comments as a file; File → Import Review Comments… and a list of them in the editor.
+Its own brief: `docs/briefs/B41b-review-comments.md`.
 
 ## Done when (part A)
 

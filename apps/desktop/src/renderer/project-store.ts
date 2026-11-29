@@ -7,6 +7,8 @@
  * installation, this belongs to the open project.
  */
 import { courseDataCsv, scriptRows } from './course-export';
+import { reviewFileSchema } from '@vedraopus/model';
+import type { ReviewComment } from '@vedraopus/model';
 import {
   allSlides,
   createHistory,
@@ -404,6 +406,47 @@ export const editor = {
     const result = await window.vedraopus.template.open(path);
     if (result.status !== 'cancelled') setState({ templatesOpen: false });
     settle(result);
+  },
+  /**
+   * File → Import Review Comments… (B41 part B): reviewers' comments files, each read with its
+   * schema; their comments added once each, as one undo step; the Comments tab shown.
+   * Returns how many were new, or null when cancelled.
+   */
+  importReviewComments: async (): Promise<number | null> => {
+    const open = state.open;
+    if (!open) return null;
+    let files: { fileName: string; text: string }[] | null;
+    try {
+      files = await window.vedraopus.project.openReviewComments();
+    } catch (error) {
+      setState({ error: messageOf(error) });
+      return null;
+    }
+    if (!files) return null;
+    const comments: ReviewComment[] = [];
+    const refused: string[] = [];
+    for (const file of files) {
+      let parsed: ReturnType<typeof reviewFileSchema.safeParse>;
+      try {
+        parsed = reviewFileSchema.safeParse(JSON.parse(file.text));
+      } catch {
+        refused.push(file.fileName);
+        continue;
+      }
+      if (!parsed.success) refused.push(file.fileName);
+      else comments.push(...parsed.data.comments.map((each) => ({ ...each, resolved: false })));
+    }
+    const before = open.history.project.reviewComments.length;
+    if (comments.length > 0) open.history.execute('reviewComments.add', { comments });
+    const added = open.history.project.reviewComments.length - before;
+    if (refused.length > 0) {
+      setState({
+        error: `Not a review comments file: ${refused.join(', ')}. Comments come from a review copy's Save Comments.`,
+      });
+    }
+    ui.setCollapsed('bottom', false);
+    ui.showBottomTab('comments');
+    return added;
   },
   /** File → Export Script… (B41): the course's words and notes, as a Word document. */
   exportScript: async (): Promise<string | null> => {

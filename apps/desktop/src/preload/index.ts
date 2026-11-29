@@ -41,6 +41,7 @@ const api: VedraOpusApi = {
     openPath: (path) => invoke('project:openPath', path),
     saveScript: (script) => invoke('project:saveScript', script),
     saveCourseData: (data) => invoke('project:saveCourseData', data),
+    openReviewComments: () => invoke('project:openReviewComments'),
     autosave: (projectJson) => invoke('project:autosave', projectJson),
     save: (projectJson) => invoke('project:save', projectJson),
     saveAs: (projectJson) => invoke('project:saveAs', projectJson),

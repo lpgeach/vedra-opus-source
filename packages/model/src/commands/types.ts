@@ -16,6 +16,7 @@ import type {
   ObjectState,
   Project,
   PublishSettings,
+  ReviewComment,
   Scene,
   SceneObject,
   Slide,
@@ -95,6 +96,10 @@ export interface CommandMap {
   'project.translate': { units: TranslatedUnit[]; language: string };
   /** How the course is published; parts left out stay as they are. */
   'project.setPublishSettings': { settings: Partial<PublishSettings> };
+  /** Reviewers' comments brought in (B41); ones already there are left as they are. */
+  'reviewComments.add': { comments: ReviewComment[] };
+  'reviewComment.setResolved': { commentId: string; resolved: boolean };
+  'reviewComment.remove': { commentId: string };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;

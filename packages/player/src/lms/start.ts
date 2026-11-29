@@ -1,3 +1,4 @@
+import { mountReview } from '../review';
 import { interactionsOf } from './interactions';
 import { reportStatus } from '@vedraopus/engine';
 import type { Engine } from '@vedraopus/engine';
@@ -23,6 +24,8 @@ export interface StartOptions extends Omit<PlayerOptions, 'restore'> {
   edition?: Scorm2004Edition;
   /** For xAPI and cmi5: the activity IRI when the launch gives none. Default `urn:vedraopus:course:<project id>`. */
   activityId?: string;
+  /** A review copy (B41): reviewers' comment tools over the course. */
+  review?: boolean;
 }
 
 function driverFor(
@@ -170,6 +173,9 @@ export function startCourse(
     });
   };
 
+  // A review copy's comment tools (B41), over the course.
+  const review = options.review ? mountReview(container, project, () => player?.engine) : null;
+
   let loading: HTMLElement | null = null;
   if (connected && driver?.ready) {
     loading = document.createElement('div');
@@ -211,6 +217,7 @@ export function startCourse(
       window.removeEventListener('pagehide', finish);
       window.removeEventListener('beforeunload', finish);
       loading?.remove();
+      review?.destroy();
       player?.destroy();
     },
   };

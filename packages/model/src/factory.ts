@@ -178,6 +178,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     tracking: defaultTracking(),
     player: defaultPlayer(),
     publish: defaultPublishSettings(),
+    reviewComments: [],
   };
 }
 

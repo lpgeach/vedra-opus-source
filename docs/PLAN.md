@@ -529,9 +529,9 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: as its brief says, agreeing with the Tab Order dialog and the checker.
       **Decide first:** the design. Headings may change the saved format.
 
-- [ ] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
+- [x] **B41 Script and course-data export, and review comments.** Export the course's script and data, and keep reviewers' comments.
       Done when: as its brief says.
-      **Decided** (Luke, 2026-11-29): files only. The script and course data exported as a document or spreadsheet; reviewers get a review copy of the published course and their comments come back as a file the author imports. No server. Part A (script and course data) done: brief `docs/briefs/B41-script-data-review.md`; part B (review copy and comments) next.
+      **Decided** (Luke, 2026-11-29): files only. The script and course data exported as a document or spreadsheet; reviewers get a review copy of the published course and their comments come back as a file the author imports. No server. Part A (script and course data) done: brief `docs/briefs/B41-script-data-review.md`; part B (review copy and comments): `docs/briefs/B41b-review-comments.md`, format 43.
 
 - [x] **B42 Version history.** Earlier versions of a project can be seen and brought back.
       Done when: as its brief says.
