@@ -74,6 +74,7 @@ import { PanoramaFormat } from './PanoramaFormat';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { t } from '../../shared/strings';
+import { seconds } from '../seconds';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -463,7 +464,7 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                   {slide.triggers.length}
                 </span>
               )}
-              <span className="slide-badge">{slide.baseLayer.timeline.duration} s</span>
+              <span className="slide-badge">{seconds(slide.baseLayer.timeline.duration)}</span>
             </span>
           </span>
         </button>
