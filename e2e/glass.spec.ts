@@ -71,12 +71,16 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
 
     // The panels are glass cards too (B49), and their tabs pills like the ribbon's.
     const panel = page.getByTestId('panel-right');
+    // Translucent glass over the wash, without a blur of their own (alpha 9: a blur on every
+    // card cost frames without a graphics card, and over the smooth wash it changed nothing).
     const card = () =>
       panel.evaluate((el) => ({
+        glass: getComputedStyle(el, '::before').backgroundImage,
         blur: getComputedStyle(el, '::before').backdropFilter,
         radius: getComputedStyle(el).borderTopLeftRadius,
       }));
-    expect((await card()).blur).toContain('blur(');
+    expect((await card()).glass).toContain('linear-gradient');
+    expect((await card()).blur).toBe('none');
     expect((await card()).radius).toBe('14px');
     // The stage's toolbar and the panels' headers end on one line (Luke, 2026-11-30).
     const bottomOf = (locator: typeof panel) =>
@@ -105,7 +109,7 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     });
     await expect.poll(async () => (await look()).blur).toBe('none');
     expect((await look()).wash).toBe('none');
-    expect((await card()).blur).toBe('none');
+    expect((await card()).glass).toBe('none');
   } finally {
     await app.close();
   }
