@@ -35,9 +35,28 @@ jobs:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
 
+  # eSpeak NG as WebAssembly, for the natural voices' pronunciation (B50), built once here from
+  # its pinned source (the same on every system), then taken by the checks and the packages.
+  espeak:
+    name: eSpeak NG (WebAssembly)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: vendor/kokoro/espeak
+          key: espeak-wasm-${{ hashFiles('scripts/build-espeak.sh', 'scripts/espeak/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-espeak.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: espeak-wasm
+          path: vendor/kokoro/espeak
+
   verify:
     name: Verify (${{ matrix.os }})
-    needs: ffmpeg-windows
+    needs: [ffmpeg-windows, espeak]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,6 +90,10 @@ jobs:
           path: vendor/kokoro
           key: kokoro-${{ hashFiles('scripts/fetch-kokoro.mjs', 'package-lock.json') }}
       - run: npm run fetch:kokoro
+      - uses: actions/download-artifact@v4
+        with:
+          name: espeak-wasm
+          path: vendor/kokoro/espeak
       # The speech tests use the system's espeak-ng on Linux (docs/briefs/P6.8-text-to-speech.md).
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y espeak-ng
@@ -101,10 +124,10 @@ jobs:
 
   package:
     name: Package (${{ matrix.os }})
-    needs: [verify, ffmpeg-windows]
+    needs: [verify, ffmpeg-windows, espeak]
     # Built even when a check fails, so an intermittent test never holds the installers back;
     # the checks still show their failures (Luke, 2026-11-27: "force an installer build").
-    if: ${{ !cancelled() && needs.ffmpeg-windows.result == 'success' }}
+    if: ${{ !cancelled() && needs.ffmpeg-windows.result == 'success' && needs.espeak.result == 'success' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -148,6 +171,10 @@ jobs:
         with:
           path: vendor/kokoro
           key: kokoro-${{ hashFiles('scripts/fetch-kokoro.mjs', 'package-lock.json') }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: espeak-wasm
+          path: vendor/kokoro/espeak
       # Packaging never uploads: a release is published by hand (docs/releasing.md).
       # The Mac apps are signed ad hoc (`-c.mac.identity=-`), as alpha 4's were: without it,
       # Apple Silicon calls the downloaded app "damaged" (skills/project-specific.md #174).

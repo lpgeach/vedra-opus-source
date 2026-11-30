@@ -8,6 +8,8 @@
  *   list), and the script itself.
  * - LibreOffice: The Document Foundation's source archive for the version
  *   `scripts/fetch-libreoffice.mjs` fetches.
+ * - eSpeak NG: the release archive `scripts/build-espeak.sh` pins (its version and SHA-256 are
+ *   read from the script), the script, and our wrapper linked with it (scripts/espeak/).
  *
  * Each archive is checked against its SHA-256; an archive already in the folder
  * and matching is kept. Writes `release-sources/` (git ignores it), with a README.
@@ -49,6 +51,19 @@ export const LIBREOFFICE_SOURCE = {
   sha256: '83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28',
 };
 
+/** The eSpeak NG source `build-espeak.sh` builds the natural voices' pronunciation from (B50). */
+export function espeakSource(script) {
+  const version = /^ESPEAK_VERSION=([\d.]+)$/m.exec(script)?.[1];
+  const sha256 = /^ESPEAK_SHA256=([0-9a-f]{64})$/m.exec(script)?.[1];
+  if (!version || !sha256) return null;
+  return {
+    version,
+    file: `espeak-ng-${version}.tar.gz`,
+    url: `https://github.com/espeak-ng/espeak-ng/archive/refs/tags/${version}.tar.gz`,
+    sha256,
+  };
+}
+
 const sha256Of = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 /** Download `url` to `path` unless a file with the right SHA-256 is there; then check it. */
@@ -79,7 +94,7 @@ export async function fetchChecked({ file, url, sha256 }, folder) {
 }
 
 /** The README that goes with the files. */
-export function readme(version, ffmpeg, libreOffice) {
+export function readme(version, ffmpeg, libreOffice, espeak) {
   const lines = [
     `The source code of the third-party programs Vedra Opus ${version} ships, for its release.`,
     '',
@@ -94,6 +109,16 @@ export function readme(version, ffmpeg, libreOffice) {
     '  (scripts/fetch-libreoffice.mjs); none of its files is changed. Its build also downloads',
     '  further third-party archives of its own, listed in download.lst inside the archive.',
     '',
+    ...(espeak
+      ? [
+          `eSpeak NG ${espeak.version} (GPL 3.0 or later), for the natural voices' pronunciation, built`,
+          '  to WebAssembly by espeak-ng/build-espeak.sh from:',
+          `  ${espeak.file}  SHA-256 ${espeak.sha256}  (from ${espeak.url})`,
+          '  linked with espeak-ng/vo-espeak.c (GPL 3.0 or later), which turns text into phonemes.',
+          '  The Emscripten SDK the script names is a tool for the build, not part of what is shipped.',
+          '',
+        ]
+      : []),
   ];
   return lines.join('\n');
 }
@@ -119,7 +144,17 @@ async function main() {
   for (const source of ffmpeg) await fetchChecked(source, join(out, 'ffmpeg'));
   copyFileSync(buildScript, join(out, 'ffmpeg', 'build-ffmpeg.sh'));
   await fetchChecked(LIBREOFFICE_SOURCE, join(out, 'libreoffice'));
-  writeFileSync(join(out, 'README.txt'), readme(version, ffmpeg, LIBREOFFICE_SOURCE));
+  const espeakScript = join(root, 'scripts', 'build-espeak.sh');
+  const espeak = espeakSource(readFileSync(espeakScript, 'utf8'));
+  if (!espeak) throw new Error('build-espeak.sh names no eSpeak NG version and SHA-256.');
+  mkdirSync(join(out, 'espeak-ng'), { recursive: true });
+  await fetchChecked(espeak, join(out, 'espeak-ng'));
+  copyFileSync(espeakScript, join(out, 'espeak-ng', 'build-espeak.sh'));
+  copyFileSync(
+    join(root, 'scripts', 'espeak', 'vo-espeak.c'),
+    join(out, 'espeak-ng', 'vo-espeak.c'),
+  );
+  writeFileSync(join(out, 'README.txt'), readme(version, ffmpeg, LIBREOFFICE_SOURCE, espeak));
   console.log(`The sources are in ${out}: attach them to the release (docs/releasing.md).`);
 }
 

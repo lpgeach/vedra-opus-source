@@ -10,9 +10,17 @@ import type { SpeechProvider, SpeechVoice } from './providers';
 /** Natural voices are saved as `kokoro:<voice file>`, as `kokoro:bf_emma`. */
 export const KOKORO_PREFIX = 'kokoro:';
 
-/** Whether `dir` holds the natural voices' model (vendor/kokoro, or the app's resources/voices). */
+/**
+ * Whether `dir` holds the natural voices: the model (npm run fetch:kokoro) and our eSpeak NG
+ * (scripts/build-espeak.sh). vendor/kokoro in development, the app's resources/voices packaged.
+ */
 export function hasKokoro(dir: string): boolean {
-  return existsSync(join(dir, 'model.onnx')) && existsSync(join(dir, 'tokenizer.json'));
+  return [
+    'model.onnx',
+    'tokenizer.json',
+    'espeak/espeak.wasm',
+    'espeak/espeak-ng-data/en_dict',
+  ].every((file) => existsSync(join(dir, file)));
 }
 
 /**

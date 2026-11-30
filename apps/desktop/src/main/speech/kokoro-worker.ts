@@ -1,8 +1,8 @@
 /**
  * The natural voices' worker thread (docs/briefs/B50-natural-voices.md): loads Kokoro once and
  * makes speech, so the app's main thread never waits on the model. ONNX Runtime runs as
- * WebAssembly (no native module); eSpeak NG (in `phonemizer`, also WebAssembly) gives the
- * phonemes. Nothing here reaches the network: the model, the voices and ONNX Runtime's files
+ * WebAssembly (no native module); eSpeak NG, which we build to WebAssembly from a pinned
+ * release (scripts/build-espeak.sh), gives the phonemes. Nothing here reaches the network: the model, the voices and ONNX Runtime's files
  * are read from `dir`.
  *
  * Messages in: `{ id, text, voice, language, speed }`. Out: `{ id, samples }` or `{ id, error }`.
@@ -12,7 +12,6 @@ import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parentPort, workerData } from 'node:worker_threads';
 import * as ort from 'onnxruntime-web';
-import { phonemize } from 'phonemizer';
 import {
   KOKORO_SAMPLE_RATE,
   PAUSES,
@@ -79,6 +78,62 @@ async function loadVoice(name: string): Promise<Float32Array> {
   return voice;
 }
 
+/** Our eSpeak NG module (scripts/build-espeak.sh and scripts/espeak/vo-espeak.c). */
+interface EspeakModule {
+  _vo_init(path: number): number;
+  _vo_voice(name: number): number;
+  _vo_ipa(text: number): number;
+  _free(pointer: number): void;
+  stringToNewUTF8(text: string): number;
+  UTF8ToString(pointer: number): string;
+}
+
+let espeak: Promise<(text: string, voice: string) => string> | null = null;
+
+/** eSpeak NG, started once with its data beside it: IPA phonemes for text in a voice. */
+function loadEspeak(): Promise<(text: string, voice: string) => string> {
+  espeak ??= (async () => {
+    const folder = join(dir, 'espeak');
+    const { default: start } = (await import(
+      /* @vite-ignore */ pathToFileURL(join(folder, 'espeak.mjs')).href
+    )) as { default: () => Promise<EspeakModule> };
+    const module = await start();
+    const withText = <T>(text: string, use: (pointer: number) => T): T => {
+      const pointer = module.stringToNewUTF8(text);
+      try {
+        return use(pointer);
+      } finally {
+        module._free(pointer);
+      }
+    };
+    if (withText(folder, (path) => module._vo_init(path)) <= 0) {
+      throw new Error('eSpeak NG could not start: its data is missing.');
+    }
+    let current = '';
+    return (text, voice) => {
+      if (voice !== current) {
+        if (withText(voice, (name) => module._vo_voice(name)) !== 0) {
+          throw new Error(`eSpeak NG has no voice "${voice}".`);
+        }
+        current = voice;
+      }
+      const result = withText(text, (pointer) => module._vo_ipa(pointer));
+      if (result === 0) throw new Error('eSpeak NG ran out of memory.');
+      try {
+        // One clause to a line, as eSpeak NG's own WebAssembly wrapper gives them.
+        return module
+          .UTF8ToString(result)
+          .split('\n')
+          .filter((line) => line.length > 0)
+          .join(' ');
+      } finally {
+        module._free(result);
+      }
+    };
+  })();
+  return espeak;
+}
+
 /** A piece's phonemes: the words through eSpeak NG, the punctuation kept as it is. */
 async function phonemesOf(piece: string, language: KokoroVoice['language']): Promise<string> {
   const parts: string[] = [];
@@ -89,13 +144,10 @@ async function phonemesOf(piece: string, language: KokoroVoice['language']): Pro
     at = match.index + match[0].length;
   }
   if (at < piece.length) parts.push(piece.slice(at));
-  const espeak = language === 'en-GB' ? 'en' : 'en-us';
+  const voice = language === 'en-GB' ? 'en' : 'en-us';
   // Only `replace` with the global pattern: `test` would carry its position between calls.
-  const said = await Promise.all(
-    parts.map(async (part) =>
-      part.replace(PAUSES, '') === '' ? part : (await phonemize(part, espeak)).join(' '),
-    ),
-  );
+  const ipa = await loadEspeak();
+  const said = parts.map((part) => (part.replace(PAUSES, '') === '' ? part : ipa(part, voice)));
   return fixPhonemes(said.join(''), language);
 }
 
