@@ -259,6 +259,19 @@ export function withNaturalVoices(
   };
 }
 
+/**
+ * Voices in the order the Text to Speech dialog lists them: a system engine's by name; the
+ * natural voices (alone, or first with the system's) in their own order, best first, so the
+ * dialog's first choice is a good one (alpha 9: alone, they were sorted and Bella came first).
+ */
+export function listedVoices(
+  provider: Pick<SpeechProvider, 'id'>,
+  voices: readonly SpeechVoice[],
+): SpeechVoice[] {
+  if (provider.id === 'kokoro' || provider.id === 'voices') return [...voices];
+  return [...voices].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** What to tell an author whose system has no voices. */
 export const NO_VOICES_HINT =
   'No voices are installed. On Linux, install espeak-ng (for example sudo apt install espeak-ng, or sudo pacman -S espeak-ng), then open this again.';

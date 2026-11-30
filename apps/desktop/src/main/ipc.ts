@@ -2,7 +2,7 @@ import { app, clipboard, dialog, ipcMain, Menu, shell } from 'electron';
 import { drawsOverlay, TITLE_BAR_HEIGHT } from './title-bar';
 import { exportHandout, exportHandoutDocument } from './handout';
 import { exportVideo, VideoCancelled } from './video/export';
-import { NO_VOICES_HINT } from './speech/providers';
+import { NO_VOICES_HINT, listedVoices } from './speech/providers';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import type { createScreenCapture } from './screen-capture';
@@ -185,11 +185,7 @@ export function registerIpcHandlers(context: IpcContext): void {
       const voices = await provider.voices();
       return {
         provider: { id: provider.id, name: provider.name },
-        // Natural voices and the system's are already in order (B50); one engine's by name.
-        voices:
-          provider.id === 'voices'
-            ? voices
-            : [...voices].sort((a, b) => a.name.localeCompare(b.name)),
+        voices: listedVoices(provider, voices),
         hint: voices.length === 0 ? NO_VOICES_HINT : null,
       };
     },
