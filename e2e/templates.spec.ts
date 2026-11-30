@@ -34,7 +34,7 @@ test('a project saved as a template starts a new project, with its slides and pi
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
-    await page.getByRole('button', { name: 'Picture…' }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('1 object selected');
 
     // Save as Template…: a copy; the open project stays as it was.

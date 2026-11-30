@@ -18,14 +18,15 @@
   font-size: 13px;
   line-height: 1.4;
 
-  --bg: light-dark(#eceef2, #15171b); /* behind everything; the stage surround */
+  /* Behind everything: in light, a deeper blue-grey, so the glass stands out (B49, Luke). */
+  --bg: light-dark(#c9cede, #15171b);
   --chrome: light-dark(#f7f8fa, #1f2227); /* top bar, ribbon, status bar, panel headers */
   --surface: light-dark(#ffffff, #25282e); /* panels, cards, inputs */
   --hover: light-dark(#e6e8ee, #31353d);
   --active: light-dark(#dcdff7, #33376b);
   --border: light-dark(#d3d7de, #3a3f48);
   --fg: light-dark(#1d2026, #e7e9ee);
-  --fg-muted: light-dark(#636973, #9ba1ac);
+  --fg-muted: light-dark(#545a66, #9ba1ac);
   --accent: light-dark(#4a4fd8, #8d92ff);
   --accent-fg: light-dark(#ffffff, #101225);
   --focus: light-dark(#4a4fd8, #a3a7ff);
@@ -36,21 +37,31 @@
   --warning-bg: light-dark(#fdf3dc, #3d3019);
   --warning-fg: light-dark(#7a5300, #f3cf7f);
   /* Liquid glass (B48, Luke 2026-11-29): see-through, frosted surfaces over a soft colour wash. */
-  --glass: light-dark(rgb(255 255 255 / 0.55), rgb(38 42 52 / 0.55));
-  --glass-strong: light-dark(rgb(255 255 255 / 0.8), rgb(60 65 80 / 0.72));
+  --glass: light-dark(rgb(255 255 255 / 0.62), rgb(38 42 52 / 0.55));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.86), rgb(60 65 80 / 0.72));
   --glass-edge: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.14));
   --glass-line: light-dark(rgb(20 23 31 / 0.08), rgb(255 255 255 / 0.08));
   --glass-groove: light-dark(rgb(20 23 31 / 0.34), rgb(0 0 0 / 0.6));
-  --glass-shadow: 0 10px 30px light-dark(rgb(60 70 140 / 0.12), rgb(0 0 0 / 0.45));
+  /* Menus, galleries and dialogs (B49): glass you can read on, nearly opaque, no blur. */
+  --glass-menu: light-dark(rgb(250 251 255 / 0.94), rgb(40 44 54 / 0.95));
+  --glass-shadow: 0 10px 30px light-dark(rgb(40 48 110 / 0.2), rgb(0 0 0 / 0.45));
+  /* The chosen tab (B49): in light, solid white with an accent ring, plain to see. */
+  --chosen: light-dark(#ffffff, rgb(60 65 80 / 0.72));
+  /* Around the slide on the stage (B49): a well inside the glass, solid so objects past the
+     slide can be hidden or dimmed against it. */
+  --surround: light-dark(#dde1ea, #1b1e24);
+  --chosen-shadow:
+    0 1px 3px light-dark(rgb(20 24 60 / 0.22), rgb(0 0 0 / 0.4)),
+    0 0 0 1px light-dark(rgb(74 79 216 / 0.35), transparent), inset 0 1px 0 var(--glass-edge);
   /* Etched: a fine light line below each letter and icon, a faint shade above. */
   --etch-text:
     0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)),
     0 -1px 0 light-dark(rgb(20 23 31 / 0.06), rgb(255 255 255 / 0.05));
   --etch-icon: drop-shadow(0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.55)));
   --wash:
-    radial-gradient(1200px 500px at 8% -10%, light-dark(#dfe2ff, #2a2d66) 0%, transparent 60%),
-    radial-gradient(900px 420px at 92% -20%, light-dark(#ffe3f3, #4a2350) 0%, transparent 60%),
-    radial-gradient(900px 500px at 50% 0%, light-dark(#e3f3ff, #133349) 0%, transparent 65%);
+    radial-gradient(1200px 500px at 8% -10%, light-dark(#aeb5f2, #2a2d66) 0%, transparent 60%),
+    radial-gradient(900px 420px at 92% -20%, light-dark(#eab6d6, #4a2350) 0%, transparent 60%),
+    radial-gradient(900px 500px at 50% 0%, light-dark(#acd4f0, #133349) 0%, transparent 65%);
   --shadow:
     0 1px 2px light-dark(rgb(20 23 31 / 12%), rgb(0 0 0 / 40%)),
     0 4px 16px light-dark(rgb(20 23 31 / 10%), rgb(0 0 0 / 35%));
@@ -715,11 +726,14 @@ button.link {
  * The compact ribbon (B17): a group's main command large, the rest small, three to a column,
  * as authoring tools lay theirs out, so the ribbon fits the window.
  */
+/* No more than two rows (B49, Luke 2026-11-29): a third command starts a second column. */
 .ribbon-stack {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-content: center;
+  gap: 4px 2px;
   align-self: stretch;
 }
 
@@ -728,7 +742,7 @@ button.link {
   justify-content: flex-start;
   gap: 6px;
   min-width: 0;
-  height: 21px;
+  height: 26px;
   padding: 0 6px;
   border-radius: 4px;
 }
@@ -739,7 +753,7 @@ button.link {
 
 .ribbon-stack-select {
   max-width: 150px;
-  height: 21px;
+  height: 24px;
   padding: 0 4px;
   font-size: 12px;
 }
@@ -751,14 +765,6 @@ button.link {
 
 .ribbon-group-tight .ribbon-stack-select {
   max-width: 84px;
-}
-
-/* Its large commands' names on two lines (Animation Painter, New Slide). */
-.ribbon-group-tight .ribbon-button:not(.compact) > span {
-  max-width: 76px;
-  white-space: normal;
-  line-height: 1.15;
-  text-align: center;
 }
 
 /* Its lists and number fields narrower too, so a 1024-pixel window keeps Home's groups open. */
@@ -1168,11 +1174,11 @@ button.link {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  box-shadow: 0 0 0 100000px var(--bg);
+  box-shadow: 0 0 0 100000px var(--surround);
 }
 
 .stage-off-slide[data-off-slide='dim'] {
-  box-shadow: 0 0 0 100000px color-mix(in srgb, var(--bg) 50%, transparent);
+  box-shadow: 0 0 0 100000px color-mix(in srgb, var(--surround) 50%, transparent);
 }
 
 .stage-overlay {
@@ -3545,7 +3551,7 @@ fieldset p.muted {
   margin: 0 0 4px;
   font-weight: 600;
 }
-.a11y-check-slide h3 {
+.a11y-check-slide h4 {
   margin: 12px 0 4px;
   font-size: 13px;
 }
@@ -4137,7 +4143,7 @@ fieldset p.muted {
 .panel-note p {
   margin: 6px 0 0;
 }
-.a11y-check-slide h3 {
+.a11y-check-slide h4 {
   margin: 4px 0 6px;
   color: var(--fg-muted);
   font-size: 11px;
@@ -4348,16 +4354,14 @@ fieldset p.muted {
   border-radius: 999px;
 }
 .ribbon-tabs .tab[aria-selected='true'] {
-  background: var(--glass-strong);
+  background: var(--chosen);
   color: var(--accent);
-  box-shadow:
-    0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
-    inset 0 1px 0 var(--glass-edge);
+  box-shadow: var(--chosen-shadow);
 }
-/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it.
-   No wider than alpha 8's groups: a small laptop's ribbon must not fold more (alpha 9 CI). */
+/* Between groups (Slide | Media | …): an etched groove, a dark line with a light edge beside it,
+   the full height of the group, its name included (B49). */
 .ribbon-group {
-  padding: 0 4px;
+  padding: 0 6px;
   border-right-color: var(--glass-groove);
   box-shadow: 1px 0 0 var(--glass-edge);
 }
@@ -4389,10 +4393,9 @@ fieldset p.muted {
   border-radius: 999px;
 }
 .ribbon-views.segmented button[aria-pressed='true'] {
-  background: var(--glass-strong);
-  box-shadow:
-    inset 0 1px 0 var(--glass-edge),
-    0 1px 2px rgb(0 0 0 / 0.1);
+  background: var(--chosen);
+  color: var(--accent);
+  box-shadow: var(--chosen-shadow);
 }
 /* Etched text and icons, on the glass: the ribbon and the title bar. */
 .ribbon,
@@ -4427,28 +4430,15 @@ fieldset p.muted {
     backdrop-filter: none;
   }
 }
-/* Group names turned on their side (−90°), at the start of each group (Luke, 2026-11-29). */
-.ribbon-group {
-  flex-direction: row;
-  gap: 2px;
-  padding-left: 2px;
-}
+/* Group names underneath, centred (B49, Luke 2026-11-29: "back to the bottom"); a folded
+   group's name is on its button. */
 .ribbon-group-label {
-  order: -1;
-  align-self: stretch;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  white-space: normal;
-  font-size: 10px;
-  line-height: 1.05;
-  text-align: center;
-  padding-left: 2px;
-  border-left: 1px solid var(--glass-line);
+  padding-top: 1px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
 }
-/* A folded group's button already names it: only the line before it stays. */
 .ribbon-group-folded .ribbon-group-label {
-  font-size: 0;
-  padding-left: 0;
+  display: none;
 }
 
 /* ---------- File (B20) ----------
@@ -5232,4 +5222,244 @@ fieldset p.muted {
    colour, taken from it; a clear bar gave them black. There the bar stays solid. */
 .title-bar.title-bar-solid {
   background: var(--chrome);
+}
+
+/* ---------- Glass everywhere (B49, Luke 2026-11-29) ----------
+   The ribbon's glass on every surface: the panels, their rails and the stage are glass cards
+   over the wash, the splitters the gaps between them. As for the ribbon (pitfall #184), the
+   blur is a layer behind each card, never a backdrop-filter on it: the cards hold menus. */
+.workspace {
+  margin: 0 10px 2px;
+}
+.panel,
+.rail,
+.stage-area {
+  position: relative;
+  background: none;
+  border-radius: 14px;
+}
+.panel::before,
+.rail::before,
+.stage-area::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--glass-edge);
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--glass-strong), var(--glass));
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1));
+  backdrop-filter: blur(24px) saturate(160%);
+  pointer-events: none;
+}
+.rail-left,
+.rail-right,
+.rail-bottom {
+  border: none;
+}
+.panel-header,
+.stage-toolbar {
+  background: none;
+  border-bottom-color: var(--glass-line);
+  text-shadow: var(--etch-text);
+}
+.panel-header button,
+.stage-toolbar button {
+  text-shadow: inherit;
+}
+.panel-header {
+  border-radius: 14px 14px 0 0;
+}
+.stage-toolbar {
+  border-radius: 14px 14px 0 0;
+}
+.panel-section + .panel-section {
+  border-top-color: var(--glass-line);
+}
+.stage-body {
+  background: var(--surround);
+  border-radius: 0 0 14px 14px;
+}
+/* The gaps between the cards; the line shows when the pointer finds it. */
+.splitter {
+  background-color: transparent;
+}
+.status-bar {
+  background: none;
+  border-top: none;
+  text-shadow: var(--etch-text);
+}
+/* A trigger's words take the panel's width (B49, Luke 2026-11-29: "more conscious of white
+   space"): its tools sit on the line above, the first trigger's on its heading's line. */
+.trigger-group {
+  position: relative;
+  padding-top: 12px;
+}
+.trigger-group > .panel-subtitle {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  padding-right: 112px;
+}
+.trigger-item {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'tools tools'
+    'check text';
+  row-gap: 2px;
+}
+.trigger-item > input {
+  grid-area: check;
+  margin-top: 3px;
+}
+.trigger-item > .trigger-text {
+  grid-area: text;
+}
+.trigger-item > .trigger-tools {
+  grid-area: tools;
+  justify-self: end;
+}
+.trigger-item:first-child {
+  grid-template-areas: 'check text';
+}
+.trigger-item:first-child > .trigger-tools {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+}
+
+/* The Accessibility tab (B49, Luke 2026-11-29: "simplify"): two plain parts, This slide and
+   Whole course, under headings like the Triggers tab's; no boxes inside. */
+.a11y-part {
+  padding: 4px 12px 12px;
+}
+.a11y-part + .a11y-part {
+  border-top: 1px solid var(--glass-line);
+}
+.a11y-part > .panel-subtitle {
+  margin: 10px 0 8px;
+}
+.a11y-part fieldset {
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+}
+.a11y-part legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.a11y-part .tab-order > .field {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.a11y-part .tab-order > .field select {
+  flex: 1;
+  min-width: 0;
+}
+.a11y-mark {
+  margin-right: 6px;
+  color: var(--success-fg);
+  font-weight: 700;
+}
+.a11y-part .status-card {
+  margin: 0 0 8px;
+}
+
+/* Every tab a pill, as the ribbon's (B49, Luke 2026-11-29: "the same spacing above and below"):
+   room around it, the chosen one brighter glass in the accent colour. */
+.panel-header {
+  height: 36px;
+  padding: 4px 4px 4px 8px;
+}
+.tabs {
+  gap: 2px;
+}
+.tab {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 999px;
+}
+/* In a panel's narrow header, a little closer together. */
+.panel-header .tab {
+  padding: 3px 9px;
+}
+.tab[aria-selected='true'],
+.bottom-tabs .tab[aria-selected='true'] {
+  background: var(--chosen);
+  color: var(--accent);
+  box-shadow: var(--chosen-shadow);
+}
+.panel-bottom > .bottom-tabs {
+  padding: 6px;
+  border-right-color: var(--glass-line);
+}
+/* Menus, galleries, the File panel and the finder: readable glass with a bright edge. */
+.menu-panel,
+.gallery-panel,
+.import-cover-panel,
+.file-panel,
+.finder {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-menu);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-edge);
+}
+.menu-panel,
+.gallery-panel,
+.import-cover-panel {
+  border-radius: 12px;
+}
+.menu-item {
+  border-radius: 8px;
+}
+/* Dialogs: glass over the window, which blurs behind them. The backdrop is the whole window,
+   so its blur moves nothing fixed inside it. */
+.dialog-backdrop {
+  background: light-dark(rgb(30 34 52 / 0.22), rgb(0 0 0 / 0.4));
+  backdrop-filter: blur(8px) saturate(140%);
+}
+.dialog {
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  background: var(--glass-menu);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-edge);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel::before,
+  .rail::before,
+  .stage-area::before {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  .menu-panel,
+  .gallery-panel,
+  .import-cover-panel,
+  .file-panel,
+  .finder,
+  .dialog {
+    background: var(--surface);
+  }
+  .dialog-backdrop {
+    background: rgb(0 0 0 / 0.35);
+    backdrop-filter: none;
+  }
+}
+/* A choice of three, side by side and large (Off the Slide, Theme): no lone command (B49). */
+.ribbon-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ribbon-button[aria-checked='true'] {
+  background: var(--active);
 }

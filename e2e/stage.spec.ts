@@ -515,6 +515,20 @@ test('the View tab turns rulers, grid, guides and snapping on and off', async ()
     await expect(page.getByTestId('ruler-top')).toBeVisible();
     await expect(page.getByTestId('ruler-left')).toBeVisible();
     await expect(rulers).toHaveAttribute('aria-pressed', 'true');
+    // Every number lies wholly across its ruler's width (B49: the left one's were cut off);
+    // along it, numbers scroll past its ends.
+    const across = (ruler: string, side: 'x' | 'y') =>
+      page.getByTestId(ruler).evaluate((el, horizontal) => {
+        const edge = el.getBoundingClientRect();
+        return [...el.querySelectorAll('text')].filter((label) => {
+          const box = label.getBoundingClientRect();
+          return horizontal
+            ? box.left < edge.left - 0.5 || box.right > edge.right + 0.5
+            : box.top < edge.top - 0.5 || box.bottom > edge.bottom + 0.5;
+        }).length;
+      }, side === 'x');
+    expect(await across('ruler-left', 'x')).toBe(0);
+    expect(await across('ruler-top', 'y')).toBe(0);
 
     await grid.click();
     await expect(page.locator('.stage-grid')).toBeVisible();
@@ -778,7 +792,7 @@ test('inserts every kind of object', async () => {
     await expect(canvas(page).locator('[data-handle]')).toHaveCount(9);
 
     // A picture from disk goes into the media list and onto the slide at its own size.
-    await page.getByRole('button', { name: 'Picture…' }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     const picture = objects(page).last();
     await expect(picture).toHaveAttribute('data-object-type', 'image');
     expect(await frameOf(picture)).toEqual({ x: 608, y: 328, width: 64, height: 64, rotation: 0 });

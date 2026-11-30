@@ -67,7 +67,7 @@ test('Overview draws an arrow for a jump and flags a slide nothing reaches', asy
     // A jump from slide 1 to slide 3.
     await page.getByRole('button', { name: 'Slide View', exact: true }).click();
     await slideItems(page).first().click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('keyPress');

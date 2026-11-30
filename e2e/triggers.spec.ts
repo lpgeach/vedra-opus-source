@@ -38,7 +38,7 @@ test('click to reveal: built with the trigger wizard, played in preview', async 
   try {
     await buttonAndHiddenBox(page);
     await selectRow(page, 'Button');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers')).toContainText('No triggers on this slide');
 
     await page.getByRole('button', { name: 'New trigger' }).click();
@@ -88,7 +88,7 @@ test('conditions and otherwise, editing, enable, reorder, copy, paste and delete
     await variables.getByRole('button', { name: 'Close' }).click();
 
     await selectRow(page, 'Button');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await wizard(page).getByLabel('Action', { exact: true }).selectOption('setVariable');
     await wizard(page).getByLabel('Action operation').selectOption('add');
@@ -140,7 +140,7 @@ test('conditions and otherwise, editing, enable, reorder, copy, paste and delete
     // Pasting onto a slide without those objects is refused with a message.
     await ribbonTab(page, 'Home');
     await page.getByRole('button', { name: 'New Slide' }).click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'Paste trigger', exact: true }).click();
     await expect(page.getByTestId('error')).toContainText('not on this slide');
     await expect(items(page)).toHaveCount(0);

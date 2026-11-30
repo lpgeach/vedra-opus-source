@@ -76,7 +76,7 @@ test('a sound: inserted with its length and waveform, set to wait for a click, k
     await expect(page.getByTestId('format-panel')).toContainText('Length 2.50 s');
 
     await selectRow(page, 'Button');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await wizard(page).getByLabel('Action', { exact: true }).selectOption('playMedia');
     await expect(page.getByTestId('trigger-sentence')).toHaveText(
@@ -100,7 +100,7 @@ test('a sound: inserted with its length and waveform, set to wait for a click, k
     await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Volume')).toHaveValue('0.5');
     await expect(page.getByLabel('Audio starts')).toHaveValue('trigger');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('trigger-item')).toContainText(
       'Play media tone when the learner clicks Button',
     );

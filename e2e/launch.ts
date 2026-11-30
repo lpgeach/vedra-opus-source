@@ -1,5 +1,5 @@
 import { _electron as electron } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -74,7 +74,39 @@ export async function launchApp(
   });
   const page = await app.firstWindow();
   await emulateFocus(page);
+  await emulateUsualSize(page);
   return { app, page, userDataDir };
+}
+
+/** The app's usual window (DEFAULT_SIZE in `apps/desktop/src/main/window-state.ts`). */
+const USUAL_SIZE = { width: 1440, height: 900 };
+const sizeSessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * On a screen smaller than the app's usual window (the CI machines' 1024 × 768, pitfall #187)
+ * the window is clamped to the screen, and the ribbon folds groups that other features' tests
+ * click. There, the page is laid out at the usual size instead, so a test of a feature does not
+ * depend on the machine's screen. A test of the window's own size calls `useWindowSize` first.
+ */
+async function emulateUsualSize(page: Page): Promise<void> {
+  await page.waitForLoadState('domcontentloaded');
+  const width = await page.evaluate(() => window.innerWidth);
+  if (width >= 1280) return;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setDeviceMetricsOverride', {
+    ...USUAL_SIZE,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  sizeSessions.set(page, session);
+}
+
+/** Lay the page out at its window's real size again: for tests that resize the window. */
+export async function useWindowSize(page: Page): Promise<void> {
+  const session = sizeSessions.get(page);
+  if (!session) return;
+  await session.send('Emulation.clearDeviceMetricsOverride');
+  sizeSessions.delete(page);
 }
 
 /**

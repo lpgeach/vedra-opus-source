@@ -111,7 +111,7 @@ for (const theme of ['Dark', 'Light'] as const) {
         .filter({ hasText: 'Base Layer' })
         .locator('.layer-name')
         .click();
-      await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+      await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
       await page.getByRole('button', { name: 'New trigger' }).click();
       await follows('[data-testid="trigger-wizard"]');
       await follows('[data-testid="trigger-wizard"] select');

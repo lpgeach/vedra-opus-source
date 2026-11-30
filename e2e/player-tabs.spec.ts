@@ -71,7 +71,7 @@ test('tabs made in the Player dialog survive saving and work in the published co
     await playerDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
 
     // On slide 1, the Skip tab goes to the next slide.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('playerTab');

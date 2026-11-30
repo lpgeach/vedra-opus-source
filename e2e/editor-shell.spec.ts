@@ -3,10 +3,10 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, useWindowSize } from './launch';
 
 const DONT_SAVE = 1;
-const LIGHT_BACKGROUND = 'rgb(236, 238, 242)';
+const LIGHT_BACKGROUND = 'rgb(201, 206, 222)';
 const DARK_BACKGROUND = 'rgb(21, 23, 27)';
 
 const panel = (page: Page, name: 'left' | 'right' | 'bottom') => page.getByTestId(`panel-${name}`);
@@ -334,6 +334,7 @@ test('a narrow window keeps the ribbon inside it, not scrolling the editor, and 
   // page sideways. Since B17 the ribbon shows groups' small commands as icons, or folds groups,
   // instead of running off the side, so nothing is past the edge.
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await answerDialogs(app, { message: [DONT_SAVE] });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(900, 640));

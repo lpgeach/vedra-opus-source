@@ -52,7 +52,14 @@ export function AccessibilityCheck({ open }: { open: OpenProject }) {
     .filter(({ found }) => found.length > 0);
 
   return (
-    <div className="a11y-check" data-testid="a11y-check">
+    <section
+      className="a11y-part a11y-check"
+      aria-labelledby="a11y-course"
+      data-testid="a11y-check"
+    >
+      <h3 className="panel-subtitle" id="a11y-course">
+        Whole course
+      </h3>
       {/* A status card first (Luke, 2026-11-28: say plainly what this is): green with a tick
           when nothing is found, amber with the count when something is. */}
       <div className="status-card" data-state={issues.length === 0 ? 'ok' : 'problems'}>
@@ -60,7 +67,6 @@ export function AccessibilityCheck({ open }: { open: OpenProject }) {
           {issues.length === 0 ? '✓' : '!'}
         </span>
         <div className="status-text">
-          <h2 className="status-title">Accessibility check</h2>
           <p className="a11y-check-summary" role="status">
             {issues.length === 0
               ? 'No accessibility problems found.'
@@ -78,7 +84,7 @@ export function AccessibilityCheck({ open }: { open: OpenProject }) {
       </details>
       {bySlide.map(({ slide, found }) => (
         <section key={slide.id} className="a11y-check-slide">
-          <h3>{slide.title.trim() || 'Untitled slide'}</h3>
+          <h4>{slide.title.trim() || 'Untitled slide'}</h4>
           <ul>
             {found.map((issue, index) => {
               // Each Show button is described by its own problem, so a screen reader can tell them apart.
@@ -101,6 +107,6 @@ export function AccessibilityCheck({ open }: { open: OpenProject }) {
           </ul>
         </section>
       ))}
-    </div>
+    </section>
   );
 }

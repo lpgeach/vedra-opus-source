@@ -3,7 +3,8 @@ import { answerDialogs, launchApp } from './launch';
 
 /**
  * B48: the ribbon as frosted glass over a soft colour wash, with etched text and icons (Luke,
- * 2026-11-29), and solid again when the computer asks for less transparency.
+ * 2026-11-29), and solid again when the computer asks for less transparency. B49: the panels too,
+ * and the ribbon's group names underneath, with no more than two rows of commands.
  */
 test('the ribbon is glass with etched text and icons, and solid when less transparency is asked for', async () => {
   const { app, page } = await launchApp();
@@ -43,15 +44,42 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     expect(glass.icon).toContain('drop-shadow');
     expect(glass.wash).toContain('radial-gradient');
 
-    // Each group's name on its side, before the group's commands.
+    // Each group's name under its commands, centred (B49), and no more than two rows of them.
     const media = ribbon.getByRole('group', { name: 'Media', exact: true });
     await page.getByRole('tab', { name: 'Insert', exact: true }).click();
     const name = media.locator('.ribbon-group-label');
-    expect(await name.evaluate((el) => getComputedStyle(el).writingMode)).toBe('vertical-rl');
+    expect(await name.evaluate((el) => getComputedStyle(el).writingMode)).toBe('horizontal-tb');
     const nameBox = (await name.boundingBox())!;
     const itemsBox = (await media.locator('.ribbon-group-items').boundingBox())!;
-    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(itemsBox.x);
-    expect(nameBox.height).toBeGreaterThan(nameBox.width);
+    expect(nameBox.y).toBeGreaterThanOrEqual(itemsBox.y + itemsBox.height - 1);
+    const rows = await ribbon
+      .locator('.ribbon-stack')
+      .evaluateAll((stacks) =>
+        stacks.map(
+          (stack) =>
+            new Set([...stack.children].map((child) => child.getBoundingClientRect().top)).size,
+        ),
+      );
+    expect(Math.max(...rows)).toBeLessThanOrEqual(2);
+    // Nothing alone in a column of small commands: one left over is drawn large.
+    const alone = await ribbon
+      .locator('.ribbon-stack')
+      .evaluateAll((stacks) => stacks.filter((stack) => stack.children.length === 1).length);
+    expect(alone).toBe(0);
+    // Its names whole: no "…" that reads as text cut short.
+    expect(await media.innerText()).not.toContain('…');
+
+    // The panels are glass cards too (B49), and their tabs pills like the ribbon's.
+    const panel = page.getByTestId('panel-right');
+    const card = () =>
+      panel.evaluate((el) => ({
+        blur: getComputedStyle(el, '::before').backdropFilter,
+        radius: getComputedStyle(el).borderTopLeftRadius,
+      }));
+    expect((await card()).blur).toContain('blur(');
+    expect((await card()).radius).toBe('14px');
+    const tab = panel.getByRole('tab', { name: 'Object', exact: true });
+    expect(await tab.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('999px');
 
     // A menu from the ribbon opens just under its button: the glass must not move it.
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Slides', exact: true }).click();
@@ -71,6 +99,7 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     });
     await expect.poll(async () => (await look()).blur).toBe('none');
     expect((await look()).wash).toBe('none');
+    expect((await card()).blur).toBe('none');
   } finally {
     await app.close();
   }

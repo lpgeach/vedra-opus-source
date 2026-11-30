@@ -79,7 +79,7 @@ test('bound fields made in the app survive saving and write their variables in t
       .getByLabel('Field variable', { exact: true })
       .selectOption({ label: 'Name' });
     // When it loses focus, go on to slide 2.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('controlLosesFocus');
@@ -97,7 +97,7 @@ test('bound fields made in the app survive saving and write their variables in t
   try {
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]], message: [1] });
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText('when Text Entry loses focus');
     await ribbon(page, 'Home');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

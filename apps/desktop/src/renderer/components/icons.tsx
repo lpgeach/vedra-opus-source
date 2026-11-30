@@ -408,6 +408,13 @@ const paths = {
   emphasis: (
     <path d="M8 2l1.75 3.85 4.1.45-3.05 2.8.85 4.05L8 11.1l-3.65 2.05.85-4.05-3.05-2.8 4.1-.45z" />
   ),
+  // Import Media… (B49): into a tray, its own picture, not the Image one.
+  importMedia: (
+    <>
+      <path d="M8 2.5v7M5 6.75 8 9.75l3-3" />
+      <path d="M2.75 9.5v3.25h10.5V9.5" />
+    </>
+  ),
   // Save as Style… (B39): a plus.
   plus: <path d="M8 3v10M3 8h10" />,
   // Course Settings (B21): three sliders.

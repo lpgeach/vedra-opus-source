@@ -43,7 +43,7 @@ test('a scrolling panel made in the app survives saving and scrolls in the publi
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
     // The button goes on to slide 2.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Add trigger' }).click();
 
