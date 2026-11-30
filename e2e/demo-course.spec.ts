@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 /**
  * The demo course (docs/briefs/B4-demo-course.md): it ships with the app, opens from the
@@ -47,6 +47,56 @@ test('the demo course opens from the Welcome screen and the Help menu, as an uns
     const notices = page.getByRole('dialog', { name: 'Third-Party Notices' });
     await expect(notices).toContainText('Demo course media');
     await expect(notices).toContainText('CC-BY-4.0; public domain');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the demo course is narrated by a natural voice, in Deep Space, with Outfit headings (B51)', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await page.getByRole('button', { name: 'Explore the Demo Course', exact: true }).click();
+    await expect(page.getByTestId('project-title')).toHaveValue('The UK Space Industry in 2026', {
+      timeout: 60_000,
+    });
+    await page.getByTestId('slide-list').locator('.slide-item').nth(2).click();
+
+    // The narration was made by Emma, one of the natural voices (B50).
+    await page
+      .getByTestId('timeline-row')
+      .filter({ hasText: 'Narration' })
+      .locator('.timeline-name')
+      .click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit speech…' }).click();
+    const speech = page.getByTestId('speech-dialog');
+    await expect(speech.getByLabel('Voice')).toHaveValue('kokoro:bf_emma');
+    await speech.getByRole('button', { name: 'Cancel' }).click();
+
+    // As a learner sees it: Deep Space behind the slide, the heading in the course's Outfit.
+    const [preview] = await Promise.all([
+      app.waitForEvent('window'),
+      previewFrom(page, 'This Slide'),
+    ]);
+    const heading = preview.locator('.vo-player-stage').getByText('An £18.6 billion industry');
+    await expect(heading).toBeVisible({ timeout: 30_000 });
+    expect(await heading.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Outfit');
+    // The course carries the font, and it loads (fonts.check alone is true with no such font).
+    await expect
+      .poll(() =>
+        preview.evaluate(async () => {
+          await document.fonts.ready;
+          return [...document.fonts].some(
+            (face) => face.family.replace(/"/g, '') === 'Outfit' && face.status === 'loaded',
+          );
+        }),
+      )
+      .toBe(true);
+    const background = preview.locator('.vo-player-stage .vo-slide-background rect');
+    await expect(background).toHaveAttribute('fill', '#003247');
+    await preview.close();
   } finally {
     await app.close();
   }
