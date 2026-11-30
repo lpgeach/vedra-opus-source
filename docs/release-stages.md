@@ -184,6 +184,8 @@ Saved format 41, as alpha 5 to 7. The notes thank the feedback's sender without 
 72c8f51735a04156bdbeaad4b145e5cbad54e29f4212ea90e0b33325ee3f5282  Vedra-Opus-0.1.0-alpha.9-amd64.deb
 ```
 
+Titled **Vedra Opus alpha-9-public** on its release page (Luke: "this will be a public alpha release"); the tag, files and version keep `0.1.0-alpha.9`, so links and updates work.
+
 Saved format 46 (alpha 8 was 41): projects saved in alpha 9 do not open in alpha 8. The installers are about 110 MB larger, for the natural voices. See `logs/2026-11-30-session-124.md`.
 
 ## Beta (to come)
