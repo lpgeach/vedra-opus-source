@@ -14,6 +14,7 @@ import {
   run,
   sapiProvider,
   sapiRate,
+  listedVoices,
   sayProvider,
   withNaturalVoices,
   wordsPerMinute,
@@ -106,6 +107,21 @@ describe('natural voices with the system’s (B50)', () => {
     await expect(both.speak('No.', 'sapi:Hazel', 1, '/nowhere.wav')).rejects.toThrow(
       'another speech engine',
     );
+  });
+
+  it('lists the natural voices in their own order, alone or with the system’s; a system’s by name', () => {
+    const voice = (id: string, name: string) => ({ id, name, language: 'en' });
+    const natural = [voice('kokoro:bf_emma', 'Emma'), voice('kokoro:af_bella', 'Bella')];
+    expect(listedVoices({ id: 'kokoro' }, natural).map((each) => each.name)).toEqual([
+      'Emma',
+      'Bella',
+    ]);
+    expect(listedVoices({ id: 'voices' }, natural).map((each) => each.name)).toEqual([
+      'Emma',
+      'Bella',
+    ]);
+    const system = [voice('say:Zoe', 'Zoe'), voice('say:Albert', 'Albert')];
+    expect(listedVoices({ id: 'say' }, system).map((each) => each.name)).toEqual(['Albert', 'Zoe']);
   });
 
   it('is either one alone when the other is missing, and nothing when both are', () => {
