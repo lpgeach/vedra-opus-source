@@ -4,7 +4,7 @@
  *
  * It does what eSpeak NG's own WebAssembly wrapper (emscripten/espeakng_glue.cpp, synth_ipa_)
  * does: the phoneme trace, in IPA, of synthesising the text. Here the trace goes to memory, not
- * a file.
+ * a file, and has no separator between phonemes.
  *
  * Copyright (C) 2026 Vedra Opus contributors. Like eSpeak NG, which it is linked with, this file
  * is free software under the GNU General Public License, version 3 or (at your option) any
@@ -31,8 +31,9 @@ char *vo_ipa(const char *text) {
   size_t size = 0;
   FILE *trace = open_memstream(&phonemes, &size);
   if (!trace) return NULL;
-  /* Bit 1: IPA. The separator in bits 8 to 23 is unused while bit 7 is clear (as the glue). */
-  espeak_SetPhonemeTrace((1 << 1) | (' ' << 8), trace);
+  /* Bit 1: IPA, and no separator in bits 8 to 23: eSpeak NG 1.52 puts one between every
+     phoneme when it is given, and Kokoro was trained on whole words ("wˈɛlkʌm"). */
+  espeak_SetPhonemeTrace(1 << 1, trace);
   espeak_Synth(text, 0, 0, POS_CHARACTER, 0, 0, NULL, NULL);
   espeak_SetPhonemeTrace(0, NULL);
   fclose(trace);
