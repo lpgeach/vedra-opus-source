@@ -82,7 +82,7 @@ test('animations: an entrance, an exit and a motion path, set in the editor, kep
     await expect(page.getByTestId('motion-path')).toHaveCount(1);
     await expect(page.getByTestId('path-handle')).toHaveCount(2);
     await expect(page.getByLabel('Motion path', { exact: true })).toHaveValue(/.+/);
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('trigger-item')).toContainText(
       'Move Button along Line when the timeline of the slide starts',
     );
@@ -216,7 +216,7 @@ test('a freeform path drawn on the stage, and triggers for moving along it and i
     expect(start.y).toBeCloseTo(y, 0);
 
     // A trigger waiting for it to finish, made in the wizard.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('animationCompletes');
@@ -232,7 +232,7 @@ test('a freeform path drawn on the stage, and triggers for moving along it and i
     await ribbon(page, 'Animations');
     await page.getByRole('button', { name: 'Delete path' }).click();
     await expect(page.getByTestId('motion-path')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('trigger-item')).toHaveCount(0);
   } finally {
     await app.close();

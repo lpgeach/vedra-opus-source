@@ -106,7 +106,7 @@ test('a course using all of Phase 8 survives saving, plays in preview and publis
     await items(page).nth(2).click();
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await wizard(page).getByLabel('Action', { exact: true }).selectOption('restartCourse');
     await wizard(page).getByRole('button', { name: 'Add trigger' }).click();
@@ -119,7 +119,7 @@ test('a course using all of Phase 8 survives saving, plays in preview and publis
     await notes.blur();
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await wizard(page).getByLabel('Action', { exact: true }).selectOption('openLightbox');
     await wizard(page).getByLabel('Action slide', { exact: true }).selectOption({ index: 1 });

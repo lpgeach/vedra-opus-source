@@ -84,7 +84,7 @@ test('emphasis: on the timeline and by a trigger, scrubbed in the editor and pla
 
     // A trigger that plays the spin when the button is clicked (the folded group closed first).
     if (await page.locator('.ribbon-group-panel').isVisible()) await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('playEmphasis');

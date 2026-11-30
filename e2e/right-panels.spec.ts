@@ -35,7 +35,7 @@ test('the right of the window has two panels, Slide Properties on its own tab, a
     const tabsOf = (part: Locator) =>
       part.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => tab.textContent));
     // The upper panel's tabs are what it edits (B37): the object, the slide, the course.
-    expect(await tabsOf(upper(page))).toEqual(['Object', 'Slide', 'Course']);
+    expect(await tabsOf(upper(page))).toEqual(['Object', 'Triggers', 'Accessibility']);
     expect(await tabsOf(lower(page))).toEqual(['Slide Layers', 'Slide Properties']);
     await expect(upper(page).getByTestId('triggers')).toBeVisible();
     await expect(lower(page).getByTestId('slide-layers')).toContainText('Base Layer');

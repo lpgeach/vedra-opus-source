@@ -76,7 +76,14 @@ export function Rulers({ stage, zoom, scroll, offset, onStart }: RulersProps) {
             return (
               <g key={at}>
                 <line className="ruler-tick" x1={RULER - 5} y1={y} x2={RULER} y2={y} />
-                <text className="ruler-label" x={-3} y={y} transform={`rotate(-90 4 ${y})`}>
+                {/* Turned to read upwards, just above its mark, as the top ruler's are just right
+                    of theirs; its letters inside the ruler (B49: they were cut off at its edge). */}
+                <text
+                  className="ruler-label"
+                  x={3}
+                  y={0}
+                  transform={`translate(${RULER - 7} ${y}) rotate(-90)`}
+                >
                   {at}
                 </text>
               </g>

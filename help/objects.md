@@ -13,7 +13,7 @@ Everything is on the **Insert** tab. A new object appears in the middle of the s
 | Command           | What it adds                                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
 | **Text Box**      | A box to type in.                                                                                            |
-| **Picture…**      | A picture from a file on your computer.                                                                      |
+| **Image…**        | A picture from a file on your computer.                                                                      |
 | **Shape**         | One of the shapes in its list: rectangles, ovals, triangles, lines, arrows, stars, a speech bubble and more. |
 | **Icons…**        | An icon or an illustration from the library (below).                                                         |
 | **Caption**       | A callout: rounded, square, oval or cloud, with a pointer.                                                   |
@@ -117,7 +117,7 @@ On the **Home** tab, under **Arrange**:
 
 **Right-click** an object for **Cut**, **Copy**, **Paste**, **Duplicate**, **Delete**, **Group**, **Ungroup**, **Lock**, and **Bring to Front**, **Bring Forward**, **Send Backward** and **Send to Back**. Right-clicking an object that is not selected selects it first.
 
-The same menu takes you to where the object is set up: **New Trigger…**, **States**, **Timing**, **Animations**, **Alt Text…** and **Size and Position…**. For a picture, video or sound, **Replace Picture…**, **Replace Video…** or **Replace Sound…** swaps in another file and keeps its place. A picture or video stays as wide as before, and a video or sound takes the new file's length on the timeline. **Undo** puts the old one back.
+The same menu takes you to where the object is set up: **New Trigger…**, **States**, **Timing**, **Animations**, **Alt Text…** and **Size and Position…**. For a picture, video or sound, **Replace Image…**, **Replace Video…** or **Replace Sound…** swaps in another file and keeps its place. A picture or video stays as wide as before, and a video or sound takes the new file's length on the timeline. **Undo** puts the old one back.
 
 From the keyboard, select an object and press **Shift+F10** (or the Menu key), then use the arrow keys and **Enter**.
 

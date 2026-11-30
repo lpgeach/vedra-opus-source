@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answerDialogs, launchApp, windowsHidden } from './launch';
+import { answerDialogs, launchApp, useWindowSize, windowsHidden } from './launch';
 
 /**
  * The course's title at the window's centre (Luke, 2026-11-28), whatever the two sides of the
@@ -9,6 +9,7 @@ test('the course title is at the window’s centre, and never over the bar’s b
   // A window's size cannot be set without a screen (Linux, run headless here).
   test.skip(windowsHidden, 'needs a real window to resize');
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await answerDialogs(app, { message: [1] });
     await page.getByRole('button', { name: 'New Project', exact: true }).click();

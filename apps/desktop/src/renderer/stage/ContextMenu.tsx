@@ -29,7 +29,7 @@ export type ContextAction =
 
 /** Replace's name for a picture, a video or a sound (B33); other objects have none. */
 export function replaceLabel(object: SceneObject | undefined): string | undefined {
-  if (object?.type === 'image') return 'Replace Picture…';
+  if (object?.type === 'image') return 'Replace Image…';
   if (object?.type === 'video') return 'Replace Video…';
   if (object?.type === 'audio') return 'Replace Sound…';
   return undefined;
@@ -90,7 +90,7 @@ export function ContextMenu({ at, selection, onAction, onClose }: ContextMenuPro
         item('Alt Text…', 'altText', !!one),
         item('Size and Position…', 'sizePosition', !!one),
         // A picture, video or sound names its own kind; anything else keeps Picture, dimmed.
-        item(replace ?? 'Replace Picture…', 'replace', !!replace && !one?.locked),
+        item(replace ?? 'Replace Image…', 'replace', !!replace && !one?.locked),
       ]}
     />
   );

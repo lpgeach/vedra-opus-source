@@ -393,7 +393,7 @@ export const stage = {
   },
 
   /**
-   * Replace Picture…, Video… or Sound… (B33): pick a file of the same kind and put it in the
+   * Replace Image…, Video… or Sound… (B33): pick a file of the same kind and put it in the
    * selected object's place. One undo step for the swap; bringing the file in is its own, as
    * for Insert.
    * - A picture or video stays as wide as before and centred where it was, its height by the

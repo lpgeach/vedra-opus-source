@@ -3,7 +3,6 @@ import type { TextObject } from '@vedraopus/model';
 import { useMemo } from 'react';
 import { editor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
-import { FormatSection } from './FormatSection';
 import { TabOrder } from './TabOrder';
 
 const HEADINGS: [TextObject['props']['heading'], string][] = [
@@ -14,9 +13,9 @@ const HEADINGS: [TextObject['props']['heading'], string][] = [
 ];
 
 /**
- * The slide's accessibility (docs/briefs/B40-slide-accessibility.md), in the right panel's Slide
- * tab: how many of its objects have no alt text (and choosing them), the order Tab reaches
- * things in, and which text boxes are read as headings.
+ * The slide's accessibility (docs/briefs/B40-slide-accessibility.md), first in the right panel's
+ * Accessibility tab (B49): how many of its objects have no alt text (and choosing them), the
+ * order Tab reaches things in, and which text boxes are read as headings.
  */
 export function SlideAccessibility({
   open,
@@ -40,15 +39,23 @@ export function SlideAccessibility({
   const texts = slide.baseLayer.objects.filter(
     (object): object is TextObject => object.type === 'text',
   );
-  const summary =
-    missing.length === 0
-      ? `Alt text · all set · ${texts.filter((each) => each.props.heading !== null).length} headings`
-      : `${missing.length} missing alt text`;
   return (
-    <FormatSection title="Accessibility" summary={summary} testId="slide-accessibility">
+    <section
+      className="a11y-part"
+      aria-labelledby="a11y-this-slide"
+      data-testid="slide-accessibility"
+    >
+      <h3 className="panel-subtitle" id="a11y-this-slide">
+        This slide
+      </h3>
       <div className="slide-a11y-alt" data-testid="missing-alt-text">
         {missing.length === 0 ? (
-          <span className="muted">Every object that needs alt text has it.</span>
+          <span className="muted">
+            <span className="a11y-mark" aria-hidden="true">
+              ✓
+            </span>
+            Every object that needs alt text has it.
+          </span>
         ) : (
           <>
             <span>
@@ -109,6 +116,6 @@ export function SlideAccessibility({
           ))}
         </fieldset>
       )}
-    </FormatSection>
+    </section>
   );
 }

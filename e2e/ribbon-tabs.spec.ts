@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, useWindowSize } from './launch';
 
 /**
  * The ribbon's tabs and groups (docs/briefs/B17-ribbon-and-panels.md, part 1), in the order the
@@ -46,9 +46,9 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
     await ribbonTab(page, 'Home');
     await page.getByRole('button', { name: 'Duplicate Slide', exact: true }).click();
     await expect(slides).toHaveCount(2);
-    // The Tab order is with the slide's accessibility, in the Slide tab (B40).
+    // The Tab order is with the slide's accessibility, in the Accessibility tab (B40, B49).
     await page.getByRole('button', { name: 'Tab Order', exact: true }).click();
-    await expect(page.getByRole('tab', { name: 'Slide', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Accessibility', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -79,6 +79,7 @@ test('the ribbon has its seven tabs, each with its groups in order, and the move
 
 test('the ribbon never runs off the side: narrow, groups go to icons; narrower still, they fold into drop-downs that still work (B17)', async () => {
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await answerDialogs(app, { message: [1] });
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
@@ -142,31 +143,51 @@ test('the ribbon never runs off the side: narrow, groups go to icons; narrower s
   }
 });
 
-test('a small laptop (1024 pixels) keeps Home and Animations open with a text box and its motion path (alpha 9)', async () => {
+test('a small laptop (1024 pixels): Home and Animations stay inside the window, and a folded group still works (alpha 9, B49)', async () => {
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await answerDialogs(app, { message: [1] });
-    // The test machines' screens are 1024 pixels wide.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768));
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     await ribbonTab(page, 'Insert');
     await page.getByRole('button', { name: 'Text Box', exact: true }).click();
     const commands = page.getByTestId('ribbon').getByRole('tabpanel');
     const overflow = () => commands.evaluate((row) => row.scrollWidth - row.clientWidth);
-    const folded = page.getByTestId('ribbon').locator('.ribbon-group-folded');
 
     await ribbonTab(page, 'Home');
     await expect.poll(overflow).toBeLessThanOrEqual(0);
-    await expect(folded).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Align left', exact: true })).toBeVisible();
+    // Font stays open; Paragraph, if folded, opens from its button and its commands work.
+    await expect(page.getByLabel('Font size')).toBeVisible();
+    const paragraph = page.getByTestId('ribbon').getByRole('group', { name: 'Paragraph' });
+    const folded = await paragraph.evaluate((group) =>
+      group.classList.contains('ribbon-group-folded'),
+    );
+    const openParagraph = async () => {
+      if (folded)
+        await paragraph
+          .getByRole('button', { name: /Paragraph/ })
+          .first()
+          .click();
+    };
+    await openParagraph();
+    await page.getByRole('button', { name: 'Align centre', exact: true }).click();
+    // Choosing closes a folded group's panel; open it again to see the choice.
+    if (folded) await expect(page.getByRole('button', { name: 'Align centre' })).toHaveCount(0);
+    await openParagraph();
+    await expect(page.getByRole('button', { name: 'Align centre', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
     // A tight group's list keeps its words whole.
+    await page.keyboard.press('Escape');
     const font = page.getByLabel('Font', { exact: true });
     expect(await font.evaluate((list) => list.scrollWidth <= list.clientWidth + 1)).toBe(true);
 
     await ribbonTab(page, 'Animations');
     await page.getByRole('button', { name: 'Add arc path', exact: true }).click();
     await expect.poll(overflow).toBeLessThanOrEqual(0);
-    await expect(folded).toHaveCount(0);
     await expect(page.getByLabel('Motion path', { exact: true })).toBeVisible();
   } finally {
     await app.close();

@@ -28,7 +28,7 @@ test('a Run JavaScript trigger made in the wizard runs in preview, not in the ed
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
     await page.getByRole('button', { name: 'Button', exact: true }).click();
 
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('executeJavaScript');

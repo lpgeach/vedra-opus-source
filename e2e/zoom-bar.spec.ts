@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import { answerDialogs, launchApp, useWindowSize } from './launch';
 
 /**
  * The zoom (docs/briefs/B17-ribbon-and-panels.md, parts 3 and 4): visible and usable at every
@@ -25,6 +25,7 @@ async function zoomBarClear(page: Page) {
 
 test('the zoom stays visible and usable, zoomed right out and right in, in a window zoomed out (B17)', async () => {
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await answerDialogs(app, { message: [1] });
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
@@ -66,6 +67,7 @@ test('fitted, the stage settles at any window size: no scrollbars coming and goi
   // shrank the fit, went, and came again every frame, so nothing on the stage stood still
   // (CI's macOS, 1024 × 680).
   const { app, page } = await launchApp();
+  await useWindowSize(page);
   try {
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();

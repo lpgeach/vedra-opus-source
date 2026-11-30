@@ -30,7 +30,7 @@ test('each empty panel says what belongs there, and its button does the next ste
     );
 
     // Triggers: what they are for, and how to add one.
-    await tab(page, 'Slide').click();
+    await tab(page, 'Triggers').click();
     await expect(page.getByTestId('triggers')).toContainText('Choose New trigger to add one.');
 
     // Timeline: its button opens the Insert tab.
@@ -79,7 +79,7 @@ test('each empty panel says what belongs there, and its button does the next ste
     await expect(banks).toHaveCount(0);
 
     // Variables: what one is for.
-    await tab(page, 'Slide').click();
+    await tab(page, 'Triggers').click();
     await page.getByRole('button', { name: /^Variables \(/ }).click();
     await expect(
       page.getByTestId('empty-state').filter({ hasText: 'No variables yet.' }),

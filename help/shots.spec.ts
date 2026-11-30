@@ -206,7 +206,7 @@ test('triggers and variables: the Triggers panel, the trigger wizard, the variab
     await windowSize(app);
     await openDemo(page);
     await slide(page, 6);
-    await panelTab(page, 'Slide');
+    await panelTab(page, 'Triggers');
     await part(page, 'right-upper', 'triggers-panel');
 
     await page.getByRole('button', { name: 'New trigger', exact: true }).click();

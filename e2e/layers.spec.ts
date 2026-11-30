@@ -101,7 +101,7 @@ test('layers: duplicate, reorder, delete with undo, and a trigger that shows one
       .filter({ hasText: 'Button' })
       .locator('.timeline-name')
       .click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('showLayer');

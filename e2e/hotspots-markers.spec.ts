@@ -69,7 +69,7 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
     await page.getByLabel('Hotspot shape').selectOption('ellipse');
 
     // Its trigger completes the course, so the published course shows it fired.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('completeCourse');
@@ -120,7 +120,7 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
     await selectRow(page, 'Hotspot');
     await page.getByRole('tab', { name: 'Object', exact: true }).click();
     await expect(page.getByLabel('Hotspot shape')).toHaveValue('ellipse');
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText(
       'Complete the course when the learner clicks Hotspot',
     );
