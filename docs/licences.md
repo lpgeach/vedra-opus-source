@@ -114,7 +114,9 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
   - **Music:** "Floating Cities" and "Lightless Dawn" by Kevin MacLeod (incompetech.com), **CC BY 4.0**. Excerpts with fades.
   - **Pictures and video:** NASA, **public domain** (NASA's own media are not copyrighted unless noted; NASA asks not to be shown as endorsing). Videos credited to others in NASA's library, such as Rocket Lab's, were left out.
   - **Icons:** Lucide (above).
-  - **Narration:** Windows text-to-speech (Microsoft Hazel), made in Vedra Opus.
+  - **Narration:** Emma, a Kokoro natural voice (B50, Apache 2.0), made in Vedra Opus (B51; it was Windows' Microsoft Hazel until then).
+  - **Type:** Outfit (headings) and Inter (words), both SIL Open Font License 1.1, carried in the course as imported fonts (variable files from `@fontsource-variable/outfit` and `@fontsource-variable/inter`).
+  - **Look (B51):** after the European Space Agency's public colours (Deep Space #003247, Deep Space −1 #335E6F); no ESA logo, and not ESA's typeface (not free to embed). The course and the notices say it is not made by, affiliated with or endorsed by ESA, NASA or the UK Space Agency. Remade by `scripts/demo/restyle.ts`.
 - **Asks:** credit for the music.
   - The course's own Credits slide gives it, so the credit travels with any course published from it.
   - Help → Third-Party Notices… gives it for the copy the app ships ("Demo course media").
