@@ -11,7 +11,8 @@ import {
 } from 'electron';
 import { windowFrame } from './title-bar';
 import { itemFor } from './accelerators';
-import { findSpeechProvider } from './speech/providers';
+import { hasKokoro, kokoroProvider } from './speech/kokoro';
+import { findSpeechProvider, withNaturalVoices } from './speech/providers';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
@@ -268,8 +269,19 @@ if (!app.requestSingleInstanceLock()) {
       app.isPackaged ? join(process.resourcesPath, 'libreoffice') : undefined,
       libreOfficeVendorFolder(resolve(import.meta.dirname, '../../../..')),
     ]);
-    // Text-to-speech through the system's own voices (P6.8), if it has any.
-    sessions.speech = findSpeechProvider();
+    // Text-to-speech (P6.8): the natural voices (B50), beside the app when packaged or in the
+    // repository's vendor folder (npm run fetch:kokoro), and the system's own voices.
+    // VEDRAOPUS_SPEECH=system leaves the natural voices out; =none leaves out all of them.
+    const naturalDir = [
+      process.env['VEDRAOPUS_KOKORO_DIR'],
+      app.isPackaged ? join(process.resourcesPath, 'voices') : undefined,
+      resolve(import.meta.dirname, '../../../../vendor/kokoro'),
+    ].find((dir): dir is string => !!dir && hasKokoro(dir));
+    const natural =
+      naturalDir && !process.env['VEDRAOPUS_SPEECH']
+        ? kokoroProvider(naturalDir, join(import.meta.dirname, 'kokoro-worker.js'))
+        : null;
+    sessions.speech = withNaturalVoices(natural, findSpeechProvider());
     await sessions.findLeftovers();
     handleAssetRequests(sessions.workspacesRoot);
     previews.handleRequests();

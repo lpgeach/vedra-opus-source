@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { answerDialogs, launchApp } from './launch';
+
+/**
+ * B50 (docs/briefs/B50-natural-voices.md): the natural voices make narration on any system,
+ * offline (their worker refuses to fetch anything, so a request would fail the speech), listed
+ * before the system's own voices.
+ */
+
+const vendor = join(import.meta.dirname, '..', 'vendor', 'kokoro', 'model.onnx');
+const ribbon = (page: Page, name: string) =>
+  page.getByTestId('ribbon').getByRole('tab', { name, exact: true }).click();
+const dialog = (page: Page) => page.getByTestId('speech-dialog');
+const row = (page: Page, name: string | RegExp) =>
+  page.getByTestId('timeline-row').filter({ hasText: name });
+
+test('a natural voice makes narration, listed first, and another voice remakes it', async () => {
+  test.setTimeout(180_000);
+  expect(existsSync(vendor), 'The natural voices are fetched first: npm run fetch:kokoro').toBe(
+    true,
+  );
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Text to Speech…', exact: true }).click();
+
+    // The natural voices come first, under their own heading, British and American.
+    const voice = dialog(page).getByLabel('Voice');
+    const natural = voice.locator('optgroup[label="Natural voices"] option');
+    await expect(natural.first()).toHaveText('Emma (en-GB)');
+    await expect(natural).toContainText(['George (en-GB)', 'Heart (en-US)']);
+    await expect(dialog(page)).toContainText('nothing is sent anywhere');
+    await voice.selectOption('kokoro:bf_emma');
+
+    await dialog(page)
+      .getByLabel('Speech text')
+      .fill('Welcome to the course. In 2026, Britain launched more satellites than ever.');
+    await dialog(page).getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect(dialog(page)).toHaveCount(0, { timeout: 120_000 });
+
+    // A sound of the right length for what it says, on the timeline.
+    const bar = row(page, 'Speech: Welcome to the course').getByTestId('timeline-bar');
+    const length = Number(await bar.getAttribute('data-duration'));
+    expect(length).toBeGreaterThan(3);
+    expect(length).toBeLessThan(15);
+
+    // Remade in another voice, slower: longer; one undo puts the first back.
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit speech…' }).click();
+    await expect(voice).toHaveValue('kokoro:bf_emma');
+    await voice.selectOption('kokoro:bm_george');
+    await dialog(page).getByLabel('Speed').fill('0.7');
+    await dialog(page).getByRole('button', { name: 'Update' }).click();
+    await expect(dialog(page)).toHaveCount(0, { timeout: 120_000 });
+    await expect
+      .poll(async () => Number(await bar.getAttribute('data-duration')))
+      .toBeGreaterThan(length + 1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(bar).toHaveAttribute('data-duration', String(length));
+  } finally {
+    await app.close();
+  }
+});

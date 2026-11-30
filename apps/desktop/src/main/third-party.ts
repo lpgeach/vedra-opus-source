@@ -32,6 +32,9 @@ Pictures and video: NASA, public domain (NASA images and video are not copyright
 
 Narration: Windows text-to-speech, made in Vedra Opus.`;
 
+/** The natural voices (B50): the model and voices shipped beside the app, and what runs them. */
+const VOICES_CREDIT = `The natural voices (Insert → Text to Speech…) are Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), in the ONNX form published by onnx-community (https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX): the model and its voices, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They run with ONNX Runtime Web (MIT licence; its WebAssembly files ship beside the model). Pronunciation comes from eSpeak NG (https://github.com/espeak-ng/espeak-ng), compiled to WebAssembly in the phonemizer package; eSpeak NG is licensed under the GNU General Public License version 3 or later. The text tidying for speech follows kokoro-js (Apache License 2.0).`;
+
 /** One bundle's list, as the build writes it. */
 interface BundleList {
   packages: {
@@ -169,6 +172,14 @@ export function thirdPartyNotices(sources: NoticeSources): {
     version: null,
     licence: 'CC-BY-3.0',
     text: SCORM_CREDIT,
+    canOpen: false,
+  });
+  components.push({
+    id: 'naturalVoices',
+    name: 'Natural voices (Kokoro-82M, eSpeak NG)',
+    version: null,
+    licence: 'Apache-2.0; GPL-3.0-or-later; MIT',
+    text: VOICES_CREDIT,
     canOpen: false,
   });
   components.push({

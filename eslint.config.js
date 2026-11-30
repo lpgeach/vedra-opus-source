@@ -50,6 +50,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**',
+      // Third-party files fetched for packaging (ffmpeg, LibreOffice, the natural voices).
+      'vendor/**',
       '**/out/**',
       '**/dist/**',
       '**/release/**',

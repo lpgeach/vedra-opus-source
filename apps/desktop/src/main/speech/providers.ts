@@ -13,10 +13,13 @@ export interface SpeechVoice {
   id: string;
   name: string;
   language: string;
+  /** Which kind of voice, for the list's headings: the provider's name. */
+  group?: string;
 }
 
 export interface SpeechProvider {
-  id: 'espeak-ng' | 'say' | 'sapi';
+  /** `voices`: natural and system voices together (`withNaturalVoices`). */
+  id: 'espeak-ng' | 'say' | 'sapi' | 'kokoro' | 'voices';
   name: string;
   voices(): Promise<SpeechVoice[]>;
   /** Speak `text` with `voice` (an id from `voices`) at `rate` (1 is normal) into a WAV file. */
@@ -221,6 +224,39 @@ export function findSpeechProvider(
   if (platform === 'win32') return sapiProvider();
   const espeak = find('espeak-ng');
   return espeak ? espeakProvider(espeak) : null;
+}
+
+/**
+ * The natural voices (B50) and the system's together, as one provider: the natural voices
+ * first, each voice marked with its kind, and speaking through whichever owns the voice (by
+ * the `<provider>:` at the start of its id). Either may be missing.
+ */
+export function withNaturalVoices(
+  natural: SpeechProvider | null,
+  system: SpeechProvider | null,
+): SpeechProvider | null {
+  const providers = [natural, system].filter((each): each is SpeechProvider => each !== null);
+  if (providers.length <= 1) return providers[0] ?? null;
+  return {
+    id: 'voices',
+    name: providers.map((each) => each.name).join(' and '),
+    async voices() {
+      const lists = await Promise.all(
+        providers.map(async (provider) => {
+          const voices = await provider.voices().catch(() => []);
+          return voices
+            .map((voice) => ({ ...voice, group: provider.name }))
+            .sort((a, b) => (provider === natural ? 0 : a.name.localeCompare(b.name)));
+        }),
+      );
+      return lists.flat();
+    },
+    async speak(text, voice, rate, wavPath) {
+      const owner = providers.find((provider) => voice.startsWith(`${provider.id}:`));
+      if (!owner) throw new Error('That voice belongs to another speech engine.');
+      await owner.speak(text, voice, rate, wavPath);
+    },
+  };
 }
 
 /** What to tell an author whose system has no voices. */

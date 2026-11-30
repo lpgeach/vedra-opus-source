@@ -9,7 +9,13 @@ import { thirdPartyNotices } from '../../scripts/third-party-notices.mjs';
 export default defineConfig({
   main: {
     plugins: [thirdPartyNotices()],
-    build: { externalizeDeps: false },
+    build: {
+      externalizeDeps: false,
+      // The natural voices' worker thread (B50) is a file of its own, started by main.
+      rollupOptions: {
+        input: { index: 'src/main/index.ts', 'kokoro-worker': 'src/main/speech/kokoro-worker.ts' },
+      },
+    },
   },
   preload: {
     plugins: [thirdPartyNotices()],

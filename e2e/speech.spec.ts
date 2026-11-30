@@ -34,7 +34,8 @@ test.describe(() => {
     project.scenes[0]!.slides[0]!.notes = plainRichText('Welcome to the course. It is short.');
     const file = await packProject(work, 'spoken', project);
 
-    const first = await launchApp({ args: [file] });
+    // The system's voices only: the natural voices (B50) are tested in natural-voices.spec.ts.
+    const first = await launchApp({ args: [file], env: { VEDRAOPUS_SPEECH: 'system' } });
     try {
       const { app, page } = first;
       await answerDialogs(app, { message: [1, 1] });
@@ -91,7 +92,7 @@ test.describe(() => {
     }
 
     // Reopened: the sound still says what it was made from, at its speed.
-    const second = await launchApp({ args: [file] });
+    const second = await launchApp({ args: [file], env: { VEDRAOPUS_SPEECH: 'system' } });
     try {
       const { app, page } = second;
       await answerDialogs(app, { message: [1, 1] });

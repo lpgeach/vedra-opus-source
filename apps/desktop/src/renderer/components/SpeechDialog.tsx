@@ -7,6 +7,16 @@ import type { OpenProject } from '../project-store';
 import { soundLength, stage } from '../stage/actions';
 import { takeFocus } from './dialog-focus';
 
+/** Voices by their kind, in the order given; one unnamed group when they have no kinds. */
+function groupsOf(voices: SpeechVoices['voices']): [string | null, SpeechVoices['voices']][] {
+  const groups = new Map<string | null, SpeechVoices['voices']>();
+  for (const voice of voices) {
+    const group = voice.group ?? null;
+    groups.set(group, [...(groups.get(group) ?? []), voice]);
+  }
+  return [...groups];
+}
+
 /** The voice chosen last, so the next sound is in the same voice. For this run of the app. */
 let lastVoice: string | null = null;
 
@@ -181,11 +191,21 @@ export function SpeechDialog({ open, objectId }: { open: OpenProject; objectId: 
                   disabled={busy || !voices}
                   onChange={(event) => setVoice(event.target.value)}
                 >
-                  {(voices?.voices ?? []).map((each) => (
-                    <option key={each.id} value={each.id}>
-                      {each.name} ({each.language})
-                    </option>
-                  ))}
+                  {groupsOf(voices?.voices ?? []).map(([group, list]) => {
+                    const options = list.map((each) => (
+                      <option key={each.id} value={each.id}>
+                        {each.name} ({each.language})
+                      </option>
+                    ));
+                    // Under a heading for each kind (natural voices first, B50) when there are two.
+                    return group === null ? (
+                      options
+                    ) : (
+                      <optgroup key={group} label={group}>
+                        {options}
+                      </optgroup>
+                    );
+                  })}
                 </select>
               </label>
               <label className="field">
@@ -208,7 +228,9 @@ export function SpeechDialog({ open, objectId }: { open: OpenProject; objectId: 
               </p>
             )}
             {voices?.provider && (
-              <p className="muted">Voices from {voices.provider.name}, on this computer.</p>
+              <p className="muted">
+                {voices.provider.name} on this computer: nothing is sent anywhere.
+              </p>
             )}
           </>
         )}

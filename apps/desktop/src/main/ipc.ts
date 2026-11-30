@@ -185,7 +185,11 @@ export function registerIpcHandlers(context: IpcContext): void {
       const voices = await provider.voices();
       return {
         provider: { id: provider.id, name: provider.name },
-        voices: [...voices].sort((a, b) => a.name.localeCompare(b.name)),
+        // Natural voices and the system's are already in order (B50); one engine's by name.
+        voices:
+          provider.id === 'voices'
+            ? voices
+            : [...voices].sort((a, b) => a.name.localeCompare(b.name)),
         hint: voices.length === 0 ? NO_VOICES_HINT : null,
       };
     },

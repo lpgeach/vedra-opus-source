@@ -64,6 +64,13 @@ jobs:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
       - run: npm run fetch:ffmpeg
+      # The natural voices (B50): Kokoro's model and voices, about 100 MB, pinned by hash, kept
+      # between runs until the list changes.
+      - uses: actions/cache@v4
+        with:
+          path: vendor/kokoro
+          key: kokoro-${{ hashFiles('scripts/fetch-kokoro.mjs', 'package-lock.json') }}
+      - run: npm run fetch:kokoro
       # The speech tests use the system's espeak-ng on Linux (docs/briefs/P6.8-text-to-speech.md).
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y espeak-ng
@@ -137,6 +144,10 @@ jobs:
         with:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
+      - uses: actions/cache@v4
+        with:
+          path: vendor/kokoro
+          key: kokoro-${{ hashFiles('scripts/fetch-kokoro.mjs', 'package-lock.json') }}
       # Packaging never uploads: a release is published by hand (docs/releasing.md).
       # The Mac apps are signed ad hoc (`-c.mac.identity=-`), as alpha 4's were: without it,
       # Apple Silicon calls the downloaded app "damaged" (skills/project-specific.md #174).
@@ -144,7 +155,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = macOS ]; then
-            npm run fetch:ffmpeg && npm run fetch:libreoffice &&
+            npm run fetch:ffmpeg && npm run fetch:libreoffice && npm run fetch:kokoro &&
               npm run package --workspace=vedraopus-desktop -- -c.mac.identity=-
           else
             npm run package
