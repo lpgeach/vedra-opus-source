@@ -447,7 +447,11 @@ if (!keepVoice) {
         // A timeline that ran to the end of the old narration runs to the end of the new one.
         const end = object.timing.start + was;
         if (layer.timeline.duration >= end - 0.05) {
-          layer.timeline.duration = Math.max(1, layer.timeline.duration + (length - was));
+          // To a tenth of a second, up, so it still covers the sound: the editor shows the length.
+          layer.timeline.duration = Math.max(
+            1,
+            Math.ceil((layer.timeline.duration + (length - was)) * 10) / 10,
+          );
         }
         console.log(`${each.title}: ${was.toFixed(1)} s → ${length.toFixed(1)} s`);
       }

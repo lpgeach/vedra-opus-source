@@ -4,6 +4,7 @@ import type { RenderContext } from '@vedraopus/render';
 import { editor } from '../project-store';
 import type { CurrentSlide } from '../project-store';
 import { SlideThumbnail } from './SlideThumbnail';
+import { seconds } from '../seconds';
 
 /** The link types in words, for the legend, the details and the list (B25). */
 export const LINK_WORDS: Record<LinkType | 'unresolved', string> = {
@@ -81,7 +82,7 @@ export function OverviewDetails({
     ['Objects', String(totals.objects)],
     ['Triggers', String(totals.triggers)],
     ['Layers', String(slide.layers.length + 1)],
-    ['Length', `${slide.baseLayer.timeline.duration} s`],
+    ['Length', seconds(slide.baseLayer.timeline.duration)],
   ];
   const linkList = (rows: ReturnType<typeof linkRows>, none: string) =>
     rows.length === 0 ? (
@@ -194,7 +195,7 @@ export function OverviewList({
               <td>{describe(linkRows(links, slide.id, 'from', slides, numbers))}</td>
               <td>{describe(linkRows(links, slide.id, 'to', slides, numbers))}</td>
               <td>{slide.triggers.length}</td>
-              <td>{slide.baseLayer.timeline.duration} s</td>
+              <td>{seconds(slide.baseLayer.timeline.duration)}</td>
             </tr>
           )),
         )}

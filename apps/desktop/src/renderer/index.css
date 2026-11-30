@@ -50,6 +50,8 @@
   /* Around the slide on the stage (B49): a well inside the glass, solid so objects past the
      slide can be hidden or dimmed against it. */
   --surround: light-dark(#dde1ea, #1b1e24);
+  /* Space inside a card's edge, as wide as its corners are round (Luke, 2026-11-30). */
+  --card-inset: 14px;
   --chosen-shadow:
     0 1px 3px light-dark(rgb(20 24 60 / 0.22), rgb(0 0 0 / 0.4)),
     0 0 0 1px light-dark(rgb(74 79 216 / 0.35), transparent), inset 0 1px 0 var(--glass-edge);
@@ -5275,6 +5277,7 @@ fieldset p.muted {
 .stage-toolbar {
   /* As tall as the panel headers beside it, so their lines meet (Luke, 2026-11-30). */
   height: 36px;
+  padding: 0 var(--card-inset);
   border-radius: 14px 14px 0 0;
 }
 .panel-section + .panel-section {
@@ -5378,7 +5381,12 @@ fieldset p.muted {
    room around it, the chosen one brighter glass in the accent colour. */
 .panel-header {
   height: 36px;
-  padding: 4px 4px 4px 8px;
+  /* The first tab's pill clear of the card's round corner. */
+  padding: 4px 8px 4px 10px;
+}
+/* Anything along a card's top edge sits as far in as the corner is round. */
+.question-view-switch {
+  padding-inline: var(--card-inset);
 }
 .tabs {
   gap: 2px;
@@ -5399,7 +5407,7 @@ fieldset p.muted {
   box-shadow: var(--chosen-shadow);
 }
 .panel-bottom > .bottom-tabs {
-  padding: 6px;
+  padding: 8px 8px 8px 10px;
   border-right-color: var(--glass-line);
 }
 /* Menus, galleries, the File panel and the finder: readable glass with a bright edge. */
