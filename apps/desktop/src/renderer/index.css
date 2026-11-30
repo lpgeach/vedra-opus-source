@@ -5253,7 +5253,9 @@ fieldset p.muted {
   box-shadow:
     var(--glass-shadow),
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1));
-  backdrop-filter: blur(24px) saturate(160%);
+  /* No backdrop blur here: behind the cards is only the smooth wash, which a blur leaves as it
+     was, and without a graphics card (CI's Linux) blurring five cards each frame made dragging
+     on the stage miss frames (alpha 9 CI, performance.spec.ts). The ribbon keeps its blur. */
   pointer-events: none;
 }
 .rail-left,
