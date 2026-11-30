@@ -17,6 +17,10 @@ extraResources:
   # Built-in template files, the demo course among them (B4; docs/licences.md for its media).
   - from: resources/templates
     to: templates
+  # The natural voices (B50): Kokoro-82M's model and voices (Apache 2.0) and ONNX Runtime's
+  # WebAssembly files (MIT), from npm run fetch:kokoro; docs/licences.md.
+  - from: ../../vendor/kokoro
+    to: voices
 # The update feed (P11.4 part B): the public downloads repository's GitHub releases (alpha 4).
 # The app checks it only when the author asks, or automatically once they turn that on.
 publish:

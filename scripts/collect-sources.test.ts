@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  espeakSource,
   fetchChecked,
   ffmpegSources,
   LIBREOFFICE_SOURCE,
@@ -41,8 +42,26 @@ describe('collecting the sources for a release', () => {
     expect(LIBREOFFICE_SOURCE.url.endsWith(LIBREOFFICE_SOURCE.file)).toBe(true);
   });
 
+  it('offers eSpeak NG’s source as the build script pins it (B50)', () => {
+    const espeak = espeakSource(script('build-espeak.sh'))!;
+    expect(espeak).toEqual({
+      version: '1.52.0',
+      file: 'espeak-ng-1.52.0.tar.gz',
+      url: 'https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz',
+      sha256: 'bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23',
+    });
+    expect(espeakSource('no pins here')).toBeNull();
+  });
+
   it('says in the README what each file is', () => {
-    const text = readme('1.2.3', ffmpegSources(script('build-ffmpeg.sh')), LIBREOFFICE_SOURCE);
+    const text = readme(
+      '1.2.3',
+      ffmpegSources(script('build-ffmpeg.sh')),
+      LIBREOFFICE_SOURCE,
+      espeakSource(script('build-espeak.sh'))!,
+    );
+    expect(text).toContain('eSpeak NG 1.52.0 (GPL 3.0 or later)');
+    expect(text).toContain('espeak-ng/vo-espeak.c');
     expect(text).toContain('Vedra Opus 1.2.3');
     expect(text).toContain('ffmpeg-8.1.3.tar.xz  SHA-256 7138d28c');
     expect(text).toContain(LIBREOFFICE_SOURCE.file);

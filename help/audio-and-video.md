@@ -13,7 +13,7 @@ On the **Insert** tab, under **Media**:
 | **Audio…**          | A sound from a file.                                                                     |
 | **Video…**          | A video from a file.                                                                     |
 | **Record Audio…**   | Records narration from your microphone (below).                                          |
-| **Text to Speech…** | Narration spoken by one of your computer's voices (below).                               |
+| **Text to Speech…** | Narration spoken by a natural voice or one of your computer's own (below).               |
 | **Import Media…**   | Brings files into the project, to insert later from the **Media** tab of the left panel. |
 | **Caption**         | A callout shape, not captions for sound: for those, see [Captions](#captions).           |
 
@@ -69,7 +69,7 @@ A video's timeline row shows its played length, and it follows the timeline as s
 
 ## Text to speech
 
-**Insert → Text to Speech…** makes narration from text, with the voices your computer has.
+**Insert → Text to Speech…** makes narration from text, in a natural voice or one of your computer's own.
 
 ![Text to speech](images/speech-dialog.png)
 
@@ -77,7 +77,11 @@ A video's timeline row shows its played length, and it follows the timeline as s
 2. Choose a **Voice** and a **Speed**.
 3. **Insert** makes the sound and puts it on the slide.
 
-**Voices** come from your computer: Windows' own voices, macOS' `say` voices, and on Linux, espeak-ng if it is installed (`sudo apt install espeak-ng`). Without any, the dialog says so. Nothing is sent over the internet.
+**Natural voices** come first in the list: British (Emma, George, Isabella, Fable) and American (Heart, Bella, Nicole, Sarah, Michael, Fenrir). They come with Vedra Opus, sound the same on Windows, macOS and Linux, and are made on your computer. A sentence takes a few seconds; a long script, longer.
+
+**Your computer's own voices** follow: Windows' voices, macOS' `say` voices, and on Linux, espeak-ng if it is installed (`sudo apt install espeak-ng`).
+
+Nothing is sent over the internet, whichever voice you choose.
 
 ## Captions
 

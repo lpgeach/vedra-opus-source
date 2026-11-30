@@ -28,9 +28,11 @@
     "test:lms": "npm run build:player && playwright test --config playwright.lms.config.ts",
     "fetch:ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "fetch:libreoffice": "node scripts/fetch-libreoffice.mjs",
+    "fetch:kokoro": "node scripts/fetch-kokoro.mjs",
+    "build:espeak": "bash scripts/build-espeak.sh",
     "collect:sources": "node scripts/collect-sources.mjs",
     "check:signing": "node scripts/check-signing.mjs",
-    "package": "npm run fetch:ffmpeg && npm run fetch:libreoffice && npm run package --workspace=vedraopus-desktop"
+    "package": "npm run fetch:ffmpeg && npm run fetch:libreoffice && npm run fetch:kokoro && npm run package --workspace=vedraopus-desktop"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

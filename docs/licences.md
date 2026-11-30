@@ -126,6 +126,14 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
 - **macOS `say`** and **Windows SAPI** are parts of the operating systems, used through their own command-line tools (not tested until December).
 - Cloud voices and bundled engines (such as Piper) are not used; adding one is Luke's decision (docs/briefs/P6.8-text-to-speech.md).
 
+## The natural voices (B50): shipped
+
+- **Kokoro-82M** (hexgrad; the ONNX form by onnx-community, revision `1939ad2a`): the 8-bit model and ten English voices, **Apache 2.0**. Fetched by `scripts/fetch-kokoro.mjs` (each file checked against its SHA-256) into `vendor/kokoro/`, and shipped in the installers' `resources/voices/`. Nothing of it is committed.
+- **ONNX Runtime Web** (Microsoft, **MIT**): its JavaScript is built into the app's main process; its two WebAssembly files ship beside the model.
+- **eSpeak NG 1.52.0** (**GPL-3.0-or-later**, compatible with Vedra Opus's own licence) gives the pronunciation. **We build it** to WebAssembly (`scripts/build-espeak.sh`: the release archive checked against its SHA-256, a pinned Emscripten SDK, English data only), linked with our `scripts/espeak/vo-espeak.c` (GPL-3.0-or-later), into `vendor/kokoro/espeak/`. So the source we offer is exactly what we ship: `scripts/collect-sources.mjs` adds the archive, the script and the wrapper to each release's sources. (The `phonemizer` package was tried first and dropped: it does not say which eSpeak NG it contains.)
+- **kokoro-js** (Apache 2.0): not shipped. Its text tidying and phoneme fixes were followed in `apps/desktop/src/main/speech/kokoro-text.ts`, which says so.
+- Help → Third-Party Notices… has an entry, "Natural voices"; the npm packages are listed there too, from the build.
+
 ## Outfit, the brand typeface (B18)
 
 - **What:** Outfit, © 2021 The Outfit Project Authors (github.com/Outfitio/Outfit-Fonts), **SIL Open Font License 1.1**, as the variable font from the npm package `@fontsource-variable/outfit`. The app's whole interface is set in it.

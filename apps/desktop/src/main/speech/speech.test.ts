@@ -15,9 +15,10 @@ import {
   sapiProvider,
   sapiRate,
   sayProvider,
+  withNaturalVoices,
   wordsPerMinute,
 } from './providers';
-import type { Run } from './providers';
+import type { Run, SpeechProvider } from './providers';
 
 /** A stand-in for running programs: records each call and answers with `reply`. */
 function recorder(reply = '') {
@@ -60,6 +61,57 @@ Amélie              fr_CA    # Bonjour, je m’appelle Amélie.
       { id: 'sapi:Microsoft Hazel Desktop', name: 'Microsoft Hazel Desktop', language: 'en-GB' },
       { id: 'sapi:Microsoft Zira Desktop', name: 'Microsoft Zira Desktop', language: 'en-US' },
     ]);
+  });
+});
+
+describe('natural voices with the system’s (B50)', () => {
+  /** A provider that records what it was asked to say. */
+  const fake = (id: SpeechProvider['id'], name: string, voices: string[]) => {
+    const said: string[] = [];
+    const provider: SpeechProvider = {
+      id,
+      name,
+      voices: () =>
+        Promise.resolve(
+          voices.map((voice) => ({ id: `${id}:${voice}`, name: voice, language: 'en' })),
+        ),
+      speak: (text, voice) => {
+        said.push(`${voice}: ${text}`);
+        return Promise.resolve();
+      },
+    };
+    return { provider, said };
+  };
+
+  it('lists the natural voices first, in their order, then the system’s by name, each with its kind', async () => {
+    const natural = fake('kokoro', 'Natural voices', ['bf_emma', 'af_heart']);
+    const system = fake('say', 'macOS voices', ['Zoe', 'Albert']);
+    const both = withNaturalVoices(natural.provider, system.provider)!;
+    expect((await both.voices()).map((voice) => `${voice.group}/${voice.name}`)).toEqual([
+      'Natural voices/bf_emma',
+      'Natural voices/af_heart',
+      'macOS voices/Albert',
+      'macOS voices/Zoe',
+    ]);
+  });
+
+  it('speaks through whichever engine owns the voice, and refuses one neither has', async () => {
+    const natural = fake('kokoro', 'Natural voices', ['bf_emma']);
+    const system = fake('say', 'macOS voices', ['Zoe']);
+    const both = withNaturalVoices(natural.provider, system.provider)!;
+    await both.speak('Hello.', 'kokoro:bf_emma', 1, '/nowhere.wav');
+    await both.speak('Hi.', 'say:Zoe', 1, '/nowhere.wav');
+    expect(natural.said).toEqual(['kokoro:bf_emma: Hello.']);
+    expect(system.said).toEqual(['say:Zoe: Hi.']);
+    await expect(both.speak('No.', 'sapi:Hazel', 1, '/nowhere.wav')).rejects.toThrow(
+      'another speech engine',
+    );
+  });
+
+  it('is either one alone when the other is missing, and nothing when both are', () => {
+    const natural = fake('kokoro', 'Natural voices', ['bf_emma']).provider;
+    expect(withNaturalVoices(natural, null)).toBe(natural);
+    expect(withNaturalVoices(null, null)).toBeNull();
   });
 });
 
