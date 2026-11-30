@@ -29,11 +29,19 @@ test('a natural voice makes narration, listed first, and another voice remakes i
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Text to Speech…', exact: true }).click();
 
-    // The natural voices come first, under their own heading, British and American.
+    // The natural voices come first, British and American, before any of the system's (under
+    // their own heading when there are both; a machine with no system voices has none).
     const voice = dialog(page).getByLabel('Voice');
-    const natural = voice.locator('optgroup[label="Natural voices"] option');
-    await expect(natural.first()).toHaveText('Emma (en-GB)');
-    await expect(natural).toContainText(['George (en-GB)', 'Heart (en-US)']);
+    await expect(voice.locator('option').first()).toHaveText('Emma (en-GB)');
+    const values = await voice
+      .locator('option')
+      .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+    const natural = values.filter((value) => value.startsWith('kokoro:'));
+    expect(natural).toEqual(expect.arrayContaining(['kokoro:bm_george', 'kokoro:af_heart']));
+    expect(values.slice(0, natural.length)).toEqual(natural);
+    if (values.length > natural.length) {
+      await expect(voice.locator('optgroup').first()).toHaveAttribute('label', 'Natural voices');
+    }
     await expect(dialog(page)).toContainText('nothing is sent anywhere');
     await voice.selectOption('kokoro:bf_emma');
 
