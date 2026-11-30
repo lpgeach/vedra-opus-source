@@ -78,6 +78,12 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
       }));
     expect((await card()).blur).toContain('blur(');
     expect((await card()).radius).toBe('14px');
+    // The stage's toolbar and the panels' headers end on one line (Luke, 2026-11-30).
+    const bottomOf = (locator: typeof panel) =>
+      locator.evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+    const line = await bottomOf(page.getByTestId('stage-toolbar'));
+    expect(await bottomOf(panel.locator('.panel-header').first())).toBe(line);
+    expect(await bottomOf(page.getByTestId('panel-left').locator('.panel-header'))).toBe(line);
     const tab = panel.getByRole('tab', { name: 'Object', exact: true });
     expect(await tab.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('999px');
 

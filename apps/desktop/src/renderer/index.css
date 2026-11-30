@@ -5273,6 +5273,8 @@ fieldset p.muted {
   border-radius: 14px 14px 0 0;
 }
 .stage-toolbar {
+  /* As tall as the panel headers beside it, so their lines meet (Luke, 2026-11-30). */
+  height: 36px;
   border-radius: 14px 14px 0 0;
 }
 .panel-section + .panel-section {
