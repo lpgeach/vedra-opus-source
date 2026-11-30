@@ -166,6 +166,26 @@ f1a0498d736edd1e074917bf2faf98924b5431adef470a4d0d8493835c566a89  Vedra-Opus-0.1
 
 Saved format 41, as alpha 5 to 7. The notes thank the feedback's sender without naming them (Luke). See `logs/2026-11-28-session-122.md`.
 
+## Alpha 9 (published 2026-11-30)
+
+**What it is:** alpha 8, plus the rest of the alpha 8 plan and the next: glass across the app (B48, B49), File as a panel and Settings (B20), Course Settings as a page (B21), the Slides panel and timeline reworked (B22), recent steps and the save state in the title bar (B23), Find a command or slide (B24), the Overview's details, map and list (B25), emphasis animations (B38), named styles (B39), accessibility in one tab (B40), the script and course data exported, and review copies with comments (B41), version history (B42), a phone layout, first part (B43), natural voices on every system with eSpeak NG built by us (B50), and the demo course restyled and narrated by Emma (B51). The ribbon fits a 1024-pixel window (folding what it must); the help's pages and pictures brought up to date.
+
+**Built by CI:** run 46429430774 on the public `vedra-opus-source`, tagged `v0.1.0-alpha.9`. Every job passed: Verify on three systems, the eSpeak NG and Windows ffmpeg builds, Package on four. Earlier runs at the same tag (which no release used, so it was moved each time) found: the ribbon folding on the 1024-pixel CI screens; the title bar's colour behind Windows' and Linux's window buttons; a LibreOffice download failing once; the panels' backdrop blur costing frames without a graphics card (performance test); and, in the packaged Linux app with no system voices, the natural voices' heading assumed by a test and then sorted out of order (a real fault, fixed).
+
+**Where** (on https://github.com/lpgeach/vedra-opus-releases, as pre-releases): `v0.1.0-alpha.9` (the Windows installer, its `.blockmap` and `latest.yml`; both `.dmg`s; the AppImage, the `.deb` and `latest-linux.yml`) and `sources-0.1.0-alpha.9` (thirteen files: ffmpeg's and LibreOffice's as before, and eSpeak NG 1.52.0's archive, `build-espeak.sh` and `vo-espeak.c`).
+
+**SHA-256:**
+
+```
+87dbefd740e117a74e558dab538263cf6b2c6e51bbff11d333cf2ffac3fd75f4  Vedra-Opus-0.1.0-alpha.9-x64.exe
+9bc039fe52f0120a0367ff5705d7425b923ec7e952e5787c3f7dabaf313857d0  Vedra-Opus-0.1.0-alpha.9-arm64.dmg
+1a7b0042aa33611725e2bd6598f94211286ce860f43e1d7ab494601b9c922921  Vedra-Opus-0.1.0-alpha.9-x64.dmg
+710d185e3704bd60cb8eec42d1c3ee6e9391c036f5ade0b53099e83d815d2a35  Vedra-Opus-0.1.0-alpha.9-x86_64.AppImage
+72c8f51735a04156bdbeaad4b145e5cbad54e29f4212ea90e0b33325ee3f5282  Vedra-Opus-0.1.0-alpha.9-amd64.deb
+```
+
+Saved format 46 (alpha 8 was 41): projects saved in alpha 9 do not open in alpha 8. The installers are about 110 MB larger, for the natural voices. See `logs/2026-11-30-session-124.md`.
+
 ## Beta (to come)
 
 **Look and name:**
