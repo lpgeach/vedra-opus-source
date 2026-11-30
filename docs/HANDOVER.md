@@ -4,9 +4,9 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 8 is published (2026-11-29, session 122)
+## 0. Start here: alpha 9 is published (2026-11-30, session 124)
 
-Nothing is half done. `docs/release-stages.md` says what alpha 8 holds; `docs/PLAN.md` §8, "Alpha 8", what is left (B20 to B25, then the items marked Decide first); `logs/2026-11-28-session-122.md`, what was checked.
+Nothing is half done. `docs/release-stages.md` says what alpha 9 holds; `docs/PLAN.md` §8, what is left; `logs/2026-11-30-session-124.md`, what was checked. Luke's plan: gather more feedback before the next round. B51 (the demo course) stays unticked until he has seen it.
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
@@ -25,7 +25,8 @@ Nothing is half done. `docs/release-stages.md` says what alpha 8 holds; `docs/PL
 ### Still open for Luke
 
 - **The `.deb`'s maintainer:** the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`) stays, as Luke decided on 2026-11-28. Don't ask again.
-- **Next, for alpha 8:** `docs/PLAN.md`, section 8, "Alpha 8": B19 to B25 and B31 to B44 (Luke, 2026-11-28: all of `docs/ui-review-2026-11-28.md`). The suggested start is B31 and B32. Items marked **Decide first** need his answer. No builds until he asks.
+- **Next:** wait for Luke's feedback after alpha 9. Open in the plan: B43's later parts (tablet and more), B44 (Luke: not now), B51's tick (once he has seen the demo). No builds until he asks.
+- **New on this Mac (session 124):** `vendor/kokoro/` (the natural voices, `npm run fetch:kokoro`) and `vendor/kokoro/espeak/` (`npm run build:espeak`; its work folder `vendor/.espeak-build/` holds the Emscripten SDK and can be deleted). The GitHub sign-in now has the `workflow` scope, needed to push changes to `.github/workflows/`.
 
 ## 1. Where the work is
 
