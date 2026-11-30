@@ -28,18 +28,18 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
     await answerDialogs(app, { open: [[imagePath]], message: [DONT_SAVE] });
     await page.getByRole('button', { name: 'New Project' }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
-    await rightTab(page, 'Course');
+    await rightTab(page, 'Accessibility');
     await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
 
     // A picture with no alt text.
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
-    await page.getByRole('button', { name: 'Picture…' }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     await expect(page.getByTestId('project-status')).toContainText('1 object selected');
     // Nothing selected, so Show has something to do.
     await page.getByTestId('stage-canvas').click({ position: { x: 4, y: 4 } });
     await expect(page.getByTestId('project-status')).not.toContainText('selected');
 
-    await rightTab(page, 'Course');
+    await rightTab(page, 'Accessibility');
     await expect(check(page).getByRole('status')).toHaveText('1 accessibility problem found.');
     const issue = check(page).getByTestId('a11y-issue');
     await expect(issue).toHaveCount(1);
@@ -53,7 +53,7 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
     const alt = page.getByTestId('format-a11y').getByLabel('Alt text', { exact: true });
     await alt.fill('A small test picture');
     await alt.blur();
-    await rightTab(page, 'Course');
+    await rightTab(page, 'Accessibility');
     await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
     await expect(check(page).getByTestId('a11y-issue')).toHaveCount(0);
 
@@ -69,7 +69,7 @@ test('the Check tab lists problems, Show selects the object, and fixing the alt 
       .getByTestId('format-a11y')
       .getByLabel(/Decorative/)
       .check();
-    await rightTab(page, 'Course');
+    await rightTab(page, 'Accessibility');
     await expect(check(page).getByRole('status')).toHaveText('No accessibility problems found.');
   } finally {
     await app.close();

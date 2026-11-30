@@ -114,7 +114,9 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
   - **Music:** "Floating Cities" and "Lightless Dawn" by Kevin MacLeod (incompetech.com), **CC BY 4.0**. Excerpts with fades.
   - **Pictures and video:** NASA, **public domain** (NASA's own media are not copyrighted unless noted; NASA asks not to be shown as endorsing). Videos credited to others in NASA's library, such as Rocket Lab's, were left out.
   - **Icons:** Lucide (above).
-  - **Narration:** Windows text-to-speech (Microsoft Hazel), made in Vedra Opus.
+  - **Narration:** Emma, a Kokoro natural voice (B50, Apache 2.0), made in Vedra Opus (B51; it was Windows' Microsoft Hazel until then).
+  - **Type:** Outfit (headings) and Inter (words), both SIL Open Font License 1.1, carried in the course as imported fonts (variable files from `@fontsource-variable/outfit` and `@fontsource-variable/inter`).
+  - **Look (B51):** after the European Space Agency's public colours (Deep Space #003247, Deep Space −1 #335E6F); no ESA logo, and not ESA's typeface (not free to embed). The course and the notices say it is not made by, affiliated with or endorsed by ESA, NASA or the UK Space Agency. Remade by `scripts/demo/restyle.ts`.
 - **Asks:** credit for the music.
   - The course's own Credits slide gives it, so the credit travels with any course published from it.
   - Help → Third-Party Notices… gives it for the copy the app ships ("Demo course media").
@@ -125,6 +127,14 @@ Luke chose both sets (session 71). `scripts/build-library.mjs` downloads the pin
 - **espeak-ng** (Linux): GPL-3.0-or-later. Vedra Opus does not ship it. If the system has it installed, Vedra Opus runs it as a separate program, giving it text on standard input and reading back a WAV file. Nothing of espeak-ng is linked into or distributed with Vedra Opus, so its licence asks nothing of us. The sounds it makes belong to the author.
 - **macOS `say`** and **Windows SAPI** are parts of the operating systems, used through their own command-line tools (not tested until December).
 - Cloud voices and bundled engines (such as Piper) are not used; adding one is Luke's decision (docs/briefs/P6.8-text-to-speech.md).
+
+## The natural voices (B50): shipped
+
+- **Kokoro-82M** (hexgrad; the ONNX form by onnx-community, revision `1939ad2a`): the 8-bit model and ten English voices, **Apache 2.0**. Fetched by `scripts/fetch-kokoro.mjs` (each file checked against its SHA-256) into `vendor/kokoro/`, and shipped in the installers' `resources/voices/`. Nothing of it is committed.
+- **ONNX Runtime Web** (Microsoft, **MIT**): its JavaScript is built into the app's main process; its two WebAssembly files ship beside the model.
+- **eSpeak NG 1.52.0** (**GPL-3.0-or-later**, compatible with Vedra Opus's own licence) gives the pronunciation. **We build it** to WebAssembly (`scripts/build-espeak.sh`: the release archive checked against its SHA-256, a pinned Emscripten SDK, English data only), linked with our `scripts/espeak/vo-espeak.c` (GPL-3.0-or-later), into `vendor/kokoro/espeak/`. So the source we offer is exactly what we ship: `scripts/collect-sources.mjs` adds the archive, the script and the wrapper to each release's sources. (The `phonemizer` package was tried first and dropped: it does not say which eSpeak NG it contains.)
+- **kokoro-js** (Apache 2.0): not shipped. Its text tidying and phoneme fixes were followed in `apps/desktop/src/main/speech/kokoro-text.ts`, which says so.
+- Help → Third-Party Notices… has an entry, "Natural voices"; the npm packages are listed there too, from the build.
 
 ## Outfit, the brand typeface (B18)
 

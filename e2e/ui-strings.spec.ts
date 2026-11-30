@@ -36,7 +36,7 @@ test('in the pseudo-locale the catalogue’s words show as pseudo words, and the
     await page.getByRole('button', { name: /^⟦Téxt Böx/ }).click();
     await expect(page.getByTestId('project-status')).toContainText('1 object selected');
     await expect(
-      page.getByRole('tablist', { name: /^⟦Rïght pänél/ }).getByRole('tab', { name: /^⟦Cöürs/ }),
+      page.getByRole('tablist', { name: /^⟦Rïght pänél/ }).getByRole('tab', { name: /^⟦Trïggérs/ }),
     ).toBeVisible();
   } finally {
     await app.close();

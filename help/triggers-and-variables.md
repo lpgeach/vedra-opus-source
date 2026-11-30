@@ -6,7 +6,7 @@ A **trigger** makes something happen in the course: "Show layer Details when the
 
 ## Triggers
 
-The **Slide** tab of the right-hand panel lists the slide's triggers, in plain sentences: first the slide's own, then each object's.
+The **Triggers** tab of the right-hand panel lists the slide's triggers, in plain sentences: first the slide's own, then each object's.
 
 ![The Triggers tab](images/triggers-panel.png)
 
@@ -69,7 +69,7 @@ With more than one condition, choose **all of these are true** or **any of these
 
 ## Variables
 
-**Variables (…)**, on the **Slide** tab, opens the course's variables. The number is how many it has.
+**Variables (…)**, on the **Triggers** tab, opens the course's variables. The number is how many it has.
 
 ![The Variables dialog](images/variables-dialog.png)
 

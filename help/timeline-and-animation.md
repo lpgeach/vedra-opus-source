@@ -130,7 +130,7 @@ The demo course's slide 5 (_Where it happens_) zooms in on a map.
 
 ## Emphasis
 
-An **emphasis** draws attention to an object already on the slide. Select the object, then on the **Animations** tab, under **Emphasis**, choose **Pulse**, **Wobble**, **Grow and Shrink**, **Spin** or **Colour Flash**.
+An **emphasis** draws attention to an object already on the slide. Select the object, then on the **Animations** tab, under **Emphasis**, choose **Add Emphasis** and one of **Pulse**, **Wobble**, **Grow and Shrink**, **Spin** or **Colour Flash**.
 
 - It starts where the object starts on the timeline; change **Emphasis start**, its length (one play), and how many times it plays.
 - Tick **Only by a trigger** to play it only when a trigger says so: add a trigger with the action **Play emphasis**.

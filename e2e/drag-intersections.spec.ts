@@ -31,7 +31,7 @@ async function insertRectangle(page: Page, x: number) {
 }
 
 async function newTrigger(page: Page, event: string, action?: string) {
-  await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+  await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
   await page.getByRole('button', { name: 'New trigger' }).click();
   const wizard = page.getByTestId('trigger-wizard');
   await wizard.getByLabel('Event', { exact: true }).selectOption(event);
@@ -94,7 +94,7 @@ test('a draggable object with "dropped on" and "intersects" triggers survives sa
   try {
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]], message: [1] });
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     const triggers = page.getByTestId('triggers-panel');
     await expect(triggers).toContainText('intersects');
     await expect(triggers).toContainText('when the learner drops');

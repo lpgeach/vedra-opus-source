@@ -164,8 +164,8 @@ export function StylesGroup() {
           );
         })}
         <button
-          className="ribbon-button compact style-save"
-          // Its name and an icon of its own: a crowded ribbon shows only the icon (B17).
+          className="ribbon-button style-save"
+          // Alone in its column, so large, its name under its icon (B49).
           aria-label="Save as Style…"
           disabled={!source}
           title={
@@ -175,8 +175,8 @@ export function StylesGroup() {
           }
           onClick={() => setNaming({ styleId: null })}
         >
-          <Icon name="plus" />
-          <span>Save as Style…</span>
+          <Icon name="plus" size={20} />
+          <span>Save as Style</span>
         </button>
       </div>
       {menu && (

@@ -64,7 +64,7 @@ test('a 360° image made in the app survives saving and can be explored in the c
     await format(page).getByLabel('360° image exploring').selectOption('guided');
 
     // Opening the first spot goes on to slide 2.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('spotClicked');
@@ -87,7 +87,7 @@ test('a 360° image made in the app survives saving and can be explored in the c
     await answerDialogs(app, { open: [[out]], message: [1] });
     await page.getByTestId('slide-list').locator('.slide-item').first().click();
     await expect(panorama(page).locator('.vo-panorama-dot')).toHaveCount(2);
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText('opens “Spot 1”');
     await ribbon(page, 'Home');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

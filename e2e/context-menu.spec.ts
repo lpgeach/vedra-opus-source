@@ -8,7 +8,7 @@ import { answerDialogs, launchApp } from './launch';
 
 /**
  * The stage's right-click menu, part A (docs/briefs/B33-context-menus.md): commands for the
- * object pointed at, Replace Picture, shortcuts shown, and the keyboard.
+ * object pointed at, Replace Image, shortcuts shown, and the keyboard.
  */
 
 /** A one-colour PNG of this size. */
@@ -67,14 +67,14 @@ async function frame(page: Page) {
   };
 }
 
-test('the stage menu: commands for the picture pointed at, and Replace Picture in one undo step', async () => {
+test('the stage menu: commands for the picture pointed at, and Replace Image in one undo step', async () => {
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { open: [[wide], [square]], message: [1] });
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
-    await page.getByRole('button', { name: 'Picture…', exact: true }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     const picture = page.getByTestId('stage-canvas').locator('[data-object-type="image"]');
     await expect(picture).toHaveCount(1);
     const before = await frame(page);
@@ -124,9 +124,9 @@ test('the stage menu: commands for the picture pointed at, and Replace Picture i
     await expect(page.getByTestId('trigger-wizard')).toBeVisible();
     await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Cancel' }).click();
 
-    // Replace Picture…: the square picture, as wide as before and centred where it was.
+    // Replace Image…: the square picture, as wide as before and centred where it was.
     await picture.click({ button: 'right' });
-    await item(page, 'Replace Picture…').click();
+    await item(page, 'Replace Image…').click();
     await expect.poll(async () => (await frame(page)).height).toBe(before.width);
     const after = await frame(page);
     expect(after.x).toBe(before.x);
@@ -150,7 +150,7 @@ test('the stage menu opens from the keyboard and is worked by its keys', async (
     await page.getByRole('button', { name: 'New Project', exact: true }).click();
     await expect(page.getByTestId('stage-canvas')).toBeVisible();
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
-    await page.getByRole('button', { name: 'Picture…', exact: true }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     const picture = page.getByTestId('stage-canvas').locator('[data-object-type="image"]');
     await picture.click();
 
@@ -162,11 +162,11 @@ test('the stage menu opens from the keyboard and is worked by its keys', async (
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     // Up from the first wraps to the last that can be chosen.
-    await expect(item(page, 'Replace Picture…')).toBeFocused();
+    await expect(item(page, 'Replace Image…')).toBeFocused();
     await page.keyboard.press('Home');
     await expect(item(page, 'Cut')).toBeFocused();
     await page.keyboard.press('End');
-    await expect(item(page, 'Replace Picture…')).toBeFocused();
+    await expect(item(page, 'Replace Image…')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
 

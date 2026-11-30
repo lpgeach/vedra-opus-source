@@ -72,6 +72,7 @@ describe('the third-party notices', () => {
       ['lucide', null, 'ISC'],
       ['openDoodles', null, 'CC0-1.0'],
       ['scormSchemas', null, 'CC-BY-3.0'],
+      ['naturalVoices', null, 'Apache-2.0; GPL-3.0-or-later; MIT'],
       ['demoCourse', null, 'CC-BY-4.0; public domain'],
     ]);
     const component = (id: string) => notices.components.find((each) => each.id === id)!;
@@ -84,6 +85,8 @@ describe('the third-party notices', () => {
     expect(component('libreoffice')).toMatchObject({ canOpen: true });
     expect(component('libreoffice').text).toContain('developed by TDF');
     expect(component('scormSchemas').text).toContain('Creative Commons Attribution 3.0');
+    expect(component('naturalVoices').text).toContain('Kokoro-82M by hexgrad');
+    expect(component('naturalVoices').text).toContain('eSpeak NG');
     expect(component('demoCourse').text).toContain('Kevin MacLeod (incompetech.com)');
     expect(component('demoCourse').text).toContain('By Attribution 4.0');
 
@@ -112,6 +115,7 @@ describe('the third-party notices', () => {
     expect(notices.components.map((each) => each.id)).toEqual([
       'electron',
       'scormSchemas',
+      'naturalVoices',
       'demoCourse',
     ]);
     expect(notices.components[0]).toMatchObject({ text: null, canOpen: false });

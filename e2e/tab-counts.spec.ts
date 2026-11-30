@@ -29,8 +29,8 @@ test('each tab counts what is on it, in words for screen readers, through adding
 
     const slides = tab(page, 'panel-left', 'Slides');
     const media = tab(page, 'panel-left', 'Media');
-    const triggers = tab(page, 'right-upper', 'Slide');
-    const check = tab(page, 'right-upper', 'Course');
+    const triggers = tab(page, 'right-upper', 'Triggers');
+    const check = tab(page, 'right-upper', 'Accessibility');
     const layers = tab(page, 'right-lower', 'Slide Layers');
 
     // A new project: one slide, nothing else. The names stay the tabs' own.
@@ -54,7 +54,7 @@ test('each tab counts what is on it, in words for screen readers, through adding
 
     // A picture with no alt text: a media file, and a problem.
     await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
-    await page.getByRole('button', { name: 'Picture…', exact: true }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     await expect(media.getByTestId('tab-count')).toHaveText('1');
     await expect(check.getByTestId('tab-count')).toHaveText('1');
     await expect(check).toHaveAccessibleDescription('1 accessibility problem');

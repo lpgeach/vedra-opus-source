@@ -46,7 +46,7 @@ import {
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { AnimationsTab } from './AnimationsTab';
-import { Command, FoldedGroups, Group, Stack } from './ribbon-parts';
+import { Command, FoldedGroups, Group, Stack, shownName } from './ribbon-parts';
 import type { GroupFit } from './ribbon-parts';
 import { addSlideLayer } from './LayersPanel';
 import { overview } from '../overview-actions';
@@ -637,7 +637,7 @@ function IconPopover({
         onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name={icon} size={large ? 20 : 16} />
-        {(large || compact) && <span>{label}</span>}
+        {(large || compact) && <span>{shownName(label)}</span>}
       </button>
       {place && (
         <div className="menu-panel" role="menu" aria-label={label} style={place}>
@@ -716,7 +716,8 @@ const SYMBOLS = [
  * Insert → Symbol (B17): a character from the grid, typed where the text cursor is, or at the
  * end of a selected object's text (which opens for editing).
  */
-function SymbolCommand() {
+/** Small (`small`), to stack; large when it stands alone. */
+function SymbolCommand({ small = false }: { small?: boolean }) {
   const { obj, editing, apply } = useTextTarget();
   const type = (symbol: string) => {
     if (editing) {
@@ -731,7 +732,8 @@ function SymbolCommand() {
     <IconPopover
       label={t('ribbon.symbol')}
       icon="symbol"
-      compact
+      compact={small}
+      large={!small}
       disabled={!obj}
       hint="Select an object with text, or edit its text"
     >
@@ -760,7 +762,8 @@ function SymbolCommand() {
  * Insert → Hyperlink (B17): while text is being edited, a link on the selected text; on a
  * selected object, a trigger that opens the address when it is clicked.
  */
-function HyperlinkCommand() {
+/** Small (`small`), to stack; large when it stands alone. */
+function HyperlinkCommand({ small = false }: { small?: boolean }) {
   const { ed, editing, apply, refocus } = useTextTarget();
   const { open, view, selectedSlideId, masterTargetId, selection } = useEditor();
   const current = open ? editedSlide(open.project, view, selectedSlideId, masterTargetId) : null;
@@ -789,7 +792,8 @@ function HyperlinkCommand() {
     <IconPopover
       label={t('ribbon.hyperlink')}
       icon="link"
-      compact
+      compact={small}
+      large={!small}
       disabled={!onText && !target}
       hint="Select text or an object to link"
     >
@@ -1296,9 +1300,9 @@ function HomeTab() {
             icon="order"
             label={t('ribbon.tabOrder')}
             onClick={() => {
-              // With the slide's accessibility, in the Slide tab (B40).
+              // With the slide's accessibility, in the Accessibility tab (B40, B49).
               ui.setCollapsed('right', false);
-              editor.showRightScope('slide');
+              editor.showRightScope('course');
             }}
           />
           <LayoutChooser />
@@ -1306,14 +1310,12 @@ function HomeTab() {
       </Group>
       <TextGroups />
       <Group label={t('ribbon.editing')} icon="find">
-        <Stack>
-          <Command
-            small
-            icon="find"
-            label={t('ribbon.findReplace')}
-            onClick={open ? () => setFinding(true) : undefined}
-          />
-        </Stack>
+        <Command
+          icon="find"
+          label={t('ribbon.findReplace')}
+          short={t('ribbon.find')}
+          onClick={open ? () => setFinding(true) : undefined}
+        />
       </Group>
       {finding && open && <FindReplaceDialog open={open} onClose={() => setFinding(false)} />}
       {/* Named styles (B39). */}
@@ -1322,10 +1324,12 @@ function HomeTab() {
         <Stack>
           <Command small icon="group" label={t('ribbon.group')} onClick={stage.group} />
           <Command small icon="ungroup" label={t('ribbon.ungroup')} onClick={stage.ungroup} />
-          <Command small icon="lock" label={t('ribbon.lock')} onClick={stage.lockSelection} />
         </Stack>
         <Stack>
+          <Command small icon="lock" label={t('ribbon.lock')} onClick={stage.lockSelection} />
           <Command small icon="unlock" label={t('ribbon.unlockAll')} onClick={stage.unlockAll} />
+        </Stack>
+        <Stack>
           <CommandMenu
             small
             icon="align"
@@ -1487,14 +1491,14 @@ export function CommandMenu({
     <div className="gallery" ref={container}>
       <button
         className={small ? 'ribbon-button compact' : 'ribbon-button'}
-        aria-label={small ? label : undefined}
+        aria-label={label}
         title={small ? label : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setPlace(open ? null : popupPlace(container))}
       >
         <Icon name={icon} size={small ? 16 : 20} />
-        <span>{label}</span>
+        <span>{shownName(label)}</span>
       </button>
       {place && (
         <div
@@ -1547,18 +1551,13 @@ function InsertTab() {
           onClick={() => void stage.insertPictureFromFile()}
         />
         <ShapeGallery />
+        {/* Pictures, then sound and film, then from elsewhere (B49): two to a column. */}
         <Stack>
           <Command
             small
-            icon="video"
-            label={t('ribbon.video')}
-            onClick={() => void stage.insertVideoFromFile().catch(reportError)}
-          />
-          <Command
-            small
-            icon="audio"
-            label={t('ribbon.audio')}
-            onClick={() => void stage.insertAudioFromFile().catch(reportError)}
+            icon="icons"
+            label={t('ribbon.icons')}
+            onClick={() => editor.setLibraryOpen(true)}
           />
           <CommandMenu
             small
@@ -1575,24 +1574,15 @@ function InsertTab() {
         <Stack>
           <Command
             small
-            icon="icons"
-            label={t('ribbon.icons')}
-            onClick={() => editor.setLibraryOpen(true)}
-          />
-          <CommandMenu
-            small
-            icon="web"
-            label={t('ribbon.webObject')}
-            items={[
-              { label: 'From a Web Address', onClick: stage.insertWebAddress },
-              { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
-            ]}
+            icon="video"
+            label={t('ribbon.video')}
+            onClick={() => void stage.insertVideoFromFile().catch(reportError)}
           />
           <Command
             small
-            icon="image"
-            label={t('ribbon.importMedia')}
-            onClick={() => void editor.importAssets()}
+            icon="audio"
+            label={t('ribbon.audio')}
+            onClick={() => void stage.insertAudioFromFile().catch(reportError)}
           />
         </Stack>
         <Stack>
@@ -1609,13 +1599,30 @@ function InsertTab() {
             onClick={() => editor.openSpeech(null)}
           />
         </Stack>
+        <Stack>
+          <CommandMenu
+            small
+            icon="web"
+            label={t('ribbon.webObject')}
+            items={[
+              { label: 'From a Web Address', onClick: stage.insertWebAddress },
+              { label: 'From a Folder…', onClick: () => void stage.insertWebFolder() },
+            ]}
+          />
+          <Command
+            small
+            icon="importMedia"
+            label={t('ribbon.importMedia')}
+            onClick={() => void editor.importAssets()}
+          />
+        </Stack>
       </Group>
       <Group label={t('ribbon.text')} icon="text">
         <Command icon="text" label={t('ribbon.textBox')} onClick={stage.insertTextBox} />
         <Stack>
           <Command small icon="table" label={t('ribbon.table')} onClick={stage.insertTable} />
-          <SymbolCommand />
-          <HyperlinkCommand />
+          <SymbolCommand small />
+          <HyperlinkCommand small />
         </Stack>
       </Group>
       <Group label={t('ribbon.interactiveObjects')} icon="button">
@@ -2456,7 +2463,7 @@ function ViewTab() {
       </Group>
       <Group label="Off the Slide" icon="offSlideDim">
         <div
-          className="ribbon-stack"
+          className="ribbon-row"
           role="radiogroup"
           aria-label="Off the slide"
           data-testid="off-slide"
@@ -2464,14 +2471,14 @@ function ViewTab() {
           {OFF_SLIDE.map((choice) => (
             <button
               key={choice}
-              className="ribbon-button compact"
+              className="ribbon-button"
               role="radio"
               aria-checked={view.offSlide === choice}
               aria-label={OFF_SLIDE_BUTTONS[choice].label}
               title={OFF_SLIDE_BUTTONS[choice].title}
               onClick={() => ui.setView({ offSlide: choice })}
             >
-              <Icon name={OFF_SLIDE_BUTTONS[choice].icon} />
+              <Icon name={OFF_SLIDE_BUTTONS[choice].icon} size={20} />
               <span>{OFF_SLIDE_BUTTONS[choice].label}</span>
             </button>
           ))}
@@ -2494,18 +2501,18 @@ function ViewTab() {
         </Stack>
       </Group>
       <Group label="Theme" icon="light">
-        <div className="ribbon-stack" role="radiogroup" aria-label="Theme" data-testid="theme">
+        <div className="ribbon-row" role="radiogroup" aria-label="Theme" data-testid="theme">
           {THEMES.map((choice) => (
             <button
               key={choice}
-              className="ribbon-button compact"
+              className="ribbon-button"
               role="radio"
               aria-checked={theme === choice}
               aria-label={THEME_BUTTONS[choice].label}
               title={THEME_BUTTONS[choice].label}
               onClick={() => ui.setTheme(choice)}
             >
-              <Icon name={THEME_BUTTONS[choice].icon} />
+              <Icon name={THEME_BUTTONS[choice].icon} size={20} />
               <span>{THEME_BUTTONS[choice].label}</span>
             </button>
           ))}

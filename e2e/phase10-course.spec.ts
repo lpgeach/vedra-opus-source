@@ -73,15 +73,15 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
 
     // A picture, described; two buttons, named by their alt text.
     await ribbon(page, 'Insert');
-    await page.getByRole('button', { name: 'Picture…', exact: true }).click();
+    await page.getByRole('button', { name: 'Image…', exact: true }).click();
     await describe(page, 'A map of the site');
     await buttonAt(page, 100, 'Left');
     await buttonAt(page, 900, 'Right');
 
     // The author's Tab order: the right-hand button first.
     await canvas(page).click({ position: { x: 4, y: 4 } });
-    // In the Slide tab's Accessibility section (B40).
-    await rightTab(page, 'Slide');
+    // In the Accessibility tab's slide section (B40, B49).
+    await rightTab(page, 'Accessibility');
     await page.getByLabel('Tab order', { exact: true }).selectOption('own');
     const rows = page.getByTestId('tab-order').getByTestId('tab-order-item');
     await expect(rows).toHaveCount(2);
@@ -92,7 +92,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
     await expect(rows.first()).toContainText('Right');
 
     // The Check tab: alt text and names are fine; the default buttons' words are too faint.
-    await rightTab(page, 'Course');
+    await rightTab(page, 'Accessibility');
     const issues = page.getByTestId('a11y-check').getByTestId('a11y-issue');
     await expect(issues).toHaveCount(2);
     for (const each of await issues.all()) await expect(each).toContainText('Contrast');
@@ -121,7 +121,7 @@ test('a course using all of Phase 10 survives saving, is translated, plays in Pr
     await expect(canvas(page)).toBeVisible();
 
     // Everything came back.
-    await rightTab(page, 'Slide');
+    await rightTab(page, 'Accessibility');
     await expect(page.getByLabel('Tab order', { exact: true })).toHaveValue('own');
     await expect(page.getByTestId('tab-order').getByTestId('tab-order-item').first()).toContainText(
       'Right',

@@ -45,7 +45,7 @@ test('a lightbox button and a lightbox tab survive saving and work in the publis
     await items(page).first().click();
     await ribbon(page, 'Insert');
     await page.getByRole('button', { name: 'Button', exact: true }).click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     await wizard(page).getByLabel('Action', { exact: true }).selectOption('openLightbox');
     // Slide 1 itself is not offered: slides 2 and 3.
@@ -81,7 +81,7 @@ test('a lightbox button and a lightbox tab survive saving and work in the publis
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]] });
     await items(page).first().click();
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText(
       'as a lightbox, with Previous and Next when the learner clicks Button',
     );

@@ -38,6 +38,7 @@ export interface NoticeComponent {
     | 'lucide'
     | 'openDoodles'
     | 'scormSchemas'
+    | 'naturalVoices'
     | 'demoCourse';
   name: string;
   version: string | null;
@@ -170,10 +171,13 @@ export interface ScreenSource {
 }
 
 export interface SpeechVoices {
-  /** The system's speech engine, or null when it has none. */
+  /** The speech engines (the natural voices and the system's), or null when there are none. */
   provider: { id: string; name: string } | null;
-  /** Each voice's id is `<provider>:<voice>`, as saved with a sound. */
-  voices: { id: string; name: string; language: string }[];
+  /**
+   * Each voice's id is `<provider>:<voice>`, as saved with a sound. `group` names its kind
+   * ("Natural voices", "macOS voices"…) when there is more than one; natural voices come first.
+   */
+  voices: { id: string; name: string; language: string; group?: string }[];
   /** With no engine: how to get one, for the author. */
   hint: string | null;
 }
@@ -266,6 +270,7 @@ export const ipcChannels = {
         'lucide',
         'openDoodles',
         'scormSchemas',
+        'naturalVoices',
         'demoCourse',
       ]),
     ]),

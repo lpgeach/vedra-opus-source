@@ -51,7 +51,7 @@ test('Animation Painter, Hyperlink, Trigger, Symbol, Clear Formatting, and Find 
     await address.fill('https://example.org/');
     await address.press('Enter');
     const triggers = page.getByTestId('triggers');
-    await page.getByTestId('right-upper').getByRole('tab', { name: 'Slide' }).click();
+    await page.getByTestId('right-upper').getByRole('tab', { name: 'Triggers' }).click();
     await expect(triggers).toContainText('Open https://example.org/');
     await undo(page);
     await expect(triggers).not.toContainText('Open https://example.org/');
@@ -61,7 +61,7 @@ test('Animation Painter, Hyperlink, Trigger, Symbol, Clear Formatting, and Find 
     await page.getByRole('button', { name: 'Trigger', exact: true }).click();
     await expect(page.getByTestId('trigger-wizard')).toBeVisible();
     await expect(
-      page.getByTestId('right-upper').getByRole('tab', { name: 'Slide' }),
+      page.getByTestId('right-upper').getByRole('tab', { name: 'Triggers' }),
     ).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('trigger-wizard').getByRole('button', { name: 'Cancel' }).click();
 

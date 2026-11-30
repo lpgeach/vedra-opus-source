@@ -74,6 +74,7 @@ import { PanoramaFormat } from './PanoramaFormat';
 import { TableFormat } from './TableFormat';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { t } from '../../shared/strings';
+import { seconds } from '../seconds';
 
 const TAB_LABELS = {
   slides: 'Slides',
@@ -463,7 +464,7 @@ function SlideList({ open, current }: Pick<WithProject, 'open' | 'current'>) {
                   {slide.triggers.length}
                 </span>
               )}
-              <span className="slide-badge">{slide.baseLayer.timeline.duration} s</span>
+              <span className="slide-badge">{seconds(slide.baseLayer.timeline.duration)}</span>
             </span>
           </span>
         </button>
@@ -914,10 +915,10 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
           Next
         </label>
       </fieldset>
-      {/* The Tab order is in the Slide tab's Accessibility section (B40), not twice. */}
+      {/* The Tab order is in the Accessibility tab's slide section (B40), not twice. */}
       <p className="muted slide-tab-order-moved">
-        The Tab order is with the slide&apos;s accessibility, in the Slide tab.{' '}
-        <button type="button" onClick={() => editor.showRightScope('slide')}>
+        The Tab order is with the slide&apos;s accessibility, in the Accessibility tab.{' '}
+        <button type="button" onClick={() => editor.showRightScope('course')}>
           Show Tab Order
         </button>
       </p>
@@ -1917,7 +1918,7 @@ function VideoProperties({
  * or moved with the arrow keys, and remembered with the rest of the layout.
  */
 export function RightPanel({ open, current, size, height }: WithProject & { height: number }) {
-  const label = 'Object, slide and course panel';
+  const label = 'Object, triggers and accessibility panel';
   const { rightScope: scope, slidePanelTab: lowerTab } = useEditor();
   // The tabs' counts (B36): this slide's triggers and layers, and the course's problems. The
   // check runs on a deferred copy of the project, so typing is never slowed by it.
@@ -1931,7 +1932,7 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
   const lower = clampRightSplit(rightSplit, height);
   const max = clampRightSplit(Number.MAX_SAFE_INTEGER, height);
   // What the upper panel edits (B37), each scope one thing: the selected object's format, the
-  // slide's triggers, the course's accessibility check. The scopes are the tabs.
+  // slide's triggers, accessibility (the slide's and the course's). The scopes are the tabs.
   const scopes = [
     { id: 'object' as const, label: t('rightPanel.object') },
     {
@@ -1968,29 +1969,19 @@ export function RightPanel({ open, current, size, height }: WithProject & { heig
         <div className="panel-body" role="tabpanel" aria-label={shown[scope]}>
           <section data-testid="triggers" hidden={scope !== 'slide'}>
             <TriggersPanel open={open} current={current} />
-            {/* The slide's accessibility (B40). */}
-            {scope === 'slide' && current && !current.isMaster && (
-              <SlideAccessibility open={open} current={current} />
-            )}
           </section>
           <div hidden={scope !== 'object'}>
             <FormatPanel open={open} current={current} />
           </div>
           <section hidden={scope !== 'course'}>
+            {/* All of accessibility in one tab (B49, Luke 2026-11-29): this slide's (B40),
+                then the whole course's check. */}
             {scope === 'course' && (
               <>
+                {current && !current.isMaster && (
+                  <SlideAccessibility open={open} current={current} />
+                )}
                 <AccessibilityCheck open={open} />
-                <button
-                  type="button"
-                  className="panel-link-row"
-                  onClick={() => editor.setRibbonTab('design')}
-                >
-                  <span>
-                    <strong>Theme, player, tracking and translation</strong>
-                    <span className="muted">Set on the Design tab</span>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </button>
               </>
             )}
           </section>

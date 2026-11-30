@@ -180,7 +180,7 @@ test('a course using all of Phase 6 survives saving and plays in preview and pub
       .locator('.layer-name')
       .click();
     await selectRow(page, 'Button');
-    await right(page, 'Slide');
+    await right(page, 'Triggers');
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Action', { exact: true }).selectOption('showLayer');

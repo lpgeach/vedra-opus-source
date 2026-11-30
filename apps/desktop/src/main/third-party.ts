@@ -30,7 +30,14 @@ Music: "Floating Cities" and "Lightless Dawn" by Kevin MacLeod (incompetech.com)
 
 Pictures and video: NASA, public domain (NASA images and video are not copyrighted unless noted): the British Isles at night from the ISS (ISS042-E-215971); Great Britain and Ireland, 26 March 2012 (MODIS); Tim Peake on the ISS (ISS046-E-038911) and before launch (JSC2015-E-106166, NASA/Victor Zelentsov); a deployed CubeSat (ISS066-E-135308); Gale Crater from Curiosity (PIA16026, NASA/JPL-Caltech); "Earth Views from the International Space Station" and "Artemis I Launch (Press Site)", excerpts. NASA does not endorse this course.
 
-Narration: Windows text-to-speech, made in Vedra Opus.`;
+Narration: Emma, a Kokoro natural voice (Apache 2.0), made in Vedra Opus.
+
+Type: Outfit (The Outfit Project Authors) and Inter (The Inter Project Authors), licensed under the SIL Open Font License 1.1 (https://openfontlicense.org), carried in the course.
+
+The course's look follows the European Space Agency's public colours. It is not made by, affiliated with or endorsed by ESA, NASA or the UK Space Agency.`;
+
+/** The natural voices (B50): the model and voices shipped beside the app, and what runs them. */
+const VOICES_CREDIT = `The natural voices (Insert → Text to Speech…) are Kokoro-82M by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), in the ONNX form published by onnx-community (https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX): the model and its voices, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They run with ONNX Runtime Web (MIT licence; its WebAssembly files ship beside the model). Pronunciation comes from eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), which Vedra Opus builds to WebAssembly from its released source, with its English data; eSpeak NG is licensed under the GNU General Public License version 3 or later, and its source, with the script that builds it, is published with each release. The text tidying for speech follows kokoro-js (Apache License 2.0).`;
 
 /** One bundle's list, as the build writes it. */
 interface BundleList {
@@ -169,6 +176,14 @@ export function thirdPartyNotices(sources: NoticeSources): {
     version: null,
     licence: 'CC-BY-3.0',
     text: SCORM_CREDIT,
+    canOpen: false,
+  });
+  components.push({
+    id: 'naturalVoices',
+    name: 'Natural voices (Kokoro-82M, eSpeak NG)',
+    version: null,
+    licence: 'Apache-2.0; GPL-3.0-or-later; MIT',
+    text: VOICES_CREDIT,
     canOpen: false,
   });
   components.push({

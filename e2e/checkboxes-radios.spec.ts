@@ -50,7 +50,7 @@ test('checkboxes and radio buttons made in the app survive saving and work in th
     await expect(choice(page).getByLabel('Radio group', { exact: true })).toHaveValue('Group 1');
 
     // When the second radio button becomes selected, go on to slide 2.
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await page.getByRole('button', { name: 'New trigger' }).click();
     const wizard = page.getByTestId('trigger-wizard');
     await wizard.getByLabel('Event', { exact: true }).selectOption('stateChange');
@@ -68,7 +68,7 @@ test('checkboxes and radio buttons made in the app survive saving and work in th
   try {
     const { app, page } = second;
     await answerDialogs(app, { open: [[out]], message: [1] });
-    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
     await expect(page.getByTestId('triggers-panel')).toContainText('Selected');
     await ribbon(page, 'Home');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

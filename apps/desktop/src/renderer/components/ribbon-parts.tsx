@@ -1,4 +1,12 @@
-import { createContext, useContext, useRef, useState } from 'react';
+import {
+  Children,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from './icons';
 import type { IconName } from './icons';
@@ -93,14 +101,38 @@ function FoldedGroup({
   );
 }
 
-/** Up to three small commands, one above the other (B17). */
+/**
+ * Small commands, two to a column (B49, Luke 2026-11-29: "no more than two lines"). One left
+ * over, with nothing under it, is drawn large, its name under its icon: any command made with
+ * `small` can be.
+ */
 export function Stack({ children }: { children: ReactNode }) {
-  return <div className="ribbon-stack">{children}</div>;
+  const items = Children.toArray(children);
+  const alone = items.length % 2 === 1 ? items[items.length - 1] : undefined;
+  const enlarge =
+    isValidElement<{ small?: boolean }>(alone) && alone.props.small === true ? alone : undefined;
+  const paired = enlarge ? items.slice(0, -1) : items;
+  return (
+    <>
+      {paired.length > 0 && <div className="ribbon-stack">{paired}</div>}
+      {enlarge && cloneElement(enlarge, { small: false })}
+    </>
+  );
+}
+
+/**
+ * The name a ribbon command shows (B49, Luke 2026-11-29: no text that looks cut off): without
+ * its trailing "…", which read as text cut short. The full name stays the button's own.
+ */
+export function shownName(label: string) {
+  return label.endsWith('…') ? label.slice(0, -1) : label;
 }
 
 export interface CommandProps {
   icon: IconName;
   label: string;
+  /** A shorter name to show, when the full one is long ("Find" for Find and Replace…). */
+  short?: string;
   /** Leave out for a command that is not built yet: it shows disabled. */
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -119,17 +151,18 @@ export function Command({
   onDoubleClick,
   pressed,
   small,
+  short,
   title,
 }: CommandProps) {
   return (
     <button
       className={small ? 'ribbon-button compact' : 'ribbon-button'}
       disabled={!onClick}
-      // A small command keeps its name when a tight group shows only its icon.
-      aria-label={small ? label : undefined}
+      // Its full name, which a tight group's small command keeps when only its icon shows.
+      aria-label={label}
       title={
         onClick
-          ? (title ?? (small ? label : undefined))
+          ? (title ?? (small || short ? label : undefined))
           : `${label.replace('…', '')} is not available yet`
       }
       aria-pressed={pressed}
@@ -137,7 +170,7 @@ export function Command({
       onDoubleClick={onDoubleClick}
     >
       <Icon name={icon} size={small ? 16 : 20} />
-      <span>{label}</span>
+      <span>{short ?? shownName(label)}</span>
     </button>
   );
 }

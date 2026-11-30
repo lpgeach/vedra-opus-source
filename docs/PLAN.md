@@ -484,6 +484,12 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: an imported font is listed and draws text in the editor, Preview and a published course (e2e).
 - [x] **B48 A liquid-glass ribbon.** Luke, 2026-11-29: the ribbon as frosted glass over a soft colour wash, with etched text and icons and clearer dividers between groups; solid when the computer asks for less transparency. Brief: `docs/briefs/B48-liquid-glass.md`.
       Done when: the glass, the etching and the solid fallback are tested (e2e).
+- [x] **B49 Glass everywhere; the ribbon's names underneath.** Luke, 2026-11-29: the glass on every surface (panels, stage, menus, dialogs), group names back under their groups with at most two rows of commands, a lone command drawn large, no names that look cut off ("Image", not "Picture…"), tabs as pills like the ribbon's, more contrast in light mode, the right panel's tabs Object, Triggers and Accessibility (all of accessibility in the last), triggers at full width, and the left ruler's numbers whole. Brief: `docs/briefs/B49-glass-everywhere.md`.
+      Done when: the glass, the ribbon's layout and a 1024-pixel window are tested (e2e).
+- [x] **B50 Natural voices on every system.** Luke, 2026-11-29: Kokoro (Apache 2.0; `kokoro-js`, run in the page, eSpeak NG for pronunciation) as a text-to-speech choice on Windows, macOS and Linux, its ~90 MB model **built into the installer** (his choice over downloading it when first used); the system voices stay. Brief to write.
+      Done when: a natural voice makes narration offline on each system (e2e on Linux, CI on all three).
+- [ ] **B51 A more professional demo course.** Luke, 2026-11-29 and 30: the demo course restyled after the European Space Agency's public colours (no logo; Outfit and Inter stand in for ESA's typeface), its narration remade by Emma (B50). Brief: `docs/briefs/B51-demo-course.md`.
+      Done when: the course opens, plays and publishes as before (e2e), and Luke has seen it.
 
 #### Then: the panels, File and the course
 
