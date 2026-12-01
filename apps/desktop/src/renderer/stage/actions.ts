@@ -205,9 +205,14 @@ export const stage = {
         : null;
     const style = context.project.styles.find((each) => each.id === styleId);
     const styled = style ? changesForLook(themed, style.look) : null;
+    // It follows its default style (B57), so changing the style changes it.
     const added =
-      styled && 'props' in themed
-        ? ({ ...themed, props: { ...themed.props, ...styled } } as SceneObject)
+      styled && style && 'props' in themed
+        ? ({
+            ...themed,
+            props: { ...themed.props, ...styled },
+            style: { id: style.id, own: [] },
+          } as SceneObject)
         : themed;
     context.history.execute('object.add', { layerId: context.layer.id, object: added });
     editor.select([added.id]);
