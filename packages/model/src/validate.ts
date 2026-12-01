@@ -4,8 +4,9 @@ import type { QuestionObject } from './questions';
 import type { ProjectIssue } from './errors';
 import { migrateToCurrent } from './migrations';
 import { feedbackRoles, projectSchema } from './schema';
-import type { Layer, Project, SceneObject, Slide, Trigger } from './schema';
+import type { Layer, Project, SceneObject, Slide, Trigger, TriggerTemplate } from './schema';
 import { allSlides, everySlide, forEachObject, slideLayers } from './traverse';
+import { fillTemplate } from './templates';
 
 type Path = (string | number)[];
 
@@ -29,6 +30,14 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
 
   // Named styles (B39): ids of their own, and the defaults name one the course has.
   project.styles.forEach((style, index) => claimId(style.id, ['styles', index]));
+  // Custom triggers (B58): ids of their own, for them and their slots.
+  const templates = new Map(project.triggerTemplates.map((template) => [template.id, template]));
+  project.triggerTemplates.forEach((template, index) => {
+    claimId(template.id, ['triggerTemplates', index]);
+    template.slots.forEach((slot, at) =>
+      claimId(slot.id, ['triggerTemplates', index, 'slots', at]),
+    );
+  });
   for (const [kind, styleId] of Object.entries(project.defaultStyles)) {
     if (styleId !== null && !project.styles.some((style) => style.id === styleId)) {
       report(['defaultStyles', kind], `no style "${styleId}"`);
@@ -450,7 +459,7 @@ export function findReferenceIssues(project: Project): ProjectIssue[] {
         trigger,
         slide,
         triggerPath,
-        { slideIds, variableIds, tabIds, lightboxSlides, fileAssets },
+        { slideIds, variableIds, tabIds, lightboxSlides, fileAssets, templates },
         report,
       );
     });
@@ -519,6 +528,8 @@ function checkTrigger(
     lightboxSlides: Set<string>;
     /** Assets an `openFile` action may open: files and pictures (P8.6). */
     fileAssets: Set<string>;
+    /** The course's custom triggers (B58). */
+    templates: Map<string, TriggerTemplate>;
   },
   report: (path: Path, message: string) => void,
 ): void {
@@ -723,23 +734,50 @@ function checkTrigger(
       case 'openUrl':
       case 'executeJavaScript':
         break;
+      case 'runTemplate': {
+        // A custom trigger (B58): each slot filled with something of its kind, and its steps,
+        // so filled, as any trigger's actions here.
+        const template = project.templates.get(action.template);
+        if (!template) {
+          report([...actionPath, 'template'], `no custom trigger "${action.template}"`);
+          break;
+        }
+        for (const slot of template.slots) {
+          const value = action.slots[slot.id];
+          const at: Path = [...actionPath, 'slots', slot.id];
+          if (value === undefined) report(at, `"${template.name}" needs its ${slot.name}`);
+          else if (slot.kind === 'object') needObject(value, at);
+          else if (slot.kind === 'layer') needLayer(value, at);
+          else if (slot.kind === 'variable') needVariable(value, at);
+          else if (!project.slideIds.has(value)) report(at, `no slide with id "${value}"`);
+        }
+        fillTemplate(template, action.slots).forEach((step, index) => {
+          const stepPath: Path = [...actionPath, 'steps', index];
+          checkAction(step.action, [...stepPath, 'action']);
+          if (step.otherwise) checkAction(step.otherwise, [...stepPath, 'otherwise']);
+          checkConditions(step.conditions, [...stepPath, 'conditions']);
+        });
+        break;
+      }
     }
   };
+  function checkConditions(conditions: Trigger['conditions'], at: Path) {
+    conditions?.items.forEach((condition, index) => {
+      const conditionPath: Path = [...at, 'items', index];
+      if (condition.subject === 'variable') {
+        needVariable(condition.variable, [...conditionPath, 'variable']);
+        if (condition.value.kind === 'variable') {
+          needVariable(condition.value.variable, [...conditionPath, 'value', 'variable']);
+        }
+      } else {
+        needObject(condition.object, [...conditionPath, 'object']);
+        needState(condition.object, condition.state, [...conditionPath, 'state']);
+      }
+    });
+  }
   checkAction(trigger.action, [...path, 'action']);
   if (trigger.otherwise) checkAction(trigger.otherwise, [...path, 'otherwise']);
-
-  trigger.conditions?.items.forEach((condition, index) => {
-    const conditionPath: Path = [...path, 'conditions', 'items', index];
-    if (condition.subject === 'variable') {
-      needVariable(condition.variable, [...conditionPath, 'variable']);
-      if (condition.value.kind === 'variable') {
-        needVariable(condition.value.variable, [...conditionPath, 'value', 'variable']);
-      }
-    } else {
-      needObject(condition.object, [...conditionPath, 'object']);
-      needState(condition.object, condition.state, [...conditionPath, 'state']);
-    }
-  });
+  checkConditions(trigger.conditions, [...path, 'conditions']);
 }
 
 /**

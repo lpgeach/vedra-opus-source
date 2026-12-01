@@ -74,6 +74,9 @@ const COMMAND_WORDS: Record<CommandName, string> = {
   'style.remove': 'Delete a style',
   'style.setDefault': 'Choose a style for new objects',
   'style.update': 'Update style',
+  'template.add': 'Add custom trigger',
+  'template.update': 'Change custom trigger',
+  'template.remove': 'Delete custom trigger',
 };
 
 /** A step's label in words: a command's words, or a gesture's own. */

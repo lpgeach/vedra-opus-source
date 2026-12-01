@@ -1,5 +1,5 @@
 {
-  "formatVersion": 49,
+  "formatVersion": 50,
   "id": "project_masters",
   "title": "Masters",
   "stage": {
@@ -1686,6 +1686,7 @@
     "zip": false
   },
   "reviewComments": [],
+  "triggerTemplates": [],
   "styles": [],
   "defaultStyles": {
     "shape": null,

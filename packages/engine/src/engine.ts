@@ -14,6 +14,7 @@ import {
   replaceVariableReferences,
   snapToStep,
   variableValueText,
+  fillTemplate,
 } from '@vedraopus/model';
 import type { BuiltInVariableName, FeedbackRole } from '@vedraopus/model';
 import type {
@@ -63,6 +64,7 @@ import type {
   SavedQuestion,
   SavedSlide,
   ScriptApi,
+  ScriptObject,
   SessionState,
 } from './types';
 
@@ -2789,6 +2791,31 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'completeCourse':
         complete();
         return false;
+      case 'runTemplate': {
+        // A custom trigger (B58): its steps as it is now, its slots filled as this use chose.
+        const template = project.triggerTemplates.find((each) => each.id === action.template);
+        if (!template) return false;
+        const slots = new Map(
+          template.slots.flatMap((slot) => {
+            const value = action.slots[slot.id];
+            return value === undefined
+              ? []
+              : [[slot.name.toLowerCase(), { kind: slot.kind, value }] as const];
+          }),
+        );
+        for (const step of fillTemplate(template, action.slots)) {
+          if (current !== rt) return true;
+          const chosen = conditionsPass(step.conditions, world(rt)) ? step.action : step.otherwise;
+          if (!chosen) continue;
+          if (chosen.type === 'executeJavaScript') {
+            runScriptAction(rt, chosen.code, slots);
+            continue;
+          }
+          // A jump ends the steps, as it ends an event's triggers.
+          if (perform(rt, chosen)) return true;
+        }
+        return current !== rt;
+      }
       case 'executeJavaScript': {
         // The host runs it (the player); the engine only offers the API.
         if (!options.runScript) return false;
@@ -2949,7 +2976,25 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   /** What a script may touch, bound to the slide its trigger is on. */
-  const scriptApi = (rt: SlideRuntime): ScriptApi => ({
+  /**
+   * The script API: a custom trigger's script (B58) is also given what its use chose for its
+   * slots, by slot name (any case): `slot()` for an object, `slotVar()` for a variable's name.
+   */
+  const scriptApi = (
+    rt: SlideRuntime,
+    slots: ReadonlyMap<string, { kind: string; value: string }> = new Map(),
+  ): ScriptApi => ({
+    slot: (name) => {
+      const slot = slots.get(name.toLowerCase());
+      if (slot?.kind !== 'object') return null;
+      const object = objectsOf(rt).find((each) => each.id === slot.value);
+      return object ? scriptObject(rt, object) : null;
+    },
+    slotVar: (name) => {
+      const slot = slots.get(name.toLowerCase());
+      if (slot?.kind !== 'variable') return undefined;
+      return project.variables.find((each) => each.id === slot.value)?.name;
+    },
     getVar: (name) => {
       const provided = builtInNamed(name);
       if (provided) return builtIn(provided);
@@ -2967,35 +3012,56 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
     object: (name) => {
       const object = objectsOf(rt).find((each) => each.name === name);
-      if (!object) return null;
-      const view = () => {
-        const layer = layersOf(rt).find((each) => each.layer.objects.includes(object))!;
-        return viewLayer(rt, layer).objects.find((each) => each.id === object.id)!;
-      };
-      return {
-        name: object.name,
-        get state() {
-          return shownState(rt, object);
-        },
-        get visible() {
-          return (
-            current === rt &&
-            view().visible &&
-            layersOf(rt).some((l) => l.shown && l.layer.objects.includes(object))
-          );
-        },
-        setState: (stateId) => current === rt && applyState(rt, object, stateId),
-        show: () => {
-          rt.scriptHidden.delete(object.id);
-        },
-        hide: () => {
-          rt.scriptHidden.add(object.id);
-          rt.hover.delete(object.id);
-          rt.down.delete(object.id);
-        },
-      };
+      return object ? scriptObject(rt, object) : null;
     },
   });
+
+  /** An object as a script sees it. */
+  const scriptObject = (rt: SlideRuntime, object: SceneObject): ScriptObject => {
+    const view = () => {
+      const layer = layersOf(rt).find((each) => each.layer.objects.includes(object))!;
+      return viewLayer(rt, layer).objects.find((each) => each.id === object.id)!;
+    };
+    return {
+      name: object.name,
+      get state() {
+        return shownState(rt, object);
+      },
+      get visible() {
+        return (
+          current === rt &&
+          view().visible &&
+          layersOf(rt).some((l) => l.shown && l.layer.objects.includes(object))
+        );
+      },
+      setState: (stateId) => current === rt && applyState(rt, object, stateId),
+      show: () => {
+        rt.scriptHidden.delete(object.id);
+      },
+      hide: () => {
+        rt.scriptHidden.add(object.id);
+        rt.hover.delete(object.id);
+        rt.down.delete(object.id);
+      },
+    };
+  };
+
+  /** A custom trigger's script step (B58), with its slots, as `executeJavaScript` runs one. */
+  const runScriptAction = (
+    rt: SlideRuntime,
+    code: string,
+    slots: ReadonlyMap<string, { kind: string; value: string }>,
+  ) => {
+    if (!options.runScript) return;
+    try {
+      options.runScript(code, scriptApi(rt, slots));
+    } catch (error) {
+      emit({
+        type: 'warning',
+        message: `A custom trigger's JavaScript failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  };
 
   /** The event whose triggers are running, for actions that need to know when it happened. */
   let runningEvent: EngineEvent | null = null;

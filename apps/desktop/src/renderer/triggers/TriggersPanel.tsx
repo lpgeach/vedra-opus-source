@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { editor, useEditor } from '../project-store';
 import type { CurrentSlide, OpenProject } from '../project-store';
 import { describeTrigger, namesFor } from './describe';
+import { TemplatesDialog } from './TemplatesDialog';
 import { TriggerWizard } from './TriggerWizard';
 
 /** A copied trigger, kept for Paste on this or another slide. */
@@ -47,6 +48,8 @@ export function TriggersPanel({
 }) {
   const { selection, newTriggerAsked } = useEditor();
   const [editing, setEditing] = useState<Trigger | 'new' | null>(null);
+  // The course's custom triggers (B58).
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [, setPasteable] = useState(copied !== null);
   // Insert → Trigger (B17) asks for the wizard from outside the panel.
   const asked = useRef(newTriggerAsked);
@@ -102,7 +105,13 @@ export function TriggersPanel({
         <button onClick={() => editor.setVariablesOpen(true)}>
           Variables ({open.project.variables.length})
         </button>
+        <button onClick={() => setTemplatesOpen(true)}>
+          Custom Triggers ({open.project.triggerTemplates.length})
+        </button>
       </div>
+      {templatesOpen && (
+        <TemplatesDialog open={open} slide={slide} onClose={() => setTemplatesOpen(false)} />
+      )}
       {list.length === 0 && (
         <p className="placeholder">
           No triggers on this slide. Triggers make things happen, such as showing an object when a

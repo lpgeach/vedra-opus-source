@@ -24,6 +24,18 @@ The object on the current slide with exactly that name (any layer), or `null`.
 | `setState(id)`     | Changes its state as a Change state action would. Returns `false` if it has no such state.               |
 | `hide()`, `show()` | Hides or shows it whatever its state. A hidden object takes no input. Remembered when the slide resumes. |
 
+## `player.slot(name)` and `player.slotVar(name)`
+
+Only in a custom trigger's JavaScript (docs/briefs/B58-custom-triggers.md). Each use of a custom trigger chooses what fills its slots; the script reaches them by the slot's name, in any case:
+
+- `player.slot('Target')`: the object chosen for an object slot, as `player.object()` gives one, or `null`.
+- `player.slotVar('Counter')`: the name of the variable chosen for a variable slot, for `player.getVar` and `player.setVar`, or `undefined`.
+
+```js
+player.slot('Target').setState('selected');
+player.setVar(player.slotVar('Counter'), player.getVar(player.slotVar('Counter')) + 1);
+```
+
 ## Errors
 
 If the code throws (or does not parse), the course carries on: the triggers after it still run, and the player reports the error as a warning (in preview, in the developer console).

@@ -7,7 +7,9 @@ import type {
   Slide,
   Trigger,
   TriggerAction,
+  TemplateSlotKind,
   TriggerEvent,
+  TriggerTemplate,
   Variable,
 } from '@vedraopus/model';
 import { useState } from 'react';
@@ -144,7 +146,34 @@ function choices(open: OpenProject, slide: Slide) {
     files: Object.entries(open.project.assets).filter(
       ([, meta]) => meta.kind === 'file' || meta.kind === 'image',
     ),
+    /** The course's custom triggers (B58). */
+    templates: open.project.triggerTemplates,
   };
+}
+
+/** What a slot of each kind can be filled with here, as [id, name] (B58). */
+function slotOptions(kind: TemplateSlotKind, c: Choices): [string, string][] {
+  switch (kind) {
+    case 'object':
+      return c.objects.map((o) => [o.id, o.name]);
+    case 'variable':
+      return c.variables.map((v) => [v.id, v.name]);
+    case 'slide':
+      return c.slides.map((s) => [s.id, s.title || 'Untitled slide']);
+    case 'layer':
+      return c.layers.map((l, i) => [l.id, i === 0 ? 'the slide' : l.name]);
+  }
+}
+
+/** A use of a custom trigger, each slot filled with the first thing of its kind; null if one cannot be. */
+function blankUse(template: TriggerTemplate, c: Choices): TriggerAction | null {
+  const slots: Record<string, string> = {};
+  for (const slot of template.slots) {
+    const first = slotOptions(slot.kind, c)[0];
+    if (!first) return null;
+    slots[slot.id] = first[0];
+  }
+  return { type: 'runTemplate', template: template.id, slots };
 }
 type Choices = ReturnType<typeof choices>;
 
@@ -252,6 +281,9 @@ function blankAction(type: ActionType, c: Choices): TriggerAction | null {
       return { type, url: 'https://' };
     case 'executeJavaScript':
       return { type, code: SCRIPT_START };
+    // Chosen from the custom triggers, not this list (B58).
+    case 'runTemplate':
+      return null;
     case 'completeCourse':
       return { type };
     case 'submitInteraction':
@@ -713,6 +745,28 @@ function ActionFields({
       );
     case 'completeCourse':
       return <span className="muted">(reported to the LMS as the course’s completion)</span>;
+    case 'runTemplate': {
+      // A custom trigger (B58): what fills each of its slots here.
+      const template = c.templates.find((each) => each.id === action.template);
+      if (!template) return <span className="muted">This custom trigger was deleted.</span>;
+      return (
+        <>
+          {template.slots.map((slot) => (
+            <label key={slot.id} className="trigger-slot">
+              <span>{slot.name}</span>
+              <Pick
+                label={`${label} ${slot.name}`}
+                value={action.slots[slot.id] ?? ''}
+                options={slotOptions(slot.kind, c)}
+                onChange={(value) =>
+                  onChange({ ...action, slots: { ...action.slots, [slot.id]: value } })
+                }
+              />
+            </label>
+          ))}
+        </>
+      );
+    }
     case 'executeJavaScript':
       return (
         <div className="trigger-script">
@@ -760,17 +814,36 @@ function ActionPicker({
     <>
       <select
         aria-label={label}
-        value={action.type}
+        value={action.type === 'runTemplate' ? `template:${action.template}` : action.type}
         onChange={(e) => {
-          const next = blankAction(e.target.value as ActionType, c);
+          const value = e.target.value;
+          const template = value.startsWith('template:')
+            ? c.templates.find((each) => each.id === value.slice('template:'.length))
+            : undefined;
+          const next = template ? blankUse(template, c) : blankAction(value as ActionType, c);
           if (next) onChange(next);
         }}
       >
-        {ACTIONS.map(([type, name]) => (
-          <option key={type} value={type} disabled={!blankAction(type, c)}>
-            {name}
-          </option>
-        ))}
+        <optgroup label="Actions">
+          {ACTIONS.map(([type, name]) => (
+            <option key={type} value={type} disabled={!blankAction(type, c)}>
+              {name}
+            </option>
+          ))}
+        </optgroup>
+        {c.templates.length > 0 && (
+          <optgroup label="Custom triggers">
+            {c.templates.map((template) => (
+              <option
+                key={template.id}
+                value={`template:${template.id}`}
+                disabled={!blankUse(template, c)}
+              >
+                {template.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
       <ActionFields label={label} action={action} c={c} onChange={onChange} />
     </>
