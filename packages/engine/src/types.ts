@@ -487,6 +487,13 @@ export interface ScriptApi {
   setVar(name: string, value: VariableValue): void;
   /** An object on the current slide by its name, or null. */
   object(name: string): ScriptObject | null;
+  /**
+   * In a custom trigger's script (B58): the object this use chose for the slot of that name (any
+   * case), or null.
+   */
+  slot(name: string): ScriptObject | null;
+  /** In a custom trigger's script: the name of the variable chosen for that slot, for getVar and setVar. */
+  slotVar(name: string): string | undefined;
 }
 
 export interface ScriptObject {

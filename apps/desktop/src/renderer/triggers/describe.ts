@@ -9,6 +9,7 @@ import type {
   Trigger,
   TriggerAction,
   TriggerEvent,
+  TriggerTemplate,
 } from '@vedraopus/model';
 
 /** Names for the things a trigger can refer to on one slide. */
@@ -29,6 +30,8 @@ export interface Names {
   emphasis(objectId: string, emphasisId: string): string;
   /** A 360° image's spot by its id (P9.10). */
   spot(objectId: string, spotId: string): string;
+  /** One of the course's custom triggers (B58), or undefined if it has none by that id. */
+  template(id: string): TriggerTemplate | undefined;
 }
 
 export function namesFor(project: Project, slide: Slide): Names {
@@ -75,6 +78,27 @@ export function namesFor(project: Project, slide: Slide): Names {
           : undefined;
       return spot ? quote(spot.name) : 'a missing spot';
     },
+    template: (id) => project.triggerTemplates.find((each) => each.id === id),
+  };
+}
+
+/**
+ * Names inside a custom trigger (B58): its slots by their names in braces ("{Target}"), anything
+ * else as the slide names it.
+ */
+export function namesInTemplate(template: TriggerTemplate, names: Names): Names {
+  const slot = (id: string) => {
+    const found = template.slots.find((each) => each.id === id);
+    return found ? `{${found.name}}` : undefined;
+  };
+  return {
+    ...names,
+    object: (id) => slot(id) ?? names.object(id),
+    layer: (id) => slot(id) ?? names.layer(id),
+    slide: (id) => slot(id) ?? names.slide(id),
+    variable: (id) => slot(id) ?? names.variable(id),
+    state: (objectId, stateId) =>
+      slot(objectId) ? (BUILT_IN_STATE_NAMES[stateId] ?? stateId) : names.state(objectId, stateId),
   };
 }
 
@@ -166,6 +190,26 @@ export function describeAction(action: TriggerAction, names: Names): string {
       return `Move focus to ${names.object(action.object)}`;
     case 'seekTimeline':
       return `Seek ${names.layer(action.layer)} to ${action.time} s`;
+    case 'runTemplate': {
+      // A custom trigger (B58), and what this use chose for its slots.
+      const template = names.template(action.template);
+      if (!template) return 'Run a missing custom trigger';
+      const filled = template.slots.map((slot) => {
+        const value = action.slots[slot.id];
+        const named =
+          value === undefined
+            ? 'nothing'
+            : slot.kind === 'object'
+              ? names.object(value)
+              : slot.kind === 'variable'
+                ? names.variable(value)
+                : slot.kind === 'slide'
+                  ? names.slide(value)
+                  : names.layer(value);
+        return `${slot.name} as ${named}`;
+      });
+      return `Run ${quote(template.name)}${filled.length > 0 ? ` with ${filled.join(', ')}` : ''}`;
+    }
     case 'executeJavaScript': {
       // The first line that is not a comment says what it does, as far as anything can.
       const line = action.code

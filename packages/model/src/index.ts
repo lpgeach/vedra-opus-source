@@ -82,6 +82,7 @@ export { prepareSlideImport } from './import-slides';
 export type { SlideImport } from './import-slides';
 export * from './find';
 export { assetsInUse, unusedAssets } from './assets';
+export { fillTemplate, templateFromTriggers } from './templates';
 export { themeColorName, themeSlotLabel, withThemeUses } from './theme-colors';
 export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';

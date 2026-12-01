@@ -55,6 +55,12 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  49: (doc) => {
+    // v50 (docs/briefs/B58-custom-triggers.md): custom triggers; none yet.
+    const copy = structuredCloneJson(doc);
+    copy['triggerTemplates'] ??= [];
+    return copy;
+  },
   // v49 (docs/briefs/B57-linked-styles.md): an object may follow a style. B39's styles were
   // copied, not linked, and which style an object came from was not kept: none follows one.
   48: (doc) => doc,

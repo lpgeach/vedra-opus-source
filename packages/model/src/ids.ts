@@ -20,6 +20,9 @@ export type IdPrefix =
   | 'path'
   | 'emphasis'
   | 'style'
+  // Custom triggers and their slots (B58).
+  | 'template'
+  | 'slot'
   | 'choice'
   | 'master'
   | 'layout'

@@ -180,6 +180,7 @@ export function createEmptyProject(title = 'Untitled Project'): Project {
     publish: defaultPublishSettings(),
     reviewComments: [],
     styles: [],
+    triggerTemplates: [],
     phone: null,
     defaultStyles: { shape: null, button: null, text: null, image: null },
   };

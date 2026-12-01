@@ -21,6 +21,7 @@ import type {
   Style,
   StyleLook,
   StyledKind,
+  TriggerTemplate,
   Scene,
   SceneObject,
   Slide,
@@ -123,6 +124,15 @@ export interface CommandMap {
    * parts it keeps as its own.
    */
   'style.update': { styleId: string; look: StyleLook };
+  /** A custom trigger (B58), with ids of its own for it and its slots. */
+  'template.add': { template: TriggerTemplate; index?: number };
+  /** Its name, slots or steps; every use runs it as it then is. */
+  'template.update': {
+    templateId: string;
+    changes: Partial<Pick<TriggerTemplate, 'name' | 'slots' | 'steps'>>;
+  };
+  /** The triggers using it go with it. */
+  'template.remove': { templateId: string };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;
