@@ -188,6 +188,10 @@ Titled **Vedra Opus alpha-9-public** on its release page (Luke: "this will be a 
 
 Saved format 46 (alpha 8 was 41): projects saved in alpha 9 do not open in alpha 8. The installers are about 110 MB larger, for the natural voices. See `logs/2026-11-30-session-124.md`.
 
+## Alpha 9.1 (in progress, 2026-12-01)
+
+**What it is:** alpha 9 with one fix, for Linux: its ffmpeg is built on AlmaLinux 8 (glibc 2.28) instead of the newest Ubuntu, whose glibc 2.43 alpha 9's ffmpeg needed, so speech and media failed on most distributions (feedback, 2026-12-01; pitfall #193). Windows and macOS take the same ffmpeg as alpha 9 from CI's cache; their installers differ only in the version number. Saved format 46, as alpha 9.
+
 ## Beta (to come)
 
 **Look and name:**

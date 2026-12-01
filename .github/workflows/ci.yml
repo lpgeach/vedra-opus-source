@@ -35,6 +35,37 @@ jobs:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
 
+  # Our ffmpeg for Linux, built on AlmaLinux 8 rather than the runner's own Ubuntu (alpha 9.1).
+  # A Linux program needs at least the glibc it was built against: built on ubuntu-latest it
+  # needed 2.43, newer than most distributions have, so speech and media failed there. AlmaLinux
+  # 8 has glibc 2.28 (Debian 10, Ubuntu 18.10 and later), and gcc-toolset-13 a current compiler.
+  ffmpeg-linux:
+    name: ffmpeg for Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: vendor/ffmpeg/linux-x64
+          key: ffmpeg-linux-x64-almalinux8.10-${{ hashFiles('scripts/build-ffmpeg.sh', 'scripts/check-glibc.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work almalinux:8.10 bash -euo pipefail -c '
+            dnf install -y -q gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ gcc-toolset-13-binutils \
+              make perl diffutils which file xz tar curl findutils
+            # Its script reads variables that may be unset (MANPATH and the like).
+            set +u; source /opt/rh/gcc-toolset-13/enable; set -u
+            gcc --version | head -1
+            bash scripts/build-ffmpeg.sh linux vendor/ffmpeg/linux-x64
+            chown -R '"$(id -u):$(id -g)"' vendor/ffmpeg'
+      - name: Check the glibc it needs is no newer than 2.28
+        run: bash scripts/check-glibc.sh 2.28 vendor/ffmpeg/linux-x64/bin/* vendor/ffmpeg/linux-x64/lib/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-linux-x64
+          path: vendor/ffmpeg/linux-x64
+
   # eSpeak NG as WebAssembly, for the natural voices' pronunciation (B50), built once here from
   # its pinned source (the same on every system), then taken by the checks and the packages.
   espeak:
@@ -56,7 +87,7 @@ jobs:
 
   verify:
     name: Verify (${{ matrix.os }})
-    needs: [ffmpeg-windows, espeak]
+    needs: [ffmpeg-windows, ffmpeg-linux, espeak]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -70,9 +101,9 @@ jobs:
           cache: npm
       - run: npm ci
       # The media pipeline's ffmpeg, built from pinned sources (about ten minutes), so the
-      # result is kept between runs until the build script changes. Windows takes the one
-      # cross-compiled above; fetch:ffmpeg then finds it in place.
-      - if: runner.os != 'Windows'
+      # result is kept between runs until the build script changes. Windows and Linux take the
+      # ones built above; fetch:ffmpeg then finds it in place.
+      - if: runner.os == 'macOS'
         uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
@@ -82,6 +113,14 @@ jobs:
         with:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-linux-x64
+          path: vendor/ffmpeg/linux-x64
+      # Artifacts lose the files' modes.
+      - if: runner.os == 'Linux'
+        run: chmod +x vendor/ffmpeg/linux-x64/bin/*
       - run: npm run fetch:ffmpeg
       # The natural voices (B50): Kokoro's model and voices, about 100 MB, pinned by hash, kept
       # between runs until the list changes.
@@ -124,10 +163,10 @@ jobs:
 
   package:
     name: Package (${{ matrix.os }})
-    needs: [verify, ffmpeg-windows, espeak]
+    needs: [verify, ffmpeg-windows, ffmpeg-linux, espeak]
     # Built even when a check fails, so an intermittent test never holds the installers back;
     # the checks still show their failures (Luke, 2026-11-27: "force an installer build").
-    if: ${{ !cancelled() && needs.ffmpeg-windows.result == 'success' && needs.espeak.result == 'success' }}
+    if: ${{ !cancelled() && needs.ffmpeg-windows.result == 'success' && needs.ffmpeg-linux.result == 'success' && needs.espeak.result == 'success' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -155,9 +194,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The ffmpeg the checks above used: from the cache, or on Windows the cross-compiled
-      # build, so packaging does not build its own (it cannot on Windows, without WSL).
-      - if: runner.os != 'Windows'
+      # The ffmpeg the checks above used: from the cache on macOS, or the builds above for
+      # Windows (cross-compiled; it cannot build without WSL) and Linux (on AlmaLinux 8).
+      - if: runner.os == 'macOS'
         uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
@@ -167,6 +206,13 @@ jobs:
         with:
           name: ffmpeg-win-x64
           path: vendor/ffmpeg/win-x64
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-linux-x64
+          path: vendor/ffmpeg/linux-x64
+      - if: runner.os == 'Linux'
+        run: chmod +x vendor/ffmpeg/linux-x64/bin/*
       - uses: actions/cache@v4
         with:
           path: vendor/kokoro
@@ -187,6 +233,14 @@ jobs:
           else
             npm run package
           fi
+      # The packaged ffmpeg must run on glibc 2.28 (alpha 9.1); what the app itself (Electron)
+      # needs is only reported.
+      - name: Check the glibc the Linux app needs
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/check-glibc.sh 2.28 apps/desktop/release/linux-unpacked/resources/ffmpeg/bin/* \
+            apps/desktop/release/linux-unpacked/resources/ffmpeg/lib/*
+          bash scripts/check-glibc.sh - apps/desktop/release/linux-unpacked/vedraopus
       - name: Check the Mac app's ad-hoc signature
         if: runner.os == 'macOS'
         run: codesign --verify --deep --strict --verbose=2 "${{ matrix.app }}"

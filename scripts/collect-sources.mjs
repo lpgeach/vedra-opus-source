@@ -101,6 +101,7 @@ export function readme(version, ffmpeg, libreOffice, espeak) {
     'ffmpeg (LGPL 2.1 or later), built by ffmpeg/build-ffmpeg.sh from these archives:',
     ...ffmpeg.map((each) => `  ${each.file}  SHA-256 ${each.sha256}  (from ${each.url})`),
     '  The same script builds it for every system: bash build-ffmpeg.sh <mac|linux|win> <output folder>.',
+    '  The Linux build is made on AlmaLinux 8 with gcc-toolset-13, so that it runs on glibc 2.28 and later.',
     '  nasm and pkgconf are tools for the build, not part of what is shipped.',
     '',
     `LibreOffice ${libreOffice.version} (MPL 2.0), from The Document Foundation:`,
