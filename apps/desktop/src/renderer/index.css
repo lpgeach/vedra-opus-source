@@ -5573,3 +5573,33 @@ fieldset p.muted {
 .vo-rich-text li::marker {
   color: var(--vo-marker-color);
 }
+
+/* When each paragraph comes in (B55): beside By paragraph, opening its choices. */
+.ribbon-button.small.paragraph-timing {
+  padding: 0 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.paragraph-timing-panel {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  min-width: 240px;
+  font-size: 12px;
+}
+.paragraph-timing-panel .menu-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.paragraph-gap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 22px;
+}
+.paragraph-timing-note {
+  margin: 0;
+  max-width: 240px;
+  font-size: 11px;
+}

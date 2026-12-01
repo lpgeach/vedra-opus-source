@@ -55,6 +55,9 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  // v47 (docs/briefs/B55-paragraph-timing.md): an effect may space its paragraphs or bring each
+  // in on a click; both are optional, so a v46 file is valid as it is.
+  46: (doc) => doc,
   45: (doc) => {
     // v46 (docs/briefs/B43-phone-layout.md): a phone layout; no course had one.
     const copy = structuredCloneJson(doc);

@@ -338,6 +338,11 @@ export interface Engine {
   /** Move time on to `nowMs` (any steady clock, milliseconds). */
   tick(nowMs: number): void;
   next(): boolean;
+  /**
+   * The learner clicked the slide, anywhere (B55): an entrance waiting to bring its next
+   * paragraph in on a click brings it. True when one did.
+   */
+  stageClick(): boolean;
   previous(): boolean;
   /** Throws for an unknown slide id. */
   jumpToSlide(slideId: string): void;

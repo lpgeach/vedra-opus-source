@@ -6,7 +6,7 @@
  * docs/briefs/P3.1-engine-core.md.
  */
 export { createEngine, isOnStage, playedLength } from './engine';
-export { effectLength, pathPolyline, paragraphCount } from './animation';
+export { effectLength, paragraphStep, pathPolyline, paragraphCount } from './animation';
 export { fitView, viewAt } from './camera';
 export { bestScore, freePlace, markAnswer } from './quiz';
 export { MAX_CASCADE_DEPTH } from './triggers';
