@@ -17,7 +17,7 @@ Luke, 2026-12-01: "just put everything in place for now we wont be producing the
 7. **Ko-fi:** add a screenshot to `apps/desktop/release/0.1.0-alpha.10/kofi/` with the post there, and tell Luke.
 8. Records: `docs/release-stages.md`, this section, the session log.
 
-Still waiting for Luke: B51's tick once he has seen the demo course.
+B51 is ticked: Luke has seen the demo course (2026-12-01).
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 

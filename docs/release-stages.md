@@ -212,7 +212,7 @@ b36b262daefd8bd1983532b720b5524460eb8d5cbdcde8b046471d993351a3b5  Vedra-Opus-0.1
 
 **Title:** "Vedra Opus alpha-10-public" (Luke, 2026-12-01); the tag, files and version keep `0.1.0-alpha.10`.
 
-**Ready:** version 0.1.0-alpha.10; notes `docs/release-notes/0.1.0-alpha.10.md` (checksums to fill in); the help's pages here and on the downloads repository's unmerged branch `alpha-10-help`; a Ko-fi post in `apps/desktop/release/0.1.0-alpha.10/kofi/`. The steps for Friday are in `docs/HANDOVER.md` §0.
+**Ready:** version 0.1.0-alpha.10; notes `docs/release-notes/0.1.0-alpha.10.md` (checksums to fill in); the help's pages here and on the downloads repository's unmerged branch `alpha-10-help`; a Ko-fi post in `apps/desktop/release/0.1.0-alpha.10/kofi/`. The steps for Friday are in `docs/HANDOVER.md` §0. The demo course (B51) is Luke-approved.
 
 ## Beta (to come)
 

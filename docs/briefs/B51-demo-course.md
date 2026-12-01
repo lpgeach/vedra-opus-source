@@ -17,4 +17,4 @@
 ## Done when
 
 - [x] The course opens, its narration is Emma's, and in Preview its slides are Deep Space with headings in Outfit that loads (e2e `demo-course.spec.ts`).
-- [ ] Luke has seen it.
+- [x] Luke has seen it (2026-12-01: "demo course looks good").
