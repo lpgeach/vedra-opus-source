@@ -83,7 +83,7 @@ A theme is the course's colours and fonts. Text and shapes that use the theme's 
 On the **Design** tab, under **Theme**:
 
 - **The five ready-made themes:** click one to apply it.
-- **Colours:** the theme's colours, one by one.
+- **Colours:** the theme's colours, one by one. Give a colour a **name** by what it is for, such as "Primary button": the name shows wherever colours are chosen. Under **New objects**, choose the theme colour new **shapes** and **buttons** start in, and the one buttons take when pointed at (a Hover state). As theme colours, they change when the colour does.
 - **Fonts:** the theme's heading and body fonts. Type a font's name or pick one from the list: fonts you have imported, fonts that come with Windows and macOS, and the ones installed on your computer.
 - **Import Font…:** bring in a font file (`.ttf`, `.otf`, `.woff` or `.woff2`). It travels with the course: in the editor, in Preview and in the published course, under the file's name. Import only fonts whose licence lets you embed them, since learners receive a copy.
 

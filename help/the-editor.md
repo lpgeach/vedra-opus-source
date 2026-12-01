@@ -72,7 +72,7 @@ The same views are on the **View** tab, with **Feedback Master**.
 - with a box selected, they change all its text ("Font (whole box)");
 - while you are typing in a box, they change the selected words ("Font (selected text)").
 
-The **Fit** group chooses how a text box deals with more text than fits: **Fixed size**, **Shrink text to fit**, or **Grow box to fit**.
+The **Fit** group chooses how a text box deals with more text than fits: **Fixed size**, **Resize text to fit**, or **Grow box to fit**.
 
 ## The Slides panel
 
