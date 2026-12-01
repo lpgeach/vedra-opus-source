@@ -194,7 +194,7 @@ Saved format 46 (alpha 8 was 41): projects saved in alpha 9 do not open in alpha
 
 **Built by CI:** run 46615145494 on the public `vedra-opus-source`, tagged `v0.1.0-alpha.9.1`. Every job passed; the Apple Silicon Package job had to be re-run once, because GitHub had no Mac free ("not acquired by Runner"). The Linux Package job's check: the packaged ffmpeg needs glibc 2.28, the app 2.25; the published `.deb` was unpacked and checked again here.
 
-**Where:** `v0.1.0-alpha.9.1` and `sources-0.1.0-alpha.9.1` (the same thirteen files as alpha 9; its README says where the Linux build is made), titled "Vedra Opus alpha-9.1-public". The releases repository's `announce-release.yml` posted it to the testers' Discord on publishing.
+**Where:** `v0.1.0-alpha.9.1` and `sources-0.1.0-alpha.9.1` (the same thirteen files as alpha 9; its README says where the Linux build is made), titled "Vedra Opus alpha-9.1-public". The releases repository's `announce-release.yml` ran on publishing but found no `DISCORD_RELEASES_WEBHOOK` secret and posted nothing, while passing; with the secret set, the run was re-run and posted it (14:03). The workflow now fails when the secret is missing.
 
 **SHA-256:**
 
