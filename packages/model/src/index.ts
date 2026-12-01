@@ -81,6 +81,7 @@ export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from 
 export { prepareSlideImport } from './import-slides';
 export type { SlideImport } from './import-slides';
 export * from './find';
+export { assetsInUse, unusedAssets } from './assets';
 export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
 export { createHistory } from './history';

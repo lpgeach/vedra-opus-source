@@ -119,6 +119,8 @@ export interface CommandMap {
 
   /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
   'asset.add': { hash: AssetHash; meta: AssetMeta };
+  /** Take a medium nothing uses out of the project (B52); one still in use is refused. */
+  'asset.remove': { hash: AssetHash };
 
   'scene.add': { scene: Scene; index?: number };
   /** A question bank (P7.6), shaped like a scene; its slides must be question slides. */

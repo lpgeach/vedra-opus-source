@@ -416,6 +416,12 @@ const paths = {
     </>
   ),
   // Save as Style… (B39): a plus.
+  // A bin: taking unused media out of the project (B52).
+  remove: (
+    <>
+      <path d="M2.75 4.25h10.5M6.25 4.25v-1.5h3.5v1.5M4 4.25l.75 9h6.5l.75-9M6.75 6.75v4M9.25 6.75v4" />
+    </>
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   // Course Settings (B21): three sliders.
   settings: (

@@ -71,6 +71,19 @@ test('variables: add, rename with references following, type and default, refuse
     await expect(rows(page).nth(1).getByLabel('Variable name')).toHaveValue('Variable1');
     await rename(page, 1, 'SlideNumber');
     await expect(page.getByTestId('variables-error')).toContainText('built-in');
+    // The message can be selected and copied, to report it (B52, a tester's report).
+    const problem = page.getByTestId('variables-error');
+    expect(await problem.evaluate((el) => getComputedStyle(el).userSelect)).toBe('text');
+    // Selected as an author would, with the mouse (which leaves the name field).
+    await problem.click({ clickCount: 3 });
+    expect(await page.evaluate(() => window.getSelection()!.toString())).toContain('built-in');
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()!.getMenuItemById('edit.copy')?.click(),
+    );
+    await expect
+      .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+      .toContain('built-in');
     await rename(page, 1, 'bad name');
     await expect(page.getByTestId('variables-error')).toBeVisible();
     await expect(rows(page).nth(1).getByLabel('Variable name')).toHaveValue('Variable1');

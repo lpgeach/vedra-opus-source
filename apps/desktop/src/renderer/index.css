@@ -96,6 +96,12 @@ body {
   overflow: hidden;
   user-select: none;
 }
+/* Messages about a problem can be selected and copied, to report them (B52). */
+[role='alert'],
+.field-problem {
+  user-select: text;
+  cursor: text;
+}
 
 h1,
 h2,
@@ -778,10 +784,12 @@ button.link {
 .ribbon-group-tight .ribbon-field {
   font-size: 11px;
 }
-/* Not one with a list of choices (Font size): its arrow would fill a narrow box. */
-.ribbon-group-tight .ribbon-input.ribbon-number:not([list]),
-.ribbon-group-tight .ribbon-input[type='number']:not([list]) {
+.ribbon-group-tight .ribbon-input.ribbon-number,
+.ribbon-group-tight .ribbon-input[type='number'] {
   width: 44px;
+}
+.ribbon-group-tight .ribbon-input.ribbon-number:has(+ .choices-button) {
+  width: 34px;
 }
 
 /* A group folded into a drop-down when the window is too narrow for the tab (B17). */
@@ -1442,6 +1450,32 @@ button.link {
   padding: 2px 8px;
   font-size: 12px;
 }
+/* Taking out media nothing uses (B52): a bin after Insert, or at the end when there is no Insert. */
+.media-remove {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  margin-left: 4px;
+  color: var(--fg-muted);
+}
+.media-name + .media-remove {
+  margin-left: auto;
+}
+.media-remove:hover {
+  color: var(--danger-fg);
+}
+.media-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 0 6px;
+}
+.media-remove-unused {
+  padding: 2px 10px;
+  font-size: 12px;
+}
 
 /* ---------- Overview ---------- */
 
@@ -1689,6 +1723,49 @@ button.link {
 .ribbon-input.ribbon-number[type='text'] {
   width: 56px;
 }
+/* A ▾ that opens every choice for the field before it (B52): joined to it, and together as wide
+   as the field alone was, so the ribbon still fits a 1024-pixel window. */
+.ribbon-input.ribbon-number:has(+ .choices-button) {
+  width: 40px;
+}
+.ribbon-input:has(+ .choices-button),
+.field-with-choices > input {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.choices-button {
+  height: 24px;
+  width: 16px;
+  padding: 0;
+  margin-left: -1px;
+  border: 1px solid var(--border);
+  border-radius: 0 6px 6px 0;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.choices-button:hover,
+.choices-button[aria-expanded='true'] {
+  background: var(--hover);
+}
+.choices-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.field-with-choices {
+  display: flex;
+  align-items: stretch;
+}
+.field-with-choices > input {
+  flex: 1;
+  min-width: 0;
+}
+.field-with-choices > .choices-button {
+  height: auto;
+  width: 22px;
+}
 .ribbon-button.small {
   height: 24px;
   min-width: 24px;
@@ -1794,6 +1871,16 @@ button.link {
   display: grid;
   grid-template-columns: 1fr;
   gap: 4px;
+}
+.color-field-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.color-field-controls select {
+  flex: 1;
+  min-width: 0;
 }
 /* The cover over the whole window while an import runs (B7): above every dialog. */
 .import-cover {
@@ -4035,11 +4122,10 @@ fieldset p.muted {
   column-gap: 8px;
   margin: 3px 0;
 }
+/* A long name goes onto a second line rather than being cut off (B52: "Picture or vi…"). */
 .format-section-body .field > span:first-child {
   color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 /* Long text and anything wider than a line keeps its name above it. */
 .format-section-body .field:has(textarea),
@@ -5434,9 +5520,10 @@ fieldset p.muted {
 }
 /* Dialogs: glass over the window, which blurs behind them. The backdrop is the whole window,
    so its blur moves nothing fixed inside it. */
+/* A light dim, no blur: authors need to see the slide behind a dialog, such as a trigger's
+   (B52, a tester's report: "the glass effect when the trigger panel pops up is too much"). */
 .dialog-backdrop {
-  background: light-dark(rgb(30 34 52 / 0.22), rgb(0 0 0 / 0.4));
-  backdrop-filter: blur(8px) saturate(140%);
+  background: light-dark(rgb(30 34 52 / 0.16), rgb(0 0 0 / 0.3));
 }
 .dialog {
   border: 1px solid var(--glass-edge);

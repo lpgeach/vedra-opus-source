@@ -1,4 +1,5 @@
 import { FilePanel } from './FilePanel';
+import { ChoicesButton } from './ChoicesButton';
 import { StylesGroup } from './StylesGroup';
 import {
   BUILT_IN_VARIABLES,
@@ -963,15 +964,15 @@ function TextGroups() {
               placeholder={String(DEFAULT_FONT_SIZE)}
               min={6}
               max={400}
-              list="ribbon-font-sizes"
               onCommit={(v) => setSize(v === null ? null : Number(v), false)}
               onDone={refocus}
             />
-            <datalist id="ribbon-font-sizes">
-              {FONT_SIZES.map((size) => (
-                <option key={size} value={size} />
-              ))}
-            </datalist>
+            <ChoicesButton
+              label="All sizes"
+              testId="font-size-choices"
+              choices={FONT_SIZES.map(String)}
+              onChoose={(size) => setSize(Number(size), true)}
+            />
             <IconButton label="Larger text" icon="textGrow" onClick={() => stepSize(2)} />
             <IconButton label="Smaller text" icon="textShrink" onClick={() => stepSize(-2)} />
           </div>
@@ -1374,7 +1375,10 @@ function DimmedTextGroups() {
               <select className="ribbon-select" aria-label="Font">
                 <option>Font</option>
               </select>
-              <input className="ribbon-input" aria-label="Font size" size={3} />
+              <input className="ribbon-input ribbon-number" aria-label="Font size" size={3} />
+              <button type="button" className="choices-button" aria-label="All sizes">
+                ▾
+              </button>
             </div>
             <div className="format-row">
               <button className="ribbon-button small icon-only" aria-label="Bold">
@@ -2075,6 +2079,13 @@ function ThemeDialog({
   const [saveName, setSaveName] = useState('');
   const { themePresets } = useSettings();
   const installed = useInstalledFonts();
+  const fontChoices = [
+    ...new Set([
+      ...importedFonts(open.history.project).map((font) => font.family),
+      ...COMMON_FONTS,
+      ...installed,
+    ]),
+  ];
   useEffect(() => {
     void loadInstalledFonts();
   }, []);
@@ -2103,31 +2114,41 @@ function ThemeDialog({
         <h3>Fonts</h3>
         <label className="field">
           <span>Heading font</span>
-          <input
-            aria-label="Theme heading font"
-            list="theme-font-choices"
-            value={heading}
-            onChange={(e) => setHeading(e.target.value)}
-          />
+          <span className="field-with-choices">
+            <input
+              aria-label="Theme heading font"
+              list="theme-font-choices"
+              value={heading}
+              onChange={(e) => setHeading(e.target.value)}
+            />
+            <ChoicesButton
+              label="All heading fonts"
+              testId="heading-font-choices"
+              choices={fontChoices}
+              onChoose={setHeading}
+            />
+          </span>
         </label>
         <label className="field">
           <span>Body font</span>
-          <input
-            aria-label="Theme body font"
-            list="theme-font-choices"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
+          <span className="field-with-choices">
+            <input
+              aria-label="Theme body font"
+              list="theme-font-choices"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <ChoicesButton
+              label="All body fonts"
+              testId="body-font-choices"
+              choices={fontChoices}
+              onChoose={setBody}
+            />
+          </span>
         </label>
         {/* Type a name, or pick one: common fonts first, then the ones installed here (B46). */}
         <datalist id="theme-font-choices" data-testid="theme-font-choices">
-          {[
-            ...new Set([
-              ...importedFonts(open.history.project).map((font) => font.family),
-              ...COMMON_FONTS,
-              ...installed,
-            ]),
-          ].map((font) => (
+          {fontChoices.map((font) => (
             <option key={font} value={font} />
           ))}
         </datalist>

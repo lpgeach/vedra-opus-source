@@ -72,3 +72,56 @@ test('a group’s members have their own bars on the timeline, and their own ani
     await app.close();
   }
 });
+
+test('a grouped object’s states can be added and edited from the States panel (B52, a tester’s report)', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [DONT_SAVE] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Button', exact: true }).click();
+    await page.getByRole('button', { name: 'Button', exact: true }).click();
+    await app.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu()!.getMenuItemById('edit.selectAll')!.click();
+    });
+    await ribbon(page, 'Home');
+    await page.getByRole('button', { name: 'Group', exact: true }).click();
+    await expect(members(page)).toHaveCount(2);
+    const memberId = (await members(page).last().getAttribute('data-object-id'))!;
+    const member = page.locator(`.stage-slide [data-object-id="${memberId}"]`);
+    const left = () => member.evaluate((e: HTMLElement) => parseFloat(e.style.left));
+    const normalLeft = await left();
+
+    // The States panel offers the group's parts, and edits the one chosen.
+    await page.getByTestId('panel-bottom').getByRole('tab', { name: 'States' }).click();
+    const panel = page.getByTestId('states-panel');
+    const part = panel.getByLabel('Part whose states to edit');
+    await expect(part.locator('option')).toHaveCount(3);
+    await part.selectOption(memberId);
+    await panel.getByLabel('Add state').selectOption('hover');
+    await expect(panel.locator('.state-chip').filter({ hasText: /^Hover$/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('states-editing')).toBeVisible();
+
+    // Its look in that state, from the Format panel: the member moves, in this state only.
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    const x = page.getByTestId('format-panel').getByLabel('X', { exact: true });
+    await x.fill(String(Math.round(normalLeft) + 150));
+    await x.press('Enter');
+    await expect.poll(left).toBeGreaterThan(normalLeft + 100);
+    await page.getByTestId('panel-bottom').getByRole('tab', { name: 'States' }).click();
+    await page.getByRole('button', { name: 'Done editing states' }).click();
+    await expect.poll(left).toBe(normalLeft);
+
+    // The group itself still has only its Normal state; the member keeps its Hover.
+    await part.selectOption({ index: 0 });
+    await expect(panel.locator('.state-chip')).toHaveCount(1);
+    await part.selectOption(memberId);
+    await expect(panel.locator('.state-chip')).toHaveText(['Normal (initial)', 'Hover']);
+  } finally {
+    await app.close();
+  }
+});

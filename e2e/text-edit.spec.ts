@@ -161,6 +161,42 @@ test('a selected text box can be formatted as a whole without editing it', async
   }
 });
 
+test("the font sizes list offers every size, whatever size the text is (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await tabNamed(page, 'Home').click();
+
+    // As reported: choose a size, select the text again, and open the list.
+    const sizes = page.getByRole('button', { name: 'All sizes' });
+    await sizes.click();
+    const menu = page.getByTestId('font-size-choices');
+    await expect(menu.getByRole('menuitem')).toHaveCount(14);
+    await menu.getByRole('menuitem', { name: '28', exact: true }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByLabel('Font size')).toHaveValue('28');
+    expect(await box.locator('span[style*="font-size"]').getAttribute('style')).toContain('28px');
+
+    await box.dblclick();
+    await expect(page.getByTestId('text-editor')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await sizes.click();
+    await expect(menu.getByRole('menuitem')).toHaveCount(14);
+    await menu.getByRole('menuitem', { name: '48', exact: true }).click();
+    // Applied to the selected text, which stays selected for the next tool.
+    await expect(
+      page.getByTestId('text-editor').locator('span[style*="font-size: 48px"]'),
+    ).toHaveCount(1);
+    await expect(page.getByLabel('Font size')).toHaveValue('48');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the icon tools: alignment, lists, spacing, link and fit', async () => {
   const { app, page } = await launchApp();
   try {
@@ -220,6 +256,44 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     if (process.env['VEDRAOPUS_SHOT']) {
       await page.getByTestId('ribbon').screenshot({ path: process.env['VEDRAOPUS_SHOT'] });
     }
+  } finally {
+    await app.close();
+  }
+});
+
+test("from Shrink text to Grow box: the text is full size again and the box fits it (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    const scale = () =>
+      box.evaluate(
+        (e: HTMLElement) => e.querySelector<HTMLElement>('.vo-rich-text')!.style.transform,
+      );
+    await tabNamed(page, 'Home').click();
+
+    // Too much text for the box, shrunk to fit.
+    await page.getByRole('button', { name: 'Shrink text to fit', exact: true }).click();
+    const size = page.getByLabel('Font size');
+    await size.click();
+    await size.fill('');
+    await size.pressSequentially('72');
+    await size.press('Enter');
+    await expect.poll(scale).toMatch(/^scale\(0\.\d+\)$/);
+
+    // Grow box to fit: the text at its own size, and the box as tall as it.
+    await page.getByRole('button', { name: 'Grow box to fit', exact: true }).click();
+    await expect.poll(scale).toBe('');
+    const fit = await box.evaluate((e: HTMLElement) => ({
+      height: parseFloat(e.style.height),
+      text: e.querySelector('.vo-rich-text')!.getBoundingClientRect().height,
+      zoom: e.getBoundingClientRect().height / parseFloat(e.style.height),
+    }));
+    expect(fit.text / fit.zoom).toBeLessThanOrEqual(fit.height);
+    expect(fit.text / fit.zoom).toBeGreaterThan(fit.height - 24);
   } finally {
     await app.close();
   }
