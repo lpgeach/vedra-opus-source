@@ -62,7 +62,9 @@ Select one object and open the **Animations** tab.
 2. Beside the button:
    - **the direction**, for the effects that take one: **Left**, **Right**, **Top**, **Bottom**, the corners, **Horizontal**, **Vertical**, **Clockwise** or **Anticlockwise**;
    - **the duration**, in seconds;
-   - **By paragraph**, for text: each paragraph animates in turn, and the duration is for each paragraph.
+   - **By paragraph**, for text: each paragraph animates in turn, and the duration is for each paragraph. The button beside it chooses when each comes in:
+     - **One after another, with a gap** of the seconds you give (0: straight after);
+     - **Each on a click, or Next** (an entrance): the first comes in with the timeline, which then waits; each click on the slide, or Next, brings the next, and the timeline carries on after the last.
 
 Choosing another effect keeps the duration, and the direction when the new effect takes it.
 

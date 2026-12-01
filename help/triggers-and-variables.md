@@ -115,6 +115,16 @@ Under **Built-in variables**, at the foot of the dialog, the values the course k
 
 JavaScript runs in Preview and in the published course. Test it there: the editor does not run it.
 
+## Custom triggers
+
+A **custom trigger** is one you make and use again with other objects. Its **slots**, such as {Target} or {Score}, are filled in by each use. Change it, and every use changes.
+
+- **Triggers panel → Custom Triggers** lists them.
+- **New from Triggers…** makes one from triggers on the slide: what they do becomes its steps, and each object, variable, slide or layer they name becomes a slot, named after it. Rename the slots to say what they are for.
+- **New JavaScript Trigger** makes one that runs your code, with slots you add; the code reaches them with `player.slot('Target')` (an object) and `player.slotVar('Score')` (a variable's name).
+- **Using one:** in the trigger wizard, choose it under **Action → Custom triggers**, then what fills each slot, and the event, as for any trigger.
+- **Delete…** removes it and the triggers using it.
+
 ## In the demo course
 
 - **Slide 2** (_Your mission briefing_) keeps the name the learner types in **LearnerName**, and greets them by it.

@@ -206,6 +206,12 @@ d8e12a6b131032e405891b307aab343f26909271be4974607e3ba07e0302a0ac  Vedra-Opus-0.1
 b36b262daefd8bd1983532b720b5524460eb8d5cbdcde8b046471d993351a3b5  Vedra-Opus-0.1.0-alpha.9.1-amd64.deb
 ```
 
+## Alpha 10 (to be built Friday 2026-12-04; Luke, 2026-12-01)
+
+**What it is:** alpha 9.1, plus the testers' bugs (B52) and suggestions (B53 to B58): custom triggers, linked styles, named theme colours, paragraph timing, bullet colours, "Resize text to fit"; the font size list, the marker's field names, removing unused media, no blur behind dialogs, copyable errors, Resize to Grow, a group's objects' states. Saved format 50 (alpha 9.1 was 46): projects saved in alpha 10 do not open in 9.1.
+
+**Ready:** version 0.1.0-alpha.10; notes `docs/release-notes/0.1.0-alpha.10.md` (checksums to fill in); the help's pages here and on the downloads repository's unmerged branch `alpha-10-help`; a Ko-fi post in `apps/desktop/release/0.1.0-alpha.10/kofi/`. The steps for Friday are in `docs/HANDOVER.md` §0.
+
 ## Beta (to come)
 
 **Look and name:**

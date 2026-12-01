@@ -36,7 +36,8 @@ You can also add **your own states**, with any name, and change to them with a t
 - **Click a state** to edit it. The stage shows the object in that state, and everything you change (its colour, text, picture, size or position) changes in that state only. Click **Normal** to go back.
 - **Duplicate** copies the state you are editing; **Reset** makes it the same as Normal again; **Delete** removes it.
 - **Initial state:** the state the object starts in on the slide.
-- **Button set:** give several objects the same set name, and only one of them can be **Selected** at a time, like radio buttons. Choosing one deselects the others.
+- **Button set:** give several objects the same set name, and only one of them can be **Selected** at a time, like radio buttons. Choosing one deselects the others. The **▾** beside it lists the sets already used.
+- **A group's objects:** with a group selected, **Part** chooses the group itself or any object in it, whose states you then add and edit as above. While a state of one of them is edited, the **Format** panel changes that object.
 
 A state only changes what you change in it. Everything else follows Normal, so changing Normal's colour later still reaches a Hover state that changed only the text.
 
