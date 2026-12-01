@@ -127,6 +127,109 @@ function PartChooser({ group, part }: { group: SceneObject; part: string }) {
   );
 }
 
+/**
+ * When each paragraph comes in, by paragraph (B55, a tester's suggestion): one after another
+ * with a gap between them, or (an entrance) each on a click or Next, the timeline waiting.
+ */
+function ParagraphTiming({
+  title,
+  phase,
+  effect,
+  onChange,
+}: {
+  title: string;
+  phase: 'entrance' | 'exit';
+  effect: Effect;
+  onChange: (effect: Effect) => void;
+}) {
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const open = place !== null;
+  useDismiss(
+    container,
+    open,
+    () => setPlace(null),
+    () => setPlace(popupPlace(container)),
+  );
+  const onClick = phase === 'entrance' && effect.paragraphOnClick === true;
+  // The effect without either timing: one after another, straight away.
+  const plain: Effect = { ...effect };
+  delete plain.paragraphOnClick;
+  delete plain.paragraphGap;
+  return (
+    <div className="gallery" ref={container}>
+      <button
+        type="button"
+        className="ribbon-button small paragraph-timing"
+        aria-label={`${title} paragraph timing`}
+        title="When each paragraph comes in"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setPlace(open ? null : popupPlace(container))}
+      >
+        {onClick ? 'On click' : `${effect.paragraphGap ?? 0} s gap`} ▾
+      </button>
+      {place && (
+        <div
+          className="menu-panel paragraph-timing-panel"
+          role="dialog"
+          aria-label={`${title} paragraph timing`}
+          style={place}
+        >
+          <label className="menu-choice">
+            <input
+              type="radio"
+              name={`${phase}-paragraphs`}
+              checked={!onClick}
+              onChange={() =>
+                onChange({
+                  ...plain,
+                  ...(effect.paragraphGap ? { paragraphGap: effect.paragraphGap } : {}),
+                })
+              }
+            />
+            One after another, with a gap of
+          </label>
+          <span className="paragraph-gap">
+            <NumericInput
+              className="ribbon-input ribbon-number"
+              aria-label={`${title} paragraph gap`}
+              title="Seconds between one paragraph ending and the next starting"
+              value={String(effect.paragraphGap ?? 0)}
+              disabled={onClick}
+              min={0}
+              max={30}
+              undoLabel={`Change ${phase} paragraph gap`}
+              onValue={(n) => {
+                if (n === null || n < 0 || n > 30) return;
+                onChange(n === 0 ? { ...plain } : { ...plain, paragraphGap: n });
+              }}
+            />
+            <span className="ribbon-unit">s</span>
+          </span>
+          {phase === 'entrance' && (
+            <label className="menu-choice">
+              <input
+                type="radio"
+                name={`${phase}-paragraphs`}
+                checked={onClick}
+                onChange={() => onChange({ ...plain, paragraphOnClick: true })}
+              />
+              Each on a click, or Next
+            </label>
+          )}
+          {phase === 'entrance' && (
+            <p className="muted paragraph-timing-note">
+              On a click, the first paragraph comes in with the timeline, which then waits for the
+              rest.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const hasText = (object: SceneObject) =>
   object.type === 'text' ||
   object.type === 'button' ||
@@ -651,6 +754,14 @@ function EffectGroup({
                 />
                 By paragraph
               </label>
+            )}
+            {hasText(object) && effect?.byParagraph && (
+              <ParagraphTiming
+                title={title}
+                phase={phase}
+                effect={effect}
+                onChange={(next) => set(next, `Change ${phase} paragraph timing`)}
+              />
             )}
           </div>
         </div>

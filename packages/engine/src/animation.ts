@@ -36,9 +36,22 @@ export function paragraphCount(object: SceneObject): number {
   return Math.max(1, count);
 }
 
-/** How long an effect takes on this object: by paragraph, its duration for each paragraph. */
+/**
+ * Seconds from one paragraph starting to the next, by paragraph: its duration and the gap after
+ * it (B55). Paragraphs that come in on clicks have no gap.
+ */
+export function paragraphStep(effect: Effect): number {
+  return effect.duration + (effect.paragraphOnClick ? 0 : (effect.paragraphGap ?? 0));
+}
+
+/**
+ * How long an effect takes on this object: by paragraph, every paragraph's duration and the gaps
+ * between them (B55). On clicks, that is the time once every click has come.
+ */
 export function effectLength(object: SceneObject, effect: Effect): number {
-  return effect.byParagraph ? effect.duration * paragraphCount(object) : effect.duration;
+  if (!effect.byParagraph) return effect.duration;
+  const count = paragraphCount(object);
+  return paragraphStep(effect) * (count - 1) + effect.duration;
 }
 
 /** Where the object's time on its layer ends: its own end, or the timeline's for `untilEnd`. */

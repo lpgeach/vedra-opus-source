@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 46;
+export const FORMAT_VERSION = 47;
 
 // ---------------------------------------------------------------- primitives
 
@@ -268,6 +268,16 @@ export const effectSchema = z
     direction: z.enum(allDirections).nullable(),
     /** Each paragraph in turn; only for objects with text. */
     byParagraph: z.boolean(),
+    /**
+     * By paragraph, seconds between one paragraph ending and the next starting (B55; 0 when
+     * missing, one straight after another).
+     */
+    paragraphGap: finite.min(0).max(30).optional(),
+    /**
+     * By paragraph, an entrance's paragraphs after the first each wait for a click on the slide
+     * or Next, and the timeline waits with them (B55). The gap does not apply.
+     */
+    paragraphOnClick: z.boolean().optional(),
   })
   .refine(
     (effect) => {
