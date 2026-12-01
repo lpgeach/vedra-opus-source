@@ -493,6 +493,21 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 - [x] **B52 The testers' bugs from alpha 9.** Luke, 2026-12-01: "continue with all of the bug fixes ONLY": the font size list, the marker's field names, removing unused media, the dialog's blur, copying an error, Shrink text to Grow box, and states on grouped objects. Brief: `docs/briefs/B52-tester-fixes.md`.
       Done when: each is an e2e test of the tester's own steps.
 
+#### Then: the testers' suggestions from alpha 9 (Luke, 2026-12-01: "impliment the suggestions"; all in alpha 10)
+
+- [ ] **B53 "Resize text" for "Shrink text".** A tester's suggestion: the autofit choice also gives the text back its size, so "Resize text to fit" names it better.
+      Done when: the ribbon and the Format panel say it, and the tests use it.
+- [ ] **B54 Bullet and number colours.** A tester's report ("Can't change the color of the bullet points or numbered list"): a list's bullets or numbers in a colour of their own, theme or custom.
+      Done when: a list's markers take the colour on the stage and in a published course (e2e), with the format bumped.
+- [ ] **B55 Timing for paragraph animations.** A tester's suggestion; Luke chose: paragraphs come in one after another with a gap the author sets, or each waits for a click (or Next), as in presentation software.
+      Done when: both play so in the editor's timeline and in a course (e2e), with the format bumped.
+- [ ] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours.
+      Done when: a renamed colour shows its name everywhere colours are chosen, and a new object takes its default (e2e).
+- [ ] **B57 Linked styles.** A tester's suggestion; Luke, 2026-12-01: linked, changing B39's "not linked" (2026-11-29). Objects keep their style; editing the style changes every object using it, except what an object changed by hand (shown as the style with changes).
+      Done when: editing a style updates its objects and leaves their own changes (e2e), with the format bumped and B39's files migrated.
+- [ ] **B58 Custom triggers.** A tester's suggestion; Luke, 2026-12-01: "yes, full version", changing how triggers work (§5). A project's own trigger templates: actions or JavaScript with named slots ({Object}, {Target}, {Variable}), added from the trigger panel like any trigger with the slots chosen from lists, and linked: editing the template changes every use, each keeping its own choices.
+      Done when: a template used twice with different objects runs in a course, and editing it changes both uses (engine tests and e2e), with the format bumped.
+
 #### Then: the panels, File and the course
 
 - [x] **B37 Object, Slide and Course on the right (N12).** A three-way switch showing what is being edited, with Design, Animation, States and Triggers inside Object.
