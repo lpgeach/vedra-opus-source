@@ -495,7 +495,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 #### Then: the testers' suggestions from alpha 9 (Luke, 2026-12-01: "impliment the suggestions"; all in alpha 10)
 
-- [ ] **B53 "Resize text" for "Shrink text".** A tester's suggestion: the autofit choice also gives the text back its size, so "Resize text to fit" names it better.
+- [x] **B53 "Resize text" for "Shrink text".** A tester's suggestion: the autofit choice also gives the text back its size, so "Resize text to fit" names it better.
       Done when: the ribbon and the Format panel say it, and the tests use it.
 - [ ] **B54 Bullet and number colours.** A tester's report ("Can't change the color of the bullet points or numbered list"): a list's bullets or numbers in a colour of their own, theme or custom.
       Done when: a list's markers take the colour on the stage and in a published course (e2e), with the format bumped.
