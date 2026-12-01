@@ -490,6 +490,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: a natural voice makes narration offline on each system (e2e on Linux, CI on all three).
 - [ ] **B51 A more professional demo course.** Luke, 2026-11-29 and 30: the demo course restyled after the European Space Agency's public colours (no logo; Outfit and Inter stand in for ESA's typeface), its narration remade by Emma (B50). Brief: `docs/briefs/B51-demo-course.md`.
       Done when: the course opens, plays and publishes as before (e2e), and Luke has seen it.
+- [x] **B52 The testers' bugs from alpha 9.** Luke, 2026-12-01: "continue with all of the bug fixes ONLY": the font size list, the marker's field names, removing unused media, the dialog's blur, copying an error, Shrink text to Grow box, and states on grouped objects. Brief: `docs/briefs/B52-tester-fixes.md`.
+      Done when: each is an e2e test of the tester's own steps.
 
 #### Then: the panels, File and the course
 

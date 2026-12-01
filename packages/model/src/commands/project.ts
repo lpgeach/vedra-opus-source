@@ -15,6 +15,7 @@ import { everySlide } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertValid } from './util';
+import { assetsInUse } from '../assets';
 
 function scaleFrame(frame: SceneObject['frame'], sx: number, sy: number): SceneObject['frame'] {
   return {
@@ -60,6 +61,7 @@ export const projectCommands: Pick<
   | 'project.setPublishSettings'
   | 'project.setPhone'
   | 'asset.add'
+  | 'asset.remove'
 > = {
   'project.rename': (draft, { title }) => {
     draft.title = title;
@@ -152,5 +154,13 @@ export const projectCommands: Pick<
     // Content-addressed: the same hash is the same file, so keep the first record.
     if (hash in draft.assets) return;
     draft.assets[hash] = meta;
+  },
+
+  'asset.remove': (draft, { hash }) => {
+    if (!(hash in draft.assets)) throw new CommandError(`No medium ${hash} in the project`);
+    if (assetsInUse(draft).has(hash)) {
+      throw new CommandError(`${draft.assets[hash]!.fileName} is used in the course, so it stays`);
+    }
+    delete draft.assets[hash];
   },
 };

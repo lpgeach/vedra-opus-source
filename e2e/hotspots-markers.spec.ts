@@ -176,3 +176,39 @@ test('a hotspot and a marker: inserted, given their properties, kept, published 
     await browser.close();
   }
 });
+
+test("the marker's fields are named on screen, none cut off, with no stray colour name (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Marker', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    const section = page.locator('.format-section').filter({ has: page.getByLabel('Marker icon') });
+    const names = section.locator('.field > span:first-child');
+    await expect(names).toContainText([
+      'Icon',
+      'Marker colour',
+      'Title',
+      'Text',
+      'Image or video',
+      'Sound',
+      'Opens on',
+    ]);
+    // Each name is the one its field is read out with, and is shown whole.
+    await expect(section.getByText('Title', { exact: true })).toBeVisible();
+    await expect(section.getByText('Text', { exact: true })).toBeVisible();
+    for (const name of await names.all()) {
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    // The theme colour is named once, in its choice, not again on a line of its own.
+    await expect(section.getByLabel('Marker colour source')).toHaveValue('theme:accent1');
+    await expect(section.getByLabel('Marker colour source').locator('option:checked')).toHaveText(
+      'Theme: Accent 1',
+    );
+    await expect(section.getByText('accent1', { exact: true })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});

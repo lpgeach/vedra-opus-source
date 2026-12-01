@@ -15,6 +15,7 @@ const COMMAND_WORDS: Record<CommandName, string> = {
   'project.setPhone': 'Change the phone layout',
   'project.updateTheme': 'Change the theme',
   'asset.add': 'Add media',
+  'asset.remove': 'Remove media',
   'scene.add': 'Add a scene',
   'bank.add': 'Add a question bank',
   'bank.remove': 'Delete a question bank',

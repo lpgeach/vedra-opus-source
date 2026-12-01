@@ -82,13 +82,16 @@ export function PanoramaFormat({
       <ol className="panorama-spots" data-testid="panorama-spots">
         {spots.map((spot, index) => (
           <li key={spot.id} data-testid="panorama-spot">
-            <CommitField
-              label={`Spot ${index + 1} name`}
-              value={spot.name}
-              maxLength={100}
-              required
-              onCommit={(name) => change(index, { name })}
-            />
+            <label className="field">
+              <span>Name</span>
+              <CommitField
+                label={`Spot ${index + 1} name`}
+                value={spot.name}
+                maxLength={100}
+                required
+                onCommit={(name) => change(index, { name })}
+              />
+            </label>
             <label className="field">
               <span>Kind</span>
               <select
@@ -108,19 +111,25 @@ export function PanoramaFormat({
             </div>
             {spot.kind === 'marker' && (
               <>
-                <CommitField
-                  label={`Spot ${index + 1} title`}
-                  value={spot.title}
-                  maxLength={200}
-                  onCommit={(title) => change(index, { title })}
-                />
-                <CommitField
-                  label={`Spot ${index + 1} text`}
-                  value={spot.body}
-                  maxLength={5000}
-                  multiline
-                  onCommit={(body) => change(index, { body })}
-                />
+                <label className="field">
+                  <span>Title</span>
+                  <CommitField
+                    label={`Spot ${index + 1} title`}
+                    value={spot.title}
+                    maxLength={200}
+                    onCommit={(title) => change(index, { title })}
+                  />
+                </label>
+                <label className="field">
+                  <span>Text</span>
+                  <CommitField
+                    label={`Spot ${index + 1} text`}
+                    value={spot.body}
+                    maxLength={5000}
+                    multiline
+                    onCommit={(body) => change(index, { body })}
+                  />
+                </label>
               </>
             )}
             <div className="button-row">

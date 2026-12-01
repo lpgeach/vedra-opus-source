@@ -114,3 +114,28 @@ test('the ribbon is glass with etched text and icons, and solid when less transp
     await app.close();
   }
 });
+
+test("the slide stays in view behind the trigger dialog: a light dim, no blur (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await page.getByRole('tab', { name: 'Triggers', exact: true }).click();
+    await page.getByRole('button', { name: 'New trigger' }).click();
+    const wizard = page.getByTestId('trigger-wizard');
+    await expect(wizard).toBeVisible();
+    const behind = await wizard.evaluate((el) => {
+      let node: Element | null = el;
+      while (node && !node.classList.contains('dialog-backdrop')) node = node.parentElement;
+      const style = getComputedStyle(node!);
+      const alpha = Number(
+        /rgba?\([^)]*[,/]\s*([\d.]+)\s*\)/.exec(style.backgroundColor)?.[1] ?? 1,
+      );
+      return { blur: style.backdropFilter, alpha };
+    });
+    expect(behind.blur).toBe('none');
+    expect(behind.alpha).toBeLessThanOrEqual(0.3);
+  } finally {
+    await app.close();
+  }
+});

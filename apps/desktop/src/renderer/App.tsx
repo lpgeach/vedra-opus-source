@@ -37,6 +37,19 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
   if (text) document.execCommand('insertText', false, text);
 }
 
+/**
+ * Text the author has selected on the page, outside the slide: an error message to copy (B52, a
+ * tester's report: "I was unable to select and copy the error"). Copy then copies it, not the
+ * selected objects.
+ */
+function pageTextSelected(): string | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.toString().trim() === '') return null;
+  const node = selection.anchorNode;
+  const element = node instanceof Element ? node : node?.parentElement;
+  return element?.closest('.stage-slide') ? null : selection.toString();
+}
+
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
   const { open, error, templatesOpen, importing } = useEditor();
@@ -73,8 +86,14 @@ export function App() {
           return typing ? void document.execCommand('redo') : stage.redo();
         case 'cut':
           return typing ? void editTextField('cut') : void stage.cut();
-        case 'copy':
-          return typing ? void editTextField('copy') : void stage.copy();
+        case 'copy': {
+          if (typing) return void editTextField('copy');
+          // Through the system clipboard: the page's own copy does nothing from a menu command.
+          const selected = pageTextSelected();
+          return selected !== null
+            ? void window.vedraopus.clipboard.write(selected)
+            : void stage.copy();
+        }
         case 'paste':
           return typing ? void editTextField('paste') : void stage.paste();
         case 'duplicate':

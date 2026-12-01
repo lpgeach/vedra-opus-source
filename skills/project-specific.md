@@ -6,6 +6,7 @@ Project-specific knowledge that is not obvious from the code. Update it whenever
 
 ## Current State
 - **Alpha 9 is published** (2026-11-30, session 124): `docs/release-stages.md`.
+- **B52, the testers' bugs** (`wp/b52-tester-fixes`, session 125): `ChoicesButton` (every choice for a typed field), field names in the Format panel, `unusedAssets` and `asset.remove` (Media's bin and Remove unused), no blur behind dialogs, selectable and copyable errors, the Shrink-to-Grow scale cleared (#194), and a group member's states (`formatSubjects`, `editState(…, groupId)`). Brief `docs/briefs/B52-tester-fixes.md`.
 - **Alpha 9.1 is published** (2026-12-01, session 125): Linux's ffmpeg built on AlmaLinux 8 (glibc 2.28) in CI's `ffmpeg-linux` job, checked by `scripts/check-glibc.sh` (pitfall #193). The rest of the feedback is reviewed in `logs/2026-12-01-session-125.md`; B52 fixes its bugs.
 - **B51, the demo course** (`wp/b51-demo-course`, session 124): restyled after ESA's public colours (Deep Space #003247), Outfit and Inter carried as imported fonts, narration by Emma (B50). Made by `scripts/demo/restyle.ts` from the pre-B51 file in git; do not edit the shipped `.vedraopus` by hand, change the script. The help's pictures (which use the demo) need retaking before the release.
 - **B50, natural voices** (`wp/b50-natural-voices`, session 124): Kokoro-82M (8-bit ONNX) in a worker thread of main (`speech/kokoro-worker.ts`, its own build entry), ONNX Runtime Web bundled (devDependency); eSpeak NG 1.52.0 built by us to WebAssembly (`npm run build:espeak` → `vendor/kokoro/espeak/`; CI job "eSpeak NG (WebAssembly)"). `npm run fetch:kokoro` → `vendor/kokoro/` (model, tokenizer, ten voices, ORT's wasm), shipped as `resources/voices`. `withNaturalVoices` puts them before the system's voices; ids `kokoro:bf_emma`. `VEDRAOPUS_SPEECH=system` hides them.
@@ -590,6 +591,14 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 ### 169. A hidden layer stays in the page: test that its text is hidden, not gone
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
+
+### 195. `getByLabel('Font size')` also finds "Font sizes"; the page's copy does nothing from the menu
+**Issue**: B52 gave the size field a ▾ named "Font sizes", and every test using `getByLabel('Font size')` found two elements (Playwright matches part of a name, any case; so do screen readers' searches). Separately, `document.execCommand('copy')` run from a menu command (the app's Copy) copied nothing.
+**Rule**: name a control so it contains no other control's name ("All sizes", "Sets already used"). To copy text the page selected, write it through `window.vedraopus.clipboard.write`.
+
+### 194. A style set on a drawn element outlives the setting that asked for it
+**Issue**: `applyTextAutofit` scales a Shrink text box's words with an inline `transform`. The stage redraws a box by updating its elements, not replacing them, and only touches the styles it draws: when the box became Grow box, the scale stayed, so the box grew to the words' full size while they were drawn small (a tester's report, B52).
+**Rule**: anything that sets a style on drawn elements outside the render marks them (`data-autofit-scaled`) and clears its mark when it no longer applies, on every call.
 
 ### 193. A Linux build needs the glibc of the machine it was built on, or newer
 **Issue**: Alpha 9's ffmpeg was built on CI's `ubuntu-latest`, which had moved to glibc 2.43. On most distributions (2.31 to 2.35) speech, media import and every other conversion failed with "`GLIBC_2.43' not found" (a tester's report, 2026-12-01). The packaged app's own smoke test ran on the same new Ubuntu, so nothing caught it. Electron itself needs only 2.25.

@@ -128,7 +128,12 @@ export interface EditorState {
    * shows the object in that state and changes to it are written to the state.
    * Read it through `activeStateEdit`, which also checks the object is still selected.
    */
-  stateEdit: { objectId: string; stateId: string } | null;
+  stateEdit: {
+    objectId: string;
+    stateId: string;
+    /** When the object is a group's member, the group (the selection) it is in (B52). */
+    groupId?: string;
+  } | null;
   /** The overlay layer being edited on the current slide, or null for the base layer. */
   editingLayerId: string | null;
   /** Layers not drawn beneath the one being edited (the eye in the Layers panel). Not saved. */
@@ -766,11 +771,17 @@ export const editor = {
     });
   },
 
-  /** Show and edit one state of an object on the stage; `normal` (or null) leaves the mode. */
-  editState(objectId: string, stateId: string | null): void {
+  /**
+   * Show and edit one state of an object on the stage; `normal` (or null) leaves the mode. For a
+   * group's member, `groupId` is its group, which stays selected with the member as its part
+   * (B52: a tester could not change the states of grouped objects).
+   */
+  editState(objectId: string, stateId: string | null, groupId?: string): void {
+    const on = stateId && stateId !== 'normal';
     setState({
-      stateEdit: stateId && stateId !== 'normal' ? { objectId, stateId } : null,
-      selection: [objectId],
+      stateEdit: on ? { objectId, stateId, ...(groupId ? { groupId } : {}) } : null,
+      selection: [groupId ?? objectId],
+      ...(groupId ? { groupPart: objectId } : {}),
       editingTextId: null,
     });
   },
@@ -1032,11 +1043,31 @@ export function findMasterTarget(
  * objects by id in any layer, so the stage edits it exactly like a slide.
  */
 /** The state being edited, if edit-states mode is on and its object is still the selection. */
-export function activeStateEdit(): { objectId: string; stateId: string } | null {
-  const { stateEdit, selection } = state;
-  return stateEdit && selection.length === 1 && selection[0] === stateEdit.objectId
+export function activeStateEdit(): { objectId: string; stateId: string; groupId?: string } | null {
+  const { stateEdit, selection, groupPart } = state;
+  if (!stateEdit || selection.length !== 1) return null;
+  if (selection[0] === stateEdit.objectId) return stateEdit;
+  // A group's member: its group still selected, and it still the part chosen.
+  return stateEdit.groupId !== undefined &&
+    selection[0] === stateEdit.groupId &&
+    groupPart === stateEdit.objectId
     ? stateEdit
     : null;
+}
+
+/**
+ * What the Format panel works on: the selection, or while a group member's state is being edited,
+ * that member, as it looks in the state (B52).
+ */
+export function formatSubjects(
+  slide: Slide | undefined,
+  selection: readonly string[],
+): SceneObject[] {
+  const selected = selectedObjects(slide, selection);
+  const editing = activeStateEdit();
+  if (editing?.groupId === undefined || selected.length !== 1) return selected;
+  const member = partOf(selected[0], editing.objectId);
+  return member && member !== selected[0] ? [member] : selected;
 }
 
 const stateViews = new WeakMap<Slide, { key: string; slide: Slide }>();
@@ -1046,9 +1077,14 @@ function inEditedState(slide: Slide, objectId: string, stateId: string): Slide {
   const key = `${objectId}/${stateId}`;
   const known = stateViews.get(slide);
   if (known?.key === key) return known.slide;
-  const objects = slide.baseLayer.objects.map((object) =>
-    object.id === objectId ? resolveObjectState(object, stateId) : object,
-  );
+  // At any depth: a group's member is shown in its state too (B52).
+  const inState = (object: SceneObject): SceneObject =>
+    object.id === objectId
+      ? resolveObjectState(object, stateId)
+      : object.type === 'group'
+        ? { ...object, children: object.children.map(inState) }
+        : object;
+  const objects = slide.baseLayer.objects.map(inState);
   const shown = { ...slide, baseLayer: { ...slide.baseLayer, objects } };
   stateViews.set(slide, { key, slide: shown });
   return shown;
