@@ -90,7 +90,15 @@ export const projectCommands: Pick<
     draft.stage.height = height;
   },
 
-  'project.updateTheme': (draft, { colors, fonts }) => {
+  'project.updateTheme': (draft, { colors, fonts, names, uses }) => {
+    if (names !== undefined) {
+      if (Object.keys(names).length === 0) delete draft.theme.names;
+      else draft.theme.names = names;
+    }
+    if (uses !== undefined) {
+      if (Object.keys(uses).length === 0) delete draft.theme.uses;
+      else draft.theme.uses = uses;
+    }
     if (colors) {
       for (const [slot, value] of Object.entries(colors)) {
         if (!(slot in draft.theme.colors)) {

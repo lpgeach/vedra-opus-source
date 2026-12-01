@@ -27,6 +27,7 @@ import {
   createZoomRegion,
   findObject,
   forEachObject,
+  withThemeUses,
 } from '@vedraopus/model';
 import type {
   CalloutKind,
@@ -194,18 +195,20 @@ export const stage = {
     }
     object.frame.x = x;
     object.frame.y = y;
-    // A new object starts with its kind's default style, if the course has one (B39).
-    const kind = object.type;
+    // A new object starts in the theme's colours for its kind (B56), then its kind's default
+    // style, if the course has one (B39), which is the more particular choice.
+    const themed = withThemeUses(object, context.project.theme);
+    const kind = themed.type;
     const styleId =
       kind === 'shape' || kind === 'button' || kind === 'text' || kind === 'image'
         ? context.project.defaultStyles[kind]
         : null;
     const style = context.project.styles.find((each) => each.id === styleId);
-    const styled = style ? changesForLook(object, style.look) : null;
+    const styled = style ? changesForLook(themed, style.look) : null;
     const added =
-      styled && 'props' in object
-        ? ({ ...object, props: { ...object.props, ...styled } } as SceneObject)
-        : object;
+      styled && 'props' in themed
+        ? ({ ...themed, props: { ...themed.props, ...styled } } as SceneObject)
+        : themed;
     context.history.execute('object.add', { layerId: context.layer.id, object: added });
     editor.select([added.id]);
   },

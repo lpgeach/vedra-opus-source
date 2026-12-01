@@ -5603,3 +5603,25 @@ fieldset p.muted {
   max-width: 240px;
   font-size: 11px;
 }
+
+/* The Theme dialog's colours, each with its name (B56). */
+.theme-colour-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+}
+.theme-colour-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.theme-colour-row input[type='color'] {
+  flex: none;
+  width: 32px;
+  height: 26px;
+  padding: 0 2px;
+}
+.theme-colour-row input:not([type='color']) {
+  flex: 1;
+  min-width: 0;
+}

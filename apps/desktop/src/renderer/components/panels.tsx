@@ -11,6 +11,7 @@ import {
   fontFamilyOf,
   accessibilityIssues,
   unusedAssets,
+  themeColorName,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
 import {
@@ -858,12 +859,6 @@ function NumberField({
   );
 }
 
-/** A theme colour's name as shown: "accent1" as "Accent 1", "dark1" as "Dark 1". */
-export function themeSlotName(slot: string): string {
-  const named = slot.replace(/([a-z])(\d+)$/i, '$1 $2');
-  return named.charAt(0).toUpperCase() + named.slice(1);
-}
-
 function ColorField({
   label,
   color,
@@ -876,6 +871,8 @@ function ColorField({
   onChange: (color: unknown) => void;
 }) {
   const current = readColorValue(color);
+  // The theme's names for its colours (B56).
+  const theme = useEditor().open?.project.theme ?? {};
   // The choice and its colour share the control's column; the theme's name is in the choice, so
   // it is not repeated below it (B52: a stray "accent1" under the marker's colour).
   return (
@@ -893,7 +890,10 @@ function ColorField({
         >
           <option value="literal">Custom</option>
           {themeSlots.map((slot) => (
-            <option key={slot} value={`theme:${slot}`}>{`Theme: ${themeSlotName(slot)}`}</option>
+            <option
+              key={slot}
+              value={`theme:${slot}`}
+            >{`Theme: ${themeColorName(theme, slot)}`}</option>
           ))}
         </select>
         {current.kind === 'literal' && (

@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 47;
+export const FORMAT_VERSION = 48;
 
 // ---------------------------------------------------------------- primitives
 
@@ -55,6 +55,10 @@ export const colorSchema = z.union([
 ]);
 export type Color = z.infer<typeof colorSchema>;
 
+/** What a theme colour can be the colour of, for new objects (B56). */
+export const themeColorUses = ['shape', 'button', 'buttonHover'] as const;
+export type ThemeColorUse = (typeof themeColorUses)[number];
+
 export const themeSchema = z.strictObject({
   colors: z.strictObject(
     Object.fromEntries(themeColorSlots.map((slot) => [slot, hexColorSchema])) as Record<
@@ -63,6 +67,16 @@ export const themeSchema = z.strictObject({
     >,
   ),
   fonts: z.strictObject({ heading: z.string().min(1), body: z.string().min(1) }),
+  /**
+   * The author's names for theme colours, by what they are for ("Primary button"), shown wherever
+   * colours are chosen (B56). A colour without one is called by its slot ("Accent 1").
+   */
+  names: z.partialRecord(themeColorSlotSchema, z.string().trim().min(1).max(40)).optional(),
+  /**
+   * The theme colour new objects of a kind start in (B56): shapes' and buttons' fill, and buttons'
+   * Hover state's fill. As theme references, so they follow the colour when it changes.
+   */
+  uses: z.partialRecord(z.enum(themeColorUses), themeColorSlotSchema).optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

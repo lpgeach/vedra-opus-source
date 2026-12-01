@@ -115,6 +115,9 @@ export interface CommandMap {
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;
     fonts?: Partial<Project['theme']['fonts']>;
+    /** Replaces the colours' names and uses (B56); an empty one removes them. */
+    names?: Project['theme']['names'];
+    uses?: Project['theme']['uses'];
   };
 
   /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
