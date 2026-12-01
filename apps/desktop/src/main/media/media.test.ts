@@ -151,7 +151,9 @@ describe('the bundled ffmpeg', () => {
   });
 });
 
-describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', () => {
+// Real conversions: one test makes two, about 2.5 s alone, past the 5 s default when the whole
+// suite runs at once (session 126). The checks are the same; they are given time.
+describe.skipIf(!tools)('the media pipeline, with the real ffmpeg', { timeout: 30_000 }, () => {
   const temp = mkdtempSync(join(tmpdir(), 'vedraopus-media-test-'));
   afterAll(() => rmSync(temp, { recursive: true, force: true }));
   const media = () => ({ tools: tools! });
