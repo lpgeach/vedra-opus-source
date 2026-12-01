@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 48;
+export const FORMAT_VERSION = 49;
 
 // ---------------------------------------------------------------- primitives
 
@@ -356,6 +356,23 @@ export type Animations = z.infer<typeof animationsSchema>;
 
 // ------------------------------------------------------------------- objects
 
+/**
+ * The parts of a look a style gives an object (B57), each of which the object can change by
+ * hand: a shape's or button's fill, line, shadow and opacity, a button's corners, a picture's
+ * opacity, a text box's fitting and padding.
+ */
+export const lookParts = [
+  'fill',
+  'stroke',
+  'shadow',
+  'appearanceOpacity',
+  'cornerRadius',
+  'opacity',
+  'autofit',
+  'padding',
+] as const;
+export type LookPart = (typeof lookParts)[number];
+
 const objectBase = {
   id: idSchema,
   /** Author-facing name shown in the timeline and trigger wizard. */
@@ -384,6 +401,11 @@ const objectBase = {
    * objects only; `returnToStart` puts it back after each drop.
    */
   drag: z.strictObject({ returnToStart: z.boolean() }).nullable(),
+  /**
+   * The named style it follows (B57, linked styles): editing the style changes the object, all
+   * but the parts of its look changed by hand (`own`). Missing: it follows none.
+   */
+  style: z.strictObject({ id: idSchema, own: z.array(z.enum(lookParts)) }).optional(),
 };
 
 export const textObjectSchema = z.strictObject({

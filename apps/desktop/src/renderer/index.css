@@ -5625,3 +5625,15 @@ fieldset p.muted {
   flex: 1;
   min-width: 0;
 }
+
+/* The selection's style (B57): chosen, and marked when it changed some of it by hand. */
+.style-apply[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--chosen-ring, var(--accent));
+}
+.style-changed {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}

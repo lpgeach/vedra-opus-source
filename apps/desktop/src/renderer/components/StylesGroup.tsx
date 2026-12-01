@@ -1,4 +1,4 @@
-import { createId, changesForLook, kindsForLook, lookOf } from '@vedraopus/model';
+import { createId, kindsForLook, lookOf, styledChanges } from '@vedraopus/model';
 import type { Style, StyledKind } from '@vedraopus/model';
 import { useState } from 'react';
 import { editedSlide, editor, selectedObjects, useEditor } from '../project-store';
@@ -100,20 +100,30 @@ export function StylesGroup() {
   const current = editedSlide(open.project, view, selectedSlideId, masterTargetId);
   const selected = selectedObjects(current?.slide, selection);
   const source = selected.length === 1 ? lookOf(selected[0]!) : null;
-  const apply = (style: Style) => {
-    const fitting = selected
-      .map((object) => ({ object, props: changesForLook(object, style.look) }))
+  // Linked (B57): an object given a style follows it, so changing the style changes it.
+  const link = (objects: typeof selected, style: Style, label: string) => {
+    const fitting = objects
+      .map((object) => ({ object, props: styledChanges(object, style.look) }))
       .filter((each) => each.props !== null);
     if (fitting.length === 0) return;
-    editor.beginGesture('Apply style');
+    editor.beginGesture(label);
     try {
       for (const { object, props } of fitting) {
-        open.history.execute('object.update', { objectId: object.id, changes: { props: props! } });
+        open.history.execute('object.update', {
+          objectId: object.id,
+          changes: { props: props!, style: { id: style.id, own: [] } },
+        });
       }
     } finally {
       editor.commitGesture();
     }
   };
+  const apply = (style: Style) => link(selected, style, 'Apply style');
+  const following = (style: Style) => selected.filter((object) => object.style?.id === style.id);
+  // The one selected object's style, and whether it changed any of it by hand.
+  const only = selected.length === 1 ? selected[0]! : null;
+  const ownStyle = only?.style ? styles.find((each) => each.id === only.style!.id) : undefined;
+  const changedByHand = (only?.style?.own.length ?? 0) > 0;
   const usedFor = (style: Style) =>
     (Object.entries(defaultStyles) as [StyledKind, string | null][])
       .filter(([, id]) => id === style.id)
@@ -127,16 +137,26 @@ export function StylesGroup() {
             <span key={style.id} className="style-chip">
               <button
                 className="style-apply"
+                aria-pressed={ownStyle?.id === style.id}
                 title={
-                  defaults.length > 0
-                    ? `${style.name}: used for ${defaults.map((kind) => FOR_NEW[kind].toLowerCase()).join(', ')}`
-                    : style.name
+                  ownStyle?.id === style.id
+                    ? changedByHand
+                      ? `The selection follows ${style.name}, with changes of its own`
+                      : `The selection follows ${style.name}`
+                    : defaults.length > 0
+                      ? `${style.name}: used for ${defaults.map((kind) => FOR_NEW[kind].toLowerCase()).join(', ')}`
+                      : style.name
                 }
                 aria-describedby={defaults.length > 0 ? `default-${style.id}` : undefined}
                 onClick={() => apply(style)}
               >
                 <Sample style={style} />
                 <span>{style.name}</span>
+                {ownStyle?.id === style.id && changedByHand && (
+                  <span className="style-changed" data-testid="style-changed" aria-hidden="true">
+                    + changes
+                  </span>
+                )}
                 {defaults.length > 0 && (
                   <span className="style-default" aria-hidden="true">
                     ★
@@ -198,6 +218,49 @@ export function StylesGroup() {
               };
             }),
             null,
+            // Linked styles (B57).
+            {
+              label: 'Update from Selection',
+              enabled:
+                source !== null &&
+                kindsForLook(source).some((kind) => kindsForLook(menu.style.look).includes(kind)),
+              onChoose: () => {
+                editor.beginGesture('Update style');
+                try {
+                  open.history.execute('style.update', { styleId: menu.style.id, look: source! });
+                  // The selection is the style now, nothing of it its own.
+                  open.history.execute('object.update', {
+                    objectId: selected[0]!.id,
+                    changes: { style: { id: menu.style.id, own: [] } },
+                  });
+                } finally {
+                  editor.commitGesture();
+                }
+              },
+            },
+            {
+              label: 'Reset Selection to Style',
+              enabled: following(menu.style).length > 0,
+              onChoose: () => link(following(menu.style), menu.style, 'Reset to style'),
+            },
+            {
+              label: 'Detach Selection',
+              enabled: following(menu.style).length > 0,
+              onChoose: () => {
+                editor.beginGesture('Detach from style');
+                try {
+                  for (const object of following(menu.style)) {
+                    open.history.execute('object.update', {
+                      objectId: object.id,
+                      changes: { style: null },
+                    });
+                  }
+                } finally {
+                  editor.commitGesture();
+                }
+              },
+            },
+            null,
             { label: 'Rename…', onChoose: () => setNaming({ styleId: menu.style.id }) },
             {
               label: 'Delete',
@@ -218,9 +281,18 @@ export function StylesGroup() {
             if (name && naming.styleId) {
               open.history.execute('style.rename', { styleId: naming.styleId, name });
             } else if (name && source) {
-              open.history.execute('style.add', {
-                style: { id: createId('style'), name, look: source },
-              });
+              const id = createId('style');
+              editor.beginGesture('Save as style');
+              try {
+                open.history.execute('style.add', { style: { id, name, look: source } });
+                // The object it came from follows it (B57).
+                open.history.execute('object.update', {
+                  objectId: selected[0]!.id,
+                  changes: { style: { id, own: [] } },
+                });
+              } finally {
+                editor.commitGesture();
+              }
             }
             setNaming(null);
           }}

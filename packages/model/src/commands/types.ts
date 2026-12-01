@@ -17,7 +17,9 @@ import type {
   Project,
   PublishSettings,
   ReviewComment,
+  LookPart,
   Style,
+  StyleLook,
   StyledKind,
   Scene,
   SceneObject,
@@ -65,6 +67,11 @@ export interface ObjectChanges {
   /** Keys of the object's own `props`; checked against that object type's schema. */
   props?: Record<string, unknown>;
   /**
+   * Follow a style, with the parts of its look kept as the object's own; null follows none
+   * (B57). Given, the `props` with it are the style's and mark nothing as the object's own.
+   */
+  style?: { id: string; own: LookPart[] } | null;
+  /**
    * Replaces the object's animations. Triggers that run a motion path it no
    * longer has, or wait for an animation it no longer has, are removed.
    */
@@ -111,6 +118,11 @@ export interface CommandMap {
   'style.rename': { styleId: string; name: string };
   'style.remove': { styleId: string };
   'style.setDefault': { kind: StyledKind; styleId: string | null };
+  /**
+   * A style's look changed (B57): every object following it takes the new look, all but the
+   * parts it keeps as its own.
+   */
+  'style.update': { styleId: string; look: StyleLook };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;

@@ -503,8 +503,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: both play so in the editor's timeline and in a course (e2e), with the format bumped.
 - [x] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours. Brief: `docs/briefs/B56-named-colours.md`.
       Done when: a renamed colour shows its name everywhere colours are chosen, and a new object takes its default (e2e).
-- [ ] **B57 Linked styles.** A tester's suggestion; Luke, 2026-12-01: linked, changing B39's "not linked" (2026-11-29). Objects keep their style; editing the style changes every object using it, except what an object changed by hand (shown as the style with changes).
-      Done when: editing a style updates its objects and leaves their own changes (e2e), with the format bumped and B39's files migrated.
+- [x] **B57 Linked styles.** A tester's suggestion; Luke, 2026-12-01: linked, changing B39's "not linked" (2026-11-29). Objects keep their style; editing the style changes every object using it, except what an object changed by hand (shown as the style with changes). Brief: `docs/briefs/B57-linked-styles.md`.
+      Done when: editing a style updates its objects and leaves their own changes (e2e), with the format bumped. B39's files need nothing: they kept no record of which style an object came from.
 - [ ] **B58 Custom triggers.** A tester's suggestion; Luke, 2026-12-01: "yes, full version", changing how triggers work (§5). A project's own trigger templates: actions or JavaScript with named slots ({Object}, {Target}, {Variable}), added from the trigger panel like any trigger with the slots chosen from lists, and linked: editing the template changes every use, each keeping its own choices.
       Done when: a template used twice with different objects runs in a course, and editing it changes both uses (engine tests and e2e), with the format bumped.
 
