@@ -11,7 +11,7 @@ Luke, 2026-12-01: "just put everything in place for now we wont be producing the
 1. **Help pictures:** `npm run help:shots`, and look at them; the pages are already updated here (`help/`).
 2. **Check nothing private is in the tree**, then send the source to `public` as one commit "Vedra Opus 0.1.0-alpha.10" and tag `v0.1.0-alpha.10` there. CI builds every installer (Verify ×3, the ffmpeg and eSpeak NG jobs, Package ×4); re-run a job GitHub could not start.
 3. **Check the installers** against their `latest*.yml`, rename them `Vedra-Opus-…`, fill the SHA-256s into `docs/release-notes/0.1.0-alpha.10.md`, check the `.deb`'s ffmpeg (`scripts/check-glibc.sh 2.28`).
-4. **`npm run collect:sources`**; draft `sources-0.1.0-alpha.10` and `v0.1.0-alpha.10` on `vedra-opus-releases`, check every upload's digest, publish the sources first. Title the app's as Luke wants (alpha 9 was "alpha-9-public").
+4. **`npm run collect:sources`**; draft `sources-0.1.0-alpha.10` and `v0.1.0-alpha.10` on `vedra-opus-releases`, check every upload's digest, publish the sources first. Title them "Vedra Opus alpha-10-public" and "Third-party source for Vedra Opus alpha-10-public" (Luke, 2026-12-01).
 5. **Discord:** check the `announce-release.yml` run posted (it fails without its secret).
 6. **Downloads repository:** merge the branch `alpha-10-help` (the help's words) and copy the new pictures; point the README at alpha 10, its sizes and SHA-256s, and its compatibility line (alpha 10's projects do not open in 9.1).
 7. **Ko-fi:** add a screenshot to `apps/desktop/release/0.1.0-alpha.10/kofi/` with the post there, and tell Luke.
