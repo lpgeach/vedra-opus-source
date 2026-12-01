@@ -4,9 +4,9 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 9.1 for Linux (2026-12-01, session 125)
+## 0. Start here: alpha 9.1 is published (2026-12-01, session 125)
 
-Alpha 9.1 fixes Linux's speech and media (ffmpeg built on glibc 2.28): see `logs/2026-12-01-session-125.md` for where it stopped, and for the review of the first feedback. Alpha 9 was published on 2026-11-30 (session 124). `docs/release-stages.md` says what alpha 9 holds; `docs/PLAN.md` §8, what is left; `logs/2026-11-30-session-124.md`, what was checked. Luke's plan: gather more feedback before the next round. B51 (the demo course) stays unticked until he has seen it.
+Alpha 9.1 fixes Linux's speech and media (ffmpeg built on glibc 2.28). Next is B52, the bugs from the testers' feedback: `logs/2026-12-01-session-125.md` has the review and where it stopped. Each release is announced on the testers' Discord automatically and needs a Ko-fi post prepared for Luke (`docs/releasing.md`, "Announcing it"). `docs/release-stages.md` says what alpha 9 holds; `docs/PLAN.md` §8, what is left; `logs/2026-11-30-session-124.md`, what was checked. Luke's plan: gather more feedback before the next round. B51 (the demo course) stays unticked until he has seen it.
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 
