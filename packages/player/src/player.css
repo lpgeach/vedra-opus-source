@@ -1010,3 +1010,9 @@
   margin-top: 10px;
   color: #666;
 }
+
+/* A list's bullets or numbers in their own colour, set on the list (B54). Unset, the marker keeps
+   the text's colour. */
+.vo-rich-text li::marker {
+  color: var(--vo-marker-color);
+}
