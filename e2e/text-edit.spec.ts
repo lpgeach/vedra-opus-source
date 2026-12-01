@@ -241,8 +241,8 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await expect(button('Link')).toHaveAttribute('aria-pressed', 'true');
 
     await expect(button('Fixed size')).toHaveAttribute('aria-pressed', 'true');
-    await button('Shrink text to fit').click();
-    await expect(button('Shrink text to fit')).toHaveAttribute('aria-pressed', 'true');
+    await button('Resize text to fit').click();
+    await expect(button('Resize text to fit')).toHaveAttribute('aria-pressed', 'true');
 
     // The colour button is the same size as the icon buttons beside it.
     const sizes = await page.evaluate(() =>
@@ -261,7 +261,7 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
   }
 });
 
-test("from Shrink text to Grow box: the text is full size again and the box fits it (B52, a tester's report)", async () => {
+test("from Resize text to Grow box: the text is full size again and the box fits it (B52, a tester's report)", async () => {
   const { app, page } = await launchApp();
   try {
     await answerDialogs(app, { message: [1] });
@@ -275,8 +275,14 @@ test("from Shrink text to Grow box: the text is full size again and the box fits
       );
     await tabNamed(page, 'Home').click();
 
-    // Too much text for the box, shrunk to fit.
-    await page.getByRole('button', { name: 'Shrink text to fit', exact: true }).click();
+    // Too much text for the box, shrunk to fit. Named "Resize text" (B53, a tester's suggestion):
+    // it gives the text its size back when there is room again.
+    await page.getByRole('button', { name: 'Resize text to fit', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await expect(
+      page.getByTestId('format-panel').getByLabel('Autofit').locator('option:checked'),
+    ).toHaveText('Resize text');
+    await tabNamed(page, 'Home').click();
     const size = page.getByLabel('Font size');
     await size.click();
     await size.fill('');

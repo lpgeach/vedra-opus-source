@@ -13,7 +13,7 @@ const MIN_SCALE = 0.2;
  */
 export function applyTextAutofit(root: ParentNode = document): void {
   // A box no longer set to shrink keeps its element when redrawn, and with it the scale set
-  // here, which nothing else removes: its text stayed small after Shrink text became Grow box
+  // here, which nothing else removes: its text stayed small after Resize text (Shrink text, then) became Grow box
   // (B52, a tester's report). Clear the scale on every box this no longer applies to.
   for (const content of root.querySelectorAll<HTMLElement>('.vo-rich-text[data-autofit-scaled]')) {
     if (content.closest('.vo-text')?.getAttribute('data-autofit') === 'shrinkText') continue;

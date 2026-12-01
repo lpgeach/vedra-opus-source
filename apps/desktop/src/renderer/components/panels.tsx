@@ -1223,7 +1223,7 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
                   onChange={(e) => updateSelected(() => ({ props: { autofit: e.target.value } }))}
                 >
                   <option value="none">Fixed</option>
-                  <option value="shrinkText">Shrink text</option>
+                  <option value="shrinkText">Resize text</option>
                   <option value="growShape">Grow shape</option>
                 </select>
               </label>

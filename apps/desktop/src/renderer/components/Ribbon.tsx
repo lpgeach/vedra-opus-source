@@ -1172,7 +1172,7 @@ function TextGroups() {
             {(
               [
                 ['none', 'Fixed size', 'fitFixed'],
-                ['shrinkText', 'Shrink text to fit', 'fitShrink'],
+                ['shrinkText', 'Resize text to fit', 'fitShrink'],
                 ['growShape', 'Grow box to fit', 'fitGrow'],
               ] as const
             ).map(([value, label, icon]) => (
