@@ -592,6 +592,10 @@ Recorded in `docs/PLAN.md` section 3 (architecture and stack) and section 10 (op
 **Issue**: In session 115 an e2e step `await expect(stage).not.toContainText('…')` failed after a layer was hidden, and an afternoon went on suspecting the importer, then the player. The engine had hidden the layer. The player keeps a hidden layer's elements, hidden, and `toContainText` reads all text, shown or not.
 **Rule**: to check something on the stage went away, use `expect(locator).toBeHidden()` on it. Before blaming the player, drive the engine alone (`createEngine(project)`, `pointer`, `tick`, `getView().layers`): it separates the two in a minute.
 
+### 196. The stage turns style names into camel case: keep a CSS custom property's as written
+**Issue**: B54 drew bullet colours through `--vo-marker-color` on the list. The editor's text and the published course showed them; the stage did not, because `RenderTree.tsx` camel-cased every style name for React (`--vo-marker-color` became `-VoMarkerColor`), and React sets only `--` names as custom properties.
+**Rule**: `toReact` keeps names starting `--` as they are. A style that works in `toMarkup` and `toDom` but not on the stage: look at `RenderTree.tsx` first.
+
 ### 195. `getByLabel('Font size')` also finds "Font sizes"; the page's copy does nothing from the menu
 **Issue**: B52 gave the size field a ▾ named "Font sizes", and every test using `getByLabel('Font size')` found two elements (Playwright matches part of a name, any case; so do screen readers' searches). Separately, `document.execCommand('copy')` run from a menu command (the app's Copy) copied nothing.
 **Rule**: name a control so it contains no other control's name ("All sizes", "Sets already used"). To copy text the page selected, write it through `window.vedraopus.clipboard.write`.

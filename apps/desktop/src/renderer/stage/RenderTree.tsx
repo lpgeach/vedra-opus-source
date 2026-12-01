@@ -34,7 +34,10 @@ export function toReact(
   const props: Record<string, unknown> = { key };
   for (const [name, value] of Object.entries(node.attrs)) props[attributeName(name)] = value;
   const style: Record<string, string> = {};
-  for (const [property, value] of Object.entries(node.style)) style[camel(property)] = value;
+  // A custom property (`--vo-marker-color`, B54) keeps its name: React sets those as written.
+  for (const [property, value] of Object.entries(node.style)) {
+    style[property.startsWith('--') ? property : camel(property)] = value;
+  }
   if (Object.keys(style).length > 0) props['style'] = style as CSSProperties;
   return createElement(
     node.tag,

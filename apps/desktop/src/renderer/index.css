@@ -2487,6 +2487,11 @@ button.link {
   border-radius: 1px;
 }
 
+.color-button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* The real colour input covers the button, unseen, so a click opens the picker. */
 .color-button input {
   position: absolute;
@@ -5561,4 +5566,10 @@ fieldset p.muted {
 }
 .ribbon-button[aria-checked='true'] {
   background: var(--active);
+}
+
+/* A list's bullets or numbers in their own colour, set on the list (B54), on the stage and while
+   the text is edited. Unset, the marker keeps the text's colour. As in the player's player.css. */
+.vo-rich-text li::marker {
+  color: var(--vo-marker-color);
 }

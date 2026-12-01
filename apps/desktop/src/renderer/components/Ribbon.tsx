@@ -905,6 +905,14 @@ function TextGroups() {
   const rawColor = (textStyle['color'] as string) || '';
   const color = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '#000000';
   const align = (para['textAlign'] as string) || 'left';
+  // The list's bullets or numbers in their own colour (B54): the text's colour until one is set.
+  const inList = ed.isActive('bulletList') || ed.isActive('orderedList');
+  const rawMarker = String(
+    ed.getAttributes('bulletList')['markerColor'] ??
+      ed.getAttributes('orderedList')['markerColor'] ??
+      '',
+  );
+  const markerColor = /^#[0-9a-f]{6}$/i.test(rawMarker) ? rawMarker : color;
   const lineHeight = String(para['lineHeight'] ?? '');
   const spaceBefore = Number(para['spaceBefore'] ?? 0);
   const spaceAfter = Number(para['spaceAfter'] ?? 0);
@@ -998,8 +1006,8 @@ function TextGroups() {
             >
               <u>U</u>
             </IconButton>
-            {/* Back to the theme's style: font, size, colour, bold, italic and underline go;
-                links stay (B17). */}
+            {/* Back to the theme's style: font, size, colour, bold, italic and underline go, and
+                the bullets' own colour (B54); links stay (B17). */}
             <IconButton
               label="Clear formatting"
               icon="clearFormat"
@@ -1010,7 +1018,9 @@ function TextGroups() {
                     .unsetMark('italic')
                     .unsetMark('strike')
                     .unsetMark('underline')
-                    .unsetMark('textStyle'),
+                    .unsetMark('textStyle')
+                    .updateAttributes('bulletList', { markerColor: null })
+                    .updateAttributes('orderedList', { markerColor: null }),
                 )
               }
             />
@@ -1060,6 +1070,33 @@ function TextGroups() {
               pressed={ed.isActive('orderedList')}
               onClick={() => apply((c) => c.toggleOrderedList())}
             />
+            <label
+              className="ribbon-button small icon-only color-button"
+              aria-disabled={!inList}
+              title={
+                inList
+                  ? 'Bullet and number colour'
+                  : 'Put the text in a list to colour its bullets or numbers'
+              }
+            >
+              <span aria-hidden="true">•</span>
+              <span className="color-bar" style={{ background: markerColor }} aria-hidden="true" />
+              <input
+                type="color"
+                aria-label="Bullet colour"
+                disabled={!inList}
+                value={markerColor}
+                onChange={(e) =>
+                  apply(
+                    (chain) =>
+                      chain
+                        .updateAttributes('bulletList', { markerColor: e.target.value })
+                        .updateAttributes('orderedList', { markerColor: e.target.value }),
+                    false,
+                  )
+                }
+              />
+            </label>
             <IconPopover label="Line and paragraph spacing" icon="lineSpacing">
               {(close) => (
                 <>

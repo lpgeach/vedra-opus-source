@@ -497,8 +497,8 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
 
 - [x] **B53 "Resize text" for "Shrink text".** A tester's suggestion: the autofit choice also gives the text back its size, so "Resize text to fit" names it better.
       Done when: the ribbon and the Format panel say it, and the tests use it.
-- [ ] **B54 Bullet and number colours.** A tester's report ("Can't change the color of the bullet points or numbered list"): a list's bullets or numbers in a colour of their own, theme or custom.
-      Done when: a list's markers take the colour on the stage and in a published course (e2e), with the format bumped.
+- [x] **B54 Bullet and number colours.** A tester's report ("Can't change the color of the bullet points or numbered list"): a list's bullets or numbers in a colour of their own, theme or custom. Brief: `docs/briefs/B54-bullet-colours.md`.
+      Done when: a list's markers take the colour on the stage and in a published course (e2e). No format change: rich text's attributes are the editor's and the renderer's.
 - [ ] **B55 Timing for paragraph animations.** A tester's suggestion; Luke chose: paragraphs come in one after another with a gap the author sets, or each waits for a click (or Next), as in presentation software.
       Done when: both play so in the editor's timeline and in a course (e2e), with the format bumped.
 - [ ] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours.

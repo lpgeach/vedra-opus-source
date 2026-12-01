@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import type { Locator, Page } from '@playwright/test';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 test('typing into a text box on the stage changes its text, and undo takes it back', async () => {
   const { app, page } = await launchApp();
@@ -411,6 +411,66 @@ test('a grow-to-fit box fits what was typed when editing ends, including when te
     await page.keyboard.press('Escape');
     await expect.poll(height).toBeLessThan(threeLines);
     expect(await height()).toBe(oneLine);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a list's bullets take a colour of their own, on the stage and in the course (B54, a tester's report)", async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await box.dblclick();
+    await expect(page.getByTestId('text-editor')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('First point');
+    await tabNamed(page, 'Home').click();
+
+    // Not in a list yet: the colour cannot be chosen.
+    await expect(page.getByLabel('Bullet colour')).toBeDisabled();
+    await page.getByRole('button', { name: 'Bulleted list', exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(page.getByLabel('Bullet colour')).toBeEnabled();
+    await page.getByLabel('Bullet colour').fill('#d62828');
+
+    const marker = (root: Locator) =>
+      root
+        .locator('li')
+        .first()
+        .evaluate((li) => getComputedStyle(li, '::marker').color);
+    const words = (root: Locator) =>
+      root
+        .locator('li p')
+        .first()
+        .evaluate((p) => getComputedStyle(p).color);
+    await expect.poll(() => marker(page.getByTestId('text-editor'))).toBe('rgb(214, 40, 40)');
+
+    // On the stage once the text is left, the words in their own colour.
+    await page.getByTestId('text-editor').locator('li').first().click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('text-editor')).toHaveCount(0);
+    await expect.poll(() => marker(box)).toBe('rgb(214, 40, 40)');
+    expect(await words(box)).not.toBe('rgb(214, 40, 40)');
+
+    // As a learner sees it.
+    const [preview] = await Promise.all([
+      app.waitForEvent('window'),
+      previewFrom(page, 'This Slide'),
+    ]);
+    const stage = preview.locator('.vo-player-stage');
+    await expect(stage.getByText('First point')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => marker(stage)).toBe('rgb(214, 40, 40)');
+    await preview.close();
+
+    // Clear formatting gives the bullets the text's colour again.
+    await box.click();
+    await page.getByRole('button', { name: 'Clear formatting', exact: true }).click();
+    await expect.poll(() => marker(box)).not.toBe('rgb(214, 40, 40)');
   } finally {
     await app.close();
   }

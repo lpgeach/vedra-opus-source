@@ -127,6 +127,16 @@ function paragraphStyle(node: RichTextNode): Style {
   return style;
 }
 
+/**
+ * A list's bullets or numbers in their own colour (B54): `--vo-marker-color`, which
+ * `.vo-rich-text li::marker` reads (the player's and the editor's stylesheets). A list inside it
+ * takes the same colour unless it has its own.
+ */
+function markerStyle(node: RichTextNode, context: RenderContext): Style {
+  const color = colorValue(node.attrs?.['markerColor'], context);
+  return color ? { '--vo-marker-color': color } : {};
+}
+
 function renderBlock(node: RichTextNode, context: RenderContext): RenderNode | null {
   switch (node.type) {
     case 'paragraph': {
@@ -140,7 +150,14 @@ function renderBlock(node: RichTextNode, context: RenderContext): RenderNode | n
     case 'bulletList':
       return h(
         'ul',
-        { style: { margin: '0', 'padding-left': '1.4em', 'list-style-type': 'disc' } },
+        {
+          style: {
+            margin: '0',
+            'padding-left': '1.4em',
+            'list-style-type': 'disc',
+            ...markerStyle(node, context),
+          },
+        },
         (node.content ?? [])
           .map((child) => renderBlock(child, context))
           .filter(Boolean) as RenderNode[],
@@ -151,7 +168,7 @@ function renderBlock(node: RichTextNode, context: RenderContext): RenderNode | n
         'ol',
         {
           attrs: start && start !== 1 ? { start: String(start) } : {},
-          style: { margin: '0', 'padding-left': '1.4em' },
+          style: { margin: '0', 'padding-left': '1.4em', ...markerStyle(node, context) },
         },
         (node.content ?? [])
           .map((child) => renderBlock(child, context))
