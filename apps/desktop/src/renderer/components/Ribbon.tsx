@@ -11,7 +11,14 @@ import {
   shapePresetNames,
   PHONE_SIZE,
 } from '@vedraopus/model';
-import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
+import type {
+  Fill,
+  FreeformKind,
+  Question,
+  RichText,
+  ShapeGeometry,
+  Theme,
+} from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
 import {
   useEffect,
@@ -65,7 +72,7 @@ import {
   loadInstalledFonts,
   useInstalledFonts,
 } from '../fonts';
-import { importedFonts } from '@vedraopus/model';
+import { importedFonts, themeSlotLabel } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 export const RIBBON_TABS = [
@@ -2111,6 +2118,9 @@ function ThemeDialog({
 }) {
   const theme = open.history.project.theme;
   const [colors, setColors] = useState({ ...theme.colors });
+  // What each colour is for, and the colours new objects start in (B56).
+  const [names, setNames] = useState<Record<string, string>>({ ...theme.names });
+  const [uses, setUses] = useState<Record<string, string>>({ ...theme.uses });
   const [heading, setHeading] = useState(theme.fonts.heading);
   const [body, setBody] = useState(theme.fonts.body);
   const [saveName, setSaveName] = useState('');
@@ -2126,25 +2136,71 @@ function ThemeDialog({
   useEffect(() => {
     void loadInstalledFonts();
   }, []);
+  const named = Object.fromEntries(
+    Object.entries(names)
+      .map(([slot, name]) => [slot, name.trim()] as const)
+      .filter(([, name]) => name !== ''),
+  );
   const chosen = () => ({
     colors,
     fonts: { heading: heading.trim() || 'Inter', body: body.trim() || 'Inter' },
+    names: named as Theme['names'],
+    uses: Object.fromEntries(Object.entries(uses).filter(([, slot]) => slot)) as Theme['uses'],
   });
   return (
     <div className="dialog-backdrop" role="presentation">
       <div className="dialog" role="dialog" aria-label="Theme" data-testid="theme-dialog">
         <h2>Theme</h2>
         <h3>Colours</h3>
-        <div className="field-grid">
+        <p className="muted">
+          Name a colour by what it is for, such as &ldquo;Primary button&rdquo;: the name shows
+          wherever colours are chosen.
+        </p>
+        <div className="theme-colour-list">
           {(Object.keys(colors) as Array<keyof typeof colors>).map((slot) => (
-            <label key={slot} className="field">
-              <span>{slot}</span>
+            <div key={slot} className="theme-colour-row">
               <input
                 type="color"
                 aria-label={`Theme colour ${slot}`}
                 value={colors[slot].slice(0, 7)}
                 onChange={(e) => setColors({ ...colors, [slot]: e.target.value })}
               />
+              <input
+                aria-label={`Name for ${slot}`}
+                placeholder={themeSlotLabel(slot)}
+                maxLength={40}
+                value={names[slot] ?? ''}
+                onChange={(e) => setNames({ ...names, [slot]: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+        <h3>New objects</h3>
+        <p className="muted">
+          The theme colour each kind starts in. A default style, if set, comes first.
+        </p>
+        <div className="field-grid">
+          {(
+            [
+              ['shape', 'Shapes'],
+              ['button', 'Buttons'],
+              ['buttonHover', 'Buttons, pointed at'],
+            ] as const
+          ).map(([use, label]) => (
+            <label key={use} className="field">
+              <span>{label}</span>
+              <select
+                aria-label={`New ${label.toLowerCase()} colour`}
+                value={uses[use] ?? ''}
+                onChange={(e) => setUses({ ...uses, [use]: e.target.value })}
+              >
+                <option value="">{use === 'buttonHover' ? 'No hover colour' : 'As now'}</option>
+                {(Object.keys(colors) as Array<keyof typeof colors>).map((slot) => (
+                  <option key={slot} value={slot}>
+                    {named[slot] ?? themeSlotLabel(slot)}
+                  </option>
+                ))}
+              </select>
             </label>
           ))}
         </div>

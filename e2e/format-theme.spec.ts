@@ -160,3 +160,50 @@ test('Stage Size offers scale or keep, applies as one step, and undoes', async (
     await app.close();
   }
 });
+
+test("theme colours named by what they are for, and new buttons and shapes in them (B56, a tester's suggestion)", async () => {
+  const { app, page } = await start();
+  try {
+    await page.getByRole('tab', { name: 'Design' }).click();
+    await page.getByRole('button', { name: 'Colours' }).click();
+    const dialog = page.getByTestId('theme-dialog');
+    await dialog.getByLabel('Theme colour accent2').fill('#123456');
+    await dialog.getByLabel('Name for accent2').fill('Primary button');
+    await dialog.getByLabel('Name for accent3').fill('Button hover');
+    await dialog.getByLabel('New buttons colour').selectOption({ label: 'Primary button' });
+    await dialog
+      .getByLabel('New buttons, pointed at colour')
+      .selectOption({ label: 'Button hover' });
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    // A new button starts in the named colour, as the theme's, with a Hover state in the other.
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Button', exact: true }).click();
+    await expect(objects(page).last().locator('path').first()).toHaveAttribute('fill', '#123456');
+    await showFormat(page);
+    const source = formatPanel(page).getByLabel('Fill source');
+    await expect(source).toHaveValue('theme:accent2');
+    await expect(source.locator('option:checked')).toHaveText('Theme: Primary button');
+    // Every colour chooser names it.
+    await expect(source.locator('option')).toContainText([
+      'Custom',
+      'Theme: Background',
+      'Theme: Text',
+      'Theme: Accent 1',
+      'Theme: Primary button',
+      'Theme: Button hover',
+    ]);
+    await page.getByTestId('panel-bottom').getByRole('tab', { name: 'States' }).click();
+    await expect(page.getByTestId('states-panel').locator('.state-chip')).toContainText([
+      'Normal',
+      'Hover',
+    ]);
+
+    // A shape, which the theme gives no colour, starts as before.
+    await insertRectangle(page);
+    await showFormat(page);
+    await expect(formatPanel(page).getByLabel('Fill source')).toHaveValue('theme:accent1');
+  } finally {
+    await app.close();
+  }
+});

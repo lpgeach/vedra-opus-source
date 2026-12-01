@@ -501,7 +501,7 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: a list's markers take the colour on the stage and in a published course (e2e). No format change: rich text's attributes are the editor's and the renderer's.
 - [x] **B55 Timing for paragraph animations.** A tester's suggestion; Luke chose: paragraphs come in one after another with a gap the author sets, or each waits for a click (or Next), as in presentation software. Brief: `docs/briefs/B55-paragraph-timing.md`.
       Done when: both play so in the editor's timeline and in a course (e2e), with the format bumped.
-- [ ] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours.
+- [x] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours. Brief: `docs/briefs/B56-named-colours.md`.
       Done when: a renamed colour shows its name everywhere colours are chosen, and a new object takes its default (e2e).
 - [ ] **B57 Linked styles.** A tester's suggestion; Luke, 2026-12-01: linked, changing B39's "not linked" (2026-11-29). Objects keep their style; editing the style changes every object using it, except what an object changed by hand (shown as the style with changes).
       Done when: editing a style updates its objects and leaves their own changes (e2e), with the format bumped and B39's files migrated.
