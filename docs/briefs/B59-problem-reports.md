@@ -59,7 +59,7 @@ A crash that was not reported before the app closed (the author chose neither bu
 - [x] e2e (`problem-reports.spec.ts`), against a local server standing in for the site: an uncaught error in the editor sends a report with the author's note; a crashed window comes back, offers the report, and sends it; an error in main does the same; a report not sent waits for the next start; Don't Send sends nothing.
 - [x] The privacy e2e still passes: nothing leaves the machine unless Send Report is pressed.
 - [x] The site: unit tests for the report's schema, storing and Discord message; typecheck, lint, format, build.
-- [ ] The site deployed before alpha 10 is published (merging its pull request deploys it).
+- [x] The site deployed before alpha 10 is published: PR #11 merged, `/api/report` live (2026-12-03). No report has been sent to it yet: the first posts in the testers' Discord.
 
 ## As built (session 127)
 
