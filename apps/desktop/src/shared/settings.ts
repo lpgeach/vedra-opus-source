@@ -74,6 +74,11 @@ export interface Settings {
   keepCrashReports: boolean;
   /** Updates (P11.4): checked only when asked, or automatically once the author turns it on. */
   updates: { automatic: boolean; channel: UpdateChannel };
+  /**
+   * The name and email the author last sent a crash or error report with (B59), offered in the
+   * next one. Kept on this computer; sent only in a report the author sends.
+   */
+  reporter: { name: string; email: string };
 }
 
 /** A saved theme (B46): its name and the colours and fonts it sets. */
@@ -113,8 +118,10 @@ export const DEFAULT_SETTINGS: Settings = {
   themePresets: [],
   keepCrashReports: false,
   updates: { automatic: false, channel: 'stable' },
+  reporter: { name: '', email: '' },
 };
 
+const reporter = z.object({ name: z.string().max(100), email: z.string().max(200) });
 const panel = z.object({ size: z.number().int().min(0).max(10_000), collapsed: z.boolean() });
 const guides = z.array(z.number().finite().min(0).max(100_000));
 
@@ -144,6 +151,7 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   themePresets: z.array(themePresetSchema).max(50),
   keepCrashReports: z.boolean(),
   updates: z.object({ automatic: z.boolean(), channel: z.enum(UPDATE_CHANNELS) }),
+  reporter,
 });
 
 const defaults = DEFAULT_SETTINGS.layout;
@@ -202,6 +210,8 @@ const lenientSchema = z.object({
       channel: z.enum(UPDATE_CHANNELS).catch('stable'),
     })
     .catch({ ...DEFAULT_SETTINGS.updates }),
+  // Settings from before B59 have none.
+  reporter: reporter.catch({ ...DEFAULT_SETTINGS.reporter }),
 });
 
 /**
@@ -234,15 +244,21 @@ function structuredDefaults(): Settings {
     themePresets: [],
     keepCrashReports: DEFAULT_SETTINGS.keepCrashReports,
     updates: { ...DEFAULT_SETTINGS.updates },
+    reporter: { ...DEFAULT_SETTINGS.reporter },
   };
 }
 
 /**
  * Settings the page sends to be saved, with main's own kept (B20). The page holds a copy of
  * every setting and writes the whole copy back when the author arranges the editor; updates and
- * crash reports are changed in main (the Help menu, the Settings window), so the page's copy of
- * those may be out of date and must not undo them.
+ * crash reports are changed in main (the Help menu, the Settings window, a report sent), so the
+ * page's copy of those may be out of date and must not undo them.
  */
 export function fromPage(current: Settings, next: Settings): Settings {
-  return { ...next, updates: current.updates, keepCrashReports: current.keepCrashReports };
+  return {
+    ...next,
+    updates: current.updates,
+    keepCrashReports: current.keepCrashReports,
+    reporter: current.reporter,
+  };
 }

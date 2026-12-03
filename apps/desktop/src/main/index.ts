@@ -5,6 +5,7 @@ import {
   dialog,
   Menu,
   nativeTheme,
+  net,
   session,
   shell,
   webContents,
@@ -14,13 +15,17 @@ import { itemFor } from './accelerators';
 import { hasKokoro, kokoroProvider } from './speech/kokoro';
 import { findSpeechProvider, withNaturalVoices } from './speech/providers';
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { userInfo } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { registerIpcHandlers, sendToRenderer } from './ipc';
 import { Versions } from './project/versions';
 import type { AppSettingsActions } from './ipc';
 import { findMediaTools, vendorFolder } from './media/ffmpeg';
 import { findLibreOffice, libreOfficeVendorFolder } from './import/libreoffice';
 import { crashReportsFolder, keepCrashReportsSetting, startCrashReports } from './crash-reports';
+import { describeSystem } from './feedback';
+import { ProblemReports, REPORT_URL } from './problem-reports';
+import type { ReportFacts } from './problem-reports';
 import { Updates } from './updates';
 import electronUpdater from 'electron-updater';
 import { buildApplicationMenu } from './menu';
@@ -44,6 +49,73 @@ const userDataOverride = process.env['VEDRAOPUS_USER_DATA'];
 if (userDataOverride) app.setPath('userData', userDataOverride);
 // Crash reports (P11.5), if the author asked for them: started early, kept on this machine.
 startCrashReports(keepCrashReportsSetting());
+
+/** The app and the computer, as a crash or error report gives them (B59). */
+function reportFacts(): ReportFacts {
+  let userName = '';
+  try {
+    userName = userInfo().username;
+  } catch {
+    // Some systems have no login name for the process; there is nothing to take out then.
+  }
+  return {
+    appVersion: app.getVersion(),
+    system: describeSystem(process.platform, process.getSystemVersion()),
+    systemVersion: process.getSystemVersion(),
+    arch: process.arch,
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    locale: app.isReady() ? app.getLocale() : '',
+    home: app.getPath('home'),
+    appPaths: [app.getAppPath(), process.resourcesPath, dirname(app.getPath('exe'))],
+    userName,
+  };
+}
+
+// Crash and error reports (B59): written here, sent to the feedback site only when the author
+// presses Send Report. Tests send them to their own server.
+const reports = new ProblemReports({
+  folder: join(app.getPath('userData'), 'reports'),
+  facts: reportFacts,
+  url: process.env['VEDRAOPUS_REPORT_URL']?.trim() || REPORT_URL,
+  send: (url, init) => net.fetch(url, init),
+});
+
+/**
+ * Something in main that nothing caught (B59): logged, and offered once as a report, in the
+ * window's banner, or at the next start when there is no window to show it in. This also stops
+ * Electron's own "A JavaScript error occurred in the main process" box.
+ */
+function mainProblem(error: unknown): void {
+  console.error('Something went wrong in main:', error);
+  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  const problem = reports.record({ kind: 'error', place: 'main', message, stack }, { once: true });
+  if (!problem) return;
+  const window = mainWindow;
+  if (window && !window.isDestroyed() && !window.webContents.isLoading()) {
+    sendToRenderer(window, 'event:problem', reports.notice(problem));
+  } else {
+    reports.keep(problem);
+  }
+}
+process.on('uncaughtException', mainProblem);
+process.on('unhandledRejection', mainProblem);
+
+/** When the window crashed lately: one that keeps crashing is not reloaded again and again. */
+const windowCrashes: number[] = [];
+
+/**
+ * Reload the editor's window after it crashed or could not draw (B59). The project is set aside
+ * first: unsaved work is offered back on the Welcome screen, and a saved project opens again.
+ */
+async function reloadAfterProblem(): Promise<void> {
+  const reopen = await sessions.setAsideAfterProblem();
+  if (reopen) launchPath = reopen;
+  const window = mainWindow;
+  if (window && !window.isDestroyed()) window.webContents.reload();
+}
 
 registerAssetScheme();
 
@@ -134,6 +206,36 @@ function createMainWindow(): BrowserWindow {
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+
+  // The window's page crashed (B59): kept as a report until the author sends it or says not to,
+  // and the editor reloaded, which offers it. Three crashes in a minute: the app closes instead,
+  // and the work and the reports are offered at the next start.
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || quitting || window.isDestroyed()) return;
+    reports.record(
+      {
+        kind: 'crash',
+        place: 'window',
+        message: `The editor's window stopped: ${details.reason} (exit code ${details.exitCode}).`,
+      },
+      { keep: true },
+    );
+    const now = Date.now();
+    windowCrashes.push(now);
+    if (windowCrashes.filter((at) => now - at < 60_000).length >= 3) {
+      void sessions.setAsideAfterProblem().then(async () => {
+        await dialog.showMessageBox({
+          type: 'error',
+          message: t('dialog.problem.keepsStopping'),
+          detail: t('dialog.problem.keepsStoppingDetail'),
+          buttons: [t('dialog.ok')],
+        });
+        app.quit();
+      });
+      return;
+    }
+    void reloadAfterProblem();
+  });
 
   // Closing with unsaved changes asks first. The answer arrives asynchronously,
   // so hold the window open and close it again once the author has decided.
@@ -310,6 +412,8 @@ if (!app.requestSingleInstanceLock()) {
       settings,
       publishFolders: new PublishFolders(join(app.getPath('userData'), 'publish-folders.json')),
       getWindow,
+      reports,
+      reloadWindow: reloadAfterProblem,
       get launchPath() {
         // Handed over once; a reload must not reopen it over the author's work.
         const path = launchPath;

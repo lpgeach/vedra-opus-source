@@ -8,7 +8,7 @@
 
 - **Appearance:** the same as the computer, light, or dark;
 - **Updates:** check automatically or not, the channel, and **Check Now**;
-- **Crash reports:** keep them on this computer or not, and **Show Crash Reports**.
+- **Crash reports:** keep crash files on this computer or not, and **Show Crash Reports**.
 
 Each change is saved straight away. The same choices are in the menu's Help section too.
 
@@ -48,12 +48,26 @@ Vedra Opus itself is free software, under the GNU General Public License, versio
 
 ## Crash reports
 
-If Vedra Opus crashes, it can keep a report on your computer, to help find the cause.
+### Send Report
+
+When something goes wrong, Vedra Opus offers to send a report of it, to help get it fixed:
+
+- **If the window crashes**, it comes back by itself. A project with nothing unsaved opens again; unsaved work is offered on the Welcome screen. Then **Send a Report** opens.
+- **If the editor cannot carry on**, it shows **Something went wrong**, with **Send Report…** and **Reload**. Reloading keeps your work.
+- **If something fails along the way**, a red bar at the top says what, with **Send Report…**. Errors the app shows you, such as a publish that could not finish, have **Send Report…** beside them too.
+
+In **Send a Report** you can say what you were doing, and give your name and email if you would like a reply. **What is sent** shows the whole report before it goes: what happened, and which versions of Vedra Opus and your system you have. Nothing from your project is in it. **Send Report** sends it to the Vedra Opus feedback site, and gives you its reference; **Don't Send** puts it aside. If Vedra Opus closed before you chose, it asks again the next time it starts.
+
+To check that reports get through, press **F5** (or **Help → Send a Test Report…**): it opens the same dialog for a report that says it is only a test.
+
+### Keeping crash files
+
+If Vedra Opus crashes, it can also keep a crash file on your computer, for finding causes the report cannot show.
 
 - **Help → Keep Crash Reports:** tick it to keep them. It is off until you tick it, and takes effect from the next start.
 - **Help → Show Crash Reports** opens the folder they are kept in.
 
-Reports stay on your computer: Vedra Opus never sends them anywhere. To share one, attach it to your feedback.
+Crash files stay on your computer: Vedra Opus never sends them anywhere. To share one, attach it to your feedback.
 
 ## Opening this help
 

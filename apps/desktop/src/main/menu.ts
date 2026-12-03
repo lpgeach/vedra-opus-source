@@ -297,6 +297,14 @@ export function buildApplicationMenu(
           click: () => void shell.openExternal(feedbackUrlHere(app.getVersion())),
         },
         {
+          // A report to check reports reach the feedback site (Luke, 2026-12-03); sent only
+          // from its dialog, like any other (B59).
+          id: 'help.testReport',
+          label: t('menu.help.testReport'),
+          accelerator: 'F5',
+          click: () => onCommand('testReport'),
+        },
+        {
           id: 'help.donate',
           label: t('menu.help.donate'),
           click: () => void shell.openExternal(DONATE_URL),

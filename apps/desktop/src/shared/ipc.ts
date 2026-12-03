@@ -223,10 +223,27 @@ export interface RecoverableProject {
   modifiedAt: string;
 }
 
+/** A problem the author may report (B59): its id, a crash or an error, and what happened in a line. */
+export interface ProblemNotice {
+  id: string;
+  kind: 'crash' | 'error';
+  what: string;
+}
+
+/** A report as it would be sent, and the name and email the author last sent one with. */
+export interface ReportPreview extends ProblemNotice {
+  report: string;
+  name: string;
+  email: string;
+}
+
+export type ReportSendResult = { ok: true; reference: string } | { ok: false; message: string };
+
 const none = z.tuple([]);
 /** A serialised project (the text of project.json). */
 const projectJson = z.tuple([z.string().min(2)]);
 const workspaceId = z.tuple([z.string().regex(/^[0-9a-f]{32}$/)]);
+const problemId = z.string().regex(/^[a-z0-9-]{8,40}$/);
 
 export const ipcChannels = {
   'app:getInfo': { args: none },
@@ -548,6 +565,48 @@ export const ipcChannels = {
   /** Show the crash reports' folder, as Help → Show Crash Reports does (B20). */
   'app:showCrashReports': { args: none },
 
+  /**
+   * Crash and error reports (B59). The page tells main of a problem in the editor; main writes
+   * the report. With `once`, a problem already told this session gives null (a repeating error is
+   * offered once); with `keep`, it waits on disk until sent or dismissed (the editor could not
+   * draw, and may be reloaded).
+   */
+  'report:record': {
+    args: z.tuple([
+      z.strictObject({
+        kind: z.enum(['crash', 'error']),
+        message: z.string().max(10_000),
+        stack: z.string().max(100_000).optional(),
+        once: z.boolean(),
+        keep: z.boolean(),
+      }),
+    ]),
+  },
+  /** Crashes waiting from before (a crashed window, an earlier start), newest first. */
+  'report:waiting': { args: none },
+  /** A problem's report as it would be sent, and the name and email last sent with one. */
+  'report:preview': { args: z.tuple([problemId]) },
+  /** Send a problem's report to the feedback site, with what the author added. */
+  'report:send': {
+    args: z.tuple([
+      problemId,
+      z.strictObject({
+        note: z.string().max(5000),
+        name: z.string().max(100),
+        email: z.string().max(200),
+        contactOk: z.boolean(),
+        showNameOnDiscord: z.boolean(),
+      }),
+    ]),
+  },
+  /** The author chose not to send it. */
+  'report:dismiss': { args: z.tuple([problemId]) },
+  /**
+   * Reload the editor after it could not draw: main sets the project aside first, so unsaved work
+   * is offered back and a saved project opens again.
+   */
+  'report:reloadWindow': { args: none },
+
   /** The text on the system clipboard, or an empty string when there is none. */
   'clipboard:read': { args: none },
   /** Replace the system clipboard's text. */
@@ -622,6 +681,12 @@ export interface IpcResults {
   'app:listMenuItems': MenuItemInfo[];
   'app:runMenuItem': boolean;
   'app:showCrashReports': void;
+  'report:record': ProblemNotice | null;
+  'report:waiting': ProblemNotice[];
+  'report:preview': ReportPreview | null;
+  'report:send': ReportSendResult;
+  'report:dismiss': void;
+  'report:reloadWindow': void;
   'clipboard:read': string;
   'clipboard:write': void;
 }
@@ -647,6 +712,7 @@ export interface IpcEvents {
     | 'exportVideo'
     | 'thirdPartyNotices'
     | 'keyboardShortcuts'
+    | 'testReport'
     | 'about'
     | 'settings'
     | 'findCommand'
@@ -684,6 +750,8 @@ export interface IpcEvents {
   'event:videoProgress': { fraction: number };
   /** An import under way (B7), once its file is chosen. */
   'event:importProgress': ImportProgress;
+  /** Something went wrong in main that nothing caught (B59): offer to send a report. */
+  'event:problem': ProblemNotice;
 }
 export type IpcEvent = keyof IpcEvents;
 
@@ -809,6 +877,15 @@ export interface VedraOpusApi {
     read(): Promise<string>;
     write(text: string): Promise<void>;
   };
+  /** Crash and error reports (B59). */
+  reports: {
+    record(problem: IpcArgs<'report:record'>[0]): Promise<ProblemNotice | null>;
+    waiting(): Promise<ProblemNotice[]>;
+    preview(id: string): Promise<ReportPreview | null>;
+    send(id: string, answers: IpcArgs<'report:send'>[1]): Promise<ReportSendResult>;
+    dismiss(id: string): Promise<void>;
+    reloadWindow(): Promise<void>;
+  };
   events: {
     onMenuCommand(listener: (command: IpcEvents['event:menuCommand']) => void): Unsubscribe;
     onOpenRequest(listener: (path: string) => void): Unsubscribe;
@@ -819,5 +896,6 @@ export interface VedraOpusApi {
     onMediaProgress(listener: (progress: IpcEvents['event:mediaProgress']) => void): Unsubscribe;
     onVideoProgress(listener: (progress: IpcEvents['event:videoProgress']) => void): Unsubscribe;
     onImportProgress(listener: (progress: IpcEvents['event:importProgress']) => void): Unsubscribe;
+    onProblem(listener: (problem: ProblemNotice) => void): Unsubscribe;
   };
 }

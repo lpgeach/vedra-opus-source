@@ -31,6 +31,7 @@ import type { SettingsStore } from './settings';
 import { listMenuItems, runMenuItem } from './menu';
 import { fromPage } from '../shared/settings';
 import type { Settings } from '../shared/settings';
+import type { ProblemReports } from './problem-reports';
 
 /** The largest comments file read (B41). */
 const MAX_REVIEW_FILE = 20 * 1024 * 1024;
@@ -51,6 +52,10 @@ export interface IpcContext {
   launchPath: string | null;
   /** The settings main owns (B20), as the Help menu changes them. */
   appSettings: AppSettingsActions;
+  /** Crash and error reports (B59). */
+  reports: ProblemReports;
+  /** Set the project aside and reload the editor's window (B59). */
+  reloadWindow(): Promise<void>;
 }
 
 /** Updates and crash reports, changed in main and shown in the Help menu (B20). */
@@ -462,6 +467,34 @@ export function registerIpcHandlers(context: IpcContext): void {
     'app:listMenuItems': () => listMenuItems(Menu.getApplicationMenu()),
     'app:runMenuItem': (id) => runMenuItem(Menu.getApplicationMenu(), id),
     'app:showCrashReports': () => context.appSettings.showCrashReports(),
+    'report:record': ({ kind, message, stack, once, keep }) => {
+      // The page reports only its own problems; main's and the window's are main's to tell.
+      const problem = context.reports.record(
+        { kind, place: 'editor', message, stack },
+        { once, keep },
+      );
+      return problem && context.reports.notice(problem);
+    },
+    'report:waiting': () => context.reports.waiting().map((each) => context.reports.notice(each)),
+    'report:preview': (id) => {
+      const problem = context.reports.find(id);
+      const report = context.reports.report(id);
+      if (!problem || report === null) return null;
+      return { ...context.reports.notice(problem), report, ...settings.current.reporter };
+    },
+    'report:send': async (id, answers) => {
+      const result = await context.reports.send(id, answers);
+      // The name and email are offered in the next report.
+      if (result.ok) {
+        settings.save({
+          ...settings.current,
+          reporter: { name: answers.name.trim(), email: answers.email.trim() },
+        });
+      }
+      return result;
+    },
+    'report:dismiss': (id) => context.reports.dismiss(id),
+    'report:reloadWindow': () => context.reloadWindow(),
 
     'clipboard:read': () => clipboard.readText(),
     'clipboard:write': (text) => clipboard.writeText(text),

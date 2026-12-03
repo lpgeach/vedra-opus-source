@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { OpenedTranslation } from '../../shared/ipc';
 import type { OpenProject } from '../project-store';
 import { takeFocus } from './dialog-focus';
+import { SendReportButton } from './ReportDialog';
 
 /**
  * File → Translation… (docs/briefs/P10.3-translation.md): send the course's
@@ -225,9 +226,12 @@ export function TranslationDialog({ open, onClose }: { open: OpenProject; onClos
           </p>
         )}
         {outcome.kind === 'failed' && (
-          <p role="alert" className="field-problem" data-testid="translation-error">
-            {outcome.message}
-          </p>
+          <>
+            <p role="alert" className="field-problem" data-testid="translation-error">
+              {outcome.message}
+            </p>
+            <SendReportButton message={outcome.message} />
+          </>
         )}
       </div>
     </div>

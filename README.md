@@ -27,7 +27,7 @@ Courses come out as self-contained HTML5 that reports to any LMS over **SCORM, x
 ## 💡 Why Vedra Opus
 
 - **🖥️ Yours, on your machine.** No server, no sign-in, no subscription. A project is a single `.vedraopus` file you can keep, copy and back up.
-- **🔒 Private by design.** Nothing about you or your work leaves the computer. A test walks through editing, previewing and publishing and fails if a single request leaves the machine.
+- **🔒 Private by design.** Nothing about you or your work leaves the computer unless you send it. A test walks through editing, previewing and publishing and fails if a single request leaves the machine.
 - **🚀 Publish once, run anywhere.** A course is plain HTML5 that plays in any modern browser, on desktop or phone, offline or inside your LMS.
 - **♿ Accessible from the start.** Real roles and focus order, keyboard dragging, a built-in accessibility checker, and a text view for screen-reader users.
 
@@ -136,9 +136,9 @@ Packages depend on each other in one direction only: `model ← engine ← rende
 
 ## 🔒 Privacy
 
-Vedra Opus has no telemetry and collects no data: see the **[privacy policy](PRIVACY.md)**. It sends nothing about you or your work anywhere. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
+Vedra Opus has no telemetry and collects no data: see the **[privacy policy](PRIVACY.md)**. It sends nothing about you or your work anywhere unless you ask it to. A test (`e2e/privacy.spec.ts`) goes through editing, previewing and publishing and checks that no request leaves the machine.
 
-Crash reports are off unless you turn on Help → Keep Crash Reports. They are then kept on this computer, never sent; Help → Show Crash Reports opens their folder, so you can choose to share one.
+When the app crashes or shows an error, it offers **Send Report…**: the report, which you see first, goes to the feedback site only when you press Send Report. Separately, crash files are kept only if you turn on Help → Keep Crash Reports; they stay on this computer, never sent, and Help → Show Crash Reports opens their folder.
 
 Updates are checked only when you choose Help → Check for Updates…, or once you turn on automatic checks.
 
