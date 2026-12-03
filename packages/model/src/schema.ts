@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 46;
+export const FORMAT_VERSION = 50;
 
 // ---------------------------------------------------------------- primitives
 
@@ -55,6 +55,10 @@ export const colorSchema = z.union([
 ]);
 export type Color = z.infer<typeof colorSchema>;
 
+/** What a theme colour can be the colour of, for new objects (B56). */
+export const themeColorUses = ['shape', 'button', 'buttonHover'] as const;
+export type ThemeColorUse = (typeof themeColorUses)[number];
+
 export const themeSchema = z.strictObject({
   colors: z.strictObject(
     Object.fromEntries(themeColorSlots.map((slot) => [slot, hexColorSchema])) as Record<
@@ -63,6 +67,16 @@ export const themeSchema = z.strictObject({
     >,
   ),
   fonts: z.strictObject({ heading: z.string().min(1), body: z.string().min(1) }),
+  /**
+   * The author's names for theme colours, by what they are for ("Primary button"), shown wherever
+   * colours are chosen (B56). A colour without one is called by its slot ("Accent 1").
+   */
+  names: z.partialRecord(themeColorSlotSchema, z.string().trim().min(1).max(40)).optional(),
+  /**
+   * The theme colour new objects of a kind start in (B56): shapes' and buttons' fill, and buttons'
+   * Hover state's fill. As theme references, so they follow the colour when it changes.
+   */
+  uses: z.partialRecord(z.enum(themeColorUses), themeColorSlotSchema).optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 
@@ -268,6 +282,16 @@ export const effectSchema = z
     direction: z.enum(allDirections).nullable(),
     /** Each paragraph in turn; only for objects with text. */
     byParagraph: z.boolean(),
+    /**
+     * By paragraph, seconds between one paragraph ending and the next starting (B55; 0 when
+     * missing, one straight after another).
+     */
+    paragraphGap: finite.min(0).max(30).optional(),
+    /**
+     * By paragraph, an entrance's paragraphs after the first each wait for a click on the slide
+     * or Next, and the timeline waits with them (B55). The gap does not apply.
+     */
+    paragraphOnClick: z.boolean().optional(),
   })
   .refine(
     (effect) => {
@@ -332,6 +356,23 @@ export type Animations = z.infer<typeof animationsSchema>;
 
 // ------------------------------------------------------------------- objects
 
+/**
+ * The parts of a look a style gives an object (B57), each of which the object can change by
+ * hand: a shape's or button's fill, line, shadow and opacity, a button's corners, a picture's
+ * opacity, a text box's fitting and padding.
+ */
+export const lookParts = [
+  'fill',
+  'stroke',
+  'shadow',
+  'appearanceOpacity',
+  'cornerRadius',
+  'opacity',
+  'autofit',
+  'padding',
+] as const;
+export type LookPart = (typeof lookParts)[number];
+
 const objectBase = {
   id: idSchema,
   /** Author-facing name shown in the timeline and trigger wizard. */
@@ -360,6 +401,11 @@ const objectBase = {
    * objects only; `returnToStart` puts it back after each drop.
    */
   drag: z.strictObject({ returnToStart: z.boolean() }).nullable(),
+  /**
+   * The named style it follows (B57, linked styles): editing the style changes the object, all
+   * but the parts of its look changed by hand (`own`). Missing: it follows none.
+   */
+  style: z.strictObject({ id: idSchema, own: z.array(z.enum(lookParts)) }).optional(),
 };
 
 export const textObjectSchema = z.strictObject({
@@ -1075,6 +1121,15 @@ export const triggerActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('setFocus'), object: idSchema }),
   /** Move a layer's playhead, as the seekbar does. */
   z.strictObject({ type: z.literal('seekTimeline'), layer: idSchema, time: nonNegative }),
+  /**
+   * Run one of the course's custom triggers (docs/briefs/B58-custom-triggers.md), with what this
+   * use chose for each of its slots: slot id → the object, variable, slide or layer's id.
+   */
+  z.strictObject({
+    type: z.literal('runTemplate'),
+    template: idSchema,
+    slots: z.record(idSchema, idSchema),
+  }),
 ]);
 export type TriggerAction = z.infer<typeof triggerActionSchema>;
 
@@ -1107,6 +1162,51 @@ export const conditionSchema = z.discriminatedUnion('subject', [
 ]);
 export type Condition = z.infer<typeof conditionSchema>;
 
+/** What a custom trigger's slot holds (B58). */
+export const templateSlotKinds = ['object', 'variable', 'slide', 'layer'] as const;
+export type TemplateSlotKind = (typeof templateSlotKinds)[number];
+
+/** A named place in a custom trigger, filled in by each use: {Object}, {Target}, {Variable}. */
+export const templateSlotSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1).max(60),
+  kind: z.enum(templateSlotKinds),
+});
+export type TemplateSlot = z.infer<typeof templateSlotSchema>;
+
+const triggerConditionsSchema = z
+  .strictObject({ combine: z.enum(['and', 'or']), items: z.array(conditionSchema).min(1) })
+  .nullable();
+
+/**
+ * One step of a custom trigger: an action, run when its conditions hold, or its otherwise. It
+ * names a slot by the slot's id where it names an object, variable, slide or layer. A step does
+ * not run another custom trigger.
+ */
+export const templateStepSchema = z
+  .strictObject({
+    action: triggerActionSchema,
+    conditions: triggerConditionsSchema,
+    otherwise: triggerActionSchema.nullable(),
+  })
+  .refine((step) => step.action.type !== 'runTemplate' && step.otherwise?.type !== 'runTemplate', {
+    message: 'a custom trigger does not run another custom trigger',
+  });
+export type TemplateStep = z.infer<typeof templateStepSchema>;
+
+/**
+ * A custom trigger (B58, a tester's suggestion; Luke, 2026-12-01: "yes, full version"): steps
+ * with named slots, used from the trigger panel like any action, each use choosing what fills
+ * the slots. Uses run it as it is now, so changing it changes every use.
+ */
+export const triggerTemplateSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1).max(100),
+  slots: z.array(templateSlotSchema).max(20),
+  steps: z.array(templateStepSchema).min(1).max(20),
+});
+export type TriggerTemplate = z.infer<typeof triggerTemplateSchema>;
+
 export const triggerSchema = z.strictObject({
   id: idSchema,
   /**
@@ -1116,9 +1216,7 @@ export const triggerSchema = z.strictObject({
   owner: z.strictObject({ kind: z.enum(['object', 'layer', 'slide']), id: idSchema }),
   event: triggerEventSchema,
   action: triggerActionSchema,
-  conditions: z
-    .strictObject({ combine: z.enum(['and', 'or']), items: z.array(conditionSchema).min(1) })
-    .nullable(),
+  conditions: triggerConditionsSchema,
   /** Runs when the conditions fail. */
   otherwise: triggerActionSchema.nullable(),
   enabled: z.boolean(),
@@ -1960,6 +2058,8 @@ export const projectSchema = z.strictObject({
   phone: z.strictObject({ width: finite.int().min(1), height: finite.int().min(1) }).nullable(),
   /** Named looks (B39, format 45). */
   styles: z.array(styleSchema).max(200),
+  /** Custom triggers (B58, format 50). */
+  triggerTemplates: z.array(triggerTemplateSchema).max(100),
   /** The style each kind of new object starts with, or none (B39). */
   defaultStyles: z.strictObject({
     shape: idSchema.nullable(),

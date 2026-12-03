@@ -14,6 +14,7 @@ import {
   replaceVariableReferences,
   snapToStep,
   variableValueText,
+  fillTemplate,
 } from '@vedraopus/model';
 import type { BuiltInVariableName, FeedbackRole } from '@vedraopus/model';
 import type {
@@ -43,7 +44,7 @@ import {
   operandValue,
 } from './triggers';
 import type { ConditionWorld } from './triggers';
-import { effectAt, effectLength, objectEnd, pathPositionAt } from './animation';
+import { effectAt, effectLength, objectEnd, paragraphCount, pathPositionAt } from './animation';
 import type { Point } from './animation';
 import { viewAt } from './camera';
 import { drawAll, drawQuestions } from './draw';
@@ -63,6 +64,7 @@ import type {
   SavedQuestion,
   SavedSlide,
   ScriptApi,
+  ScriptObject,
   SessionState,
 } from './types';
 
@@ -84,6 +86,21 @@ interface LayerRuntime {
    * and for a hide, what was on stage, which stays drawn until it ends.
    */
   transition: { phase: 'in' | 'out'; time: number; onStage: Set<string> } | null;
+  /**
+   * The object whose next paragraph the timeline waits for (B55): it stops where an entrance
+   * brings its paragraphs in on clicks, until the last has come.
+   */
+  waitingFor: string | null;
+}
+
+/** An entrance bringing its paragraphs in on clicks (B55). */
+interface ParagraphBuild {
+  layer: LayerRuntime;
+  /** Its paragraphs, and how many have come in so far (the last of them may still be playing). */
+  count: number;
+  shown: number;
+  /** Seconds since the latest began. */
+  since: number;
 }
 
 /** One audio object's playback (docs/briefs/P6.1-audio.md). */
@@ -118,6 +135,8 @@ interface SlideRuntime {
   runs: Map<string, PathRun>;
   /** The emphasis a trigger is playing on each object now, if any (B38). */
   emphases: Map<string, EmphasisRun>;
+  /** Entrances bringing their paragraphs in on clicks, by object id (B55). */
+  builds: Map<string, ParagraphBuild>;
   /** Where motion paths left objects (stage units), when not where they started. */
   offsets: Map<string, Point>;
   /** The layer each top-level object is on. */
@@ -277,6 +296,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     masterReported: false,
     stalledFor: 0,
     transition: null,
+    waitingFor: null,
   });
 
   const layersOf = (rt: SlideRuntime) => [rt.base, ...rt.overlays];
@@ -362,7 +382,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     rt.overlays.some((l) => l.shown && l.layer.properties.pauseBaseTimeline);
 
   const isPaused = (rt: SlideRuntime, layer: LayerRuntime) =>
-    layer.paused || (layer.isBase && basePausedByOverlay(rt));
+    layer.paused || layer.waitingFor !== null || (layer.isBase && basePausedByOverlay(rt));
 
   // ------------------------------------------------------------------ media
 
@@ -719,6 +739,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       media: new Map(),
       runs: new Map(),
       emphases: new Map(),
+      builds: new Map(),
       offsets: new Map(),
       layerOfObject: new Map(),
     };
@@ -2028,6 +2049,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   /** Move a shown layer's playhead, clamped to its length, as the seekbar does. */
   const seekLayer = (rt: SlideRuntime, layer: LayerRuntime, seconds: number) => {
+    forgetBuilds(rt, layer);
     const from = layer.playhead;
     layer.playhead = Math.min(layer.layer.timeline.duration, Math.max(0, seconds));
     // Moving on counts as time passing for the paths running on this layer;
@@ -2195,11 +2217,79 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
 
   // -------------------------------------------------------------------- time
 
+  /**
+   * The first object on the layer, from `from` to `to`, whose entrance brings its paragraphs in on
+   * clicks and has not started yet (B55): the timeline stops there.
+   */
+  const clickBuildAt = (rt: SlideRuntime, layer: LayerRuntime, from: number, to: number) => {
+    let first: { object: SceneObject; at: number } | null = null;
+    for (const object of everyObjectIn(layer.layer.objects)) {
+      const entrance = object.animations.entrance;
+      if (!entrance?.byParagraph || !entrance.paragraphOnClick || rt.builds.has(object.id))
+        continue;
+      if (paragraphCount(object) < 2) continue;
+      const at = object.timing.start;
+      if (at < from || at > to || (first && first.at <= at)) continue;
+      first = { object, at };
+    }
+    return first;
+  };
+
+  /** Its first paragraph comes in with the timeline; the timeline waits for the rest (B55). */
+  const startBuild = (
+    rt: SlideRuntime,
+    layer: LayerRuntime,
+    object: SceneObject,
+    credit: number,
+  ) => {
+    rt.builds.set(object.id, { layer, count: paragraphCount(object), shown: 1, since: credit });
+    layer.waitingFor = object.id;
+  };
+
+  /** A click on the slide, or Next: the next paragraph of an entrance waiting for one (B55). */
+  const revealNext = (rt: SlideRuntime): boolean => {
+    // The layer on top first.
+    for (const layer of [...shownLayers(rt)].reverse()) {
+      const id = layer.waitingFor;
+      if (id === null) continue;
+      const build = rt.builds.get(id);
+      if (!build) {
+        layer.waitingFor = null;
+        continue;
+      }
+      build.shown += 1;
+      build.since = 0;
+      // The last one on its way: the timeline carries on.
+      if (build.shown >= build.count) layer.waitingFor = null;
+      return true;
+    }
+    return false;
+  };
+
+  /** A layer starting again, or moved by the seekbar: its paragraphs follow the playhead again. */
+  const forgetBuilds = (rt: SlideRuntime, layer: LayerRuntime) => {
+    for (const [id, build] of [...rt.builds]) if (build.layer === layer) rt.builds.delete(id);
+    layer.waitingFor = null;
+  };
+
+  /** The effect an object is in now: on clicks, from the clicks, not the playhead (B55). */
+  const effectNow = (rt: SlideRuntime, object: SceneObject, layer: LayerRuntime) => {
+    const timed = effectAt(object, layer.playhead, layer.layer.timeline.duration);
+    const build = rt.builds.get(object.id);
+    const entrance = object.animations.entrance;
+    if (!build || !entrance || timed?.phase === 'exit') return timed;
+    const time = (build.shown - 1) * entrance.duration + Math.min(build.since, entrance.duration);
+    return time >= build.count * entrance.duration ? null : { phase: 'entrance' as const, time };
+  };
+
   const advanceLayer = (rt: SlideRuntime, layer: LayerRuntime, seconds: number) => {
     if (isPaused(rt, layer) || layer.ended || seconds <= 0) return;
     const from = layer.playhead;
-    layer.playhead = Math.min(layer.layer.timeline.duration, from + seconds);
+    const to = Math.min(layer.layer.timeline.duration, from + seconds);
+    const stop = clickBuildAt(rt, layer, from, to);
+    layer.playhead = stop ? stop.at : to;
     settle(rt, layer, from, true);
+    if (stop) startBuild(rt, layer, stop.object, to - stop.at);
   };
 
   const tick = (nowMs: number) => {
@@ -2226,6 +2316,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       return flush();
     }
     const baseWasEnded = rt.base.ended;
+    // Paragraphs already under way first: one starting in this tick is credited its own share.
+    for (const build of rt.builds.values()) if (build.layer.shown) build.since += seconds;
     for (const layer of shownLayers(rt)) {
       // A layer whose time-master audio is reporting moves with the audio, not the clock.
       const masterReported = layer.masterReported;
@@ -2323,6 +2415,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     if (!resumes) {
       layer.playhead = 0;
       layer.ended = false;
+      forgetBuilds(rt, layer);
       layer.onStage = new Set();
       for (const media of rt.media.values()) if (media.layer === layer) resetMedia(media);
       // Its objects, groups' members too, start again from their own places.
@@ -2698,6 +2791,31 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       case 'completeCourse':
         complete();
         return false;
+      case 'runTemplate': {
+        // A custom trigger (B58): its steps as it is now, its slots filled as this use chose.
+        const template = project.triggerTemplates.find((each) => each.id === action.template);
+        if (!template) return false;
+        const slots = new Map(
+          template.slots.flatMap((slot) => {
+            const value = action.slots[slot.id];
+            return value === undefined
+              ? []
+              : [[slot.name.toLowerCase(), { kind: slot.kind, value }] as const];
+          }),
+        );
+        for (const step of fillTemplate(template, action.slots)) {
+          if (current !== rt) return true;
+          const chosen = conditionsPass(step.conditions, world(rt)) ? step.action : step.otherwise;
+          if (!chosen) continue;
+          if (chosen.type === 'executeJavaScript') {
+            runScriptAction(rt, chosen.code, slots);
+            continue;
+          }
+          // A jump ends the steps, as it ends an event's triggers.
+          if (perform(rt, chosen)) return true;
+        }
+        return current !== rt;
+      }
       case 'executeJavaScript': {
         // The host runs it (the player); the engine only offers the API.
         if (!options.runScript) return false;
@@ -2858,7 +2976,25 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   };
 
   /** What a script may touch, bound to the slide its trigger is on. */
-  const scriptApi = (rt: SlideRuntime): ScriptApi => ({
+  /**
+   * The script API: a custom trigger's script (B58) is also given what its use chose for its
+   * slots, by slot name (any case): `slot()` for an object, `slotVar()` for a variable's name.
+   */
+  const scriptApi = (
+    rt: SlideRuntime,
+    slots: ReadonlyMap<string, { kind: string; value: string }> = new Map(),
+  ): ScriptApi => ({
+    slot: (name) => {
+      const slot = slots.get(name.toLowerCase());
+      if (slot?.kind !== 'object') return null;
+      const object = objectsOf(rt).find((each) => each.id === slot.value);
+      return object ? scriptObject(rt, object) : null;
+    },
+    slotVar: (name) => {
+      const slot = slots.get(name.toLowerCase());
+      if (slot?.kind !== 'variable') return undefined;
+      return project.variables.find((each) => each.id === slot.value)?.name;
+    },
     getVar: (name) => {
       const provided = builtInNamed(name);
       if (provided) return builtIn(provided);
@@ -2876,35 +3012,56 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
     },
     object: (name) => {
       const object = objectsOf(rt).find((each) => each.name === name);
-      if (!object) return null;
-      const view = () => {
-        const layer = layersOf(rt).find((each) => each.layer.objects.includes(object))!;
-        return viewLayer(rt, layer).objects.find((each) => each.id === object.id)!;
-      };
-      return {
-        name: object.name,
-        get state() {
-          return shownState(rt, object);
-        },
-        get visible() {
-          return (
-            current === rt &&
-            view().visible &&
-            layersOf(rt).some((l) => l.shown && l.layer.objects.includes(object))
-          );
-        },
-        setState: (stateId) => current === rt && applyState(rt, object, stateId),
-        show: () => {
-          rt.scriptHidden.delete(object.id);
-        },
-        hide: () => {
-          rt.scriptHidden.add(object.id);
-          rt.hover.delete(object.id);
-          rt.down.delete(object.id);
-        },
-      };
+      return object ? scriptObject(rt, object) : null;
     },
   });
+
+  /** An object as a script sees it. */
+  const scriptObject = (rt: SlideRuntime, object: SceneObject): ScriptObject => {
+    const view = () => {
+      const layer = layersOf(rt).find((each) => each.layer.objects.includes(object))!;
+      return viewLayer(rt, layer).objects.find((each) => each.id === object.id)!;
+    };
+    return {
+      name: object.name,
+      get state() {
+        return shownState(rt, object);
+      },
+      get visible() {
+        return (
+          current === rt &&
+          view().visible &&
+          layersOf(rt).some((l) => l.shown && l.layer.objects.includes(object))
+        );
+      },
+      setState: (stateId) => current === rt && applyState(rt, object, stateId),
+      show: () => {
+        rt.scriptHidden.delete(object.id);
+      },
+      hide: () => {
+        rt.scriptHidden.add(object.id);
+        rt.hover.delete(object.id);
+        rt.down.delete(object.id);
+      },
+    };
+  };
+
+  /** A custom trigger's script step (B58), with its slots, as `executeJavaScript` runs one. */
+  const runScriptAction = (
+    rt: SlideRuntime,
+    code: string,
+    slots: ReadonlyMap<string, { kind: string; value: string }>,
+  ) => {
+    if (!options.runScript) return;
+    try {
+      options.runScript(code, scriptApi(rt, slots));
+    } catch (error) {
+      emit({
+        type: 'warning',
+        message: `A custom trigger's JavaScript failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  };
 
   /** The event whose triggers are running, for actions that need to know when it happened. */
   let runningEvent: EngineEvent | null = null;
@@ -2996,7 +3153,8 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
       shown: layer.shown,
       playhead: layer.playhead,
       duration: layer.layer.timeline.duration,
-      paused: isPaused(rt, layer),
+      // Waiting for a click (B55) is not paused: the player's Play button stays as it was.
+      paused: layer.paused || (layer.isBase && basePausedByOverlay(rt)),
       ended: layer.ended,
       blocksBase: !layer.isBase && layer.shown && layer.layer.properties.blockBaseClicks,
       ...transitionView(layer),
@@ -3019,9 +3177,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
           !rt.scriptHidden.has(object.id) &&
           !isSpot;
         const motion: Pick<ObjectView, 'effect' | 'offset' | 'emphasis'> = {};
-        const effect = onStage
-          ? effectAt(object, layer.playhead, layer.layer.timeline.duration)
-          : null;
+        const effect = onStage ? effectNow(rt, object, layer) : null;
         if (effect) motion.effect = effect;
         const emphasis = onStage ? emphasisView(rt, object, layer.playhead) : null;
         if (emphasis) motion.emphasis = emphasis;
@@ -3096,9 +3252,7 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
               visible: childShown,
               onStage: childOnStage,
             };
-            const childEffect = childOnStage
-              ? effectAt(child, layer.playhead, layer.layer.timeline.duration)
-              : null;
+            const childEffect = childOnStage ? effectNow(rt, child, layer) : null;
             if (childEffect) part.effect = childEffect;
             const childEmphasis = childOnStage ? emphasisView(rt, child, layer.playhead) : null;
             if (childEmphasis) part.emphasis = childEmphasis;
@@ -3172,7 +3326,9 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
         ? lightboxNeighbour(1) !== undefined
         : reviewing && reviewScope
           ? true
-          : index >= 0 && index < order.length - 1 && !holdsNext(current),
+          : (index >= 0 && index < order.length - 1 && !holdsNext(current)) ||
+            // Next brings in a paragraph waiting for a click (B55), on the last slide too.
+            (current !== null && shownLayers(current).some((layer) => layer.waitingFor !== null)),
       canPrevious: under
         ? lightboxNeighbour(-1) !== undefined
         : reviewing && reviewScope
@@ -3224,7 +3380,19 @@ export function createEngine(project: Project, options: EngineOptions = {}): Eng
   return {
     tick,
     // A required question not yet finished holds Next (triggers can still jump).
-    next: () => !holdsNext(current) && navigate(1),
+    // An entrance waiting for its next paragraph takes Next first (B55).
+    next: () => {
+      if (current && revealNext(current)) {
+        flush();
+        return true;
+      }
+      return !holdsNext(current) && navigate(1);
+    },
+    stageClick: () => {
+      if (!current || !revealNext(current)) return false;
+      flush();
+      return true;
+    },
     previous: () => navigate(-1),
 
     openLightbox(slideId, controls = false) {

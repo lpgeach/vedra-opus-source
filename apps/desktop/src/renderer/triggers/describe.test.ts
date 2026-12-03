@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeCondition, describeEvent } from './describe';
+import { describeAction, describeCondition, describeEvent, namesInTemplate } from './describe';
 import type { Names } from './describe';
 
 const names = { object: (id: string) => (id === 'a' ? 'Narration' : id) } as unknown as Names;
@@ -53,5 +53,47 @@ describe('condition sentences', () => {
       );
     expect(condition('==i')).toBe('Answer is, ignoring case, “yes”');
     expect(condition('!=i')).toBe('Answer is not, ignoring case, “yes”');
+  });
+});
+
+describe('custom trigger sentences (B58)', () => {
+  const template = {
+    id: 't',
+    name: 'Light up',
+    slots: [
+      { id: 'slot_t', name: 'Target', kind: 'object' as const },
+      { id: 'slot_c', name: 'Counter', kind: 'variable' as const },
+    ],
+    steps: [
+      {
+        action: { type: 'changeState' as const, object: 'slot_t', state: 'selected' },
+        conditions: null,
+        otherwise: null,
+      },
+    ],
+  };
+  const named = {
+    object: (id: string) => (id === 'box' ? 'Box A' : 'a missing object'),
+    variable: (id: string) => (id === 'v' ? 'Count' : 'a missing variable'),
+    state: () => 'Selected',
+    template: (id: string) => (id === 't' ? template : undefined),
+  } as unknown as Names;
+
+  it('says which custom trigger a use runs, and what fills each slot', () => {
+    expect(
+      describeAction(
+        { type: 'runTemplate', template: 't', slots: { slot_t: 'box', slot_c: 'v' } },
+        named,
+      ),
+    ).toBe('Run \u201cLight up\u201d with Target as Box A, Counter as Count');
+    expect(describeAction({ type: 'runTemplate', template: 'gone', slots: {} }, named)).toBe(
+      'Run a missing custom trigger',
+    );
+  });
+
+  it('names slots in braces inside the custom trigger', () => {
+    expect(describeAction(template.steps[0]!.action, namesInTemplate(template, named))).toBe(
+      'Change {Target} to Selected',
+    );
   });
 });

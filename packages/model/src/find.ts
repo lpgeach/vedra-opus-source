@@ -181,6 +181,11 @@ export function idsInProject(project: Project): Set<string> {
     ...project.banks.flatMap(idsInScene),
     ...project.variables.map((variable) => variable.id),
     ...project.styles.map((style) => style.id),
+    // Custom triggers and their slots (B58).
+    ...project.triggerTemplates.flatMap((template) => [
+      template.id,
+      ...template.slots.map((slot) => slot.id),
+    ]),
     ...project.masters.flatMap((master) => [
       master.id,
       ...idsInLayer(master.layer),
@@ -222,6 +227,11 @@ export function triggerReferences(trigger: Trigger): Set<string> {
       ids.add(action.target.slide);
     }
     if (action.type === 'openLightbox') ids.add(action.slide);
+    // A custom trigger's use (B58): the template, and what fills its slots.
+    if (action.type === 'runTemplate') {
+      ids.add(action.template);
+      for (const value of Object.values(action.slots)) ids.add(value);
+    }
   }
 
   for (const condition of trigger.conditions?.items ?? []) {

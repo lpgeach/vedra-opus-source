@@ -188,9 +188,31 @@ Titled **Vedra Opus alpha-9-public** on its release page (Luke: "this will be a 
 
 Saved format 46 (alpha 8 was 41): projects saved in alpha 9 do not open in alpha 8. The installers are about 110 MB larger, for the natural voices. See `logs/2026-11-30-session-124.md`.
 
-## Alpha 9.1 (in progress, 2026-12-01)
+## Alpha 9.1 (published 2026-12-01)
 
 **What it is:** alpha 9 with one fix, for Linux: its ffmpeg is built on AlmaLinux 8 (glibc 2.28) instead of the newest Ubuntu, whose glibc 2.43 alpha 9's ffmpeg needed, so speech and media failed on most distributions (feedback, 2026-12-01; pitfall #193). Windows and macOS take the same ffmpeg as alpha 9 from CI's cache; their installers differ only in the version number. Saved format 46, as alpha 9.
+
+**Built by CI:** run 46615145494 on the public `vedra-opus-source`, tagged `v0.1.0-alpha.9.1`. Every job passed; the Apple Silicon Package job had to be re-run once, because GitHub had no Mac free ("not acquired by Runner"). The Linux Package job's check: the packaged ffmpeg needs glibc 2.28, the app 2.25; the published `.deb` was unpacked and checked again here.
+
+**Where:** `v0.1.0-alpha.9.1` and `sources-0.1.0-alpha.9.1` (the same thirteen files as alpha 9; its README says where the Linux build is made), titled "Vedra Opus alpha-9.1-public". The releases repository's `announce-release.yml` ran on publishing but found no `DISCORD_RELEASES_WEBHOOK` secret and posted nothing, while passing; with the secret set, the run was re-run and posted it (14:03). The workflow now fails when the secret is missing.
+
+**SHA-256:**
+
+```
+8d46808e6fd57367641b120198fa95d3b8d9a2dda614ba74dd07ed1e39562f0f  Vedra-Opus-0.1.0-alpha.9.1-x64.exe
+a7299b8e2827fd04971d0f9c5e88d93eb9f4de2a62a725df56311a4f9add6a02  Vedra-Opus-0.1.0-alpha.9.1-arm64.dmg
+d8e12a6b131032e405891b307aab343f26909271be4974607e3ba07e0302a0ac  Vedra-Opus-0.1.0-alpha.9.1-x64.dmg
+83cc9bea6c98b6f113df2aa880a00640fd66409dcc8d807ba815b180cdd6b3fa  Vedra-Opus-0.1.0-alpha.9.1-x86_64.AppImage
+b36b262daefd8bd1983532b720b5524460eb8d5cbdcde8b046471d993351a3b5  Vedra-Opus-0.1.0-alpha.9.1-amd64.deb
+```
+
+## Alpha 10 (to be built Friday 2026-12-04; Luke, 2026-12-01)
+
+**What it is:** alpha 9.1, plus the testers' bugs (B52) and suggestions (B53 to B58): custom triggers, linked styles, named theme colours, paragraph timing, bullet colours, "Resize text to fit"; the font size list, the marker's field names, removing unused media, no blur behind dialogs, copyable errors, Resize to Grow, a group's objects' states. Saved format 50 (alpha 9.1 was 46): projects saved in alpha 10 do not open in 9.1.
+
+**Title:** "Vedra Opus alpha-10-public" (Luke, 2026-12-01); the tag, files and version keep `0.1.0-alpha.10`.
+
+**Ready:** version 0.1.0-alpha.10; notes `docs/release-notes/0.1.0-alpha.10.md` (checksums to fill in); the help's pages here and on the downloads repository's unmerged branch `alpha-10-help`; a Ko-fi post in `apps/desktop/release/0.1.0-alpha.10/kofi/`. The steps for Friday are in `docs/HANDOVER.md` §0. The demo course (B51) is Luke-approved.
 
 ## Beta (to come)
 

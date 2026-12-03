@@ -35,7 +35,7 @@ describe('clipboard payload', () => {
     expect(parseObjects(serializeObjects(objects))).toEqual(objects);
   });
 
-  it('ignores text that is not an Vedra Opus payload', () => {
+  it('ignores text that is not a Vedra Opus payload', () => {
     expect(parseObjects('')).toBeNull();
     expect(parseObjects('hello')).toBeNull();
     expect(parseObjects('{"objects": []}')).toBeNull();

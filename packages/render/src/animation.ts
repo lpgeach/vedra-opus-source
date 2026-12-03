@@ -354,10 +354,11 @@ export function createAnimator(
           opacity: 1,
           reduced,
         });
-        // Each in its turn; held at its first frame before then.
+        // Each in its turn, after the gap before it (B55); held at its first frame before then.
+        const step = effect.paragraphOnClick ? ms : ms + (effect.paragraphGap ?? 0) * 1000;
         const animation = paragraph.animate(keyframes, {
           duration: ms,
-          delay: index * ms,
+          delay: index * step,
           fill: 'both',
           easing,
           direction,

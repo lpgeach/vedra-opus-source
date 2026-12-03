@@ -338,6 +338,11 @@ export interface Engine {
   /** Move time on to `nowMs` (any steady clock, milliseconds). */
   tick(nowMs: number): void;
   next(): boolean;
+  /**
+   * The learner clicked the slide, anywhere (B55): an entrance waiting to bring its next
+   * paragraph in on a click brings it. True when one did.
+   */
+  stageClick(): boolean;
   previous(): boolean;
   /** Throws for an unknown slide id. */
   jumpToSlide(slideId: string): void;
@@ -482,6 +487,13 @@ export interface ScriptApi {
   setVar(name: string, value: VariableValue): void;
   /** An object on the current slide by its name, or null. */
   object(name: string): ScriptObject | null;
+  /**
+   * In a custom trigger's script (B58): the object this use chose for the slot of that name (any
+   * case), or null.
+   */
+  slot(name: string): ScriptObject | null;
+  /** In a custom trigger's script: the name of the variable chosen for that slot, for getVar and setVar. */
+  slotVar(name: string): string | undefined;
 }
 
 export interface ScriptObject {

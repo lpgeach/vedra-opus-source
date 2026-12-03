@@ -4,9 +4,21 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 9.1 for Linux (2026-12-01, session 125)
+## 0. Start here: alpha 10 is ready to build on Friday 2026-12-04 (session 126)
 
-Alpha 9.1 fixes Linux's speech and media (ffmpeg built on glibc 2.28): see `logs/2026-12-01-session-125.md` for where it stopped, and for the review of the first feedback. Alpha 9 was published on 2026-11-30 (session 124). `docs/release-stages.md` says what alpha 9 holds; `docs/PLAN.md` §8, what is left; `logs/2026-11-30-session-124.md`, what was checked. Luke's plan: gather more feedback before the next round. B51 (the demo course) stays unticked until he has seen it.
+Luke, 2026-12-01: "just put everything in place for now we wont be producing the 10 build until friday". B52 to B58 are merged (`logs/2026-12-01-session-126.md`), and B59, Send Report (`logs/2026-12-03-session-127.md`); the version is 0.1.0-alpha.10. **No build or public push before Friday.** On Friday, as for alpha 9 (`docs/releasing.md`):
+
+0. **The feedback site takes reports:** `lpgeach/vedra-opus-feedback` PR #11 is merged and deployed (2026-12-03: `/api/report` answers). Before publishing, a test report (F5 in a build of alpha 10) should arrive in the inbox under "Crash or error report"; it is posted to the testers' Discord too, so mark it done or delete it afterwards.
+1. **Help pictures:** `npm run help:shots`, and look at them; the pages are already updated here (`help/`).
+2. **Check nothing private is in the tree**, then send the source to `public` as one commit "Vedra Opus 0.1.0-alpha.10" and tag `v0.1.0-alpha.10` there. CI builds every installer (Verify ×3, the ffmpeg and eSpeak NG jobs, Package ×4); re-run a job GitHub could not start.
+3. **Check the installers** against their `latest*.yml`, rename them `Vedra-Opus-…`, fill the SHA-256s into `docs/release-notes/0.1.0-alpha.10.md`, check the `.deb`'s ffmpeg (`scripts/check-glibc.sh 2.28`).
+4. **`npm run collect:sources`**; draft `sources-0.1.0-alpha.10` and `v0.1.0-alpha.10` on `vedra-opus-releases`, check every upload's digest, publish the sources first. Title them "Vedra Opus alpha-10-public" and "Third-party source for Vedra Opus alpha-10-public" (Luke, 2026-12-01).
+5. **Discord:** check the `announce-release.yml` run posted (it fails without its secret).
+6. **Downloads repository:** merge the branch `alpha-10-help` (the help's words) and copy the new pictures; point the README at alpha 10, its sizes and SHA-256s, and its compatibility line (alpha 10's projects do not open in 9.1).
+7. **Ko-fi:** add a screenshot to `apps/desktop/release/0.1.0-alpha.10/kofi/` with the post there, and tell Luke.
+8. Records: `docs/release-stages.md`, this section, the session log.
+
+B51 is ticked: Luke has seen the demo course (2026-12-01).
 
 **An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
 

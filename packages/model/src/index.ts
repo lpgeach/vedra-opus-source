@@ -72,7 +72,7 @@ export { courseLinks, slideLinks, unreachableSlides, unresolvedLinks } from './l
 export type { CourseLink, LinkType, UnresolvedLink } from './links';
 export { courseTotals, trackingAttention } from './course-totals';
 export { slideSearchText, slideTexts } from './slide-text';
-export { changesForLook, kindsForLook, lookOf } from './styles';
+export { changesForLook, kindsForLook, lookOf, lookPartsChanged, styledChanges } from './styles';
 export { automaticPhoneFrame, PHONE_SIZE, phoneFrameOf, phoneView } from './phone';
 export type { SlideTexts } from './slide-text';
 export type { CourseTotals, TrackingAttention } from './course-totals';
@@ -81,6 +81,9 @@ export { cloneLayer, cloneScene, cloneSlide, cloneSlides, renewObjectIds } from 
 export { prepareSlideImport } from './import-slides';
 export type { SlideImport } from './import-slides';
 export * from './find';
+export { assetsInUse, unusedAssets } from './assets';
+export { fillTemplate, templateFromTriggers } from './templates';
+export { themeColorName, themeSlotLabel, withThemeUses } from './theme-colors';
 export { CommandError } from './commands/types';
 export type { CommandMap, CommandName, ObjectChanges } from './commands/types';
 export { createHistory } from './history';

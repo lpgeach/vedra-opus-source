@@ -234,20 +234,23 @@ export function TableFormat({
           }}
         />
       </label>
-      <CommitField
-        label="Column shares"
-        value={props.columns.map((share) => Number(share.toFixed(3))).join(', ')}
-        maxLength={200}
-        onCommit={(text) => {
-          const shares = parseShares(text, props.columns.length);
-          if (shares) update({ columns: shares });
-          else {
-            editor.showError(
-              `Give ${props.columns.length} numbers above 0, one for each column, such as 1, 2, 1.`,
-            );
-          }
-        }}
-      />
+      <label className="field">
+        <span>Column widths</span>
+        <CommitField
+          label="Column shares"
+          value={props.columns.map((share) => Number(share.toFixed(3))).join(', ')}
+          maxLength={200}
+          onCommit={(text) => {
+            const shares = parseShares(text, props.columns.length);
+            if (shares) update({ columns: shares });
+            else {
+              editor.showError(
+                `Give ${props.columns.length} numbers above 0, one for each column, such as 1, 2, 1.`,
+              );
+            }
+          }}
+        />
+      </label>
     </section>
   );
 }

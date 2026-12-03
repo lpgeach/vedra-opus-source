@@ -63,3 +63,70 @@ test('a look saved as a style, applied, and used for new buttons', async () => {
     await app.close();
   }
 });
+
+test('linked styles: updating a style changes the buttons following it, but what each changed by hand (B57)', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    const objects = page.locator('.stage-slide > [data-object-type="button"]');
+    const corners = () =>
+      page.getByTestId('panel-right').getByLabel('Corner radius', { exact: true });
+
+    // One button, its look saved as "Primary": it follows the style.
+    await insertButton(page);
+    await ribbon(page, 'Home');
+    const styles = page.getByTestId('styles');
+    await styles.getByRole('button', { name: 'Save as Style…' }).click();
+    const naming = page.getByRole('dialog', { name: 'Save as Style' });
+    await naming.getByRole('textbox', { name: 'Name' }).fill('Primary');
+    await naming.getByRole('button', { name: 'Save' }).click();
+    const primary = styles.getByRole('button', { name: 'Primary', exact: true });
+    await expect(primary).toHaveAttribute('aria-pressed', 'true');
+
+    // A second, given the style, and its opacity changed by hand: its own from now on.
+    await insertButton(page);
+    await ribbon(page, 'Home');
+    await primary.click();
+    await expect(primary).toHaveAttribute('aria-pressed', 'true');
+    await expect(styles.getByTestId('style-changed')).toHaveCount(0);
+    await opacity(page).fill('0.5');
+    await opacity(page).press('Enter');
+    await expect(styles.getByTestId('style-changed')).toHaveText('+ changes');
+
+    // The first button's corners and opacity changed, and the style updated from it.
+    // Chosen by its row on the timeline: the second button lies over it on the slide.
+    const firstId = (await objects.first().getAttribute('data-object-id'))!;
+    const lastId = (await objects.last().getAttribute('data-object-id'))!;
+    const choose = (id: string) =>
+      page.locator(`[data-testid="timeline-row"][data-object-id="${id}"] .timeline-name`).click();
+    await choose(firstId);
+    await corners().fill('20');
+    await corners().press('Enter');
+    await opacity(page).fill('0.8');
+    await opacity(page).press('Enter');
+    await styles.getByRole('button', { name: 'Primary options' }).click();
+    await page.getByRole('menuitem', { name: 'Update from Selection' }).click();
+    await expect(styles.getByTestId('style-changed')).toHaveCount(0);
+
+    // The second takes the new corners, and keeps its own opacity.
+    await choose(lastId);
+    await expect(corners()).toHaveValue('20');
+    await expect(opacity(page)).toHaveValue('0.5');
+
+    // Reset to the style: its opacity too.
+    await styles.getByRole('button', { name: 'Primary options' }).click();
+    await page.getByRole('menuitem', { name: 'Reset Selection to Style' }).click();
+    await expect(opacity(page)).toHaveValue('0.8');
+    await expect(styles.getByTestId('style-changed')).toHaveCount(0);
+
+    // Detached: it keeps its look and follows no style.
+    await styles.getByRole('button', { name: 'Primary options' }).click();
+    await page.getByRole('menuitem', { name: 'Detach Selection' }).click();
+    await expect(primary).toHaveAttribute('aria-pressed', 'false');
+    await expect(opacity(page)).toHaveValue('0.8');
+  } finally {
+    await app.close();
+  }
+});

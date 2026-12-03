@@ -190,7 +190,7 @@ test('a file that is not a project is refused with an explanation', async () => 
   try {
     await answerDialogs(app, { open: [[bogus]] });
     await page.getByRole('button', { name: 'Open…' }).click();
-    await expect(page.getByTestId('error')).toContainText('not an Vedra Opus project');
+    await expect(page.getByTestId('error')).toContainText('not a Vedra Opus project');
     await expect(page.getByRole('button', { name: 'New Project' })).toBeVisible();
     expect(workspaces(userDataDir)).toEqual([]);
   } finally {

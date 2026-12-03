@@ -1,4 +1,5 @@
 import { FilePanel } from './FilePanel';
+import { ChoicesButton } from './ChoicesButton';
 import { StylesGroup } from './StylesGroup';
 import {
   BUILT_IN_VARIABLES,
@@ -10,7 +11,14 @@ import {
   shapePresetNames,
   PHONE_SIZE,
 } from '@vedraopus/model';
-import type { Fill, FreeformKind, Question, RichText, ShapeGeometry } from '@vedraopus/model';
+import type {
+  Fill,
+  FreeformKind,
+  Question,
+  RichText,
+  ShapeGeometry,
+  Theme,
+} from '@vedraopus/model';
 import { closedPath } from '@vedraopus/render';
 import {
   useEffect,
@@ -64,7 +72,7 @@ import {
   loadInstalledFonts,
   useInstalledFonts,
 } from '../fonts';
-import { importedFonts } from '@vedraopus/model';
+import { importedFonts, themeSlotLabel } from '@vedraopus/model';
 
 /** The ribbon's tabs; their words are looked up as the ribbon draws, in the editor's language (P10.4). */
 export const RIBBON_TABS = [
@@ -904,6 +912,14 @@ function TextGroups() {
   const rawColor = (textStyle['color'] as string) || '';
   const color = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '#000000';
   const align = (para['textAlign'] as string) || 'left';
+  // The list's bullets or numbers in their own colour (B54): the text's colour until one is set.
+  const inList = ed.isActive('bulletList') || ed.isActive('orderedList');
+  const rawMarker = String(
+    ed.getAttributes('bulletList')['markerColor'] ??
+      ed.getAttributes('orderedList')['markerColor'] ??
+      '',
+  );
+  const markerColor = /^#[0-9a-f]{6}$/i.test(rawMarker) ? rawMarker : color;
   const lineHeight = String(para['lineHeight'] ?? '');
   const spaceBefore = Number(para['spaceBefore'] ?? 0);
   const spaceAfter = Number(para['spaceAfter'] ?? 0);
@@ -963,15 +979,15 @@ function TextGroups() {
               placeholder={String(DEFAULT_FONT_SIZE)}
               min={6}
               max={400}
-              list="ribbon-font-sizes"
               onCommit={(v) => setSize(v === null ? null : Number(v), false)}
               onDone={refocus}
             />
-            <datalist id="ribbon-font-sizes">
-              {FONT_SIZES.map((size) => (
-                <option key={size} value={size} />
-              ))}
-            </datalist>
+            <ChoicesButton
+              label="All sizes"
+              testId="font-size-choices"
+              choices={FONT_SIZES.map(String)}
+              onChoose={(size) => setSize(Number(size), true)}
+            />
             <IconButton label="Larger text" icon="textGrow" onClick={() => stepSize(2)} />
             <IconButton label="Smaller text" icon="textShrink" onClick={() => stepSize(-2)} />
           </div>
@@ -997,8 +1013,8 @@ function TextGroups() {
             >
               <u>U</u>
             </IconButton>
-            {/* Back to the theme's style: font, size, colour, bold, italic and underline go;
-                links stay (B17). */}
+            {/* Back to the theme's style: font, size, colour, bold, italic and underline go, and
+                the bullets' own colour (B54); links stay (B17). */}
             <IconButton
               label="Clear formatting"
               icon="clearFormat"
@@ -1009,7 +1025,9 @@ function TextGroups() {
                     .unsetMark('italic')
                     .unsetMark('strike')
                     .unsetMark('underline')
-                    .unsetMark('textStyle'),
+                    .unsetMark('textStyle')
+                    .updateAttributes('bulletList', { markerColor: null })
+                    .updateAttributes('orderedList', { markerColor: null }),
                 )
               }
             />
@@ -1059,6 +1077,33 @@ function TextGroups() {
               pressed={ed.isActive('orderedList')}
               onClick={() => apply((c) => c.toggleOrderedList())}
             />
+            <label
+              className="ribbon-button small icon-only color-button"
+              aria-disabled={!inList}
+              title={
+                inList
+                  ? 'Bullet and number colour'
+                  : 'Put the text in a list to colour its bullets or numbers'
+              }
+            >
+              <span aria-hidden="true">•</span>
+              <span className="color-bar" style={{ background: markerColor }} aria-hidden="true" />
+              <input
+                type="color"
+                aria-label="Bullet colour"
+                disabled={!inList}
+                value={markerColor}
+                onChange={(e) =>
+                  apply(
+                    (chain) =>
+                      chain
+                        .updateAttributes('bulletList', { markerColor: e.target.value })
+                        .updateAttributes('orderedList', { markerColor: e.target.value }),
+                    false,
+                  )
+                }
+              />
+            </label>
             <IconPopover label="Line and paragraph spacing" icon="lineSpacing">
               {(close) => (
                 <>
@@ -1171,7 +1216,7 @@ function TextGroups() {
             {(
               [
                 ['none', 'Fixed size', 'fitFixed'],
-                ['shrinkText', 'Shrink text to fit', 'fitShrink'],
+                ['shrinkText', 'Resize text to fit', 'fitShrink'],
                 ['growShape', 'Grow box to fit', 'fitGrow'],
               ] as const
             ).map(([value, label, icon]) => (
@@ -1374,7 +1419,10 @@ function DimmedTextGroups() {
               <select className="ribbon-select" aria-label="Font">
                 <option>Font</option>
               </select>
-              <input className="ribbon-input" aria-label="Font size" size={3} />
+              <input className="ribbon-input ribbon-number" aria-label="Font size" size={3} />
+              <button type="button" className="choices-button" aria-label="All sizes">
+                ▾
+              </button>
             </div>
             <div className="format-row">
               <button className="ribbon-button small icon-only" aria-label="Bold">
@@ -2070,64 +2118,130 @@ function ThemeDialog({
 }) {
   const theme = open.history.project.theme;
   const [colors, setColors] = useState({ ...theme.colors });
+  // What each colour is for, and the colours new objects start in (B56).
+  const [names, setNames] = useState<Record<string, string>>({ ...theme.names });
+  const [uses, setUses] = useState<Record<string, string>>({ ...theme.uses });
   const [heading, setHeading] = useState(theme.fonts.heading);
   const [body, setBody] = useState(theme.fonts.body);
   const [saveName, setSaveName] = useState('');
   const { themePresets } = useSettings();
   const installed = useInstalledFonts();
+  const fontChoices = [
+    ...new Set([
+      ...importedFonts(open.history.project).map((font) => font.family),
+      ...COMMON_FONTS,
+      ...installed,
+    ]),
+  ];
   useEffect(() => {
     void loadInstalledFonts();
   }, []);
+  const named = Object.fromEntries(
+    Object.entries(names)
+      .map(([slot, name]) => [slot, name.trim()] as const)
+      .filter(([, name]) => name !== ''),
+  );
   const chosen = () => ({
     colors,
     fonts: { heading: heading.trim() || 'Inter', body: body.trim() || 'Inter' },
+    names: named as Theme['names'],
+    uses: Object.fromEntries(Object.entries(uses).filter(([, slot]) => slot)) as Theme['uses'],
   });
   return (
     <div className="dialog-backdrop" role="presentation">
       <div className="dialog" role="dialog" aria-label="Theme" data-testid="theme-dialog">
         <h2>Theme</h2>
         <h3>Colours</h3>
-        <div className="field-grid">
+        <p className="muted">
+          Name a colour by what it is for, such as &ldquo;Primary button&rdquo;: the name shows
+          wherever colours are chosen.
+        </p>
+        <div className="theme-colour-list">
           {(Object.keys(colors) as Array<keyof typeof colors>).map((slot) => (
-            <label key={slot} className="field">
-              <span>{slot}</span>
+            <div key={slot} className="theme-colour-row">
               <input
                 type="color"
                 aria-label={`Theme colour ${slot}`}
                 value={colors[slot].slice(0, 7)}
                 onChange={(e) => setColors({ ...colors, [slot]: e.target.value })}
               />
+              <input
+                aria-label={`Name for ${slot}`}
+                placeholder={themeSlotLabel(slot)}
+                maxLength={40}
+                value={names[slot] ?? ''}
+                onChange={(e) => setNames({ ...names, [slot]: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+        <h3>New objects</h3>
+        <p className="muted">
+          The theme colour each kind starts in. A default style, if set, comes first.
+        </p>
+        <div className="field-grid">
+          {(
+            [
+              ['shape', 'Shapes'],
+              ['button', 'Buttons'],
+              ['buttonHover', 'Buttons, pointed at'],
+            ] as const
+          ).map(([use, label]) => (
+            <label key={use} className="field">
+              <span>{label}</span>
+              <select
+                aria-label={`New ${label.toLowerCase()} colour`}
+                value={uses[use] ?? ''}
+                onChange={(e) => setUses({ ...uses, [use]: e.target.value })}
+              >
+                <option value="">{use === 'buttonHover' ? 'No hover colour' : 'As now'}</option>
+                {(Object.keys(colors) as Array<keyof typeof colors>).map((slot) => (
+                  <option key={slot} value={slot}>
+                    {named[slot] ?? themeSlotLabel(slot)}
+                  </option>
+                ))}
+              </select>
             </label>
           ))}
         </div>
         <h3>Fonts</h3>
         <label className="field">
           <span>Heading font</span>
-          <input
-            aria-label="Theme heading font"
-            list="theme-font-choices"
-            value={heading}
-            onChange={(e) => setHeading(e.target.value)}
-          />
+          <span className="field-with-choices">
+            <input
+              aria-label="Theme heading font"
+              list="theme-font-choices"
+              value={heading}
+              onChange={(e) => setHeading(e.target.value)}
+            />
+            <ChoicesButton
+              label="All heading fonts"
+              testId="heading-font-choices"
+              choices={fontChoices}
+              onChoose={setHeading}
+            />
+          </span>
         </label>
         <label className="field">
           <span>Body font</span>
-          <input
-            aria-label="Theme body font"
-            list="theme-font-choices"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
+          <span className="field-with-choices">
+            <input
+              aria-label="Theme body font"
+              list="theme-font-choices"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <ChoicesButton
+              label="All body fonts"
+              testId="body-font-choices"
+              choices={fontChoices}
+              onChoose={setBody}
+            />
+          </span>
         </label>
         {/* Type a name, or pick one: common fonts first, then the ones installed here (B46). */}
         <datalist id="theme-font-choices" data-testid="theme-font-choices">
-          {[
-            ...new Set([
-              ...importedFonts(open.history.project).map((font) => font.family),
-              ...COMMON_FONTS,
-              ...installed,
-            ]),
-          ].map((font) => (
+          {fontChoices.map((font) => (
             <option key={font} value={font} />
           ))}
         </datalist>

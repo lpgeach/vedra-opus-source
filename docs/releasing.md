@@ -119,6 +119,11 @@ To publish them (alpha 5, session 118):
    - Leave out `latest-mac.yml` and the `.dmg` blockmaps: macOS cannot update in place yet (see "Updates").
 3. Check that GitHub's SHA-256 for each asset matches.
 
+### Announcing it (Luke, 2026-12-01)
+
+- **Discord:** publishing a `v…` release on `vedra-opus-releases` runs its `announce-release.yml`, which posts the release's name and link to the testers' Discord (the `DISCORD_RELEASES_WEBHOOK` secret). Nothing to do by hand; check the run passed.
+- **Ko-fi:** Ko-fi has no way for a program to post, so for each release prepare a short post for Luke to paste (Ko-fi → Posts → New post): the same as the Discord announcement, a line or two on what is new, and the release link, with a screenshot of the app. Put them in `apps/desktop/release/<version>/kofi/` (ignored by git) and tell him where.
+
 ## Where people download it
 
 **The public downloads repository** (Luke, 2026-11-24) is `lpgeach/vedra-opus-releases`: https://github.com/lpgeach/vedra-opus-releases. This repository is private, so that is the one to send people. It holds a README with download steps and no code.

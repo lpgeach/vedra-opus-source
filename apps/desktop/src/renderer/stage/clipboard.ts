@@ -1,7 +1,7 @@
 /**
  * What Cut, Copy, Paste and Duplicate carry between slides and app instances.
  *
- * The system clipboard holds JSON text under an Vedra Opus marker, so pasting
+ * The system clipboard holds JSON text under a Vedra Opus marker, so pasting
  * into another project or another running copy of the app works without any
  * shared file. Anything else on the clipboard is ignored. Pure apart from
  * new ids, so it can be unit tested without the DOM.

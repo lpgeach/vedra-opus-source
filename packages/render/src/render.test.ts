@@ -477,6 +477,36 @@ describe('buttons, text and groups', () => {
     expect(find(node, 'li').map((li) => li.attrs['dir'])).toEqual(['auto']);
   });
 
+  it("gives a list's bullets or numbers their own colour, a theme colour too (B54)", () => {
+    const item = (text: string) => ({
+      type: 'listItem',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    });
+    const text = createTextObject('', { x: 0, y: 0 });
+    text.props.text = {
+      type: 'doc',
+      content: [
+        { type: 'bulletList', attrs: { markerColor: '#d62828' }, content: [item('One')] },
+        {
+          type: 'orderedList',
+          attrs: { markerColor: { theme: 'accent1' } },
+          content: [item('Two')],
+        },
+        { type: 'bulletList', content: [item('Three')] },
+      ],
+    };
+    const ctx = context();
+    const node = renderObject(text, ctx);
+    // The two bulleted lists in order, then the numbered one.
+    const [red, plain] = find(node, 'ul');
+    const [theme] = find(node, 'ol');
+    expect(red!.style['--vo-marker-color']).toBe('#d62828');
+    expect(theme!.style['--vo-marker-color']).toBe(ctx.theme.colors.accent1);
+    // Without one, the marker keeps the text's colour: nothing is set.
+    expect(plain!.style['--vo-marker-color']).toBeUndefined();
+    expect(toMarkup(node)).toContain('--vo-marker-color:#d62828');
+  });
+
   it('draws a group as a container of its children, in order', () => {
     const children = [shape(), createButtonObject()];
     const group = createGroupObject(children);

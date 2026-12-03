@@ -243,9 +243,12 @@ export function prepareSlideImport(
     if (slide.result?.include.kind === 'chosen') {
       slide.result.include.slides = slide.result.include.slides.filter((id) => valid.has(id));
     }
-    // A field or slider bound to a variable that did not come is left unbound.
+    // A field or slider bound to a variable that did not come is left unbound; an object
+    // following a style this course lacks follows none (B57: styles do not come with slides).
+    const styles = new Set(target.styles.map((style) => style.id));
     for (const { layer } of slideLayers(slide)) {
       forEachObject(layer.objects, (object) => {
+        if (object.style && !styles.has(object.style.id)) delete object.style;
         if (!('props' in object)) return;
         const props = object.props as { variable?: unknown };
         if (typeof props.variable === 'string' && !valid.has(props.variable)) props.variable = null;

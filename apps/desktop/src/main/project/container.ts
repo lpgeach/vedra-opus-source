@@ -25,7 +25,7 @@ export interface ContainerMeta {
   modifiedAt: string;
 }
 
-/** The file could not be read as an Vedra Opus project. `message` is safe to show the author. */
+/** The file could not be read as a Vedra Opus project. `message` is safe to show the author. */
 export class ContainerError extends Error {
   constructor(message: string) {
     super(message);
@@ -36,8 +36,7 @@ export class ContainerError extends Error {
 function openZip(filePath: string): Promise<ZipReader> {
   return new Promise((resolve, reject) => {
     yauzl.open(filePath, { lazyEntries: true, autoClose: false }, (error, zip) => {
-      if (error)
-        reject(new ContainerError('This file is not an Vedra Opus project or is damaged.'));
+      if (error) reject(new ContainerError('This file is not a Vedra Opus project or is damaged.'));
       else resolve(zip);
     });
   });
@@ -103,7 +102,7 @@ export async function unpackContainer(filePath: string, workspaceDir: string): P
   } finally {
     zip.close();
   }
-  if (!sawProject) throw new ContainerError('This file does not contain an Vedra Opus project.');
+  if (!sawProject) throw new ContainerError('This file does not contain a Vedra Opus project.');
 
   let raw: unknown;
   try {
@@ -151,7 +150,7 @@ export async function readContainerProject(filePath: string): Promise<Project> {
   } finally {
     zip.close();
   }
-  if (text === null) throw new ContainerError('This file does not contain an Vedra Opus project.');
+  if (text === null) throw new ContainerError('This file does not contain a Vedra Opus project.');
   let raw: unknown;
   try {
     raw = JSON.parse(text);

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { answerDialogs, launchApp } from './launch';
+import type { Locator, Page } from '@playwright/test';
+import { answerDialogs, launchApp, previewFrom } from './launch';
 
 test('typing into a text box on the stage changes its text, and undo takes it back', async () => {
   const { app, page } = await launchApp();
@@ -161,6 +161,42 @@ test('a selected text box can be formatted as a whole without editing it', async
   }
 });
 
+test("the font sizes list offers every size, whatever size the text is (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await tabNamed(page, 'Home').click();
+
+    // As reported: choose a size, select the text again, and open the list.
+    const sizes = page.getByRole('button', { name: 'All sizes' });
+    await sizes.click();
+    const menu = page.getByTestId('font-size-choices');
+    await expect(menu.getByRole('menuitem')).toHaveCount(14);
+    await menu.getByRole('menuitem', { name: '28', exact: true }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByLabel('Font size')).toHaveValue('28');
+    expect(await box.locator('span[style*="font-size"]').getAttribute('style')).toContain('28px');
+
+    await box.dblclick();
+    await expect(page.getByTestId('text-editor')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await sizes.click();
+    await expect(menu.getByRole('menuitem')).toHaveCount(14);
+    await menu.getByRole('menuitem', { name: '48', exact: true }).click();
+    // Applied to the selected text, which stays selected for the next tool.
+    await expect(
+      page.getByTestId('text-editor').locator('span[style*="font-size: 48px"]'),
+    ).toHaveCount(1);
+    await expect(page.getByLabel('Font size')).toHaveValue('48');
+  } finally {
+    await app.close();
+  }
+});
+
 test('the icon tools: alignment, lists, spacing, link and fit', async () => {
   const { app, page } = await launchApp();
   try {
@@ -205,8 +241,8 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await expect(button('Link')).toHaveAttribute('aria-pressed', 'true');
 
     await expect(button('Fixed size')).toHaveAttribute('aria-pressed', 'true');
-    await button('Shrink text to fit').click();
-    await expect(button('Shrink text to fit')).toHaveAttribute('aria-pressed', 'true');
+    await button('Resize text to fit').click();
+    await expect(button('Resize text to fit')).toHaveAttribute('aria-pressed', 'true');
 
     // The colour button is the same size as the icon buttons beside it.
     const sizes = await page.evaluate(() =>
@@ -220,6 +256,50 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     if (process.env['VEDRAOPUS_SHOT']) {
       await page.getByTestId('ribbon').screenshot({ path: process.env['VEDRAOPUS_SHOT'] });
     }
+  } finally {
+    await app.close();
+  }
+});
+
+test("from Resize text to Grow box: the text is full size again and the box fits it (B52, a tester's report)", async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    const scale = () =>
+      box.evaluate(
+        (e: HTMLElement) => e.querySelector<HTMLElement>('.vo-rich-text')!.style.transform,
+      );
+    await tabNamed(page, 'Home').click();
+
+    // Too much text for the box, shrunk to fit. Named "Resize text" (B53, a tester's suggestion):
+    // it gives the text its size back when there is room again.
+    await page.getByRole('button', { name: 'Resize text to fit', exact: true }).click();
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await expect(
+      page.getByTestId('format-panel').getByLabel('Autofit').locator('option:checked'),
+    ).toHaveText('Resize text');
+    await tabNamed(page, 'Home').click();
+    const size = page.getByLabel('Font size');
+    await size.click();
+    await size.fill('');
+    await size.pressSequentially('72');
+    await size.press('Enter');
+    await expect.poll(scale).toMatch(/^scale\(0\.\d+\)$/);
+
+    // Grow box to fit: the text at its own size, and the box as tall as it.
+    await page.getByRole('button', { name: 'Grow box to fit', exact: true }).click();
+    await expect.poll(scale).toBe('');
+    const fit = await box.evaluate((e: HTMLElement) => ({
+      height: parseFloat(e.style.height),
+      text: e.querySelector('.vo-rich-text')!.getBoundingClientRect().height,
+      zoom: e.getBoundingClientRect().height / parseFloat(e.style.height),
+    }));
+    expect(fit.text / fit.zoom).toBeLessThanOrEqual(fit.height);
+    expect(fit.text / fit.zoom).toBeGreaterThan(fit.height - 24);
   } finally {
     await app.close();
   }
@@ -331,6 +411,66 @@ test('a grow-to-fit box fits what was typed when editing ends, including when te
     await page.keyboard.press('Escape');
     await expect.poll(height).toBeLessThan(threeLines);
     expect(await height()).toBe(oneLine);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a list's bullets take a colour of their own, on the stage and in the course (B54, a tester's report)", async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    await page.getByRole('tab', { name: 'Insert' }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await box.dblclick();
+    await expect(page.getByTestId('text-editor')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('First point');
+    await tabNamed(page, 'Home').click();
+
+    // Not in a list yet: the colour cannot be chosen.
+    await expect(page.getByLabel('Bullet colour')).toBeDisabled();
+    await page.getByRole('button', { name: 'Bulleted list', exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(page.getByLabel('Bullet colour')).toBeEnabled();
+    await page.getByLabel('Bullet colour').fill('#d62828');
+
+    const marker = (root: Locator) =>
+      root
+        .locator('li')
+        .first()
+        .evaluate((li) => getComputedStyle(li, '::marker').color);
+    const words = (root: Locator) =>
+      root
+        .locator('li p')
+        .first()
+        .evaluate((p) => getComputedStyle(p).color);
+    await expect.poll(() => marker(page.getByTestId('text-editor'))).toBe('rgb(214, 40, 40)');
+
+    // On the stage once the text is left, the words in their own colour.
+    await page.getByTestId('text-editor').locator('li').first().click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('text-editor')).toHaveCount(0);
+    await expect.poll(() => marker(box)).toBe('rgb(214, 40, 40)');
+    expect(await words(box)).not.toBe('rgb(214, 40, 40)');
+
+    // As a learner sees it.
+    const [preview] = await Promise.all([
+      app.waitForEvent('window'),
+      previewFrom(page, 'This Slide'),
+    ]);
+    const stage = preview.locator('.vo-player-stage');
+    await expect(stage.getByText('First point')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => marker(stage)).toBe('rgb(214, 40, 40)');
+    await preview.close();
+
+    // Clear formatting gives the bullets the text's colour again.
+    await box.click();
+    await page.getByRole('button', { name: 'Clear formatting', exact: true }).click();
+    await expect.poll(() => marker(box)).not.toBe('rgb(214, 40, 40)');
   } finally {
     await app.close();
   }

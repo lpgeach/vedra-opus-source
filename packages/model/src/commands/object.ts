@@ -5,6 +5,8 @@ import type { Animations, Trigger } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireObject } from './util';
+import { lookPartsChanged } from '../styles';
+import { forEachObject } from '../traverse';
 
 type ObjectCommands = Pick<
   CommandHandlers,
@@ -27,7 +29,13 @@ export const objectCommands: ObjectCommands = {
     assertValid(sceneObjectSchema, object, 'object');
     assertIdsAreNew(draft, idsInObject(object));
     const { objects } = found.layer;
-    objects.splice(insertionIndex(index, objects.length), 0, object);
+    const at = insertionIndex(index, objects.length);
+    objects.splice(at, 0, object);
+    // From another course, it may follow a style this one has not: then it follows none (B57).
+    const styles = new Set(draft.styles.map((style) => style.id));
+    forEachObject([objects[at]!], (each) => {
+      if (each.style && !styles.has(each.style.id)) delete each.style;
+    });
   },
 
   'object.remove': (draft, { objectIds }) => {
@@ -92,7 +100,17 @@ export const objectCommands: ObjectCommands = {
     let { frame, props } = changes;
     const { timing, a11y } = changes;
     const rest: Record<string, unknown> = { ...changes };
-    for (const key of ['frame', 'timing', 'a11y', 'props']) delete rest[key];
+    for (const key of ['frame', 'timing', 'a11y', 'props', 'style']) delete rest[key];
+    // A style followed, or no longer (B57).
+    if (changes.style !== undefined) {
+      if (changes.style === null) delete object.style;
+      else {
+        if (!draft.styles.some((each) => each.id === changes.style!.id)) {
+          throw new CommandError(`No style "${changes.style.id}"`);
+        }
+        object.style = { id: changes.style.id, own: [...new Set(changes.style.own)] };
+      }
+    }
 
     if (stateId !== undefined && stateId !== 'normal') {
       const state = object.states.find((each) => each.id === stateId);
@@ -155,6 +173,12 @@ export const objectCommands: ObjectCommands = {
     }
     if (props) {
       if (object.type === 'group') throw new CommandError('A group has no props to update');
+      // Changed by hand, on a styled object: those parts are its own from now on (B57).
+      if (object.style && changes.style === undefined) {
+        const own = new Set(object.style.own);
+        for (const part of lookPartsChanged(object, props)) own.add(part);
+        object.style.own = [...own];
+      }
       Object.assign(object.props, props);
     }
     assertValid(sceneObjectSchema, object, `changes to object "${objectId}"`);

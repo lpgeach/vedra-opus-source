@@ -118,6 +118,10 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       },
     ],
   },
+  {
+    title: 'Help',
+    entries: [{ label: 'Send a Test Report', keys: one('F5') }],
+  },
 ];
 
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Cmd'] as const;

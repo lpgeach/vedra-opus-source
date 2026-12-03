@@ -10,17 +10,17 @@ Everything on a slide is an **object**: a text box, a shape, a picture, a button
 
 Everything is on the **Insert** tab. A new object appears in the middle of the slide, selected, ready to move.
 
-| Command           | What it adds                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Text Box**      | A box to type in.                                                                                            |
-| **Image…**        | A picture from a file on your computer.                                                                      |
-| **Shape**         | One of the shapes in its list: rectangles, ovals, triangles, lines, arrows, stars, a speech bubble and more. |
-| **Icons…**        | An icon or an illustration from the library (below).                                                         |
-| **Caption**       | A callout: rounded, square, oval or cloud, with a pointer.                                                   |
-| **Table**         | A table (below).                                                                                             |
-| **Symbol**        | A character that is hard to type, such as © or →, into the text you are editing.                             |
-| **Hyperlink**     | A link: on the words you have selected while typing, or, with an object selected, a link the learner clicks. |
-| **Import Media…** | Pictures, sound and video into the project, to insert later from the **Media** tab of the left panel.        |
+| Command           | What it adds                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Text Box**      | A box to type in.                                                                                                                                                                                                   |
+| **Image…**        | A picture from a file on your computer.                                                                                                                                                                             |
+| **Shape**         | One of the shapes in its list: rectangles, ovals, triangles, lines, arrows, stars, a speech bubble and more.                                                                                                        |
+| **Icons…**        | An icon or an illustration from the library (below).                                                                                                                                                                |
+| **Caption**       | A callout: rounded, square, oval or cloud, with a pointer.                                                                                                                                                          |
+| **Table**         | A table (below).                                                                                                                                                                                                    |
+| **Symbol**        | A character that is hard to type, such as © or →, into the text you are editing.                                                                                                                                    |
+| **Hyperlink**     | A link: on the words you have selected while typing, or, with an object selected, a link the learner clicks.                                                                                                        |
+| **Import Media…** | Pictures, sound and video into the project, to insert later from the **Media** tab of the left panel. Media nothing uses has a bin beside it there, and **Remove unused** takes them all out (Undo puts them back). |
 
 ![The shapes](images/shape-gallery.png)
 
@@ -61,11 +61,11 @@ In a course, a table is a real table, which screen readers can move through by r
 
 **Formatting**, on the **Home** tab:
 
-- **Font:** the font, the size, **Larger text** and **Smaller text**, bold, italic, underline, clear formatting, and the text colour.
-- **Paragraph:** align left, centre, right or justified; bullets and numbering; **Line and paragraph spacing**; **Link**; and **Insert variable** (see [Triggers and variables](triggers-and-variables.md#showing-a-variable-in-text)).
+- **Font:** the font, the size (type one, or pick from **▾**, which lists every size), **Larger text** and **Smaller text**, bold, italic, underline, clear formatting, and the text colour.
+- **Paragraph:** align left, centre, right or justified; bullets and numbering; **Bullet colour**, the colour of a list's bullets or numbers (the text keeps its own; **Clear formatting** takes it away); **Line and paragraph spacing**; **Link**; and **Insert variable** (see [Triggers and variables](triggers-and-variables.md#showing-a-variable-in-text)).
 - **Fit:** what a text box does when its text does not fit:
   - **Fixed size:** the box stays as it is;
-  - **Shrink text to fit:** the text gets smaller;
+  - **Resize text to fit:** the text gets smaller to fit, and back to its own size when there is room;
   - **Grow box to fit:** the box grows (and shrinks) to fit the text exactly.
 
 These tools change the words you have selected while typing, or, with the box selected and not being typed in, all its text.
@@ -132,7 +132,7 @@ The **Object** tab of the right-hand panel shows the selected object's settings,
 - **Position and size:** X, Y, width, height and rotation.
 - **Accessibility:** **Alt text**, what screen readers say for the object, and **Decorative: screen readers skip it**. See [Accessibility](accessibility.md).
 - **Appearance:** **Opacity**, **Fill**, **Stroke** (the outline) and **Shadow**.
-  - A colour can be a **theme colour**, which changes with the theme, or **Custom**, a colour of your own.
+  - A colour can be a **theme colour**, which changes with the theme, or **Custom**, a colour of your own. Theme colours show the names the theme gives them, such as "Primary button" (see [Themes](slides-and-scenes.md#themes)).
   - Gradients and pictures are for a slide's background (**Design → Background**).
 - **Text box:** its **Autofit** (as **Fit** on the Home tab).
 - Sections for particular objects: **Image** (its opacity), **Table**, **Graphic** (an icon's colours), and the interactive objects' own sections.
@@ -141,13 +141,16 @@ With several objects selected, a change applies to all of them in one step.
 
 ## Styles
 
-A **style** is a look you name and use again: the fill, outline, shadow and opacity of a shape or button, a button's corners, a picture's opacity, or how a text box fits its text.
+A **style** is a look you name and use again: the fill, outline, shadow and opacity of a shape or button, a button's corners, a picture's opacity, or how a text box fits its text. Objects **follow** their style: change the style, and every object using it changes.
 
-- **Save as Style…** (Home → Styles) names the selected object's look.
-- **Click a style** to give the selected objects that look.
-- **Each style's ▾:** **Use for New Shapes** (or Buttons, Text Boxes, Pictures), so new ones start with it (marked ★); **Rename…**; **Delete**.
-
-Objects are not tied to a style: changing or deleting a style changes no object.
+- **Save as Style…** (Home → Styles) names the selected object's look; that object follows the new style.
+- **Click a style** to give the selected objects that look; they follow it from then on. The selected object's style shows as chosen.
+- **Changing an object by hand** (its fill, say) keeps that change as its own: the style shows **+ changes**, and changing the style later leaves that part of the object as it is.
+- **Each style's ▾:**
+  - **Update from Selection:** the style takes the selected object's look, and every object following it changes, apart from what each changed by hand. One Undo takes it all back.
+  - **Reset Selection to Style:** the selection takes the style's look again, its own changes gone.
+  - **Detach Selection:** the selection keeps its look and no longer follows the style.
+  - **Use for New Shapes** (or Buttons, Text Boxes, Pictures), so new ones start with it, and follow it (marked ★); **Rename…**; **Delete**, which leaves its objects as they are.
 
 ## Next
 

@@ -17,8 +17,11 @@ import type {
   Project,
   PublishSettings,
   ReviewComment,
+  LookPart,
   Style,
+  StyleLook,
   StyledKind,
+  TriggerTemplate,
   Scene,
   SceneObject,
   Slide,
@@ -64,6 +67,11 @@ export interface ObjectChanges {
   a11y?: Partial<SceneObject['a11y']>;
   /** Keys of the object's own `props`; checked against that object type's schema. */
   props?: Record<string, unknown>;
+  /**
+   * Follow a style, with the parts of its look kept as the object's own; null follows none
+   * (B57). Given, the `props` with it are the style's and mark nothing as the object's own.
+   */
+  style?: { id: string; own: LookPart[] } | null;
   /**
    * Replaces the object's animations. Triggers that run a motion path it no
    * longer has, or wait for an animation it no longer has, are removed.
@@ -111,14 +119,33 @@ export interface CommandMap {
   'style.rename': { styleId: string; name: string };
   'style.remove': { styleId: string };
   'style.setDefault': { kind: StyledKind; styleId: string | null };
+  /**
+   * A style's look changed (B57): every object following it takes the new look, all but the
+   * parts it keeps as its own.
+   */
+  'style.update': { styleId: string; look: StyleLook };
+  /** A custom trigger (B58), with ids of its own for it and its slots. */
+  'template.add': { template: TriggerTemplate; index?: number };
+  /** Its name, slots or steps; every use runs it as it then is. */
+  'template.update': {
+    templateId: string;
+    changes: Partial<Pick<TriggerTemplate, 'name' | 'slots' | 'steps'>>;
+  };
+  /** The triggers using it go with it. */
+  'template.remove': { templateId: string };
   /** Updates project theme colours and/or fonts. Values are merged into the theme. */
   'project.updateTheme': {
     colors?: Partial<Project['theme']['colors']>;
     fonts?: Partial<Project['theme']['fonts']>;
+    /** Replaces the colours' names and uses (B56); an empty one removes them. */
+    names?: Project['theme']['names'];
+    uses?: Project['theme']['uses'];
   };
 
   /** Record an imported file so objects can refer to it. Registering the same hash again changes nothing. */
   'asset.add': { hash: AssetHash; meta: AssetMeta };
+  /** Take a medium nothing uses out of the project (B52); one still in use is refused. */
+  'asset.remove': { hash: AssetHash };
 
   'scene.add': { scene: Scene; index?: number };
   /** A question bank (P7.6), shaped like a scene; its slides must be question slides. */

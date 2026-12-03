@@ -8,6 +8,7 @@ import { Underline } from '@tiptap/extension-underline';
 import { StarterKit } from '@tiptap/starter-kit';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Paragraph } from '@tiptap/extension-paragraph';
+import { BulletList, OrderedList } from '@tiptap/extension-list';
 
 /** Extend TextStyle to carry font size and line height in marks' attrs. */
 export const TextStyleExtended = TextStyle.extend({
@@ -68,6 +69,33 @@ export const ParagraphExtended = Paragraph.extend({
 });
 
 /**
+ * A list's bullets or numbers in a colour of their own (B54, a tester's report: "Can't change
+ * the color of the bullet points or numbered list"). Kept as the list's `markerColor` and drawn
+ * through `--vo-marker-color`, which `li::marker` reads (index.css, player.css).
+ */
+const markerColor = {
+  markerColor: {
+    default: null,
+    parseHTML: (element: HTMLElement) =>
+      element.style.getPropertyValue('--vo-marker-color') || null,
+    renderHTML: (attributes: Record<string, unknown>) =>
+      typeof attributes['markerColor'] === 'string'
+        ? { style: `--vo-marker-color: ${attributes['markerColor']}` }
+        : {},
+  },
+};
+export const BulletListExtended = BulletList.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...markerColor };
+  },
+});
+export const OrderedListExtended = OrderedList.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...markerColor };
+  },
+});
+
+/**
  * Every extension rich text uses. The on-stage editor and the hidden editor
  * that formats a whole box (`whole-text.ts`) must agree, so both take it from here.
  */
@@ -87,8 +115,13 @@ export function richTextExtensions() {
       underline: false,
       trailingNode: false,
       listKeymap: false,
+      // Added below, with their markers' colour (B54).
+      bulletList: false,
+      orderedList: false,
     }),
     ParagraphExtended,
+    BulletListExtended,
+    OrderedListExtended,
     Underline,
     TextStyleExtended,
     Color,

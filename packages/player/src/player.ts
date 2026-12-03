@@ -1519,8 +1519,12 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
   // click event cannot be used: drawing the pressed state replaces the node the
   // press landed on, and browsers then do not report a click at all.
   let pressed: string | null = null;
+  // Pressed anywhere on the slide, an object or not: a click there brings in a paragraph waiting
+  // for one (B55).
+  let pressedStage = false;
   listen<MouseEvent>(stage, 'mousedown', (event) => {
     if (event.button !== 0) return;
+    pressedStage = true;
     pressed = chainOf(event.target)[0] ?? null;
     if (pressed) press('down', pressed);
   });
@@ -1531,6 +1535,18 @@ function mountCourse(container: HTMLElement, project: Project, options: PlayerOp
     // A tile carried and let go is a drop, not a click.
     const wasDropped = dropped;
     dropped = false;
+    const wasStage = pressedStage;
+    pressedStage = false;
+    if (
+      event.button === 0 &&
+      wasStage &&
+      !wasDropped &&
+      event.target instanceof window.Node &&
+      stage.contains(event.target) &&
+      engine.stageClick()
+    ) {
+      draw();
+    }
     if (event.button !== 0 || !wasPressed) return;
     press('up', wasPressed);
     if (released === wasPressed && !wasDropped) press('click', wasPressed, event);

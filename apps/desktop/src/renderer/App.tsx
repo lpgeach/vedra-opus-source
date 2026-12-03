@@ -14,6 +14,13 @@ import { TitleBar } from './components/TitleBar';
 import { Welcome } from './components/Welcome';
 import { editor, getEditorState, useEditor } from './project-store';
 import { stage } from './stage/actions';
+import { ReportDialog, SendReportButton } from './components/ReportDialog';
+import { watchForProblems } from './problems';
+import type { ProblemNotice } from '../shared/ipc';
+
+/** What a test report says happened (Help → Send a Test Report, F5). */
+export const TEST_REPORT =
+  'Test report: nothing went wrong. Sent from Help → Send a Test Report (F5).';
 
 function isTextField(element: Element | null): boolean {
   return (
@@ -37,6 +44,19 @@ async function editTextField(command: 'cut' | 'copy' | 'paste'): Promise<void> {
   if (text) document.execCommand('insertText', false, text);
 }
 
+/**
+ * Text the author has selected on the page, outside the slide: an error message to copy (B52, a
+ * tester's report: "I was unable to select and copy the error"). Copy then copies it, not the
+ * selected objects.
+ */
+function pageTextSelected(): string | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.toString().trim() === '') return null;
+  const node = selection.anchorNode;
+  const element = node instanceof Element ? node : node?.parentElement;
+  return element?.closest('.stage-slide') ? null : selection.toString();
+}
+
 /** The window: the editor when a project is open, the welcome screen when not. */
 export function App() {
   const { open, error, templatesOpen, importing } = useEditor();
@@ -47,6 +67,18 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  // Crash and error reports (B59): a problem offered in the banner, the one being reported, and
+  // crashes waiting from before (a crashed window, an earlier start), offered one at a time.
+  const [problem, setProblem] = useState<ProblemNotice | null>(null);
+  const [reporting, setReporting] = useState<ProblemNotice | null>(null);
+  const [waiting, setWaiting] = useState<ProblemNotice[]>([]);
+
+  useEffect(() => {
+    const stop = watchForProblems(setProblem);
+    void window.vedraopus.reports.waiting().then(setWaiting);
+    return stop;
+  }, []);
+  const offered = reporting ?? waiting[0] ?? null;
 
   useEffect(() => {
     const { events, app } = window.vedraopus;
@@ -73,8 +105,14 @@ export function App() {
           return typing ? void document.execCommand('redo') : stage.redo();
         case 'cut':
           return typing ? void editTextField('cut') : void stage.cut();
-        case 'copy':
-          return typing ? void editTextField('copy') : void stage.copy();
+        case 'copy': {
+          if (typing) return void editTextField('copy');
+          // Through the system clipboard: the page's own copy does nothing from a menu command.
+          const selected = pageTextSelected();
+          return selected !== null
+            ? void window.vedraopus.clipboard.write(selected)
+            : void stage.copy();
+        }
         case 'paste':
           return typing ? void editTextField('paste') : void stage.paste();
         case 'duplicate':
@@ -117,6 +155,12 @@ export function App() {
           return setNoticesOpen(true);
         case 'keyboardShortcuts':
           return setShortcutsOpen(true);
+        case 'testReport':
+          // Help → Send a Test Report (F5): a report that says it is a test, to check that
+          // reports reach the feedback site. It goes only if the author presses Send (B59).
+          return void window.vedraopus.reports
+            .record({ kind: 'error', message: TEST_REPORT, once: false, keep: false })
+            .then((notice) => notice && setReporting(notice));
         case 'about':
           return setAboutOpen(true);
         case 'settings':
@@ -164,7 +208,33 @@ export function App() {
       {error && (
         <div className="banner" role="alert" data-testid="error">
           <span>{error}</span>
-          <button onClick={editor.dismissError}>Dismiss</button>
+          <span className="banner-actions">
+            <SendReportButton message={error} />
+            <button onClick={editor.dismissError}>Dismiss</button>
+          </span>
+        </div>
+      )}
+      {problem && (
+        <div className="banner" role="alert" data-testid="problem">
+          <span>Something went wrong: {problem.what}</span>
+          <span className="banner-actions">
+            <button
+              onClick={() => {
+                setReporting(problem);
+                setProblem(null);
+              }}
+            >
+              Send Report…
+            </button>
+            <button
+              onClick={() => {
+                void window.vedraopus.reports.dismiss(problem.id);
+                setProblem(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </span>
         </div>
       )}
       {open ? <Editor open={open} /> : <Welcome />}
@@ -181,6 +251,16 @@ export function App() {
       {finderOpen && <CommandFinder onClose={() => setFinderOpen(false)} />}
       {versionsOpen && <VersionHistoryDialog onClose={() => setVersionsOpen(false)} />}
       {importing && <ImportCover progress={importing} />}
+      {offered && (
+        <ReportDialog
+          key={offered.id}
+          problem={offered}
+          onClose={() => {
+            if (reporting) setReporting(null);
+            else setWaiting((list) => list.slice(1));
+          }}
+        />
+      )}
     </div>
   );
 }

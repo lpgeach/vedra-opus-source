@@ -488,8 +488,27 @@ Luke asked on 2026-11-28 for everything in `docs/ui-review-2026-11-28.md` to be 
       Done when: the glass, the ribbon's layout and a 1024-pixel window are tested (e2e).
 - [x] **B50 Natural voices on every system.** Luke, 2026-11-29: Kokoro (Apache 2.0; `kokoro-js`, run in the page, eSpeak NG for pronunciation) as a text-to-speech choice on Windows, macOS and Linux, its ~90 MB model **built into the installer** (his choice over downloading it when first used); the system voices stay. Brief to write.
       Done when: a natural voice makes narration offline on each system (e2e on Linux, CI on all three).
-- [ ] **B51 A more professional demo course.** Luke, 2026-11-29 and 30: the demo course restyled after the European Space Agency's public colours (no logo; Outfit and Inter stand in for ESA's typeface), its narration remade by Emma (B50). Brief: `docs/briefs/B51-demo-course.md`.
+- [x] **B51 A more professional demo course.** Luke, 2026-11-29 and 30: the demo course restyled after the European Space Agency's public colours (no logo; Outfit and Inter stand in for ESA's typeface), its narration remade by Emma (B50). Brief: `docs/briefs/B51-demo-course.md`.
       Done when: the course opens, plays and publishes as before (e2e), and Luke has seen it.
+- [x] **B52 The testers' bugs from alpha 9.** Luke, 2026-12-01: "continue with all of the bug fixes ONLY": the font size list, the marker's field names, removing unused media, the dialog's blur, copying an error, Shrink text to Grow box, and states on grouped objects. Brief: `docs/briefs/B52-tester-fixes.md`.
+      Done when: each is an e2e test of the tester's own steps.
+
+#### Then: the testers' suggestions from alpha 9 (Luke, 2026-12-01: "impliment the suggestions"; all in alpha 10)
+
+- [x] **B53 "Resize text" for "Shrink text".** A tester's suggestion: the autofit choice also gives the text back its size, so "Resize text to fit" names it better.
+      Done when: the ribbon and the Format panel say it, and the tests use it.
+- [x] **B54 Bullet and number colours.** A tester's report ("Can't change the color of the bullet points or numbered list"): a list's bullets or numbers in a colour of their own, theme or custom. Brief: `docs/briefs/B54-bullet-colours.md`.
+      Done when: a list's markers take the colour on the stage and in a published course (e2e). No format change: rich text's attributes are the editor's and the renderer's.
+- [x] **B55 Timing for paragraph animations.** A tester's suggestion; Luke chose: paragraphs come in one after another with a gap the author sets, or each waits for a click (or Next), as in presentation software. Brief: `docs/briefs/B55-paragraph-timing.md`.
+      Done when: both play so in the editor's timeline and in a course (e2e), with the format bumped.
+- [x] **B56 Named theme colours.** A tester's suggestion: theme colours renamed by what they are for ("Primary button"), each the default for kinds of object or their states, so new objects start in the right colours. Brief: `docs/briefs/B56-named-colours.md`.
+      Done when: a renamed colour shows its name everywhere colours are chosen, and a new object takes its default (e2e).
+- [x] **B57 Linked styles.** A tester's suggestion; Luke, 2026-12-01: linked, changing B39's "not linked" (2026-11-29). Objects keep their style; editing the style changes every object using it, except what an object changed by hand (shown as the style with changes). Brief: `docs/briefs/B57-linked-styles.md`.
+      Done when: editing a style updates its objects and leaves their own changes (e2e), with the format bumped. B39's files need nothing: they kept no record of which style an object came from.
+- [x] **B58 Custom triggers.** A tester's suggestion; Luke, 2026-12-01: "yes, full version", changing how triggers work (§5). A project's own trigger templates: actions or JavaScript with named slots ({Object}, {Target}, {Variable}), added from the trigger panel like any trigger with the slots chosen from lists, and linked: editing the template changes every use, each keeping its own choices. Brief: `docs/briefs/B58-custom-triggers.md`.
+      Done when: a template used twice with different objects runs in a course, and editing it changes both uses (engine tests and e2e), with the format bumped.
+- [x] **B59 Send Report for crashes and errors.** Luke, 2026-12-03: "any crashes or bug reports to have a send report button and for that to be sent to the feedback website, and i need to be able to recover them on the feedback website". A crashed window reloads with the project; an editor that cannot draw shows a page; uncaught errors (the editor's and main's) and the errors the app shows offer **Send Report…**. The report, seen first, goes to the feedback site's `/api/report` only when sent; the site keeps it as a "Crash or error report" with the report shown, downloadable and exported, and posts it to Discord. Changes P11.5's "nothing is sent". Brief: `docs/briefs/B59-problem-reports.md`.
+      Done when: each kind of problem sends a report to a stand-in site, and none is sent without Send Report (e2e); the report's text and paths are unit-tested; the site's side is tested and deployed.
 
 #### Then: the panels, File and the course
 

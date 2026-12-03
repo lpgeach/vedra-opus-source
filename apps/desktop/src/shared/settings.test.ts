@@ -41,6 +41,8 @@ describe('parseSettings', () => {
       keepCrashReports: true,
       // Since P11.4 part B.
       updates: { automatic: true, channel: 'beta' },
+      // Since B59.
+      reporter: { name: 'Sam', email: 'sam@example.com' },
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
@@ -182,5 +184,13 @@ describe('fromPage (B20)', () => {
     expect(saved.theme).toBe('dark');
     expect(saved.keepCrashReports).toBe(true);
     expect(saved.updates).toEqual({ automatic: true, channel: 'beta' });
+  });
+
+  it('keeps the name and email main saved with a report (B59)', () => {
+    const current = { ...DEFAULT_SETTINGS, reporter: { name: 'Sam', email: 'sam@example.com' } };
+    expect(fromPage(current, DEFAULT_SETTINGS).reporter).toEqual(current.reporter);
+    expect(parseSettings({ theme: 'dark' }).reporter).toEqual({ name: '', email: '' });
+    expect(parseSettings({ reporter: { name: 7 } }).reporter).toEqual({ name: '', email: '' });
+    expect(parseSettings({ reporter: current.reporter }).reporter).toEqual(current.reporter);
   });
 });

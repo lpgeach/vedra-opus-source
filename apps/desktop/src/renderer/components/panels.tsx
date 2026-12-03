@@ -10,6 +10,8 @@ import {
   markerIcons,
   fontFamilyOf,
   accessibilityIssues,
+  unusedAssets,
+  themeColorName,
 } from '@vedraopus/model';
 import { createRenderContext } from '@vedraopus/render';
 import {
@@ -48,8 +50,8 @@ import {
   editorAssetUrl,
   editor,
   findMasterTarget,
+  formatSubjects,
   getEditorState,
-  selectedObjects,
   slideNumbers,
   useEditor,
 } from '../project-store';
@@ -666,8 +668,36 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
   const assets = Object.entries(open.project.assets).filter(
     ([hash]) => !folderFiles.has(hash) && !posterHashes.has(hash),
   );
+  // Media nothing uses can be taken out (B52, a tester's report); a video goes with its poster.
+  const unused = new Set(unusedAssets(open.project));
+  const withPoster = (hash: string) => {
+    const poster = posters.get(hash);
+    return poster && unused.has(poster) ? [hash, poster] : [hash];
+  };
+  const removable = assets.filter(([hash]) => unused.has(hash)).map(([hash]) => hash);
+  const remove = (hashes: string[], label: string) => {
+    editor.beginGesture(label);
+    try {
+      for (const hash of hashes.flatMap(withPoster)) {
+        open.history.execute('asset.remove', { hash });
+      }
+    } finally {
+      editor.commitGesture();
+    }
+  };
   return (
     <>
+      {removable.length > 0 && (
+        <div className="media-tools">
+          <button
+            className="media-remove-unused"
+            title="Take out every picture, sound and video the course does not use. Undo puts them back."
+            onClick={() => remove(removable, 'Remove unused media')}
+          >
+            Remove unused ({removable.length})
+          </button>
+        </div>
+      )}
       {assets.length === 0 && (
         <EmptyState action={{ label: 'Import Media…', onClick: () => void editor.importAssets() }}>
           Nothing imported yet. Pictures, sounds and videos you bring in are kept here, ready to put
@@ -724,6 +754,16 @@ function MediaList({ open }: Pick<WithProject, 'open'>) {
                 }
               >
                 Insert
+              </button>
+            )}
+            {unused.has(hash) && (
+              <button
+                className="media-remove"
+                aria-label={`Remove ${meta.fileName}`}
+                title="Nothing in the course uses this: take it out of the project. Undo puts it back."
+                onClick={() => remove([hash], 'Remove media')}
+              >
+                <Icon name="remove" />
               </button>
             )}
           </li>
@@ -831,33 +871,40 @@ function ColorField({
   onChange: (color: unknown) => void;
 }) {
   const current = readColorValue(color);
+  // The theme's names for its colours (B56).
+  const theme = useEditor().open?.project.theme ?? {};
+  // The choice and its colour share the control's column; the theme's name is in the choice, so
+  // it is not repeated below it (B52: a stray "accent1" under the marker's colour).
   return (
     <div className="field color-field">
       <span>{label}</span>
-      <select
-        aria-label={`${label} source`}
-        value={current.kind === 'theme' ? `theme:${current.value}` : 'literal'}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v.startsWith('theme:')) onChange({ theme: v.slice('theme:'.length) });
-          else onChange(current.kind === 'literal' ? current.value : '#000000');
-        }}
-      >
-        <option value="literal">Custom</option>
-        {themeSlots.map((slot) => (
-          <option key={slot} value={`theme:${slot}`}>{`Theme: ${slot}`}</option>
-        ))}
-      </select>
-      {current.kind === 'literal' ? (
-        <input
-          aria-label={`${label} colour`}
-          type="color"
-          value={String(current.value).slice(0, 7)}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : (
-        <span className="muted">{current.value}</span>
-      )}
+      <span className="color-field-controls">
+        <select
+          aria-label={`${label} source`}
+          value={current.kind === 'theme' ? `theme:${current.value}` : 'literal'}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith('theme:')) onChange({ theme: v.slice('theme:'.length) });
+            else onChange(current.kind === 'literal' ? current.value : '#000000');
+          }}
+        >
+          <option value="literal">Custom</option>
+          {themeSlots.map((slot) => (
+            <option
+              key={slot}
+              value={`theme:${slot}`}
+            >{`Theme: ${themeColorName(theme, slot)}`}</option>
+          ))}
+        </select>
+        {current.kind === 'literal' && (
+          <input
+            aria-label={`${label} colour`}
+            type="color"
+            value={String(current.value).slice(0, 7)}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )}
+      </span>
     </div>
   );
 }
@@ -929,7 +976,7 @@ function SlideProperties({ open, slideId }: { open: OpenProject; slideId: string
 function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSlide | undefined }) {
   const { selection } = useEditor();
   const [find, setFind] = useState('');
-  const selected = selectedObjects(current?.slide, selection);
+  const selected = formatSubjects(current?.slide, selection);
   if (selected.length === 0) {
     return (
       <EmptyState>
@@ -1176,7 +1223,7 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
                   onChange={(e) => updateSelected(() => ({ props: { autofit: e.target.value } }))}
                 >
                   <option value="none">Fixed</option>
-                  <option value="shrinkText">Shrink text</option>
+                  <option value="shrinkText">Resize text</option>
                   <option value="growShape">Grow shape</option>
                 </select>
               </label>
@@ -1349,13 +1396,16 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
           )}
           {sameType && first.type === 'web' && (
             <FormatSection title="Web object" testId="web-format">
-              <CommitField
-                label="Web object title"
-                value={first.props.title}
-                maxLength={200}
-                required
-                onCommit={(title) => updateSelected(() => ({ props: { title } }))}
-              />
+              <label className="field">
+                <span>Title</span>
+                <CommitField
+                  label="Web object title"
+                  value={first.props.title}
+                  maxLength={200}
+                  required
+                  onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+                />
+              </label>
               <label className="field">
                 <span>Shown</span>
                 <select
@@ -1372,19 +1422,22 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
                 </select>
               </label>
               {first.props.source.kind === 'url' ? (
-                <CommitField
-                  label="Web address"
-                  value={first.props.source.url}
-                  maxLength={2000}
-                  required
-                  onCommit={(url) => {
-                    if (WEB_URL.test(url)) {
-                      updateSelected(() => ({ props: { source: { kind: 'url', url } } }));
-                    } else {
-                      editor.showError('A web address starts with https:// or http://.');
-                    }
-                  }}
-                />
+                <label className="field">
+                  <span>Address</span>
+                  <CommitField
+                    label="Web address"
+                    value={first.props.source.url}
+                    maxLength={2000}
+                    required
+                    onCommit={(url) => {
+                      if (WEB_URL.test(url)) {
+                        updateSelected(() => ({ props: { source: { kind: 'url', url } } }));
+                      } else {
+                        editor.showError('A web address starts with https:// or http://.');
+                      }
+                    }}
+                  />
+                </label>
               ) : (
                 <label className="field">
                   <span>Starts at</span>
@@ -1690,22 +1743,28 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
                 themeSlots={themeSlots}
                 onChange={(color) => updateSelected(() => ({ props: { color } }))}
               />
-              <CommitField
-                label="Marker title"
-                value={first.props.title}
-                maxLength={200}
-                required
-                onCommit={(title) => updateSelected(() => ({ props: { title } }))}
-              />
-              <CommitField
-                label="Marker text"
-                value={first.props.body}
-                maxLength={5000}
-                multiline
-                onCommit={(body) => updateSelected(() => ({ props: { body } }))}
-              />
               <label className="field">
-                <span>Picture or video</span>
+                <span>Title</span>
+                <CommitField
+                  label="Marker title"
+                  value={first.props.title}
+                  maxLength={200}
+                  required
+                  onCommit={(title) => updateSelected(() => ({ props: { title } }))}
+                />
+              </label>
+              <label className="field">
+                <span>Text</span>
+                <CommitField
+                  label="Marker text"
+                  value={first.props.body}
+                  maxLength={5000}
+                  multiline
+                  onCommit={(body) => updateSelected(() => ({ props: { body } }))}
+                />
+              </label>
+              <label className="field">
+                <span>Image or video</span>
                 <select
                   aria-label="Marker media"
                   value={first.props.media ?? ''}
