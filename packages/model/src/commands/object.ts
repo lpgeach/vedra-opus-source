@@ -1,11 +1,11 @@
 import { findLayer, findObject, idsInObject, pruneFocusOrder, triggerReferencesAny } from '../find';
 import { withoutObjects } from '../questions';
-import { objectStateSchema, sceneObjectSchema } from '../schema';
-import type { Animations, Trigger } from '../schema';
+import { objectStateSchema, sceneObjectSchema, STYLE_STATES } from '../schema';
+import type { Animations, Project, SceneObject, StyleState, Trigger } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex, moveWithin, requireObject } from './util';
-import { lookPartsChanged } from '../styles';
+import { lookPartsChanged, styledStates } from '../styles';
 import { forEachObject } from '../traverse';
 
 type ObjectCommands = Pick<
@@ -116,6 +116,7 @@ export const objectCommands: ObjectCommands = {
       const state = object.states.find((each) => each.id === stateId);
       if (!state) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
       const { overrides } = state;
+      const lookBefore = JSON.stringify(overrides.appearance ?? {});
       if (frame) {
         overrides.frame = { ...overrides.frame, ...frame };
         frame = undefined;
@@ -143,6 +144,13 @@ export const objectCommands: ObjectCommands = {
           delete remaining['asset'];
         }
         props = Object.keys(remaining).length > 0 ? remaining : undefined;
+      }
+      // A state its style gives it, changed by hand: the state is its own from now on (B60).
+      if (
+        changes.style === undefined &&
+        JSON.stringify(overrides.appearance ?? {}) !== lookBefore
+      ) {
+        markStateOwn(draft, object, stateId);
       }
     }
 
@@ -181,6 +189,12 @@ export const objectCommands: ObjectCommands = {
       }
       Object.assign(object.props, props);
     }
+    // Given a style, or reset to it: its states too (B60), but those kept as its own.
+    if (changes.style && object.style) {
+      const style = draft.styles.find((each) => each.id === object.style!.id);
+      const states = style ? styledStates(object, style.look, object.style.own) : null;
+      if (states) object.states = states;
+    }
     assertValid(sceneObjectSchema, object, `changes to object "${objectId}"`);
   },
 
@@ -199,6 +213,8 @@ export const objectCommands: ObjectCommands = {
     if (stateId === 'normal') throw new CommandError('The normal state cannot be removed');
     const index = object.states.findIndex((each) => each.id === stateId);
     if (index < 0) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
+    // Removed by hand: the style does not give it back (B60).
+    markStateOwn(draft, object, stateId);
     object.states.splice(index, 1);
     if (object.initialState === stateId) object.initialState = 'normal';
     if (slide) {
@@ -217,6 +233,13 @@ export const objectCommands: ObjectCommands = {
     const { object } = requireObject(draft, objectId);
     const state = object.states.find((each) => each.id === stateId);
     if (!state) throw new CommandError(`Object "${objectId}" has no state "${stateId}"`);
+    if (
+      changes.overrides !== undefined &&
+      JSON.stringify(changes.overrides.appearance ?? {}) !==
+        JSON.stringify(state.overrides.appearance ?? {})
+    ) {
+      markStateOwn(draft, object, stateId);
+    }
     if (changes.name !== undefined) {
       if (changes.name.length === 0) throw new CommandError('A state name cannot be empty');
       state.name = changes.name;
@@ -305,4 +328,17 @@ function withoutAnimationTriggers(
     if (event.type !== 'animationCompletes' || event.object !== objectId) return true;
     return event.animation.kind === 'path' || next[event.animation.kind] !== null;
   });
+}
+
+/**
+ * A state of a styled object changed or removed by hand (B60): when its style has that state,
+ * the object keeps it as its own, and the style no longer changes it. A style without the state
+ * marks nothing, as B57 did for every state.
+ */
+function markStateOwn(draft: Project, object: SceneObject, stateId: string): void {
+  if (!object.style || !(STYLE_STATES as readonly string[]).includes(stateId)) return;
+  const style = draft.styles.find((each) => each.id === object.style!.id);
+  if (!style?.look.states?.[stateId as StyleState]) return;
+  if (!object.style.own.includes(stateId as StyleState))
+    object.style.own.push(stateId as StyleState);
 }
