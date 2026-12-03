@@ -55,7 +55,7 @@ describe('the template list', () => {
       ['Onboarding', false, 4, { width: 1280, height: 720 }],
     ]);
     expect(list.find((each) => each.name === 'Broken')!.problem).toMatch(
-      /not an Vedra Opus project|damaged/,
+      /not a Vedra Opus project|damaged/,
     );
     expect(list.filter((each) => each.problem === null)).toHaveLength(3);
   });

@@ -11,7 +11,7 @@ This program will not transfer any information to other networked systems unless
 - **Your work stays on your computer.** Projects, media, templates and published courses are files on your own disk. We never see them.
 - **No background connections.** The app makes no network requests while you edit, preview or publish. An automated test (`e2e/privacy.spec.ts`) goes through all three and fails if a single request leaves the computer.
 - **Crash files** are off unless you turn on **Help → Keep Crash Reports**. They are then kept on your computer and never sent. **Help → Show Crash Reports** opens their folder, so you decide whether to share one.
-- **Text-to-speech** uses the voices built into your operating system, on your computer.
+- **Text-to-speech** is made on your computer, whichever voice you choose: the natural voices that come with Vedra Opus, or your operating system's own. Your text is never sent anywhere.
 - **Web pages placed on a slide** are never loaded by the editor or by Preview. Both show a placeholder naming the address instead.
 
 ## When the app connects, because you asked
@@ -42,6 +42,8 @@ What a course reports goes to that LMS or LRS, run by whoever publishes the cour
 If you send feedback through the [feedback website](https://vedra-opus-feedback.vercel.app/), or a report from the app, that site keeps what you type and attach, and your browser's (or the app's) description of itself (its "user agent"). It does not keep your IP address.
 
 - Your feedback is read by the Vedra Opus team. It is also posted to the private Discord channel of the testing team, with your name and email address only if you tick to show them. The post is taken down when the feedback is dealt with.
+- When feedback arrives, the team is sent an email saying so, through the email service [Resend](https://resend.com/legal/privacy-policy). The email gives only its kind (a bug, an idea, a report from the app…), the part of the app it is about, and its reference: never what you wrote, your name or your email address.
+- The site counts visits to its public pages with Vercel Web Analytics, which uses no cookies, records only which page was visited, and never sees what you type.
 - Your name and email are optional, and we only email you if you tick the box to say we may.
 - To have your feedback deleted, send another note quoting its reference.
 - The site is hosted by Vercel, whose own [privacy policy](https://vercel.com/legal/privacy-policy) covers the hosting.
