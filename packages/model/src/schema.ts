@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 50;
+export const FORMAT_VERSION = 51;
 
 // ---------------------------------------------------------------- primitives
 
@@ -230,6 +230,13 @@ export const builtInStateIds = [
 export type BuiltInStateId = (typeof builtInStateIds)[number];
 
 /**
+ * The states a style can give its objects (docs/briefs/B60-style-states.md): the built-in ones
+ * that change how an object looks as the learner uses it.
+ */
+export const STYLE_STATES = ['hover', 'down', 'selected', 'visited', 'disabled'] as const;
+export type StyleState = (typeof STYLE_STATES)[number];
+
+/**
  * A state is `normal` plus these overrides. The `normal` state itself has empty
  * overrides: its look is the object's own properties.
  */
@@ -359,7 +366,8 @@ export type Animations = z.infer<typeof animationsSchema>;
 /**
  * The parts of a look a style gives an object (B57), each of which the object can change by
  * hand: a shape's or button's fill, line, shadow and opacity, a button's corners, a picture's
- * opacity, a text box's fitting and padding.
+ * opacity, a text box's fitting and padding; and since B60 (format 51) how it looks in each
+ * state the style has, a state by its id.
  */
 export const lookParts = [
   'fill',
@@ -370,6 +378,7 @@ export const lookParts = [
   'opacity',
   'autofit',
   'padding',
+  ...STYLE_STATES,
 ] as const;
 export type LookPart = (typeof lookParts)[number];
 
@@ -1990,6 +1999,11 @@ export const styleLookSchema = z.strictObject({
   /** A text box's fitting and padding. */
   autofit: z.enum(['none', 'shrinkText', 'growShape']).optional(),
   padding: nonNegative.optional(),
+  /**
+   * A shape's or button's look in its states (B60, format 51): each what that state changes of
+   * its fill, line, shadow and opacity. Objects following the style get these states.
+   */
+  states: z.partialRecord(z.enum(STYLE_STATES), appearanceSchema.partial()).optional(),
 });
 export type StyleLook = z.infer<typeof styleLookSchema>;
 

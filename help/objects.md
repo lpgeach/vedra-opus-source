@@ -143,9 +143,11 @@ With several objects selected, a change applies to all of them in one step.
 
 A **style** is a look you name and use again: the fill, outline, shadow and opacity of a shape or button, a button's corners, a picture's opacity, or how a text box fits its text. Objects **follow** their style: change the style, and every object using it changes.
 
+A shape's or button's style also keeps how it looks in its states: **Hover**, **Down**, **Selected**, **Visited** and **Disabled** (their fill, outline, shadow and opacity). Give a button a style saved from a button with a Hover, and it gets that Hover too; change the style's Hover, and every button following it changes. A state's size, text or picture stay the object's own.
+
 - **Save as Style…** (Home → Styles) names the selected object's look; that object follows the new style.
 - **Click a style** to give the selected objects that look; they follow it from then on. The selected object's style shows as chosen.
-- **Changing an object by hand** (its fill, say) keeps that change as its own: the style shows **+ changes**, and changing the style later leaves that part of the object as it is.
+- **Changing an object by hand** (its fill, say, or how its Hover looks) keeps that change as its own: the style shows **+ changes**, and changing the style later leaves that part of the object as it is.
 - **Each style's ▾:**
   - **Update from Selection:** the style takes the selected object's look, and every object following it changes, apart from what each changed by hand. One Undo takes it all back.
   - **Reset Selection to Style:** the selection takes the style's look again, its own changes gone.

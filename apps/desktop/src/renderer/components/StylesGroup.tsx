@@ -1,4 +1,11 @@
-import { createId, kindsForLook, lookOf, styledChanges } from '@vedraopus/model';
+import {
+  BUILT_IN_STATE_NAMES,
+  createId,
+  kindsForLook,
+  lookOf,
+  styledChanges,
+  STYLE_STATES,
+} from '@vedraopus/model';
 import type { Style, StyledKind } from '@vedraopus/model';
 import { useState } from 'react';
 import { editedSlide, editor, selectedObjects, useEditor } from '../project-store';
@@ -35,6 +42,16 @@ function Sample({ style }: { style: Style }) {
       {style.look.autofit !== undefined ? 'Aa' : ''}
     </span>
   );
+}
+
+/** The states a style gives its objects (B60), for its button's tooltip: ", with Hover and Down". */
+function withStates(style: Style): string {
+  const names = STYLE_STATES.filter((id) => style.look.states?.[id]).map(
+    (id) => BUILT_IN_STATE_NAMES[id] ?? id,
+  );
+  if (names.length === 0) return '';
+  const last = names.pop()!;
+  return `, with ${names.length > 0 ? `${names.join(', ')} and ${last}` : last}`;
 }
 
 /** Ask for a style's name: to save the selection's look, or to rename one. */
@@ -144,8 +161,8 @@ export function StylesGroup() {
                       ? `The selection follows ${style.name}, with changes of its own`
                       : `The selection follows ${style.name}`
                     : defaults.length > 0
-                      ? `${style.name}: used for ${defaults.map((kind) => FOR_NEW[kind].toLowerCase()).join(', ')}`
-                      : style.name
+                      ? `${style.name}${withStates(style)}: used for ${defaults.map((kind) => FOR_NEW[kind].toLowerCase()).join(', ')}`
+                      : `${style.name}${withStates(style)}`
                 }
                 aria-describedby={defaults.length > 0 ? `default-${style.id}` : undefined}
                 onClick={() => apply(style)}
