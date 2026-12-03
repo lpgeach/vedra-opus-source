@@ -5612,8 +5612,9 @@ fieldset p.muted {
   .dialog {
     background: var(--surface);
   }
+  /* The same light dim as without the setting (B52: the slide stays in view behind a dialog). */
   .dialog-backdrop {
-    background: rgb(0 0 0 / 0.35);
+    background: light-dark(rgb(30 34 52 / 0.16), rgb(0 0 0 / 0.3));
     backdrop-filter: none;
   }
 }
