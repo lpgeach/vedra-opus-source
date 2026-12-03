@@ -118,7 +118,14 @@ test('an error in the editor offers a report, sent with what the author adds', a
     await dialog.getByLabel('Name (optional)').fill('Sam');
     // No address yet: there is no one to email.
     await expect(dialog.getByLabel('You may email me about this')).toBeDisabled();
+    // Not an address (a tester's first report sent "test", and the site refused it): said here,
+    // and the report cannot go until it is corrected or cleared.
+    await dialog.getByLabel('Email (optional)').fill('test');
+    await expect(dialog.getByText("That email address doesn't look right.")).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Send Report' })).toBeDisabled();
+    await expect(dialog.getByLabel('You may email me about this')).toBeDisabled();
     await dialog.getByLabel('Email (optional)').fill('sam@example.com');
+    await expect(dialog.getByText("That email address doesn't look right.")).toBeHidden();
     await dialog.getByLabel('You may email me about this').check();
     expect(site.received).toEqual([]);
     await dialog.getByRole('button', { name: 'Send Report' }).click();

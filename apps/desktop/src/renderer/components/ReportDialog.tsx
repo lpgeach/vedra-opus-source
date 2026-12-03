@@ -8,6 +8,13 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ProblemNotice, ReportPreview, ReportSendResult } from '../../shared/ipc';
 
+/**
+ * Whether an email address can be one: something, an @, and a domain with a dot. The feedback
+ * site checks it properly; this catches a name or a word typed in the field ("test", a tester's
+ * first report) before the report goes.
+ */
+export const looksLikeEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
+
 type Stage =
   | { at: 'writing' }
   | { at: 'sending' }
@@ -53,7 +60,7 @@ export function ReportDialog({
         note,
         name,
         email,
-        contactOk: contactOk && email.trim() !== '',
+        contactOk: contactOk && looksLikeEmail(email),
         showNameOnDiscord: showName,
       })
       .catch(() => ({ ok: false, message: 'The report could not be sent.' }));
@@ -99,6 +106,7 @@ export function ReportDialog({
     );
   } else {
     const busy = stage.at === 'sending';
+    const emailWrong = email.trim() !== '' && !looksLikeEmail(email);
     body = (
       <>
         <p className="muted">
@@ -134,15 +142,22 @@ export function ReportDialog({
               value={email}
               maxLength={200}
               disabled={busy}
+              aria-invalid={emailWrong}
+              aria-describedby={emailWrong ? 'report-email-problem' : undefined}
               onChange={(event) => setEmail(event.target.value)}
             />
+            {emailWrong && (
+              <span className="field-problem" id="report-email-problem">
+                That email address doesn&apos;t look right. Correct it, or leave it empty.
+              </span>
+            )}
           </label>
         </div>
         <label className="check">
           <input
             type="checkbox"
-            checked={contactOk && email.trim() !== ''}
-            disabled={busy || email.trim() === ''}
+            checked={contactOk && looksLikeEmail(email)}
+            disabled={busy || !looksLikeEmail(email)}
             onChange={(event) => setContactOk(event.target.checked)}
           />
           You may email me about this
@@ -179,7 +194,12 @@ export function ReportDialog({
           <button type="button" disabled={busy} onClick={dontSend}>
             Don&apos;t Send
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void send()}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || emailWrong}
+            onClick={() => void send()}
+          >
             {busy ? 'Sending…' : stage.at === 'failed' ? 'Try Again' : 'Send Report'}
           </button>
         </div>
