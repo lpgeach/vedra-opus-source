@@ -343,10 +343,18 @@ test('F5 sends a test report, from its dialog like any other', async () => {
       mac: process.platform === 'darwin',
     }));
     expect(accelerator).toBe('F5');
-    // The key itself on Windows and Linux (matched in main, pitfall: no menu bar there); on a Mac
-    // the system's menu takes keys, which a test cannot press, so the item is chosen.
-    if (mac) await clickMenuItem(app, 'help.testReport');
-    else await page.keyboard.press('F5');
+    // The key itself on Windows and Linux, through Electron's own input path, as title-bar.spec
+    // does: Playwright's key presses never reach the menu. On a Mac the system's menu takes real
+    // keys, which an injected one never reaches, so the item is chosen.
+    if (mac) {
+      await clickMenuItem(app, 'help.testReport');
+    } else {
+      await app.evaluate(({ BrowserWindow }) => {
+        const contents = BrowserWindow.getAllWindows()[0]!.webContents;
+        contents.sendInputEvent({ type: 'keyDown', keyCode: 'F5' });
+        contents.sendInputEvent({ type: 'keyUp', keyCode: 'F5' });
+      });
+    }
 
     const dialog = page.getByRole('dialog', { name: 'Send a Report' });
     await expect(dialog.locator('.report-what')).toHaveText(
