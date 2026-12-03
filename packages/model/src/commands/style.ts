@@ -5,7 +5,7 @@
  */
 import { allLayers } from '../find';
 import { STYLED_KINDS, styleLookSchema, styleSchema } from '../schema';
-import { styledChanges } from '../styles';
+import { styledChanges, styledStates } from '../styles';
 import { forEachObject } from '../traverse';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
@@ -59,6 +59,9 @@ export const styleCommands: Pick<
         if (object.style?.id !== styleId || object.type === 'group') return;
         const props = styledChanges(object, look, object.style.own);
         if (props) Object.assign(object.props, props);
+        // And its states (B60), but those it keeps as its own.
+        const states = styledStates(object, look, object.style.own);
+        if (states) object.states = states;
       });
     }
   },

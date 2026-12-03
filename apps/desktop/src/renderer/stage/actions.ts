@@ -6,6 +6,7 @@
 import {
   calloutGeometry,
   changesForLook,
+  styledStates,
   createAudioObject,
   createButtonObject,
   createGroupObject,
@@ -205,12 +206,14 @@ export const stage = {
         : null;
     const style = context.project.styles.find((each) => each.id === styleId);
     const styled = style ? changesForLook(themed, style.look) : null;
-    // It follows its default style (B57), so changing the style changes it.
+    // It follows its default style (B57), so changing the style changes it; with the style's
+    // states (B60).
     const added =
       styled && style && 'props' in themed
         ? ({
             ...themed,
             props: { ...themed.props, ...styled },
+            states: styledStates(themed, style.look) ?? themed.states,
             style: { id: style.id, own: [] },
           } as SceneObject)
         : themed;
