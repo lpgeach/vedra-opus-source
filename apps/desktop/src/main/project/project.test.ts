@@ -155,13 +155,13 @@ describe('container', () => {
     const notZip = join(temp, 'not-a-zip.vedraopus');
     await writeFile(notZip, 'just some text');
     await expect(unpackContainer(notZip, join(temp, 'w1'))).rejects.toThrow(
-      /not an Vedra Opus project/,
+      /not a Vedra Opus project/,
     );
 
     const noProject = join(temp, 'empty.vedraopus');
     await writeZip(noProject, { 'meta.json': '{}' });
     await expect(unpackContainer(noProject, join(temp, 'w2'))).rejects.toThrow(
-      /does not contain an Vedra Opus project/,
+      /does not contain a Vedra Opus project/,
     );
 
     const badJson = join(temp, 'bad-json.vedraopus');
