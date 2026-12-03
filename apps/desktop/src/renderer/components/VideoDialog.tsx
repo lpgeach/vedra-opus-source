@@ -5,6 +5,7 @@ import { t } from '../../shared/strings';
 import { handoutSlides } from '../handout';
 import { serializeProject } from '@vedraopus/model';
 import { takeFocus } from './dialog-focus';
+import { SendReportButton } from './ReportDialog';
 
 /** Seconds a run-through lasts: each slide in order for its timeline (at least half a second). */
 export function runThroughSeconds(project: Project): number {
@@ -97,9 +98,12 @@ export function VideoDialog({
           </p>
         )}
         {error !== null && (
-          <p role="alert" data-testid="video-error">
-            {error}
-          </p>
+          <>
+            <p role="alert" data-testid="video-error">
+              {error}
+            </p>
+            <SendReportButton message={error} />
+          </>
         )}
         <div className="dialog-actions">
           {busy ? (

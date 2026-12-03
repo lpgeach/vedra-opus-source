@@ -6,6 +6,7 @@ import { editor } from '../project-store';
 import type { OpenProject } from '../project-store';
 import { REPORTING } from './TrackingDialog';
 import { takeFocus } from './dialog-focus';
+import { SendReportButton } from './ReportDialog';
 
 type Phase =
   | { kind: 'form' }
@@ -308,9 +309,12 @@ export function PublishDialog({ open, onClose }: { open: OpenProject; onClose: (
           </>
         )}
         {phase.kind === 'failed' && (
-          <p data-testid="publish-error" role="alert">
-            {phase.message}
-          </p>
+          <>
+            <p data-testid="publish-error" role="alert">
+              {phase.message}
+            </p>
+            <SendReportButton message={phase.message} />
+          </>
         )}
         <div className="dialog-actions">
           {phase.kind === 'done' && (

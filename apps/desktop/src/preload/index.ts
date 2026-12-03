@@ -107,6 +107,14 @@ const api: VedraOpusApi = {
     read: () => invoke('clipboard:read'),
     write: (text) => invoke('clipboard:write', text),
   },
+  reports: {
+    record: (problem) => invoke('report:record', problem),
+    waiting: () => invoke('report:waiting'),
+    preview: (id) => invoke('report:preview', id),
+    send: (id, answers) => invoke('report:send', id, answers),
+    dismiss: (id) => invoke('report:dismiss', id),
+    reloadWindow: () => invoke('report:reloadWindow'),
+  },
   events: {
     onMenuCommand: (listener) => on('event:menuCommand', listener),
     onOpenRequest: (listener) => on('event:openRequest', listener),
@@ -115,6 +123,7 @@ const api: VedraOpusApi = {
     onMediaProgress: (listener) => on('event:mediaProgress', listener),
     onVideoProgress: (listener) => on('event:videoProgress', listener),
     onImportProgress: (listener) => on('event:importProgress', listener),
+    onProblem: (listener) => on('event:problem', listener),
   },
 };
 

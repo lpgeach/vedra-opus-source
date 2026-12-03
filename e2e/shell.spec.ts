@@ -39,6 +39,7 @@ test('renderer is sandboxed from Node', async () => {
       // `screen` (P9.11): the screens and windows that can be recorded, and the author's choice.
       // `template` (P11.2): listing, saving, opening and deleting templates.
       // `versions` (B42): listing the open project's kept saves, and opening one as a copy.
+      // `reports` (B59): telling main of a problem, and sending its report only when asked.
       bridgeKeys: [
         'app',
         'project',
@@ -50,6 +51,7 @@ test('renderer is sandboxed from Node', async () => {
         'preview',
         'settings',
         'clipboard',
+        'reports',
         'events',
       ],
     });

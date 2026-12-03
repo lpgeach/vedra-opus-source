@@ -746,6 +746,37 @@ export class ProjectSessions {
   }
 
   /**
+   * After the editor's window crashed or could not draw (B59): the open project is set aside so
+   * the reloaded window starts afresh. Unsaved work becomes a recovered project, offered on the
+   * Welcome screen as after any crash; a project with nothing unsaved is forgotten here and its
+   * file returned, to be opened again.
+   */
+  async setAsideAfterProblem(): Promise<string | null> {
+    const session = this.session;
+    if (!session) return null;
+    // The renderer's latest document, written before anything else happens to it.
+    await this.flush();
+    if (this.session !== session) return null;
+    this.session = null;
+    this.updateWindow();
+    if (session.dirty) {
+      this.recoverable = [
+        {
+          ...session.workspace,
+          sourcePath: session.sourcePath,
+          dirty: true,
+          modifiedAt: new Date().toISOString(),
+          title: session.project.title,
+        },
+        ...this.recoverable.filter((each) => each.id !== session.workspace.id),
+      ];
+      return null;
+    }
+    discardWorkspace(session.workspace.dir);
+    return session.sourcePath;
+  }
+
+  /**
    * Forget the open project and delete its working copy. Synchronous so it
    * completes even when called on the way out of the process; never throws.
    */

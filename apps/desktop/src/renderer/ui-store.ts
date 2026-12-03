@@ -41,7 +41,12 @@ function tidyGuides(lines: readonly number[]): number[] {
 
 /** The settings main owns (`fromPage`), from main's copy; the rest stays the page's. */
 function takeMainsOwn(saved: Settings): void {
-  set({ ...settings, updates: saved.updates, keepCrashReports: saved.keepCrashReports });
+  set({
+    ...settings,
+    updates: saved.updates,
+    keepCrashReports: saved.keepCrashReports,
+    reporter: saved.reporter,
+  });
 }
 
 function persist(): void {

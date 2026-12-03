@@ -6,8 +6,9 @@ Claude's memory files stay on the computer they were made on. Everything a new m
 
 ## 0. Start here: alpha 10 is ready to build on Friday 2026-12-04 (session 126)
 
-Luke, 2026-12-01: "just put everything in place for now we wont be producing the 10 build until friday". B52 to B58 are merged (`logs/2026-12-01-session-126.md`); the version is 0.1.0-alpha.10. **No build or public push before Friday.** On Friday, as for alpha 9 (`docs/releasing.md`):
+Luke, 2026-12-01: "just put everything in place for now we wont be producing the 10 build until friday". B52 to B58 are merged (`logs/2026-12-01-session-126.md`), and B59, Send Report (`logs/2026-12-03-session-127.md`); the version is 0.1.0-alpha.10. **No build or public push before Friday.** On Friday, as for alpha 9 (`docs/releasing.md`):
 
+0. **The feedback site takes reports** before anything is published: `lpgeach/vedra-opus-feedback` PR #11 merged (Vercel deploys it), then a report sent to `https://vedra-opus-feedback.vercel.app/api/report` answers 201 and shows in the inbox under "Crash or error report" (delete that test entry afterwards; it is posted to Discord too).
 1. **Help pictures:** `npm run help:shots`, and look at them; the pages are already updated here (`help/`).
 2. **Check nothing private is in the tree**, then send the source to `public` as one commit "Vedra Opus 0.1.0-alpha.10" and tag `v0.1.0-alpha.10` there. CI builds every installer (Verify ×3, the ffmpeg and eSpeak NG jobs, Package ×4); re-run a job GitHub could not start.
 3. **Check the installers** against their `latest*.yml`, rename them `Vedra-Opus-…`, fill the SHA-256s into `docs/release-notes/0.1.0-alpha.10.md`, check the `.deb`'s ffmpeg (`scripts/check-glibc.sh 2.28`).

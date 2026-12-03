@@ -171,6 +171,7 @@ export const en = {
   'shortcuts.or': 'or',
   'shortcuts.close': 'Close',
   'menu.help.sendFeedback': 'Send Feedback…',
+  'menu.help.testReport': 'Send a Test Report…',
   'menu.help.donate': 'Donate…',
   'titleBar.help': 'Help',
   'titleBar.helpHint': 'Open the Vedra Opus help',
@@ -304,6 +305,9 @@ export const en = {
   'dialog.crashReports.notKept':
     'Crash reports will not be kept from the next time Vedra Opus starts.',
   'dialog.crashReports.detail': 'They stay on this computer: nothing is sent anywhere.',
+  'dialog.problem.keepsStopping': 'The editor keeps stopping, so Vedra Opus will close.',
+  'dialog.problem.keepsStoppingDetail':
+    'Your unsaved work is kept: it is offered back when Vedra Opus starts again, with a report of what happened for you to send if you choose.',
   'updates.inactive': 'Updates are checked in installed copies of Vedra Opus.',
   'updates.inactiveDetail':
     'This copy runs from its source code, so it updates with the repository instead.',

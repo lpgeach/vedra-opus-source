@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { ProblemBoundary } from './problems';
 import { loadSettings } from './ui-store';
 import { setLocale } from '../shared/strings';
 // Outfit, the brand's typeface, for the whole app (B18); Inter is the default for course text.
@@ -24,7 +25,9 @@ void Promise.all([
 ]).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ProblemBoundary>
+        <App />
+      </ProblemBoundary>
     </StrictMode>,
   );
 });
