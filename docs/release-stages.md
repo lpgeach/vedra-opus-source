@@ -206,13 +206,25 @@ d8e12a6b131032e405891b307aab343f26909271be4974607e3ba07e0302a0ac  Vedra-Opus-0.1
 b36b262daefd8bd1983532b720b5524460eb8d5cbdcde8b046471d993351a3b5  Vedra-Opus-0.1.0-alpha.9.1-amd64.deb
 ```
 
-## Alpha 10 (built 2026-12-03, a day early at Luke's word; publishing handed over, `docs/HANDOVER.md` §0)
+## Alpha 10 (published 2026-12-03)
 
 **What it is:** alpha 9.1, plus the testers' bugs (B52) and suggestions (B53 to B58): custom triggers, linked styles and their states (B60), named theme colours, paragraph timing, bullet colours, "Resize text to fit"; the font size list, the marker's field names, removing unused media, no blur behind dialogs, copyable errors, Resize to Grow, a group's objects' states; and Send Report for crashes and errors (B59, F5 for a test report). Saved format 51 (alpha 9.1 was 46): projects saved in alpha 10 do not open in 9.1.
 
-**Title:** "Vedra Opus alpha-10-public" (Luke, 2026-12-01); the tag, files and version keep `0.1.0-alpha.10`.
+**Built by CI:** run 47121909588 on the public `vedra-opus-source`, tagged `v0.1.0-alpha.10`. Every job passed (Verify and Package on Windows, Ubuntu, macOS arm64 and macOS Intel; eSpeak NG and ffmpeg builds). The packaged Linux ffmpeg needs glibc 2.28, the app 2.25 (checked in the Package log). The `find-command` e2e was flaky once on macOS-15 Intel packaging but passed on retry in the same job.
 
-**Ready:** version 0.1.0-alpha.10; notes `docs/release-notes/0.1.0-alpha.10.md` (checksums to fill in); the help's pages here and on the downloads repository's unmerged branch `alpha-10-help`; a Ko-fi post in `apps/desktop/release/0.1.0-alpha.10/kofi/`. The steps for Friday are in `docs/HANDOVER.md` §0. The demo course (B51) is Luke-approved.
+**Where** (on https://github.com/lpgeach/vedra-opus-releases, as pre-releases): `v0.1.0-alpha.10` (Windows installer + blockmap + `latest.yml`; both `.dmg`s; AppImage + `.deb` + `latest-linux.yml`) and `sources-0.1.0-alpha.10` (thirteen files, as alpha 9.1).
+
+**SHA-256:**
+
+```
+f9f934bbe44158705a3cc0c8fb703244464dc0d3e20d9663ebec780ad70ed5a9  Vedra-Opus-0.1.0-alpha.10-x64.exe
+2c2267e6beebed2a9fdd5767782082a0f9d34045efeb208fa621444880c56799  Vedra-Opus-0.1.0-alpha.10-arm64.dmg
+6c7335c415adf12d993a3e67d51cccacc035a186e8de3c1979f303cfddc5bd9b  Vedra-Opus-0.1.0-alpha.10-x64.dmg
+34acafa1de664a6d8e71adea6578d8367795a7892943f59501434e92455c8e9a  Vedra-Opus-0.1.0-alpha.10-x86_64.AppImage
+dc3cb60382af51d9dcc2478eea66168b566be2bc1969c8c8ccccb98c48f32ce1  Vedra-Opus-0.1.0-alpha.10-amd64.deb
+```
+
+Titled **Vedra Opus alpha-10-public** (Luke, 2026-12-01); the tag, files and version keep `0.1.0-alpha.10`.
 
 ## Beta (to come)
 

@@ -4,77 +4,18 @@
 
 Claude's memory files stay on the computer they were made on. Everything a new machine needs is therefore here, in the repository: the standing instructions, the setup, and where the work stopped.
 
-## 0. Start here: alpha 10 is building; finish publishing it (session 127, 2026-12-03)
+## 0. Alpha 10 published (session 128, 2026-12-03)
 
-**Handed to another agent (opencode) to wait for CI and finish the release.** Luke, 2026-12-03: "write a handover so opencode can take over waiting". Read `AGENTS.md` first; its rules apply (no AI attribution anywhere, never weaken a check, push to `public` only for this release). Everything for alpha 10 is merged on `master`; the source is on `public` and tagged. What is left is waiting for CI, then publishing. Session 127's log, `logs/2026-12-03-session-127.md`, says how it got here.
+Alpha 10 (`v0.1.0-alpha.10`, "Vedra Opus alpha-10-public") is published on `lpgeach/vedra-opus-releases`, with its third-party sources at `sources-0.1.0-alpha.10`. The Discord announce workflow ran successfully on publish. The downloads repository's `alpha-10-help` branch is merged into `main` and its README is updated (links, sizes, SHA-256s, compatibility note). CI run 47121909588 on `lpgeach/vedra-opus-source` passed all jobs.
 
-### Where it stands
+**Next:** wait for Luke and the testers' feedback. Open in the plan: B43's later parts (tablet and more), B44 (Luke: not now). No builds until he asks.
 
-- **Source:** `master` (`ba3b2d4` and later records) = `public/master` `bf48e6c` "Vedra Opus 0.1.0-alpha.10", tagged `v0.1.0-alpha.10` on `public` (the tag was moved twice; no release was made from the earlier commits).
-- **CI run:** **47121909588** on `lpgeach/vedra-opus-source`, started 14:01 UTC. Watch it: `gh run watch 47121909588 --repo lpgeach/vedra-opus-source --exit-status`. The run before (47082580288) failed in four places, all fixed in this one (session 127's log): LibreOffice's republished macOS installers (new SHA-256s, checked), the dialog's dim under Reduce transparency, and the F5 test.
-- **Third-party sources:** collected and checked in `release-sources/` (ignored by git). Rerunning `npm run collect:sources` downloads nothing and checks them again.
-- **Ko-fi:** `apps/desktop/release/0.1.0-alpha.10/kofi/kofi-post.txt` and `vedra-opus-alpha-10.png`, ready for Luke to post by hand (Ko-fi has no posting API).
-- **Downloads repository** (`~/Repositories/vedra-opus-releases`): branch `alpha-10-help` holds the help's words and pictures for alpha 10, pushed, **not merged**: merge it only once the release is published.
-- **Feedback site:** every alpha 9 entry is done and off Discord; Luke's own test report is left for him. Nothing to do there.
+**Ko-fi:** the draft post and image are at `apps/desktop/release/0.1.0-alpha.10/kofi/kofi-post.txt` and `vedra-opus-alpha-10.png` for Luke to post by hand.
 
-### If CI fails
+**Still open for Luke:**
 
-- A job GitHub could not start (no runner, especially macOS): `gh run rerun 47121909588 --repo lpgeach/vedra-opus-source --failed`.
-- A real failure: read it (`gh api --allow-escape-sequences repos/lpgeach/vedra-opus-source/actions/jobs/<job id>/logs`; the failing tests' reports are the run's `playwright-report-*` artifacts). Fix it on a `wp/` branch in this repository (`origin`), merge it, then publish the tree again and move the tag:
-
-  ```bash
-  git fetch public
-  C=$(git commit-tree 'master^{tree}' -p public/master -m "Vedra Opus 0.1.0-alpha.10")
-  git push public "${C}:refs/heads/master"
-  git push --force public "${C}:refs/tags/v0.1.0-alpha.10"
-  ```
-
-  In zsh write `"${C}:…"` with braces (`$C:r` is a zsh modifier). Before pushing, the privacy check in `docs/releasing.md` ("Publishing the source", step 1).
-
-- Never skip or loosen a test to get green. If unsure, stop and tell Luke.
-
-### When CI passes: publish (as alpha 9.1 was, session 125)
-
-1. **Download** the four installer artifacts (`vedraopus-windows-latest`, `vedraopus-ubuntu-latest`, `vedraopus-macos-latest`, `vedraopus-macos-15-intel`; not the ffmpeg, eSpeak or report ones):
-
-   ```bash
-   for a in windows-latest ubuntu-latest macos-latest macos-15-intel; do
-     gh run download 47121909588 --repo lpgeach/vedra-opus-source -n vedraopus-$a -D apps/desktop/release/0.1.0-alpha.10/$a
-   done
-   ```
-
-2. **Check each installer** against its feed file before anything else: `latest.yml` (Windows), `latest-linux.yml` (Linux) and `latest-mac.yml` (each Mac) list every file's `url`, `sha512` (base64) and `size`. Compute each file's SHA-512 (base64) and size and compare; all five must match (`.exe`, both `.dmg`s, `.AppImage`, `.deb`). Then **rename** each from `Vedra Opus-…` to `Vedra-Opus-…`, the names the feed files give: `Vedra-Opus-0.1.0-alpha.10-x64.exe` (and its `.blockmap`), `-arm64.dmg`, `-x64.dmg`, `-x86_64.AppImage`, `-amd64.deb`.
-3. **Linux's glibc:** the Package (ubuntu-latest) job's log says what the packaged app's ffmpeg needs; it must be 2.28 or lower (alpha 9.1's fix). `bash scripts/check-glibc.sh 2.28 <files>` checks binaries where `objdump` is available.
-4. **SHA-256s into the notes:** `docs/release-notes/0.1.0-alpha.10.md` has five `<sha256>` placeholders (Windows; Apple Silicon and Intel; AppImage and .deb). `shasum -a 256 <file>` on macOS. Commit that on a `wp/` branch with the rest of the records (step 10).
-5. **Draft the sources release** on `lpgeach/vedra-opus-releases`: tag `sources-0.1.0-alpha.10`, target `main`, **prerelease**, title "Third-party source for Vedra Opus alpha-10-public", every file in `release-sources/` (`ffmpeg/*`, `libreoffice/*`, `espeak-ng/*`, `README.txt`), and alpha 9.1's body with 9.1 changed to 10 (`gh release view sources-0.1.0-alpha.9.1 --repo lpgeach/vedra-opus-releases --json body --jq .body`). Use `--draft`.
-6. **Draft the app's release:** tag `v0.1.0-alpha.10`, target `main`, **prerelease**, title "Vedra Opus alpha-10-public" (Luke, 2026-12-01), body = the release notes file with the SHA-256s filled in. Upload the `.exe`, its `.blockmap` and `latest.yml`; both `.dmg`s; the AppImage, the `.deb` and `latest-linux.yml`. Not `latest-mac.yml` and not the `.dmg` blockmaps (macOS cannot update in place). `--draft`.
-7. **Check every upload:** `gh release view <tag> --repo lpgeach/vedra-opus-releases --json assets --jq '.assets[] | "\(.name) \(.digest)"'`; each `sha256:` digest must equal the local file's SHA-256.
-8. **Publish the sources first, then the app** (`gh release edit <tag> --repo lpgeach/vedra-opus-releases --draft=false`). Publishing the app runs `announce-release.yml` there, which posts to the testers' Discord: check that run passed (`gh run list --repo lpgeach/vedra-opus-releases --limit 3`). It fails if its secret is missing; then tell Luke, don't guess.
-9. **Downloads page:** in `~/Repositories/vedra-opus-releases`, merge `alpha-10-help` into `main`, then update `README.md` from 9.1 to 10: the "Latest" line, every download link and size (MB, as GitHub lists them), the SHA-256 block, the PowerShell/Terminal/Linux examples, and the compatibility line: projects saved in alpha 10 do not open in 9.1 or earlier (format 51; new: paragraph timing, named theme colours, linked styles and their states, custom triggers). Check every link answers 200. Commit with a plain message (no attribution) and push.
-10. **Records here** (one `wp/` branch, a PR, merged with the subject "Merge pull request #N from lpgeach/<branch> [skip ci]"; commits end in `[skip ci]`): the notes' SHA-256s; `docs/release-stages.md`'s Alpha 10 entry (published, with the date, CI run and what was checked); this section (alpha 10 published; next: wait for Luke and the testers' feedback); `skills/project-specific.md` "Current State"; a session log `logs/2026-12-03-session-128.md` (or the date you finish) saying what ran and what was **not** checked.
-11. **Tell Luke:** the release link, that the Discord announcement posted, and that the Ko-fi post and screenshot are in `apps/desktop/release/0.1.0-alpha.10/kofi/`.
-
-**Don't:** start private-repo CI by hand (commits carry `[skip ci]`); push to `public` except as above; store any password or webhook address in a file; name testers or their details in records; open the app on Luke's desktop.
-
-**An Apple Silicon Mac is now set up** (`~/Repositories/project-eloquent`, with `vedra-opus-releases` and `vedra-opus-feedback` beside it):
-
-- Node 24.22.3 and `gh` 2.106.0 are unpacked in `~/.local/opt`, not on the `PATH`:
-
-  ```bash
-  export PATH="$HOME/.local/opt/node-v24.22.3-darwin-arm64/bin:$HOME/.local/opt/gh_2.106.0_macOS_arm64/bin:$PATH"
-  ```
-
-- `gh` is logged in as `lpgeach`; the `public` remote is added.
-- ffmpeg, LibreOffice and Playwright's browsers are fetched.
-- **Git identity:** set globally to `lpgeach-mac` with the GitHub noreply address.
-- **No `samples/` folder.**
-- **e2e runs here silently** (session 120, pitfall #181). Luke allows it as long as it stays silent.
-
-### Still open for Luke
-
-- **The `.deb`'s maintainer:** the placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`) stays, as Luke decided on 2026-11-28. Don't ask again.
-- **Next, after alpha 10 is published:** wait for Luke's and the testers' feedback. Open in the plan: B43's later parts (tablet and more), B44 (Luke: not now). No builds until he asks.
-- **New on this Mac (session 124):** `vendor/kokoro/` (the natural voices, `npm run fetch:kokoro`) and `vendor/kokoro/espeak/` (`npm run build:espeak`; its work folder `vendor/.espeak-build/` holds the Emscripten SDK and can be deleted). The GitHub sign-in now has the `workflow` scope, needed to push changes to `.github/workflows/`.
+- **The `.deb`'s maintainer:** placeholder `maintainers@vedraopus.invalid` (`apps/desktop/electron-builder.yml`) stays, as Luke decided on 2026-11-28. Don't ask again.
+- **New on this Mac (session 124):** `vendor/kokoro/` (`npm run fetch:kokoro`) and `vendor/kokoro/espeak/` (`npm run build:espeak`; `vendor/.espeak-build/` can be deleted). GitHub sign-in has `workflow` scope.
 
 ## 1. Where the work is
 
