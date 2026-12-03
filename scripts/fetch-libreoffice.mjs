@@ -215,15 +215,17 @@ const BUILDS = {
     ],
     keep: [],
   },
+  // Both macOS builds were republished by The Document Foundation on 2026-11-28 (re-signed and
+  // notarised; still 26.8.3.1, the source we offer), so their SHA-256s changed (session 127).
   'mac-x64': mac(
     'LibreOffice_26.8.3_MacOS_x86-64.dmg',
     'mac/x86_64',
-    'bb3c35d628780510915ad9e759d7ed898094d7985d01b2181bd1d4ecd94fd159',
+    'b9d0061af6f447c2aa3a866a11a77d66e56fe1b7cbd7020442ade7a92a3a6f6b',
   ),
   'mac-arm64': mac(
     'LibreOffice_26.8.3_MacOS_aarch64.dmg',
     'mac/aarch64',
-    'de943203795e5057785f65515063e2db5eb60b0bb6d8e2534fec59e5cc5fb988',
+    '66524a2350123ab7dfd48c76be86f3e8e371fb2e2acb606cd0e734e9aa455454',
   ),
 };
 
