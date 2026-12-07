@@ -62,4 +62,48 @@ describe('format painter', () => {
       props: { autofit: 'shrinkText', padding: 20 },
     });
   });
+
+  it('copies a text box’s font and size onto another, leaving its words (alpha 10 feedback)', () => {
+    const source = createTextObject('Source');
+    source.props.text = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { textAlign: 'center' },
+          content: [
+            {
+              type: 'text',
+              text: 'Source',
+              marks: [{ type: 'textStyle', attrs: { fontFamily: 'heading', fontSize: '28px' } }],
+            },
+          ],
+        },
+      ],
+    };
+    pickFormat(source);
+    const target = createTextObject('Target');
+    const changes = consumeFormatFor(target) as { props: Record<string, unknown> };
+    expect(changes.props['text']).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { textAlign: 'center' },
+          content: [
+            {
+              type: 'text',
+              text: 'Target',
+              marks: [
+                {
+                  type: 'textStyle',
+                  attrs: { fontFamily: 'heading', fontSize: '28px' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
 });
