@@ -421,8 +421,13 @@ export function Stage({
       };
     if (object.type === 'button')
       return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
-    if (object.type === 'shape' && object.props.text)
-      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+    if (object.type === 'shape')
+      return {
+        doc: object.props.text ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+        padding: 8,
+        align: 'center',
+        autofit: 'none',
+      };
     if (object.type === 'table' && cell) {
       const doc = object.props.rows[cell.row]?.cells[cell.column]?.text;
       if (doc) return { doc, padding: object.props.padding, align: 'start', autofit: 'none' };
@@ -1033,6 +1038,24 @@ export function Stage({
       if (drag.current) endDrag(true);
       else if (getFormatPainterState().armed) cancelFormatPainter();
       else editor.select([]);
+    } else if (
+      (event.key === 'Enter' || event.key === 'F2') &&
+      !command &&
+      selection.length === 1
+    ) {
+      // Enter/F2 starts typing in a selected shape, text box or button (alpha 10 feedback).
+      const hit = selectedObjects(current?.slide, selection)[0];
+      if (hit && (hit.type === 'text' || hit.type === 'button' || hit.type === 'shape')) {
+        if (hit.type === 'shape' && !hit.props.text) {
+          open.history.execute('object.update', {
+            objectId: hit.id,
+            changes: { props: { text: { type: 'doc', content: [{ type: 'paragraph' }] } } },
+          });
+        }
+        editor.startEditingText(hit.id);
+      } else {
+        return;
+      }
     } else if (nudge && !command && selected.length > 0) {
       actions.nudge(...nudge);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !command) {
