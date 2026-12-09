@@ -280,6 +280,14 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await expect(block).toHaveCSS('justify-content', 'flex-end');
     await vertical('Align top').click();
 
+    // With both kinds of alignment, the Paragraph group still keeps to two rows (B49).
+    const paragraphRows = await page
+      .getByTestId('ribbon')
+      .getByRole('group', { name: 'Paragraph', exact: true })
+      .locator('.format-row')
+      .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    expect(new Set(paragraphRows).size, JSON.stringify(paragraphRows)).toBeLessThanOrEqual(2);
+
     await button('Bulleted list').click();
     await expect(box.locator('ul li')).toHaveCount(1);
     await expect(button('Bulleted list')).toHaveAttribute('aria-pressed', 'true');

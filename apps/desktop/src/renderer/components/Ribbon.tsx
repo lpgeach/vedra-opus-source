@@ -1090,40 +1090,43 @@ function TextGroups() {
       </Group>
       <Group label="Paragraph">
         <div className="format-rows">
-          <div className="format-row" role="radiogroup" aria-label="Alignment">
-            {(
-              [
-                ['left', 'Align left', 'alignLeft'],
-                ['center', 'Align centre', 'alignCenter'],
-                ['right', 'Align right', 'alignRight'],
-                ['justify', 'Justify', 'alignJustify'],
-              ] as const
-            ).map(([value, label, icon]) => (
-              <IconButton
-                key={value}
-                label={label}
-                icon={icon}
-                pressed={align === value}
-                onClick={() => apply((chain) => chain.setTextAlign(value))}
-              />
-            ))}
-          </div>
-          <div className="format-row" role="radiogroup" aria-label="Vertical alignment">
-            {(
-              [
-                ['top', 'Align top', 'alignTop'],
-                ['middle', 'Align middle', 'alignMiddle'],
-                ['bottom', 'Align bottom', 'alignBottom'],
-              ] as const
-            ).map(([value, label, icon]) => (
-              <IconButton
-                key={value}
-                label={label}
-                icon={icon}
-                pressed={obj.props.verticalAlign === value}
-                onClick={() => setVerticalAlign(value)}
-              />
-            ))}
+          {/* One row for both kinds of alignment, so the group keeps to two rows (B49). */}
+          <div className="format-row">
+            <div className="format-set" role="radiogroup" aria-label="Alignment">
+              {(
+                [
+                  ['left', 'Align left', 'alignLeft'],
+                  ['center', 'Align centre', 'alignCenter'],
+                  ['right', 'Align right', 'alignRight'],
+                  ['justify', 'Justify', 'alignJustify'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={align === value}
+                  onClick={() => apply((chain) => chain.setTextAlign(value))}
+                />
+              ))}
+            </div>
+            <div className="format-set" role="radiogroup" aria-label="Vertical alignment">
+              {(
+                [
+                  ['top', 'Align top', 'alignTop'],
+                  ['middle', 'Align middle', 'alignMiddle'],
+                  ['bottom', 'Align bottom', 'alignBottom'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={obj.props.verticalAlign === value}
+                  onClick={() => setVerticalAlign(value)}
+                />
+              ))}
+            </div>
           </div>
           <div className="format-row">
             <IconButton
