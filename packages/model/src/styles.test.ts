@@ -24,13 +24,20 @@ describe('looks', () => {
     const look = lookOf(shape)!;
     expect(kindsForLook(look)).toEqual(['shape', 'button']);
     const button = createButtonObject();
-    expect(changesForLook(button, look)).toEqual({ appearance: shape.props.appearance });
+    expect(changesForLook(button, look)).toEqual({
+      appearance: shape.props.appearance,
+      padding: 8,
+      margin: 0,
+      verticalAlign: 'middle',
+    });
     const text = createTextObject('Hi');
     expect(changesForLook(text, look)).toBeNull();
-    const textLook = { ...lookOf(text)!, padding: 20 };
+    const textLook = { ...lookOf(text)!, padding: 20, margin: 4 };
     expect(changesForLook(createTextObject('Other'), textLook)).toEqual({
       autofit: 'none',
       padding: 20,
+      margin: 4,
+      verticalAlign: 'top',
     });
   });
 });

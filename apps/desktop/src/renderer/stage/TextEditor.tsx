@@ -6,13 +6,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { richTextExtensions } from './textExtensions';
 import { focusTextNow, getActiveTextEditor, setActiveTextEditor } from './text-editor-state';
 
+type BoxSpacing = number | { top: number; right: number; bottom: number; left: number };
+function cssSides(value: BoxSpacing): string {
+  return typeof value === 'number'
+    ? `${value}px`
+    : `${value.top}px ${value.right}px ${value.bottom}px ${value.left}px`;
+}
 interface TextEditorProps {
   object: SceneObject & { type: 'text' | 'shape' | 'button' | 'table' };
   doc: RichText;
-  /** Padding inside the object frame, in stage units. */
-  padding: number;
-  /** Container alignment for shapes/buttons vs text boxes. */
-  align: 'center' | 'start';
+  /** Padding inside the object frame, in stage units (all four, or each side). */
+  padding: BoxSpacing;
+  /** Space outside the text block, in stage units. */
+  margin?: BoxSpacing;
+  /** Where the text sits vertically in the box. */
+  verticalAlign: 'top' | 'middle' | 'bottom';
   autofit: 'none' | 'shrinkText' | 'growShape';
   context: RenderContext;
   onCommit: (doc: RichText, framePatch?: Partial<Frame>) => void;
@@ -39,7 +47,8 @@ export function TextEditor({
   object,
   doc,
   padding,
-  align,
+  margin = 0,
+  verticalAlign,
   autofit,
   context,
   onCommit,
@@ -65,7 +74,7 @@ export function TextEditor({
           'outline:none',
           'min-height:1em',
           'width:100%',
-          align === 'center' ? 'text-align:center' : '',
+          object.type === 'shape' || object.type === 'button' ? 'text-align:center' : '',
         ]
           .filter(Boolean)
           .join(';'),
@@ -99,7 +108,7 @@ export function TextEditor({
     const block = root.querySelector<HTMLElement>('.vo-text');
     if (autofit === 'shrinkText' && block) {
       block.setAttribute('data-autofit', 'shrinkText');
-      block.setAttribute('data-align', align);
+      block.setAttribute('data-valign', verticalAlign);
       applyTextAutofit(root);
     } else if (block) {
       block.setAttribute('data-autofit', autofit !== 'none' ? autofit : '');
@@ -191,16 +200,22 @@ export function TextEditor({
     >
       <div
         className="vo-text"
-        data-align={align}
+        data-valign={verticalAlign}
         data-autofit={autofit !== 'none' ? autofit : undefined}
         style={{
           position: 'absolute',
           inset: 0,
           boxSizing: 'border-box',
-          padding: `${padding}px`,
+          padding: cssSides(padding),
+          margin: cssSides(margin),
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: align === 'center' ? 'center' : 'flex-start',
+          justifyContent:
+            verticalAlign === 'middle'
+              ? 'center'
+              : verticalAlign === 'bottom'
+                ? 'flex-end'
+                : 'flex-start',
           overflow: 'hidden',
         }}
       >

@@ -12,6 +12,10 @@ import { editor } from '../project-store';
 import { CommitField } from './PlayerTabs';
 import { NumericInput } from './NumericInput';
 
+type BoxSpacing = number | { top: number; right: number; bottom: number; left: number };
+const sidesOf = (v: BoxSpacing) =>
+  typeof v === 'number' ? { top: v, right: v, bottom: v, left: v } : v;
+
 type Changes = Partial<TableObject['props']>;
 
 /**
@@ -221,19 +225,74 @@ export function TableFormat({
           }}
         />
       </label>
-      <label className="field">
-        <span>Cell padding</span>
-        <NumericInput
-          aria-label="Table cell padding"
-          value={String(props.padding)}
-          min={0}
-          max={40}
-          undoLabel="Change the table's padding"
-          onValue={(n) => {
-            if (n !== null && n >= 0 && n <= 40) update({ padding: n });
-          }}
-        />
-      </label>
+      {(() => {
+        const box = (
+          label: string,
+          value: BoxSpacing,
+          aria: string,
+          undoLabel: string,
+          onChange: (next: BoxSpacing) => void,
+        ) => {
+          const s = sidesOf(value);
+          const sides: Array<{ side: 'top' | 'right' | 'bottom' | 'left'; name: string }> = [
+            { side: 'top', name: 'Top' },
+            { side: 'bottom', name: 'Bottom' },
+            { side: 'left', name: 'Left' },
+            { side: 'right', name: 'Right' },
+          ];
+          return (
+            <div className="field">
+              <span>{label}</span>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'max-content minmax(0, 1fr) max-content minmax(0, 1fr)',
+                  gap: '6px 8px',
+                  alignItems: 'center',
+                }}
+              >
+                {sides.map(({ side, name }) => (
+                  <label key={side} style={{ display: 'contents' }} aria-label={`${aria} ${side}`}>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted, inherit)' }}>
+                      {name}
+                    </span>
+                    <NumericInput
+                      aria-label={`${aria} ${side}`}
+                      value={String(s[side])}
+                      min={0}
+                      max={40}
+                      undoLabel={undoLabel}
+                      style={{ width: '100%', minWidth: 0 }}
+                      onValue={(n) => {
+                        if (n !== null)
+                          onChange({ ...s, [side]: Math.max(0, Math.min(40, Math.round(n))) });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        };
+        return (
+          <>
+            {box(
+              'Cell padding',
+              props.padding as BoxSpacing,
+              'Table cell padding',
+              "Change the table's padding",
+              (padding) => update({ padding }),
+            )}
+            {box(
+              'Cell margin',
+              (props.margin ?? 0) as BoxSpacing,
+              'Table cell margin',
+              "Change the table's margin",
+              (margin) => update({ margin }),
+            )}
+          </>
+        );
+      })()}
       <label className="field">
         <span>Column widths</span>
         <CommitField

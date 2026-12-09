@@ -21,6 +21,9 @@ export function lookOf(object: SceneObject): StyleLook | null {
     case 'shape':
       return {
         appearance: structuredCopy(object.props.appearance),
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
         ...textPart(object.props.text),
         ...stateLooks(object),
       };
@@ -28,6 +31,9 @@ export function lookOf(object: SceneObject): StyleLook | null {
       return {
         appearance: structuredCopy(object.props.appearance),
         cornerRadius: object.props.cornerRadius,
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
         ...textPart(object.props.text),
         ...stateLooks(object),
       };
@@ -36,7 +42,9 @@ export function lookOf(object: SceneObject): StyleLook | null {
     case 'text':
       return {
         autofit: object.props.autofit,
-        padding: object.props.padding,
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
         ...textPart(object.props.text),
       };
     default:
@@ -71,10 +79,19 @@ export function changesForLook(
       props['cornerRadius'] = look.cornerRadius;
     }
   }
+  if (object.type === 'shape' || object.type === 'button') {
+    if (look.padding !== undefined) props['padding'] = structuredCopy(look.padding);
+    if (look.margin !== undefined) props['margin'] = structuredCopy(look.margin);
+    if (look.verticalAlign !== undefined) props['verticalAlign'] = look.verticalAlign;
+  }
   if (object.type === 'image' && look.opacity !== undefined) return { opacity: look.opacity };
-  if (object.type === 'text' && look.autofit !== undefined) {
-    props['autofit'] = look.autofit;
-    props['padding'] = look.padding;
+  if (object.type === 'text') {
+    if (look.autofit !== undefined) {
+      props['autofit'] = look.autofit;
+      if (look.padding !== undefined) props['padding'] = structuredCopy(look.padding);
+      if (look.margin !== undefined) props['margin'] = structuredCopy(look.margin);
+      if (look.verticalAlign !== undefined) props['verticalAlign'] = look.verticalAlign;
+    }
   }
   if (look.text && carriesText(object)) {
     const text = applyTextLook(object.props.text, look.text);
@@ -123,9 +140,14 @@ export function lookPartsChanged(object: SceneObject, props: Record<string, unkn
   if (object.type === 'image' && 'opacity' in props && props['opacity'] !== object.props.opacity) {
     changed.push('opacity');
   }
-  if (object.type === 'text') {
-    if ('autofit' in props && props['autofit'] !== object.props.autofit) changed.push('autofit');
-    if ('padding' in props && props['padding'] !== object.props.padding) changed.push('padding');
+  if (object.type === 'text' || object.type === 'shape' || object.type === 'button') {
+    if (object.type === 'text' && 'autofit' in props && props['autofit'] !== object.props.autofit)
+      changed.push('autofit');
+    if ('padding' in props && !same(props['padding'], object.props.padding))
+      changed.push('padding');
+    if ('margin' in props && !same(props['margin'], object.props.margin)) changed.push('margin');
+    if ('verticalAlign' in props && props['verticalAlign'] !== object.props.verticalAlign)
+      changed.push('verticalAlign');
   }
   if (carriesText(object) && 'text' in props) {
     const before = textLookOf(object.props.text);
@@ -161,9 +183,19 @@ export function styledChanges(
   if (object.type === 'image' && look.opacity !== undefined) {
     if (!kept.has('opacity')) props['opacity'] = look.opacity;
   }
-  if (object.type === 'text' && look.autofit !== undefined) {
-    if (!kept.has('autofit')) props['autofit'] = look.autofit;
-    if (!kept.has('padding') && look.padding !== undefined) props['padding'] = look.padding;
+  if (object.type === 'text' || object.type === 'shape' || object.type === 'button') {
+    if (object.type === 'text' && !kept.has('autofit') && look.autofit !== undefined)
+      props['autofit'] = look.autofit;
+    if (!kept.has('padding') && look.padding !== undefined)
+      props['padding'] = structuredCopy(look.padding);
+    if (!kept.has('margin') && look.margin !== undefined)
+      props['margin'] = structuredCopy(look.margin);
+    if (
+      (object.type !== 'text' || look.autofit !== undefined) &&
+      !kept.has('verticalAlign') &&
+      look.verticalAlign !== undefined
+    )
+      props['verticalAlign'] = look.verticalAlign;
   }
   if (look.text && carriesText(object) && !kept.has('text')) {
     const text = applyTextLook(object.props.text, look.text);

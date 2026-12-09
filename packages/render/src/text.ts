@@ -227,11 +227,21 @@ export function plainParagraphs(doc: RichText): string[] {
   return doc.content.map(textOf);
 }
 
+export type BoxSpacing = number | { top: number; right: number; bottom: number; left: number };
+
+function cssSides(value: BoxSpacing): string {
+  return typeof value === 'number'
+    ? px(value)
+    : `${px(value.top)} ${px(value.right)} ${px(value.bottom)} ${px(value.left)}`;
+}
+
 export interface TextBlockOptions {
-  /** Space kept clear inside the box, in pixels. */
-  padding: number;
-  /** Centred both ways (shapes, buttons) or from the top-left (text boxes). */
-  align: 'center' | 'start';
+  /** Space kept clear inside the box, in pixels (all four sides, or each side). */
+  padding: BoxSpacing;
+  /** Space outside the text block, in pixels. */
+  margin?: BoxSpacing;
+  /** Where the text sits vertically in its box. */
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   /** Scale factor applied to the whole text block (for shrinkText autofit). */
   scale?: number;
   /** Autofit mode hint for browser post-processing (e.g. shrinkText). */
@@ -246,7 +256,15 @@ export interface TextBlockOptions {
 export function renderTextBlock(
   doc: RichText,
   context: RenderContext,
-  { padding, align, scale = 1, autofit = 'none', className, color }: TextBlockOptions,
+  {
+    padding,
+    margin = 0,
+    verticalAlign = 'top',
+    scale = 1,
+    autofit = 'none',
+    className,
+    color,
+  }: TextBlockOptions,
 ): RenderNode | null {
   if (docIsEmpty(doc)) return null;
   const blocks = doc.content
@@ -265,7 +283,12 @@ export function renderTextBlock(
   };
   if (scale !== 1) {
     contentStyle['transform'] = `scale(${num(scale)})`;
-    contentStyle['transform-origin'] = align === 'center' ? 'center center' : 'top left';
+    contentStyle['transform-origin'] =
+      verticalAlign === 'middle'
+        ? 'center center'
+        : verticalAlign === 'bottom'
+          ? 'bottom left'
+          : 'top left';
   }
   return h(
     'div',
@@ -273,16 +296,22 @@ export function renderTextBlock(
       attrs: {
         class: ['vo-text', className].filter(Boolean).join(' '),
         'data-autofit': autofit !== 'none' ? autofit : false,
-        'data-align': align,
+        'data-valign': verticalAlign,
       },
       style: {
         position: 'absolute',
         inset: '0',
         'box-sizing': 'border-box',
-        padding: px(padding),
+        padding: cssSides(padding),
+        margin: cssSides(margin),
         display: 'flex',
         'flex-direction': 'column',
-        'justify-content': align === 'center' ? 'center' : 'flex-start',
+        'justify-content':
+          verticalAlign === 'middle'
+            ? 'center'
+            : verticalAlign === 'bottom'
+              ? 'flex-end'
+              : 'flex-start',
         overflow: 'hidden',
       },
     },

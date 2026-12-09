@@ -867,6 +867,99 @@ describe('zoom regions', () => {
   });
 });
 
+describe('text spacing (A11.7)', () => {
+  it('applies per-side padding and margin to a text box', () => {
+    const made = createTextObject('Hello');
+    made.props.padding = { top: 1, right: 2, bottom: 3, left: 4 };
+    made.props.margin = { top: 5, right: 6, bottom: 7, left: 8 };
+    const node = renderObject(
+      made,
+      createRenderContext(createEmptyProject(), { assetUrl: () => undefined }),
+    );
+    const html = JSON.stringify(node);
+    expect(html).toContain('"padding":"1px 2px 3px 4px"');
+    expect(html).toContain('"margin":"5px 6px 7px 8px"');
+  });
+
+  it('applies per-side padding and margin to button and shape text', () => {
+    const ctx = createRenderContext(createEmptyProject(), { assetUrl: () => undefined });
+    const button = createButtonObject('Go');
+    button.props.padding = { top: 2, right: 4, bottom: 6, left: 8 };
+    button.props.margin = { top: 1, right: 1, bottom: 1, left: 1 };
+    const shape = createShapeObject({ kind: 'rect' });
+    shape.props.text = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }],
+    };
+    shape.props.padding = { top: 3, right: 3, bottom: 3, left: 3 };
+    shape.props.margin = { top: 9, right: 0, bottom: 0, left: 0 };
+    expect(JSON.stringify(renderObject(button, ctx))).toContain('"padding":"2px 4px 6px 8px"');
+    expect(JSON.stringify(renderObject(button, ctx))).toContain('"margin":"1px 1px 1px 1px"');
+    expect(JSON.stringify(renderObject(shape, ctx))).toContain('"padding":"3px 3px 3px 3px"');
+    expect(JSON.stringify(renderObject(shape, ctx))).toContain('"margin":"9px 0px 0px 0px"');
+  });
+
+  it('applies per-side padding and margin to a choice', () => {
+    const choice = createChoiceObject('A', 'radio');
+    choice.props.padding = { top: 1, right: 2, bottom: 3, left: 4 };
+    choice.props.margin = { top: 5, right: 6, bottom: 7, left: 8 };
+    const html = JSON.stringify(
+      renderObject(
+        choice,
+        createRenderContext(createEmptyProject(), { assetUrl: () => undefined }),
+      ),
+    );
+    expect(html).toContain('"padding":"1px 2px 3px 4px"');
+    expect(html).toContain('"margin":"5px 6px 7px 8px"');
+  });
+
+  it('applies per-side padding and margin to table cells', () => {
+    const made = createTableObject(2, 2);
+    made.props.rows = withCell(made.props, 0, 0, { text: plainRichText('Cell') }).rows;
+    made.props.padding = { top: 1, right: 2, bottom: 3, left: 4 };
+    made.props.margin = { top: 5, right: 6, bottom: 7, left: 8 };
+    const html = JSON.stringify(
+      renderObject(made, createRenderContext(createEmptyProject(), { assetUrl: () => undefined })),
+    );
+    expect(html).toContain('"padding":"1px 2px 3px 4px"');
+    expect(html).toContain('"margin":"5px 6px 7px 8px"');
+  });
+});
+
+describe('vertical text alignment (A11.7)', () => {
+  const context = () => createRenderContext(createEmptyProject(), { assetUrl: () => undefined });
+  const html = (object: SceneObject) => JSON.stringify(renderObject(object, context()));
+
+  it('puts text boxes at the top by default and follows the setting', () => {
+    const made = createTextObject('Hello');
+    expect(html(made)).toContain('"data-valign":"top"');
+    expect(html(made)).toContain('"justify-content":"flex-start"');
+    made.props.verticalAlign = 'middle';
+    expect(html(made)).toContain('"data-valign":"middle"');
+    expect(html(made)).toContain('"justify-content":"center"');
+    made.props.verticalAlign = 'bottom';
+    expect(html(made)).toContain('"data-valign":"bottom"');
+    expect(html(made)).toContain('"justify-content":"flex-end"');
+  });
+
+  it('centres button, shape and choice text by default and follows the setting', () => {
+    const button = createButtonObject('Go');
+    const shape = createShapeObject({ kind: 'rect' });
+    shape.props.text = plainRichText('Label');
+    const choice = createChoiceObject('A', 'radio');
+    for (const object of [button, shape, choice]) {
+      expect(html(object)).toContain('"data-valign":"middle"');
+      expect(html(object)).toContain('"justify-content":"center"');
+    }
+    button.props.verticalAlign = 'bottom';
+    shape.props.verticalAlign = 'top';
+    choice.props.verticalAlign = 'bottom';
+    expect(html(button)).toContain('"justify-content":"flex-end"');
+    expect(html(shape)).toContain('"justify-content":"flex-start"');
+    expect(html(choice)).toContain('"justify-content":"flex-end"');
+  });
+});
+
 describe('choice objects (P7.1)', () => {
   it('draw a round or square mark beside their words, filled when selected', () => {
     const project = createEmptyProject();

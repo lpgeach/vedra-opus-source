@@ -266,6 +266,20 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await expect(button('Align left')).toHaveAttribute('aria-pressed', 'false');
     await expect(box.locator('p')).toHaveCSS('text-align', 'center');
 
+    // Vertical alignment is one-of-three, and the text block follows it. The
+    // format panel has buttons with the same names, so use the ribbon's.
+    const vertical = (name: string) =>
+      page.getByTestId('ribbon').getByRole('button', { name, exact: true });
+    const block = box.locator('.vo-text').first();
+    await expect(vertical('Align top')).toHaveAttribute('aria-pressed', 'true');
+    await vertical('Align middle').click();
+    await expect(vertical('Align middle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(vertical('Align top')).toHaveAttribute('aria-pressed', 'false');
+    await expect(block).toHaveCSS('justify-content', 'center');
+    await vertical('Align bottom').click();
+    await expect(block).toHaveCSS('justify-content', 'flex-end');
+    await vertical('Align top').click();
+
     await button('Bulleted list').click();
     await expect(box.locator('ul li')).toHaveCount(1);
     await expect(button('Bulleted list')).toHaveAttribute('aria-pressed', 'true');

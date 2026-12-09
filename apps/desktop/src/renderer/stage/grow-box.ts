@@ -41,12 +41,18 @@ export function heightToGrowTo(
     );
     host.append(drawn);
     const block = drawn.querySelector<HTMLElement>('.vo-text');
+    const sides = (value: number | { top: number; right: number; bottom: number; left: number }) =>
+      typeof value === 'number' ? { top: value, right: value, bottom: value, left: value } : value;
+    const pad = sides(props.padding);
+    const margin = sides(props.margin);
+    // Padding and margins sit outside the words, so the box must hold both.
     const needed = block
-      ? measureGrowHeight(block, props.padding, ONE_LINE + props.padding * 2)
+      ? measureGrowHeight(block, props.padding, ONE_LINE + pad.top + pad.bottom)
       : null;
+    const total = needed === null ? null : Math.ceil(needed + margin.top + margin.bottom);
     // The stored height before this change is what matters: an explicit height in
     // the change (the on-stage editor sends one) is replaced by the measured one.
-    return needed !== null && needed !== object.frame.height ? needed : null;
+    return total !== null && total !== object.frame.height ? total : null;
   } finally {
     host.remove();
   }

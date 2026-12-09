@@ -50,6 +50,24 @@ const paths = {
   alignCenter: <path d="M2.75 4h10.5M4.75 7h6.5M2.75 10h10.5M4.75 13h6.5" />,
   alignRight: <path d="M2.75 4h10.5M6.75 7h6.5M2.75 10h10.5M6.75 13h6.5" />,
   alignJustify: <path d="M2.75 4h10.5M2.75 7h10.5M2.75 10h10.5M2.75 13h10.5" />,
+  alignTop: (
+    <>
+      <path d="M2.75 3.25h10.5" />
+      <path d="M8 13V6M5.5 8.5 8 6l2.5 2.5" />
+    </>
+  ),
+  alignMiddle: (
+    <>
+      <path d="M2.75 3.25h10.5M2.75 12.75h10.5" />
+      <path d="M8 10.25V5.75M5.75 8 8 5.75 10.25 8M5.75 8 8 10.25 10.25 8" />
+    </>
+  ),
+  alignBottom: (
+    <>
+      <path d="M2.75 12.75h10.5" />
+      <path d="M8 3v7M5.5 7.5 8 10l2.5-2.5" />
+    </>
+  ),
   listBullet: (
     <>
       <path d="M6.25 4.5h7M6.25 8h7M6.25 11.5h7" />
