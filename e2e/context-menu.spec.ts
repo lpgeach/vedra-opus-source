@@ -67,6 +67,32 @@ async function frame(page: Page) {
   };
 }
 
+test('right-clicking selected text while editing does not open the stage object menu', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    await expect(page.getByTestId('stage-canvas')).toBeVisible();
+    await page.getByTestId('ribbon').getByRole('tab', { name: 'Insert', exact: true }).click();
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    const box = page.locator('.stage-slide > [data-object-type="text"]');
+    await box.dblclick();
+    const editor = page.getByTestId('text-editor');
+    await expect(editor).toBeVisible();
+    const prose = editor.locator('.ProseMirror');
+    await prose.click();
+    await page.keyboard.type('Hello');
+    await page.keyboard.press('ControlOrMeta+a');
+
+    // Right-click the selected text: editing owns copy/paste, not the stage menu (A11.8).
+    await prose.click({ button: 'right' });
+    await expect(page.getByTestId('stage-context-menu')).toHaveCount(0);
+    await expect(editor).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
 test('the stage menu: commands for the picture pointed at, and Replace Image in one undo step', async () => {
   const { app, page } = await launchApp();
   try {
