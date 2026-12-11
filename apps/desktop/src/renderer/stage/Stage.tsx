@@ -696,6 +696,13 @@ export function Stage({
 
   const onStageContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!current) return;
+    // While editing text, leave right-click/copy/paste to the text editor and the
+    // browser's text selection (A11.8) instead of opening the stage's object menu.
+    if (editingTextId) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[contenteditable="true"], [data-testid="text-editor"]')) return;
+    const selectionText = window.getSelection()?.toString() ?? '';
+    if (selectionText.length > 0 && target?.closest('.vo-rich-text, .ProseMirror')) return;
     event.preventDefault();
     // Right-clicking an object outside the selection makes it the selection,
     // so the menu acts on what the author pointed at.
