@@ -218,6 +218,8 @@ export const stage = {
           } as SceneObject)
         : themed;
     context.history.execute('object.add', { layerId: context.layer.id, object: added });
+    // Timed media (audio/video) can outlast the layer timeline (A11.10).
+    stage.fitTimeline(added);
     editor.select([added.id]);
   },
 
@@ -581,7 +583,7 @@ export const stage = {
     const context = editing();
     if (!context || object.timing.duration === 'untilEnd') return;
     const end = object.timing.start + object.timing.duration;
-    if (end > context.layer.timeline.duration) {
+    if (end > context.layer.timeline.duration + 0.001) {
       context.history.execute('layer.setDuration', {
         layerId: context.layer.id,
         duration: Math.ceil(end * 10) / 10,
