@@ -125,6 +125,50 @@ test('the format painter copies appearance once, and Escape cancels it', async (
   }
 });
 
+test('the format painter copies a text box’s font size (alpha 10 feedback)', async () => {
+  const { app, page } = await start();
+  try {
+    const boxes = canvas(page).locator('.stage-slide > [data-object-type="text"]');
+    const insertText = async (words: string) => {
+      await page.getByRole('tab', { name: 'Insert' }).click();
+      await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+      await boxes.last().dblclick();
+      await page.keyboard.type(words);
+      await page.keyboard.press('Escape');
+    };
+    await insertText('Source words');
+    await boxes.first().dblclick();
+    await page.keyboard.press('ControlOrMeta+a');
+    const size = page.getByLabel('Font size');
+    await size.fill('30');
+    await size.press('Enter');
+    await page.keyboard.press('Escape');
+    expect(await boxes.first().locator('span[style*="font-size"]').getAttribute('style')).toContain(
+      '30px',
+    );
+    // Clear of the middle, where the next box goes, so a click on it lands on it.
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await formatPanel(page).getByLabel('X', { exact: true }).fill('40');
+    await formatPanel(page).getByLabel('Y', { exact: true }).fill('40');
+
+    await insertText('Target words');
+    await expect(boxes.last().locator('span[style*="font-size"]')).toHaveCount(0);
+    // Copy from the first box, then click the second.
+    await boxes.first().click({ force: true });
+    await page.getByRole('tab', { name: 'Home' }).click();
+    await page.getByRole('button', { name: 'Format Painter' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel Painter' })).toBeVisible();
+    await boxes.last().click({ force: true });
+    await expect(page.getByRole('button', { name: 'Format Painter' })).toBeVisible();
+    expect(await boxes.last().locator('span[style*="font-size"]').getAttribute('style')).toContain(
+      '30px',
+    );
+    await expect(boxes.last()).toContainText('Target words');
+  } finally {
+    await app.close();
+  }
+});
+
 test('Stage Size offers scale or keep, applies as one step, and undoes', async () => {
   const { app, page } = await start();
   try {

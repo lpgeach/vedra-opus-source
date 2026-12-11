@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 51;
+export const FORMAT_VERSION = 52;
 
 // ---------------------------------------------------------------- primitives
 
@@ -378,6 +378,7 @@ export const lookParts = [
   'opacity',
   'autofit',
   'padding',
+  'text',
   ...STYLE_STATES,
 ] as const;
 export type LookPart = (typeof lookParts)[number];
@@ -1986,6 +1987,27 @@ export const publishSettingsSchema = z.strictObject({
 export type PublishSettings = z.infer<typeof publishSettingsSchema>;
 
 /**
+ * The formatting of a text box's words (format 52): the first run's font, size, colour and
+ * marks, and the first paragraph's alignment and spacing. Used by the Format Painter and by
+ * named styles, so both copy and apply text formatting, not only the box's fit and padding.
+ */
+export const textLookSchema = z.strictObject({
+  fontFamily: z.string().max(200).optional(),
+  fontSize: z.union([z.string().max(40), z.number()]).optional(),
+  /** A run's colour as it is stored: a hex or theme colour, or any CSS colour an import held. */
+  color: z.union([colorSchema, z.string().trim().min(1).max(100)]).optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
+  align: z.enum(['left', 'center', 'right', 'justify']).optional(),
+  lineHeight: z.union([z.string().max(20), z.number()]).optional(),
+  spaceBefore: nonNegative.optional(),
+  spaceAfter: nonNegative.optional(),
+});
+export type TextLook = z.infer<typeof textLookSchema>;
+
+/**
  * A named look (docs/briefs/B39-named-styles.md): what the Format Painter copies, kept in the
  * project under a name. Objects are not linked to it.
  */
@@ -1999,6 +2021,8 @@ export const styleLookSchema = z.strictObject({
   /** A text box's fitting and padding. */
   autofit: z.enum(['none', 'shrinkText', 'growShape']).optional(),
   padding: nonNegative.optional(),
+  /** The formatting of its words (format 52). */
+  text: textLookSchema.optional(),
   /**
    * A shape's or button's look in its states (B60, format 51): each what that state changes of
    * its fill, line, shadow and opacity. Objects following the style get these states.

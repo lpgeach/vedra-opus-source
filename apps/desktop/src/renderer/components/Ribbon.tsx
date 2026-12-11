@@ -16,6 +16,7 @@ import type {
   FreeformKind,
   Question,
   RichText,
+  SceneObject,
   ShapeGeometry,
   Theme,
 } from '@vedraopus/model';
@@ -364,19 +365,33 @@ function useActiveTextEditor() {
   return useSyncExternalStore(subscribeActiveTextEditor, getActiveTextEditor, () => null);
 }
 
-/** The selected (or edited) object, when it is one that carries text. */
-function currentTextObject() {
+/** The kinds that have words: every shape can hold text, an empty one gets it when typed into. */
+type TextCarryingObject = Extract<SceneObject, { type: 'text' | 'button' | 'shape' }>;
+
+/** Whether a kind carries text (every shape can hold text: an empty one gets it when typed into). */
+function hasTextKind(object: SceneObject): object is TextCarryingObject {
+  return object.type === 'text' || object.type === 'button' || object.type === 'shape';
+}
+
+/**
+ * The selected (or edited) objects that carry text. More than one when several boxes are
+ * selected, so formatting applies to all of them (alpha 10 feedback).
+ */
+function selectedTextObjects(): TextCarryingObject[] {
   const { open, view, selectedSlideId, masterTargetId, editingTextId, selection } =
     getEditorState();
-  if (!open) return null;
-  const id = editingTextId ?? (selection.length === 1 ? selection[0] : null);
-  if (!id) return null;
+  if (!open) return [];
+  const ids = editingTextId ? [editingTextId] : selection;
+  if (ids.length === 0) return [];
   const current = editedSlide(open.history.project, view, selectedSlideId, masterTargetId);
-  const obj = current?.slide.baseLayer.objects.find((o) => o.id === id);
-  if (!obj) return null;
-  // Every shape can hold text (an empty one gets text when formatted or typed into).
-  if (obj.type === 'text' || obj.type === 'button' || obj.type === 'shape') return obj;
-  return null;
+  if (!current) return [];
+  const byId = new Map(current.slide.baseLayer.objects.map((object) => [object.id, object]));
+  const found: TextCarryingObject[] = [];
+  for (const id of ids) {
+    const object = byId.get(id);
+    if (object && hasTextKind(object)) found.push(object);
+  }
+  return found;
 }
 
 type Chain = ReturnType<TextEditorInstance['chain']>;
@@ -408,7 +423,10 @@ const EMPTY_TEXT: RichText = { type: 'doc', content: [{ type: 'paragraph' }] };
 function useTextTarget() {
   const active = useActiveTextEditor();
   void useEditor();
-  const obj = currentTextObject();
+  const targets = selectedTextObjects();
+  // While editing, the text tools act on the editor's selection, not on several boxes.
+  const objects = active ? [] : targets;
+  const obj = targets[0] ?? null;
   const doc = obj ? ((obj.props.text as RichText | null) ?? EMPTY_TEXT) : null;
   const ed = active ?? (doc ? wholeTextEditor(doc) : null);
   /**
@@ -423,7 +441,8 @@ function useTextTarget() {
     }
     const open = getEditorState().open;
     if (!obj || !doc || !open) return;
-    if (!hasAnyText(doc)) {
+    const withText = objects.filter((object) => hasAnyText(object.props.text ?? EMPTY_TEXT));
+    if (withText.length === 0) {
       // Nothing to format yet: start typing in it, with the formatting ready for
       // what is typed (as office apps do). A shape gets an empty paragraph first.
       if (obj.type === 'shape' && !obj.props.text) {
@@ -436,12 +455,20 @@ function useTextTarget() {
       editor.startEditingText(obj.id);
       return;
     }
-    const whole = wholeTextEditor(doc);
-    run(whole.chain().setTextSelection(wholeRange(whole))).run();
-    open.history.execute('object.update', {
-      objectId: obj.id,
-      changes: { props: { text: whole.getJSON() } },
-    });
+    const many = withText.length > 1;
+    if (many) editor.beginGesture('Format text');
+    try {
+      for (const object of withText) {
+        const whole = wholeTextEditor((object.props.text as RichText | null) ?? EMPTY_TEXT);
+        run(whole.chain().setTextSelection(wholeRange(whole))).run();
+        open.history.execute('object.update', {
+          objectId: object.id,
+          changes: { props: { text: whole.getJSON() } },
+        });
+      }
+    } finally {
+      if (many) editor.commitGesture();
+    }
     forgetWholeText();
   };
   const refocus = () => {

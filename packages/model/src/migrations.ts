@@ -55,6 +55,9 @@ const migrations: Record<number, (doc: RawDocument) => RawDocument> = {
   // v8 added captions to audio and video objects: none yet on any of them.
   // v14 added more kinds of question and two input objects: nothing to change.
   // v38 (docs/briefs/B12-storyline-leftovers.md) added the ignore-case comparisons: a v37 file is valid as it is.
+  // v52 (alpha 11): a style may hold its object's text formatting; none has yet, so a v51
+  // file is valid as it is.
+  51: (doc) => doc,
   // v51 (docs/briefs/B60-style-states.md): a style may give its objects states; none has yet.
   50: (doc) => doc,
   49: (doc) => {
