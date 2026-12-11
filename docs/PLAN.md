@@ -642,3 +642,41 @@ Where each Storyline-equivalent capability lands.
 | Video and handout publishing                                                 | P11                         |
 | Signed installers, auto-update                                               | P11                         |
 | Hosted review/commenting service, stock content library, AI assistant        | Not planned                 |
+
+## 12. Alpha 12 backlog (notes)
+
+Triaged from the private feedback inbox on 2026-12-09 (21 new entries, 13 already marked done). These are **not** alpha 11 work unless listed under "Alpha 11 remaining bugs". No tester names, emails or course content are recorded here.
+
+### Already addressed by alpha 11 branches (verify after merge)
+
+- [x] **Question-choice reference integrity.** A deleted form-view choice could leave a question pointing at a missing object and make preview/autosave validation fail (`20261206-013620-ugzvwj`). A11.2.
+- [x] **Trigger-slot reference integrity.** A removed object could leave an animation trigger missing its slot value (`20261205-194351-pgjjs5`). A11.1.
+- [x] **Text margin/padding and vertical alignment.** Text boxes, shapes, buttons, choices and table cells can now set per-side padding and margin, and text boxes/buttons/shapes/choices can be aligned top, middle or bottom (`20261206-012119-tx965b`). A11.7.
+- [x] **Adding text to shapes.** Double-clicking an empty shape now opens its text editor (`20261206-011244-zm9hj3`, `20261205-190415-mf8auw`). A11.4.
+- [x] **Text formatting, Format Painter, styles and multi-select.** Format Painter, named styles and changing font/attributes across multiple text boxes now cover text looks (`20261205-204720-i6tzx2`, `20261205-204522-qkf9py`, `20261205-204345-77y4tx`). A11.3.
+- [x] **Audio-only timeline empty state.** The timeline explains an audio-only slide rather than looking blank (`20261206-002540-g6p42v`, partly). A11.5.
+
+### Alpha 11 remaining bugs (reproduce before fixing)
+
+- [ ] **A11.8 Right-click Copy on selected text copies the object, not the text.** Selecting text inside a text box and choosing Copy from the stage menu puts the object's JSON on the clipboard; Ctrl/Cmd+C copies the text correctly. Fix the stage context menu to leave text selection copy/paste to the text editor (`20261208-050231-mz4c2s`).
+- [ ] **A11.9 Update checker reports no updates.** Tester on alpha 9/9.1 used Help → Check for Updates and was told there were none while alpha 10 was published. Verify the packaged update feed on Windows/Linux and distinguish "no newer release" from a check failure (`20261207-224142-r9hnj5`).
+- [ ] **A11.10 Audio-only layer does not extend the timeline.** Adding only audio left the timeline shorter than the sound, unlike adding a visual object; reproduce with base layer and slide layer paths and make `fitTimeline` cover audio-only cases (`20261206-002540-g6p42v`).
+
+### Alpha 12 features / UX
+
+- [ ] **States rework.** Move state editing into the object panel, show appearance thumbnails, make a state's affected properties visible, and support grouped objects changing state together (`20261207-213526-hvx82r`).
+- [ ] **Buttons rework.** Make buttons distinct from shapes: icons, radio/checkbox marks inside or outside, adjustable placement/scale, and icon choices/colors that participate in states (`20261207-212633-8xv8uh`).
+- [ ] **Question authoring panel.** A dedicated question panel for question slides that can add/choose answer objects and keeps the Form/Slide split from getting in the way (`20261207-212209-ain88n`).
+- [ ] **Timeline icon bar and hide-in-output.** Icons for triggers/auto-play/triggered audio above timeline objects, plus a real hide-in-output option distinct from editor visibility (`20261206-000314-3ud87q`).
+- [ ] **Dockable panels.** Move/dock States, Notes, Captions and Comments; consider States in the object properties panel (`20261205-202408-g69ehs`).
+- [ ] **Copy states between objects / states in styles.** Reuse an object's states on another object, or carry states through a named style and update them centrally (`20261205-190215-s9kzjf`).
+- [ ] **GSAP integration / richer scripted animation.** Evaluate an optional GSAP path for position/rotation animation from custom JavaScript, within the existing render/player and licence constraints (`20261205-185936-5zsxti`).
+- [ ] **MP4 and higher-resolution video export.** Needs a product/legal decision before implementation because the current export path avoids bundling H.264/AAC encoders; decide container, resolutions and encoder source (`20261203-155013-55w2w5`).
+- [ ] **Selective style application.** When creating/applying a style, choose which attributes it carries (for example font and size only, not colour) (`20261205-204345-77y4tx`).
+- [ ] **Pointer cursor affordance.** Hand cursor over buttons/interactive objects in preview/published output, with an optional per-object choice (`20261205-194132-3wewna`, A11.6).
+
+### No action
+
+- [x] **F5 test report.** `20261203-093614-qrrbwt` is the intentional "Send a Test Report" path, not a crash.
+
+**Still to triage:** review future inbox entries and keep this list in sync; don't treat "done" in the inbox as proof a shipped branch has merged until the branch is on `master`.

@@ -300,7 +300,7 @@ export function createShapeObject(
   return {
     ...objectBase(name, isLine ? { height: 0, ...frame } : frame),
     type: 'shape',
-    props: { geometry, appearance, text: null },
+    props: { geometry, appearance, text: null, padding: 8, margin: 0, verticalAlign: 'middle' },
   };
 }
 
@@ -423,7 +423,14 @@ export function createButtonObject(
   return {
     ...objectBase(name, { width: 160, height: 48, ...frame }),
     type: 'button',
-    props: { appearance: defaultAppearance(), cornerRadius: 6, text: plainRichText(label) },
+    props: {
+      appearance: defaultAppearance(),
+      cornerRadius: 6,
+      text: plainRichText(label),
+      padding: 8,
+      margin: 0,
+      verticalAlign: 'middle',
+    },
   };
 }
 
@@ -441,7 +448,7 @@ export function createChoiceObject(
     ...objectBase(name, { width: 560, height: 44, ...frame }),
     type: 'choice',
     states: [normalState(), { id: 'selected', name: 'Selected', overrides: {} }],
-    props: { text: plainRichText(text), mark, padding: 8 },
+    props: { text: plainRichText(text), mark, padding: 8, margin: 0, verticalAlign: 'middle' },
   };
 }
 
@@ -489,6 +496,7 @@ export function createTableObject(columns = 3, rows = 4, frame: FrameInput = {})
       borderColor: '#9aa0a6',
       borderWidth: 1,
       padding: 8,
+      margin: 0,
     },
   };
 }
@@ -1508,6 +1516,8 @@ export function createTextObject(text = '', frame: FrameInput = {}, name = 'Text
       text: plainRichText(text),
       autofit: 'none',
       padding: 8,
+      margin: 0,
+      verticalAlign: 'top',
       placeholder: null,
       heading: null,
     },

@@ -1,6 +1,14 @@
 import { idsInLayer, idsInScene, idsInSlide, opensAsLightbox, triggerReferencesAny } from '../find';
 import type { Project, Slide } from '../schema';
-import { branchTargets, questionPartIds, withoutBranchesTo } from '../questions';
+import {
+  branchTargets,
+  feedbackParts,
+  questionObjects,
+  questionPartIds,
+  withoutBranchesTo,
+  withoutLayer,
+  withoutObjects,
+} from '../questions';
 import {
   assetMetaSchema,
   drawSchema,
@@ -205,7 +213,27 @@ export const sceneCommands: SceneCommands = {
         questionPartIds(question).filter((id) => !before.has(id)),
       );
     }
-    slide.question = question;
+    // Form View can hold a question from before an object was deleted (alpha 10 feedback):
+    // never save references to objects or feedback layers that are no longer on the slide.
+    let cleaned = question;
+    if (cleaned) {
+      const present = new Set<string>();
+      for (const layer of [slide.baseLayer, ...slide.layers]) {
+        for (const object of layer.objects) present.add(object.id);
+      }
+      const referenced = new Set(questionObjects(cleaned).map((part) => part.id));
+      for (const { part } of feedbackParts(cleaned)) {
+        if (part.message) referenced.add(part.message);
+        if (part.button) referenced.add(part.button);
+      }
+      const missing = new Set([...referenced].filter((id) => !present.has(id)));
+      cleaned = withoutObjects(cleaned, missing);
+      const layerIds = new Set([slide.baseLayer.id, ...slide.layers.map((layer) => layer.id)]);
+      for (const { part } of feedbackParts(cleaned)) {
+        if (!layerIds.has(part.layer)) cleaned = withoutLayer(cleaned, part.layer);
+      }
+    }
+    slide.question = cleaned;
     assertValid(slideSchema, slide, `slide "${slide.title}"`);
   },
 

@@ -25,8 +25,15 @@ describe('format painter', () => {
     pickFormat(source);
     expect(getFormatPainterState()).toMatchObject({ armed: true, locked: false });
     const changes = consumeFormatFor(target) as { props: Record<string, unknown> };
-    expect(Object.keys(changes.props)).toEqual(['appearance']);
+    expect(Object.keys(changes.props).sort()).toEqual([
+      'appearance',
+      'margin',
+      'padding',
+      'verticalAlign',
+    ]);
     expect((changes.props['appearance'] as { opacity: number }).opacity).toBe(0.4);
+    expect(changes.props['padding']).toBe(8);
+    expect(changes.props['margin']).toBe(0);
   });
 
   it('is single-use: it disarms after landing, and stays armed over an unsuitable target', () => {
@@ -59,7 +66,51 @@ describe('format painter', () => {
     text.props.padding = 20;
     pickFormat(text);
     expect(consumeFormatFor(createTextObject('y'))).toEqual({
-      props: { autofit: 'shrinkText', padding: 20 },
+      props: { autofit: 'shrinkText', padding: 20, margin: 0, verticalAlign: 'top' },
+    });
+  });
+
+  it('copies a text box’s font and size onto another, leaving its words (alpha 10 feedback)', () => {
+    const source = createTextObject('Source');
+    source.props.text = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { textAlign: 'center' },
+          content: [
+            {
+              type: 'text',
+              text: 'Source',
+              marks: [{ type: 'textStyle', attrs: { fontFamily: 'heading', fontSize: '28px' } }],
+            },
+          ],
+        },
+      ],
+    };
+    pickFormat(source);
+    const target = createTextObject('Target');
+    const changes = consumeFormatFor(target) as { props: Record<string, unknown> };
+    expect(changes.props['text']).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { textAlign: 'center' },
+          content: [
+            {
+              type: 'text',
+              text: 'Target',
+              marks: [
+                {
+                  type: 'textStyle',
+                  attrs: { fontFamily: 'heading', fontSize: '28px' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 });
