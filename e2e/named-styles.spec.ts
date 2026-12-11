@@ -113,10 +113,14 @@ test('a text box’s font and size saved as a style, applied to another box (alp
     await boxes.first().dblclick();
     await page.keyboard.press('ControlOrMeta+a');
     await size.fill('40');
-    // Commit the size change and the text edit so the style sees the changed formatting.
+    await size.press('Enter');
+    // Commit the text edit so the style sees the changed formatting.
     const editorBox = page.locator('.text-editor-overlay .ProseMirror');
     await editorBox.click();
-    await editorBox.press('Escape');
+    await page.keyboard.press('Escape');
+    if (await page.getByTestId('text-editor').count()) {
+      await page.keyboard.press('Escape');
+    }
     await expect(page.getByTestId('text-editor')).toHaveCount(0);
     await boxes.first().click({ force: true });
     await ribbon(page, 'Home');
