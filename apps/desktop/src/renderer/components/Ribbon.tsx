@@ -16,6 +16,7 @@ import type {
   FreeformKind,
   Question,
   RichText,
+  SceneObject,
   ShapeGeometry,
   Theme,
 } from '@vedraopus/model';
@@ -364,19 +365,33 @@ function useActiveTextEditor() {
   return useSyncExternalStore(subscribeActiveTextEditor, getActiveTextEditor, () => null);
 }
 
-/** The selected (or edited) object, when it is one that carries text. */
-function currentTextObject() {
+/** The kinds that have words: every shape can hold text, an empty one gets it when typed into. */
+type TextCarryingObject = Extract<SceneObject, { type: 'text' | 'button' | 'shape' }>;
+
+/** Whether a kind carries text (every shape can hold text: an empty one gets it when typed into). */
+function hasTextKind(object: SceneObject): object is TextCarryingObject {
+  return object.type === 'text' || object.type === 'button' || object.type === 'shape';
+}
+
+/**
+ * The selected (or edited) objects that carry text. More than one when several boxes are
+ * selected, so formatting applies to all of them (alpha 10 feedback).
+ */
+function selectedTextObjects(): TextCarryingObject[] {
   const { open, view, selectedSlideId, masterTargetId, editingTextId, selection } =
     getEditorState();
-  if (!open) return null;
-  const id = editingTextId ?? (selection.length === 1 ? selection[0] : null);
-  if (!id) return null;
+  if (!open) return [];
+  const ids = editingTextId ? [editingTextId] : selection;
+  if (ids.length === 0) return [];
   const current = editedSlide(open.history.project, view, selectedSlideId, masterTargetId);
-  const obj = current?.slide.baseLayer.objects.find((o) => o.id === id);
-  if (!obj) return null;
-  // Every shape can hold text (an empty one gets text when formatted or typed into).
-  if (obj.type === 'text' || obj.type === 'button' || obj.type === 'shape') return obj;
-  return null;
+  if (!current) return [];
+  const byId = new Map(current.slide.baseLayer.objects.map((object) => [object.id, object]));
+  const found: TextCarryingObject[] = [];
+  for (const id of ids) {
+    const object = byId.get(id);
+    if (object && hasTextKind(object)) found.push(object);
+  }
+  return found;
 }
 
 type Chain = ReturnType<TextEditorInstance['chain']>;
@@ -408,7 +423,10 @@ const EMPTY_TEXT: RichText = { type: 'doc', content: [{ type: 'paragraph' }] };
 function useTextTarget() {
   const active = useActiveTextEditor();
   void useEditor();
-  const obj = currentTextObject();
+  const targets = selectedTextObjects();
+  // While editing, the text tools act on the editor's selection, not on several boxes.
+  const objects = active ? [] : targets;
+  const obj = targets[0] ?? null;
   const doc = obj ? ((obj.props.text as RichText | null) ?? EMPTY_TEXT) : null;
   const ed = active ?? (doc ? wholeTextEditor(doc) : null);
   /**
@@ -423,7 +441,8 @@ function useTextTarget() {
     }
     const open = getEditorState().open;
     if (!obj || !doc || !open) return;
-    if (!hasAnyText(doc)) {
+    const withText = objects.filter((object) => hasAnyText(object.props.text ?? EMPTY_TEXT));
+    if (withText.length === 0) {
       // Nothing to format yet: start typing in it, with the formatting ready for
       // what is typed (as office apps do). A shape gets an empty paragraph first.
       if (obj.type === 'shape' && !obj.props.text) {
@@ -436,12 +455,20 @@ function useTextTarget() {
       editor.startEditingText(obj.id);
       return;
     }
-    const whole = wholeTextEditor(doc);
-    run(whole.chain().setTextSelection(wholeRange(whole))).run();
-    open.history.execute('object.update', {
-      objectId: obj.id,
-      changes: { props: { text: whole.getJSON() } },
-    });
+    const many = withText.length > 1;
+    if (many) editor.beginGesture('Format text');
+    try {
+      for (const object of withText) {
+        const whole = wholeTextEditor((object.props.text as RichText | null) ?? EMPTY_TEXT);
+        run(whole.chain().setTextSelection(wholeRange(whole))).run();
+        open.history.execute('object.update', {
+          objectId: object.id,
+          changes: { props: { text: whole.getJSON() } },
+        });
+      }
+    } finally {
+      if (many) editor.commitGesture();
+    }
     forgetWholeText();
   };
   const refocus = () => {
@@ -449,7 +476,7 @@ function useTextTarget() {
     active.commands.focus();
     focusTextNow(active);
   };
-  return { ed, obj, editing: !!active, apply, refocus };
+  return { ed, obj, targets, editing: !!active, apply, refocus };
 }
 
 /**
@@ -903,7 +930,7 @@ function FontOptions({ current }: { current: string }) {
  * a selected object's text; dimmed when nothing with text is selected.
  */
 function TextGroups() {
-  const { ed, obj, editing, apply, refocus } = useTextTarget();
+  const { ed, obj, targets, editing, apply, refocus } = useTextTarget();
   if (!ed || !obj) return <DimmedTextGroups />;
   const textStyle = ed.getAttributes('textStyle');
   const para = ed.getAttributes('paragraph');
@@ -924,6 +951,23 @@ function TextGroups() {
   const spaceBefore = Number(para['spaceBefore'] ?? 0);
   const spaceAfter = Number(para['spaceAfter'] ?? 0);
   const href = (ed.getAttributes('link')['href'] as string) || '';
+
+  const setVerticalAlign = (value: 'top' | 'middle' | 'bottom') => {
+    const open = getEditorState().open;
+    if (!open) return;
+    const many = targets.length > 1;
+    if (many) editor.beginGesture('Align text vertically');
+    try {
+      for (const object of targets) {
+        open.history.execute('object.update', {
+          objectId: object.id,
+          changes: { props: { verticalAlign: value } },
+        });
+      }
+    } finally {
+      if (many) editor.commitGesture();
+    }
+  };
 
   const setSize = (size: number | null, focus: boolean) =>
     apply(
@@ -1046,23 +1090,43 @@ function TextGroups() {
       </Group>
       <Group label="Paragraph">
         <div className="format-rows">
-          <div className="format-row" role="radiogroup" aria-label="Alignment">
-            {(
-              [
-                ['left', 'Align left', 'alignLeft'],
-                ['center', 'Align centre', 'alignCenter'],
-                ['right', 'Align right', 'alignRight'],
-                ['justify', 'Justify', 'alignJustify'],
-              ] as const
-            ).map(([value, label, icon]) => (
-              <IconButton
-                key={value}
-                label={label}
-                icon={icon}
-                pressed={align === value}
-                onClick={() => apply((chain) => chain.setTextAlign(value))}
-              />
-            ))}
+          {/* One row for both kinds of alignment, so the group keeps to two rows (B49). */}
+          <div className="format-row">
+            <div className="format-set" role="radiogroup" aria-label="Alignment">
+              {(
+                [
+                  ['left', 'Align left', 'alignLeft'],
+                  ['center', 'Align centre', 'alignCenter'],
+                  ['right', 'Align right', 'alignRight'],
+                  ['justify', 'Justify', 'alignJustify'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={align === value}
+                  onClick={() => apply((chain) => chain.setTextAlign(value))}
+                />
+              ))}
+            </div>
+            <div className="format-set" role="radiogroup" aria-label="Vertical alignment">
+              {(
+                [
+                  ['top', 'Align top', 'alignTop'],
+                  ['middle', 'Align middle', 'alignMiddle'],
+                  ['bottom', 'Align bottom', 'alignBottom'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={obj.props.verticalAlign === value}
+                  onClick={() => setVerticalAlign(value)}
+                />
+              ))}
+            </div>
           </div>
           <div className="format-row">
             <IconButton

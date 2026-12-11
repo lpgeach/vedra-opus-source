@@ -747,8 +747,9 @@ export function Timeline({ open, current }: { open: OpenProject; current: Curren
                 onClick: () => editor.setRibbonTab('insert'),
               }}
             >
-              No objects on this slide yet. Add text, shapes, pictures, buttons and more from the
-              Insert tab; each gets a row here, with when it appears and for how long.
+              {narration.length > 0
+                ? 'No visual objects on this slide yet. Add text, shapes, pictures, buttons and more from the Insert tab; each gets a row here, with when it appears and for how long.'
+                : 'No objects on this slide yet. Add text, shapes, pictures, buttons and more from the Insert tab; each gets a row here, with when it appears and for how long.'}
             </EmptyState>
           )}
           {rows.slice(narration.length).map((object) => rowOf(object))}

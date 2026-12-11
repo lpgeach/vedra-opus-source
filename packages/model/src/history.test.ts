@@ -107,6 +107,9 @@ function shape(name = 'Rectangle'): ShapeObject {
         opacity: 1,
       },
       text: null,
+      padding: 8,
+      margin: 0,
+      verticalAlign: 'middle',
     },
   };
 }

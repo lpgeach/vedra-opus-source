@@ -238,7 +238,13 @@ function paintedPath(
 function renderShape(object: ShapeObject, context: RenderContext): RenderNode {
   const { geometry, appearance, text } = object.props;
   const { width, height } = object.frame;
-  const label = text && renderTextBlock(text, context, { padding: 8, align: 'center' });
+  const label =
+    text &&
+    renderTextBlock(text, context, {
+      padding: object.props.padding,
+      margin: object.props.margin,
+      verticalAlign: object.props.verticalAlign,
+    });
 
   if (!isOpen(geometry)) {
     const outline =
@@ -484,7 +490,8 @@ function renderTable(object: TableObject, context: RenderContext): RenderNode {
           [
             renderTextBlock(cell.text, context, {
               padding: props.padding,
-              align: 'start',
+              margin: props.margin,
+              verticalAlign: 'top',
               ...(header ? { color: headerText } : {}),
             }),
           ],
@@ -573,7 +580,11 @@ function renderButton(object: ButtonObject, context: RenderContext): RenderNode 
   const { width, height } = object.frame;
   return wrapper(object, appearanceStyle(appearance, context), [
     paintedPath(roundRectPath(width, height, cornerRadius), appearance, object, context),
-    renderTextBlock(text, context, { padding: 8, align: 'center' }),
+    renderTextBlock(text, context, {
+      padding: object.props.padding,
+      margin: object.props.margin,
+      verticalAlign: object.props.verticalAlign,
+    }),
   ]);
 }
 
@@ -581,10 +592,16 @@ function renderButton(object: ButtonObject, context: RenderContext): RenderNode 
  * A question's answer (docs/briefs/P7.1-question-model.md): a round or square
  * mark, filled when the choice is drawn selected, beside its words.
  */
+function sides(value: number | { top: number; right: number; bottom: number; left: number }) {
+  return typeof value === 'number'
+    ? { top: value, right: value, bottom: value, left: value }
+    : value;
+}
 function renderChoice(object: ChoiceObject, context: RenderContext, selected: boolean): RenderNode {
-  const { text, mark, padding } = object.props;
+  const { text, mark, padding, margin, verticalAlign } = object.props;
   const { height } = object.frame;
-  const size = Math.max(10, Math.min(22, height - 2 * padding));
+  const pad = sides(padding);
+  const size = Math.max(10, Math.min(22, height - pad.top - pad.bottom));
   const line = context.theme.colors.text;
   const fill = context.theme.colors.accent1;
   const top = (height - size) / 2;
@@ -641,7 +658,7 @@ function renderChoice(object: ChoiceObject, context: RenderContext, selected: bo
           viewBox: `0 0 ${num(size)} ${num(size)}`,
           'aria-hidden': 'true',
         },
-        style: { position: 'absolute', left: px(padding), top: px(top), overflow: 'visible' },
+        style: { position: 'absolute', left: px(pad.left), top: px(top), overflow: 'visible' },
       },
       shape,
     ),
@@ -650,13 +667,13 @@ function renderChoice(object: ChoiceObject, context: RenderContext, selected: bo
       {
         style: {
           position: 'absolute',
-          left: px(padding + size),
+          left: px(pad.left + size),
           top: '0',
           right: '0',
           bottom: '0',
         },
       },
-      [renderTextBlock(text, context, { padding, align: 'center' })],
+      [renderTextBlock(text, context, { padding, margin, verticalAlign })],
     ),
   ]);
 }
@@ -766,8 +783,8 @@ function renderDropdown(object: DropdownObject, context: RenderContext): RenderN
 }
 
 function renderText(object: TextObject, context: RenderContext): RenderNode {
-  const { text, padding, autofit, heading } = object.props;
-  const block = renderTextBlock(text, context, { padding, align: 'start', autofit });
+  const { text, padding, margin, autofit, heading, verticalAlign } = object.props;
+  const block = renderTextBlock(text, context, { padding, margin, verticalAlign, autofit });
   // A heading for screen readers (B40); it looks as it did.
   return wrapper(object, {}, [
     heading === null
