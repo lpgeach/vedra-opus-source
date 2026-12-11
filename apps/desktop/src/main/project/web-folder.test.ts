@@ -24,32 +24,36 @@ async function folder(files: Record<string, string>): Promise<string> {
 }
 
 describe('importWebFolder', () => {
-  it('copies every file by its path, starting at index.html, kinds of file with their own extensions', { timeout: 30_000 }, async () => {
-    const root = await folder({
-      'index.html': '<p>Hi</p>',
-      'js/app.js': 'console.log(1)',
-      'css/site.css': 'p{}',
-      LICENSE: 'MIT',
-    });
-    const workspace = join(temp, 'work');
-    const imported = await importWebFolder(workspace, root);
-    expect(imported.entry).toBe('index.html');
-    const byPath = new Map(imported.files.map((file) => [file.path, file]));
-    expect([...byPath.keys()].sort()).toEqual([
-      'LICENSE',
-      'css/site.css',
-      'index.html',
-      'js/app.js',
-    ]);
-    expect(byPath.get('js/app.js')!.meta).toMatchObject({
-      kind: 'file',
-      ext: 'js',
-      fileName: 'app.js',
-    });
-    // A file with no extension is kept as .bin.
-    expect(byPath.get('LICENSE')!.meta.ext).toBe('bin');
-    expect((await readdir(join(workspace, 'assets'))).length).toBe(4);
-  });
+  it(
+    'copies every file by its path, starting at index.html, kinds of file with their own extensions',
+    { timeout: 30_000 },
+    async () => {
+      const root = await folder({
+        'index.html': '<p>Hi</p>',
+        'js/app.js': 'console.log(1)',
+        'css/site.css': 'p{}',
+        LICENSE: 'MIT',
+      });
+      const workspace = join(temp, 'work');
+      const imported = await importWebFolder(workspace, root);
+      expect(imported.entry).toBe('index.html');
+      const byPath = new Map(imported.files.map((file) => [file.path, file]));
+      expect([...byPath.keys()].sort()).toEqual([
+        'LICENSE',
+        'css/site.css',
+        'index.html',
+        'js/app.js',
+      ]);
+      expect(byPath.get('js/app.js')!.meta).toMatchObject({
+        kind: 'file',
+        ext: 'js',
+        fileName: 'app.js',
+      });
+      // A file with no extension is kept as .bin.
+      expect(byPath.get('LICENSE')!.meta.ext).toBe('bin');
+      expect((await readdir(join(workspace, 'assets'))).length).toBe(4);
+    },
+  );
 
   it('starts at another page at the top when there is no index.html, and refuses a folder with none', async () => {
     const one = await folder({ 'start.html': '<p></p>', 'sub/index.html': '<p></p>' });
