@@ -43,6 +43,25 @@ export function isNewer(candidate: string, current: string): boolean {
     const [main = '', pre] = version.replace(/^v/, '').split('-', 2);
     return { parts: main.split('.').map((part) => Number(part) || 0), pre: pre ?? null };
   };
+  // Semver-ish prerelease compare: numeric identifiers compare numerically (A11.9).
+  const cmpPre = (left: string, right: string): number => {
+    const ls = left.split('.');
+    const rs = right.split('.');
+    for (let i = 0; i < Math.max(ls.length, rs.length); i++) {
+      const l = ls[i];
+      const r = rs[i];
+      if (l === undefined) return -1;
+      if (r === undefined) return 1;
+      if (l === r) continue;
+      const ln = /^[0-9]+$/.test(l);
+      const rn = /^[0-9]+$/.test(r);
+      if (ln && rn) return Number(l) - Number(r);
+      if (ln) return -1; // numeric < non-numeric
+      if (rn) return 1;
+      return l < r ? -1 : 1;
+    }
+    return 0;
+  };
   const a = parse(candidate);
   const b = parse(current);
   for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
@@ -52,7 +71,7 @@ export function isNewer(candidate: string, current: string): boolean {
   if (a.pre === b.pre) return false;
   if (a.pre === null) return true;
   if (b.pre === null) return false;
-  return a.pre > b.pre;
+  return cmpPre(a.pre, b.pre) > 0;
 }
 
 export class Updates {

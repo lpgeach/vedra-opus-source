@@ -63,6 +63,11 @@ describe('versions', () => {
     expect(isNewer('1.3.0', '1.3.0-beta.2')).toBe(true);
     expect(isNewer('1.3.0-beta.3', '1.3.0-beta.2')).toBe(true);
     expect(isNewer('1.3.0-beta.1', '1.3.0')).toBe(false);
+    // Alpha/beta numbers compare numerically (A11.9: alpha.10 was treated as older than alpha.9).
+    expect(isNewer('0.1.0-alpha.10', '0.1.0-alpha.9')).toBe(true);
+    expect(isNewer('0.1.0-alpha.2', '0.1.0-alpha.10')).toBe(false);
+    expect(isNewer('0.1.0-beta.1', '0.1.0-alpha.10')).toBe(true);
+    expect(isNewer('1.0.0-rc.2', '1.0.0-rc.10')).toBe(false);
   });
 });
 
