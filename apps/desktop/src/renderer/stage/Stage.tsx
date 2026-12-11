@@ -408,24 +408,45 @@ export function Stage({
     cell: { row: number; column: number } | null = null,
   ): {
     doc: RichText;
-    padding: number;
-    align: 'center' | 'start';
+    padding: number | { top: number; right: number; bottom: number; left: number };
+    margin?: number | { top: number; right: number; bottom: number; left: number };
+    verticalAlign: 'top' | 'middle' | 'bottom';
     autofit: 'none' | 'shrinkText' | 'growShape';
   } | null => {
     if (object.type === 'text')
       return {
         doc: object.props.text,
         padding: object.props.padding,
-        align: 'start',
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
         autofit: object.props.autofit,
       };
     if (object.type === 'button')
-      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+      return {
+        doc: object.props.text,
+        padding: object.props.padding,
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
+        autofit: 'none',
+      };
     if (object.type === 'shape' && object.props.text)
-      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+      return {
+        doc: object.props.text,
+        padding: object.props.padding,
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
+        autofit: 'none',
+      };
     if (object.type === 'table' && cell) {
       const doc = object.props.rows[cell.row]?.cells[cell.column]?.text;
-      if (doc) return { doc, padding: object.props.padding, align: 'start', autofit: 'none' };
+      if (doc)
+        return {
+          doc,
+          padding: object.props.padding,
+          margin: object.props.margin,
+          verticalAlign: 'top',
+          autofit: 'none',
+        };
     }
     return null;
   };
@@ -1178,7 +1199,8 @@ export function Stage({
                           }
                           doc={tp.doc}
                           padding={tp.padding}
-                          align={tp.align}
+                          margin={tp.margin}
+                          verticalAlign={tp.verticalAlign}
                           autofit={tp.autofit}
                           context={context}
                           onCommit={(doc, patch) =>

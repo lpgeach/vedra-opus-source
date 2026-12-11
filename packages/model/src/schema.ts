@@ -14,7 +14,7 @@ import { LABEL_KEYS, LANGUAGE_TAG } from './labels';
 import type { LabelKey } from './labels';
 import { isPathData } from './path-data';
 
-export const FORMAT_VERSION = 52;
+export const FORMAT_VERSION = 53;
 
 // ---------------------------------------------------------------- primitives
 
@@ -28,6 +28,19 @@ export type AssetHash = z.infer<typeof assetHashSchema>;
 const finite = z.number().refine(Number.isFinite, 'must be a finite number');
 const nonNegative = finite.min(0);
 const unitInterval = finite.min(0).max(1);
+/** Padding/margins on one side or all four (legacy number = all four). */
+export const boxSidesSchema = z.strictObject({
+  top: nonNegative,
+  right: nonNegative,
+  bottom: nonNegative,
+  left: nonNegative,
+});
+export type BoxSides = z.infer<typeof boxSidesSchema>;
+export const spacingSchema = z.union([nonNegative, boxSidesSchema]);
+export type Spacing = z.infer<typeof spacingSchema>;
+/** Where text sits vertically in its box. */
+export const verticalAlignSchema = z.enum(['top', 'middle', 'bottom']);
+export type VerticalAlign = z.infer<typeof verticalAlignSchema>;
 
 // --------------------------------------------------------------------- theme
 
@@ -366,8 +379,8 @@ export type Animations = z.infer<typeof animationsSchema>;
 /**
  * The parts of a look a style gives an object (B57), each of which the object can change by
  * hand: a shape's or button's fill, line, shadow and opacity, a button's corners, a picture's
- * opacity, a text box's fitting and padding; and since B60 (format 51) how it looks in each
- * state the style has, a state by its id.
+ * opacity, a text box's fitting, padding, margin and vertical alignment; and since B60
+ * (format 51) how it looks in each state the style has, a state by its id.
  */
 export const lookParts = [
   'fill',
@@ -378,6 +391,8 @@ export const lookParts = [
   'opacity',
   'autofit',
   'padding',
+  'margin',
+  'verticalAlign',
   'text',
   ...STYLE_STATES,
 ] as const;
@@ -424,7 +439,12 @@ export const textObjectSchema = z.strictObject({
   props: z.strictObject({
     text: richTextSchema,
     autofit: z.enum(['none', 'shrinkText', 'growShape']),
-    padding: nonNegative,
+    /** Space inside the box, around the text (all four sides, or each side). */
+    padding: spacingSchema,
+    /** Space outside the text block (all four sides, or each side). */
+    margin: spacingSchema.optional().default(0),
+    /** Where the text sits vertically in the box. */
+    verticalAlign: verticalAlignSchema.optional().default('top'),
     /**
      * Marks a text box as a layout's title or content placeholder (in a
      * layout), or as the slide's own copy of one. Ordinary text boxes are null.
@@ -446,6 +466,9 @@ export const shapeObjectSchema = z.strictObject({
     geometry: shapeGeometrySchema,
     appearance: appearanceSchema,
     text: richTextSchema.nullable(),
+    padding: spacingSchema.optional().default(8),
+    margin: spacingSchema.optional().default(0),
+    verticalAlign: verticalAlignSchema.optional().default('middle'),
   }),
 });
 export type ShapeObject = z.infer<typeof shapeObjectSchema>;
@@ -471,6 +494,9 @@ export const buttonObjectSchema = z.strictObject({
     appearance: appearanceSchema,
     cornerRadius: nonNegative,
     text: richTextSchema,
+    padding: spacingSchema.optional().default(8),
+    margin: spacingSchema.optional().default(0),
+    verticalAlign: verticalAlignSchema.optional().default('middle'),
   }),
 });
 export type ButtonObject = z.infer<typeof buttonObjectSchema>;
@@ -573,7 +599,9 @@ export const choiceObjectSchema = z.strictObject({
   props: z.strictObject({
     text: richTextSchema,
     mark: z.enum(['radio', 'checkbox']),
-    padding: nonNegative,
+    padding: spacingSchema,
+    margin: spacingSchema.optional().default(0),
+    verticalAlign: verticalAlignSchema.optional().default('middle'),
   }),
 });
 export type ChoiceObject = z.infer<typeof choiceObjectSchema>;
@@ -881,8 +909,10 @@ export const tableObjectSchema = z.strictObject({
     bandFill: colorSchema.nullable(),
     borderColor: colorSchema,
     borderWidth: finite.min(0).max(8),
-    /** Inside each cell, in stage units. */
-    padding: finite.min(0).max(40),
+    /** Inside each cell, in stage units (all four sides, or each side). */
+    padding: spacingSchema,
+    /** Space outside the text block in each cell (all four sides, or each side). */
+    margin: spacingSchema.optional().default(0),
   }),
 });
 export type TableObject = z.infer<typeof tableObjectSchema>;
@@ -1989,7 +2019,7 @@ export type PublishSettings = z.infer<typeof publishSettingsSchema>;
 /**
  * The formatting of a text box's words (format 52): the first run's font, size, colour and
  * marks, and the first paragraph's alignment and spacing. Used by the Format Painter and by
- * named styles, so both copy and apply text formatting, not only the box's fit and padding.
+ * named styles, so both copy and apply text formatting, not only the box's fit and spacing.
  */
 export const textLookSchema = z.strictObject({
   fontFamily: z.string().max(200).optional(),
@@ -2020,7 +2050,9 @@ export const styleLookSchema = z.strictObject({
   opacity: unitInterval.optional(),
   /** A text box's fitting and padding. */
   autofit: z.enum(['none', 'shrinkText', 'growShape']).optional(),
-  padding: nonNegative.optional(),
+  padding: spacingSchema.optional(),
+  margin: spacingSchema.optional(),
+  verticalAlign: verticalAlignSchema.optional(),
   /** The formatting of its words (format 52). */
   text: textLookSchema.optional(),
   /**

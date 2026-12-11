@@ -25,8 +25,15 @@ describe('format painter', () => {
     pickFormat(source);
     expect(getFormatPainterState()).toMatchObject({ armed: true, locked: false });
     const changes = consumeFormatFor(target) as { props: Record<string, unknown> };
-    expect(Object.keys(changes.props)).toEqual(['appearance']);
+    expect(Object.keys(changes.props).sort()).toEqual([
+      'appearance',
+      'margin',
+      'padding',
+      'verticalAlign',
+    ]);
     expect((changes.props['appearance'] as { opacity: number }).opacity).toBe(0.4);
+    expect(changes.props['padding']).toBe(8);
+    expect(changes.props['margin']).toBe(0);
   });
 
   it('is single-use: it disarms after landing, and stays armed over an unsuitable target', () => {
@@ -59,7 +66,7 @@ describe('format painter', () => {
     text.props.padding = 20;
     pickFormat(text);
     expect(consumeFormatFor(createTextObject('y'))).toEqual({
-      props: { autofit: 'shrinkText', padding: 20 },
+      props: { autofit: 'shrinkText', padding: 20, margin: 0, verticalAlign: 'top' },
     });
   });
 

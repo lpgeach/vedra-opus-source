@@ -476,7 +476,7 @@ function useTextTarget() {
     active.commands.focus();
     focusTextNow(active);
   };
-  return { ed, obj, editing: !!active, apply, refocus };
+  return { ed, obj, targets, editing: !!active, apply, refocus };
 }
 
 /**
@@ -930,7 +930,7 @@ function FontOptions({ current }: { current: string }) {
  * a selected object's text; dimmed when nothing with text is selected.
  */
 function TextGroups() {
-  const { ed, obj, editing, apply, refocus } = useTextTarget();
+  const { ed, obj, targets, editing, apply, refocus } = useTextTarget();
   if (!ed || !obj) return <DimmedTextGroups />;
   const textStyle = ed.getAttributes('textStyle');
   const para = ed.getAttributes('paragraph');
@@ -951,6 +951,23 @@ function TextGroups() {
   const spaceBefore = Number(para['spaceBefore'] ?? 0);
   const spaceAfter = Number(para['spaceAfter'] ?? 0);
   const href = (ed.getAttributes('link')['href'] as string) || '';
+
+  const setVerticalAlign = (value: 'top' | 'middle' | 'bottom') => {
+    const open = getEditorState().open;
+    if (!open) return;
+    const many = targets.length > 1;
+    if (many) editor.beginGesture('Align text vertically');
+    try {
+      for (const object of targets) {
+        open.history.execute('object.update', {
+          objectId: object.id,
+          changes: { props: { verticalAlign: value } },
+        });
+      }
+    } finally {
+      if (many) editor.commitGesture();
+    }
+  };
 
   const setSize = (size: number | null, focus: boolean) =>
     apply(
@@ -1073,23 +1090,43 @@ function TextGroups() {
       </Group>
       <Group label="Paragraph">
         <div className="format-rows">
-          <div className="format-row" role="radiogroup" aria-label="Alignment">
-            {(
-              [
-                ['left', 'Align left', 'alignLeft'],
-                ['center', 'Align centre', 'alignCenter'],
-                ['right', 'Align right', 'alignRight'],
-                ['justify', 'Justify', 'alignJustify'],
-              ] as const
-            ).map(([value, label, icon]) => (
-              <IconButton
-                key={value}
-                label={label}
-                icon={icon}
-                pressed={align === value}
-                onClick={() => apply((chain) => chain.setTextAlign(value))}
-              />
-            ))}
+          {/* One row for both kinds of alignment, so the group keeps to two rows (B49). */}
+          <div className="format-row">
+            <div className="format-set" role="radiogroup" aria-label="Alignment">
+              {(
+                [
+                  ['left', 'Align left', 'alignLeft'],
+                  ['center', 'Align centre', 'alignCenter'],
+                  ['right', 'Align right', 'alignRight'],
+                  ['justify', 'Justify', 'alignJustify'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={align === value}
+                  onClick={() => apply((chain) => chain.setTextAlign(value))}
+                />
+              ))}
+            </div>
+            <div className="format-set" role="radiogroup" aria-label="Vertical alignment">
+              {(
+                [
+                  ['top', 'Align top', 'alignTop'],
+                  ['middle', 'Align middle', 'alignMiddle'],
+                  ['bottom', 'Align bottom', 'alignBottom'],
+                ] as const
+              ).map(([value, label, icon]) => (
+                <IconButton
+                  key={value}
+                  label={label}
+                  icon={icon}
+                  pressed={obj.props.verticalAlign === value}
+                  onClick={() => setVerticalAlign(value)}
+                />
+              ))}
+            </div>
           </div>
           <div className="format-row">
             <IconButton
