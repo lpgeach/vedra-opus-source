@@ -114,7 +114,9 @@ test('a text box’s font and size saved as a style, applied to another box (alp
     await page.keyboard.press('ControlOrMeta+a');
     await size.fill('40');
     await size.press('Enter');
-    await page.keyboard.press('Escape');
+    // Commit the text edit so the style sees the changed formatting.
+    await page.getByTestId('text-editor').press('Escape');
+    await expect(page.getByTestId('text-editor')).toHaveCount(0);
     await ribbon(page, 'Home');
     await expect(styles.getByTestId('style-changed')).toHaveText('+ changes');
     await styles.getByRole('button', { name: 'Big Text options' }).click();
