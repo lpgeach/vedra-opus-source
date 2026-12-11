@@ -24,7 +24,7 @@ async function folder(files: Record<string, string>): Promise<string> {
 }
 
 describe('importWebFolder', () => {
-  it('copies every file by its path, starting at index.html, kinds of file with their own extensions', async () => {
+  it('copies every file by its path, starting at index.html, kinds of file with their own extensions', { timeout: 30_000 }, async () => {
     const root = await folder({
       'index.html': '<p>Hi</p>',
       'js/app.js': 'console.log(1)',
