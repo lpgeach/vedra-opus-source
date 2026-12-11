@@ -14,6 +14,7 @@ export * from './translation';
 export * from './xliff';
 export * from './translation-text';
 export { shapePreset, shapePresetLabel, shapePresetNames } from './shapes';
+export { applyTextLook, textLookOf } from './text-look';
 export { isPathData, parsePathData, writePathData } from './path-data';
 export type { PathCommand } from './path-data';
 export {

@@ -103,7 +103,7 @@ test('text parity: editor rendering and static rendering of the same document ar
         const ParagraphExtended = Paragraph.extend({ addAttributes(){ return { ...this.parent?.(), textAlign:{default:null,parseHTML:e=>e.style.textAlign||null,renderHTML:a=>a.textAlign?{style:'text-align: '+a.textAlign}:{}}, lineHeight:{default:null,parseHTML:e=>e.style.lineHeight||null,renderHTML:a=>a.lineHeight?{style:'line-height: '+a.lineHeight}:{}}, spaceBefore:{default:null,parseHTML:()=>null,renderHTML:a=>typeof a.spaceBefore==='number'?{style:'margin-top: '+a.spaceBefore+'px'}:{}}, spaceAfter:{default:null,parseHTML:()=>null,renderHTML:a=>typeof a.spaceAfter==='number'?{style:'margin-bottom: '+a.spaceAfter+'px'}:{}} }; }});
         const doc = ${docJson};
         const mount = document.getElementById('editor');
-        mount.innerHTML = '<div class="vo-object" data-object-id="obj-parity" data-object-type="text" style="position:absolute;left:0px;top:0px;width:360px;height:260px"><div class="vo-text" data-align="start" style="position:absolute;inset:0;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden"><div id="ed"></div></div></div>';
+        mount.innerHTML = '<div class="vo-object" data-object-id="obj-parity" data-object-type="text" style="position:absolute;left:0px;top:0px;width:360px;height:260px"><div class="vo-text" data-valign="top" style="position:absolute;inset:0;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden"><div id="ed"></div></div></div>';
         const edEl = document.getElementById('ed');
         edEl.style.width='100%';
         edEl.style.fontFamily="'Inter', sans-serif";

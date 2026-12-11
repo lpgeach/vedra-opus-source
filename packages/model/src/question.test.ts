@@ -139,6 +139,39 @@ describe('question commands', () => {
     expect(history.project.scenes[0]!.slides[0]!.question).toEqual(question);
   });
 
+  it('drops a choice deleted since Form View last read the question', () => {
+    // Alpha 10 feedback: deleting a choice selected in Form View, then another edit that
+    // re-set the stale question, left the choice id in the project and blocked preview.
+    const { project, slide, question } = quizProject();
+    const history = createHistory(parseProject(project), { validate: true });
+    const removed = question.choices[1]!;
+    history.execute('object.remove', { objectIds: [removed.object] });
+    // The Form View's old snapshot still names the deleted choice.
+    history.execute('slide.setQuestion', { slideId: slide.id, question });
+    const after = history.project.scenes[0]!.slides[0]!.question as ChoiceQuestion;
+    expect(after.choices.map((choice) => choice.object)).not.toContain(removed.object);
+    expect(issues(history.project)).toEqual([]);
+  });
+
+  it('drops a feedback layer deleted since Form View last read the question', () => {
+    const { project, slide, question } = quizProject();
+    const history = createHistory(parseProject(project), { validate: true });
+    // A stale snapshot names a feedback layer that is not on the slide.
+    history.execute('slide.setQuestion', {
+      slideId: slide.id,
+      question: {
+        ...question,
+        feedback: {
+          ...question.feedback,
+          correct: { layer: 'layer_missing', message: null, button: null },
+        },
+      },
+    });
+    const after = history.project.scenes[0]!.slides[0]!.question as ChoiceQuestion;
+    expect(after.feedback.correct).toBeNull();
+    expect(issues(history.project)).toEqual([]);
+  });
+
   it('gives a copied question new choice ids, naming the copied objects', () => {
     const { project, slide, question } = quizProject();
     const copy = cloneSlide(slide);

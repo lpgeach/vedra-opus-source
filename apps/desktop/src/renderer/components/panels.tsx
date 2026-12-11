@@ -859,6 +859,95 @@ function NumberField({
   );
 }
 
+type BoxSpacingValue = number | { top: number; right: number; bottom: number; left: number };
+function sidesOf(v: BoxSpacingValue) {
+  return typeof v === 'number' ? { top: v, right: v, bottom: v, left: v } : v;
+}
+function SpacingField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: BoxSpacingValue;
+  onChange: (v: BoxSpacingValue) => void;
+}) {
+  const s = sidesOf(value);
+  const set = (side: 'top' | 'right' | 'bottom' | 'left', n: number) =>
+    onChange({ ...s, [side]: Math.max(0, Math.round(n)) });
+  const sides: Array<{ side: 'top' | 'right' | 'bottom' | 'left'; name: string }> = [
+    { side: 'top', name: 'Top' },
+    { side: 'bottom', name: 'Bottom' },
+    { side: 'left', name: 'Left' },
+    { side: 'right', name: 'Right' },
+  ];
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'max-content minmax(0, 1fr) max-content minmax(0, 1fr)',
+          gap: '6px 8px',
+          alignItems: 'center',
+        }}
+      >
+        {sides.map(({ side, name }) => (
+          <label key={side} style={{ display: 'contents' }} aria-label={`${label} ${side}`}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted, inherit)' }}>{name}</span>
+            <NumericInput
+              aria-label={`${label} ${side}`}
+              value={String(Number.isFinite(s[side]) ? s[side] : 0)}
+              undoLabel={`Change ${label} ${side}`}
+              style={{ width: '100%', minWidth: 0 }}
+              onValue={(n) => {
+                if (n !== null) set(side, n);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const VERTICAL_ALIGNMENTS = [
+  ['top', 'Align top', 'alignTop'],
+  ['middle', 'Align middle', 'alignMiddle'],
+  ['bottom', 'Align bottom', 'alignBottom'],
+] as const;
+
+function VerticalAlignField({
+  value,
+  onChange,
+  label = 'Vertical align',
+}: {
+  value: 'top' | 'middle' | 'bottom';
+  onChange: (v: 'top' | 'middle' | 'bottom') => void;
+  label?: string;
+}) {
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div role="radiogroup" aria-label={label} style={{ display: 'flex', gap: 4 }}>
+        {VERTICAL_ALIGNMENTS.map(([side, name, icon]) => (
+          <button
+            key={side}
+            type="button"
+            className="ribbon-button small icon-only"
+            aria-label={name}
+            title={name}
+            aria-pressed={value === side}
+            onClick={() => onChange(side)}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ColorField({
   label,
   color,
@@ -1227,23 +1316,80 @@ function FormatPanel({ open, current }: { open: OpenProject; current: CurrentSli
                   <option value="growShape">Grow shape</option>
                 </select>
               </label>
-              <NumberField
+              <VerticalAlignField
+                value={first.props.verticalAlign}
+                onChange={(v) => updateSelected(() => ({ props: { verticalAlign: v } }))}
+              />
+              <SpacingField
                 label="Padding"
                 value={first.props.padding}
-                onChange={(v) =>
-                  updateSelected(() => ({ props: { padding: Math.max(0, Math.round(v)) } }))
-                }
+                onChange={(v) => updateSelected(() => ({ props: { padding: v } }))}
+              />
+              <SpacingField
+                label="Margin"
+                value={first.props.margin}
+                onChange={(v) => updateSelected(() => ({ props: { margin: v } }))}
               />
             </FormatSection>
           )}
           {sameType && first.type === 'button' && (
             <FormatSection title="Button">
+              <VerticalAlignField
+                value={first.props.verticalAlign}
+                onChange={(v) => updateSelected(() => ({ props: { verticalAlign: v } }))}
+              />
               <NumberField
                 label="Corner radius"
                 value={first.props.cornerRadius}
                 onChange={(v) =>
                   updateSelected(() => ({ props: { cornerRadius: Math.max(0, Math.round(v)) } }))
                 }
+              />
+              <SpacingField
+                label="Padding"
+                value={first.props.padding}
+                onChange={(v) => updateSelected(() => ({ props: { padding: v } }))}
+              />
+              <SpacingField
+                label="Margin"
+                value={first.props.margin}
+                onChange={(v) => updateSelected(() => ({ props: { margin: v } }))}
+              />
+            </FormatSection>
+          )}
+          {sameType && first.type === 'shape' && (
+            <FormatSection title="Shape text">
+              <VerticalAlignField
+                value={first.props.verticalAlign}
+                onChange={(v) => updateSelected(() => ({ props: { verticalAlign: v } }))}
+              />
+              <SpacingField
+                label="Padding"
+                value={first.props.padding}
+                onChange={(v) => updateSelected(() => ({ props: { padding: v } }))}
+              />
+              <SpacingField
+                label="Margin"
+                value={first.props.margin}
+                onChange={(v) => updateSelected(() => ({ props: { margin: v } }))}
+              />
+            </FormatSection>
+          )}
+          {sameType && first.type === 'choice' && (
+            <FormatSection title="Choice">
+              <VerticalAlignField
+                value={first.props.verticalAlign}
+                onChange={(v) => updateSelected(() => ({ props: { verticalAlign: v } }))}
+              />
+              <SpacingField
+                label="Padding"
+                value={first.props.padding}
+                onChange={(v) => updateSelected(() => ({ props: { padding: v } }))}
+              />
+              <SpacingField
+                label="Margin"
+                value={first.props.margin}
+                onChange={(v) => updateSelected(() => ({ props: { margin: v } }))}
               />
             </FormatSection>
           )}

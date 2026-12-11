@@ -161,6 +161,57 @@ test('a selected text box can be formatted as a whole without editing it', async
   }
 });
 
+test('several selected text boxes take a font size and bold together (alpha 10 feedback)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1] });
+    await page.getByRole('button', { name: 'New Project' }).click();
+    const boxes = page.locator('.stage-slide > [data-object-type="text"]');
+    const insert = async (words: string) => {
+      await tabNamed(page, 'Insert').click();
+      await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+      await boxes.last().dblclick();
+      await page.keyboard.type(words);
+      await page.keyboard.press('Escape');
+    };
+    // Apart, so a click on one does not land on the other.
+    const place = async (x: number) => {
+      await page.getByRole('tab', { name: 'Object', exact: true }).click();
+      const panel = page.getByTestId('format-panel');
+      await panel.getByLabel('X', { exact: true }).fill(String(x));
+      await panel.getByLabel('Y', { exact: true }).fill('100');
+    };
+    await insert('First box');
+    await place(100);
+    await insert('Second box');
+    await place(700);
+
+    // Both selected: the text tools act on all of them, as one step.
+    await tabNamed(page, 'Home').click();
+    await boxes.first().click({ force: true });
+    await boxes.last().click({ modifiers: ['Shift'], force: true });
+    const size = page.getByLabel('Font size');
+    await size.fill('24');
+    await size.press('Enter');
+    for (const box of [boxes.first(), boxes.last()]) {
+      expect(await box.locator('span[style*="font-size"]').getAttribute('style')).toContain('24px');
+    }
+    await page.getByRole('button', { name: 'Bold', exact: true }).click();
+    await expect(boxes.first().locator('strong')).toContainText('First box');
+    await expect(boxes.last().locator('strong')).toContainText('Second box');
+
+    // One undo takes both boxes back.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(boxes.first().locator('strong')).toHaveCount(0);
+    await expect(boxes.last().locator('strong')).toHaveCount(0);
+    expect(await boxes.first().locator('span[style*="font-size"]').getAttribute('style')).toContain(
+      '24px',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 test("the font sizes list offers every size, whatever size the text is (B52, a tester's report)", async () => {
   const { app, page } = await launchApp();
   try {
@@ -214,6 +265,28 @@ test('the icon tools: alignment, lists, spacing, link and fit', async () => {
     await expect(button('Align centre')).toHaveAttribute('aria-pressed', 'true');
     await expect(button('Align left')).toHaveAttribute('aria-pressed', 'false');
     await expect(box.locator('p')).toHaveCSS('text-align', 'center');
+
+    // Vertical alignment is one-of-three, and the text block follows it. The
+    // format panel has buttons with the same names, so use the ribbon's.
+    const vertical = (name: string) =>
+      page.getByTestId('ribbon').getByRole('button', { name, exact: true });
+    const block = box.locator('.vo-text').first();
+    await expect(vertical('Align top')).toHaveAttribute('aria-pressed', 'true');
+    await vertical('Align middle').click();
+    await expect(vertical('Align middle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(vertical('Align top')).toHaveAttribute('aria-pressed', 'false');
+    await expect(block).toHaveCSS('justify-content', 'center');
+    await vertical('Align bottom').click();
+    await expect(block).toHaveCSS('justify-content', 'flex-end');
+    await vertical('Align top').click();
+
+    // With both kinds of alignment, the Paragraph group still keeps to two rows (B49).
+    const paragraphRows = await page
+      .getByTestId('ribbon')
+      .getByRole('group', { name: 'Paragraph', exact: true })
+      .locator('.format-row')
+      .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    expect(new Set(paragraphRows).size, JSON.stringify(paragraphRows)).toBeLessThanOrEqual(2);
 
     await button('Bulleted list').click();
     await expect(box.locator('ul li')).toHaveCount(1);

@@ -64,6 +64,72 @@ test('a look saved as a style, applied, and used for new buttons', async () => {
   }
 });
 
+test('a text box’s font and size saved as a style, applied to another box (alpha 10 feedback)', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await answerDialogs(app, { message: [1, 1] });
+    await page.getByRole('button', { name: 'New Project', exact: true }).click();
+    const boxes = page.locator('.stage-slide > [data-object-type="text"]');
+
+    // A heading-size box, its look saved as "Big Text".
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    await boxes.first().dblclick();
+    await page.keyboard.type('Heading words');
+    await page.keyboard.press('ControlOrMeta+a');
+    const size = page.getByLabel('Font size');
+    await size.fill('32');
+    await size.press('Enter');
+    await page.keyboard.press('Escape');
+    // Clear of the middle, where the next box goes, so a click on it lands on it.
+    await page.getByRole('tab', { name: 'Object', exact: true }).click();
+    await page.getByTestId('format-panel').getByLabel('X', { exact: true }).fill('40');
+    await page.getByTestId('format-panel').getByLabel('Y', { exact: true }).fill('40');
+    await ribbon(page, 'Home');
+    const styles = page.getByTestId('styles');
+    await styles.getByRole('button', { name: 'Save as Style…' }).click();
+    const naming = page.getByRole('dialog', { name: 'Save as Style' });
+    await naming.getByRole('textbox', { name: 'Name' }).fill('Big Text');
+    await naming.getByRole('button', { name: 'Save' }).click();
+    await expect(naming).toHaveCount(0);
+
+    // A second box starts at the default size, and takes the style's size.
+    await ribbon(page, 'Insert');
+    await page.getByRole('button', { name: 'Text Box', exact: true }).click();
+    await boxes.last().dblclick();
+    await page.keyboard.type('Body words');
+    await page.keyboard.press('Escape');
+    await expect(boxes.last().locator('span[style*="font-size"]')).toHaveCount(0);
+    await ribbon(page, 'Home');
+    await styles.getByRole('button', { name: 'Big Text', exact: true }).click();
+    expect(await boxes.last().locator('span[style*="font-size"]').getAttribute('style')).toContain(
+      '32px',
+    );
+    await expect(boxes.last()).toContainText('Body words');
+
+    // Its size changed by hand is its own; the style updated from it changes the first box.
+    await boxes.first().click({ force: true });
+    await expect(styles.getByTestId('style-changed')).toHaveCount(0);
+    await boxes.first().dblclick();
+    await page.keyboard.press('ControlOrMeta+a');
+    await size.fill('40');
+    await size.press('Enter');
+    // Commit the text edit so the style sees the changed formatting.
+    await page.getByTestId('text-editor').press('Escape');
+    await expect(page.getByTestId('text-editor')).toHaveCount(0);
+    await ribbon(page, 'Home');
+    await expect(styles.getByTestId('style-changed')).toHaveText('+ changes');
+    await styles.getByRole('button', { name: 'Big Text options' }).click();
+    await page.getByRole('menuitem', { name: 'Update from Selection' }).click();
+    await expect(styles.getByTestId('style-changed')).toHaveCount(0);
+    expect(await boxes.last().locator('span[style*="font-size"]').getAttribute('style')).toContain(
+      '40px',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 test('linked styles: updating a style changes the buttons following it, but what each changed by hand (B57)', async () => {
   test.setTimeout(120_000);
   const { app, page } = await launchApp();

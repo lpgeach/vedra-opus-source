@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   createAudioObject,
+  createButtonObject,
+  createChoiceObject,
   createEmptyProject,
+  createShapeObject,
+  createTextObject,
   createVideoObject,
   createId,
   createSlide,
@@ -48,6 +52,9 @@ function shape(id: string): ShapeObject {
         opacity: 1,
       },
       text: null,
+      padding: 8,
+      margin: 0,
+      verticalAlign: 'middle',
     },
   };
 }
@@ -104,6 +111,54 @@ describe('save and load', () => {
     project.variables.push({ id: createId('var'), name: 'Score', type: 'number', default: 0 });
     slide.triggers.push(clickTrigger(objectId, { type: 'jumpToSlide', target: { kind: 'next' } }));
     expect(parseProject(JSON.parse(serializeProject(project)))).toEqual(project);
+  });
+});
+
+describe('text spacing', () => {
+  it('accepts per-side padding and margin on text, shape, button and choice', () => {
+    const { project } = projectWithShape();
+    const slide = project.scenes[0]!.slides[0]!;
+    const textId = createId('obj');
+    const text = {
+      ...slide.baseLayer.objects[0]!,
+      id: textId,
+      type: 'text',
+      name: 'Text',
+      props: {
+        text: { type: 'doc', content: [{ type: 'paragraph' }] },
+        autofit: 'none',
+        padding: { top: 1, right: 2, bottom: 3, left: 4 },
+        margin: { top: 5, right: 6, bottom: 7, left: 8 },
+        placeholder: null,
+        heading: null,
+      },
+    };
+    slide.baseLayer.objects.push(text as never);
+    const parsed = parseProject(project);
+    const got = parsed.scenes[0]!.slides[0]!.baseLayer.objects.find((o) => o.id === textId);
+    if (!got || got.type !== 'text') throw new Error('text object missing');
+    expect(got.props.padding).toEqual({ top: 1, right: 2, bottom: 3, left: 4 });
+    expect(got.props.margin).toEqual({ top: 5, right: 6, bottom: 7, left: 8 });
+  });
+
+  it('gives text boxes a top vertical alignment and other text a middle one by default', () => {
+    expect(createTextObject('Hi').props.verticalAlign).toBe('top');
+    expect(createButtonObject('Go').props.verticalAlign).toBe('middle');
+    expect(createShapeObject({ kind: 'rect' }).props.verticalAlign).toBe('middle');
+    expect(createChoiceObject('A', 'radio').props.verticalAlign).toBe('middle');
+  });
+
+  it('fills in the vertical alignment for a file saved before it existed', () => {
+    const { project } = projectWithShape();
+    const raw = JSON.parse(serializeProject(project)) as {
+      scenes: Array<{ slides: Array<{ baseLayer: { objects: Array<{ props: object }> } }> }>;
+    };
+    const saved = raw.scenes[0]!.slides[0]!.baseLayer.objects[0]!.props;
+    expect('verticalAlign' in saved).toBe(true);
+    delete (saved as { verticalAlign?: string }).verticalAlign;
+    const parsed = parseProject(raw).scenes[0]!.slides[0]!.baseLayer.objects[0]!;
+    if (parsed.type !== 'shape') throw new Error('shape object missing');
+    expect(parsed.props.verticalAlign).toBe('middle');
   });
 });
 

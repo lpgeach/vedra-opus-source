@@ -408,24 +408,45 @@ export function Stage({
     cell: { row: number; column: number } | null = null,
   ): {
     doc: RichText;
-    padding: number;
-    align: 'center' | 'start';
+    padding: number | { top: number; right: number; bottom: number; left: number };
+    margin?: number | { top: number; right: number; bottom: number; left: number };
+    verticalAlign: 'top' | 'middle' | 'bottom';
     autofit: 'none' | 'shrinkText' | 'growShape';
   } | null => {
     if (object.type === 'text')
       return {
         doc: object.props.text,
         padding: object.props.padding,
-        align: 'start',
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
         autofit: object.props.autofit,
       };
     if (object.type === 'button')
-      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
-    if (object.type === 'shape' && object.props.text)
-      return { doc: object.props.text, padding: 8, align: 'center', autofit: 'none' };
+      return {
+        doc: object.props.text,
+        padding: object.props.padding,
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
+        autofit: 'none',
+      };
+    if (object.type === 'shape')
+      return {
+        doc: object.props.text ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+        padding: object.props.padding,
+        margin: object.props.margin,
+        verticalAlign: object.props.verticalAlign,
+        autofit: 'none',
+      };
     if (object.type === 'table' && cell) {
       const doc = object.props.rows[cell.row]?.cells[cell.column]?.text;
-      if (doc) return { doc, padding: object.props.padding, align: 'start', autofit: 'none' };
+      if (doc)
+        return {
+          doc,
+          padding: object.props.padding,
+          margin: object.props.margin,
+          verticalAlign: 'top',
+          autofit: 'none',
+        };
     }
     return null;
   };
@@ -1033,6 +1054,24 @@ export function Stage({
       if (drag.current) endDrag(true);
       else if (getFormatPainterState().armed) cancelFormatPainter();
       else editor.select([]);
+    } else if (
+      (event.key === 'Enter' || event.key === 'F2') &&
+      !command &&
+      selection.length === 1
+    ) {
+      // Enter/F2 starts typing in a selected shape, text box or button (alpha 10 feedback).
+      const hit = selectedObjects(current?.slide, selection)[0];
+      if (hit && (hit.type === 'text' || hit.type === 'button' || hit.type === 'shape')) {
+        if (hit.type === 'shape' && !hit.props.text) {
+          open.history.execute('object.update', {
+            objectId: hit.id,
+            changes: { props: { text: { type: 'doc', content: [{ type: 'paragraph' }] } } },
+          });
+        }
+        editor.startEditingText(hit.id);
+      } else {
+        return;
+      }
     } else if (nudge && !command && selected.length > 0) {
       actions.nudge(...nudge);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !command) {
@@ -1178,7 +1217,8 @@ export function Stage({
                           }
                           doc={tp.doc}
                           padding={tp.padding}
-                          align={tp.align}
+                          margin={tp.margin}
+                          verticalAlign={tp.verticalAlign}
                           autofit={tp.autofit}
                           context={context}
                           onCommit={(doc, patch) =>

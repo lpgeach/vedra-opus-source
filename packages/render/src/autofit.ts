@@ -47,7 +47,11 @@ export function applyTextAutofit(root: ParentNode = document): void {
     scale = Math.max(MIN_SCALE, Math.min(1, scale));
     if (scale < 1) {
       content.style.transformOrigin =
-        block.dataset['align'] === 'center' ? 'center center' : 'top left';
+        block.dataset['valign'] === 'middle'
+          ? 'center center'
+          : block.dataset['valign'] === 'bottom'
+            ? 'bottom left'
+            : 'top left';
       content.style.transform = `scale(${scale})`;
       content.setAttribute('data-autofit-scaled', '');
     }
@@ -60,11 +64,12 @@ export function applyTextAutofit(root: ParentNode = document): void {
  */
 export function measureGrowHeight(
   block: HTMLElement,
-  padding: number,
+  padding: number | { top: number; right: number; bottom: number; left: number },
   minHeight = 1,
 ): number | null {
   const content = block.querySelector<HTMLElement>('.vo-rich-text');
   if (!content) return null;
+  const pad = typeof padding === 'number' ? { top: padding, bottom: padding } : padding;
   const contentHeight = content.scrollHeight;
-  return Math.max(minHeight, Math.ceil(contentHeight + padding * 2));
+  return Math.max(minHeight, Math.ceil(contentHeight + pad.top + pad.bottom));
 }
