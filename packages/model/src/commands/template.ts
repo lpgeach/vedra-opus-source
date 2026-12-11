@@ -5,6 +5,7 @@
  */
 import { allSlides } from '../traverse';
 import { triggerTemplateSchema } from '../schema';
+import type { TemplateSlotKind, TriggerAction } from '../schema';
 import { CommandError } from './types';
 import type { CommandHandlers } from './types';
 import { assertIdsAreNew, assertValid, insertionIndex } from './util';
@@ -37,6 +38,69 @@ export const templateCommands: Pick<
       next.slots.map((slot) => slot.id).filter((id) => !had.has(id)),
     );
     Object.assign(template, changes);
+
+    // Keep existing uses valid when slots are added or removed (B58/A11.1).
+    const slotIds = new Set(template.slots.map((slot) => slot.id));
+    const variableIds = new Set(draft.variables.map((variable) => variable.id));
+    const slideIds = new Set(
+      draft.scenes.flatMap((scene) => scene.slides.map((slide) => slide.id)),
+    );
+    const firstVariable = draft.variables[0]?.id;
+    const firstSlide = draft.scenes[0]?.slides[0]?.id;
+    for (const { slide } of allSlides(draft)) {
+      const objectIds = new Set<string>();
+      for (const layer of [slide.baseLayer, ...slide.layers]) {
+        for (const object of layer.objects) objectIds.add(object.id);
+      }
+      const layerIds = new Set([slide.baseLayer.id, ...slide.layers.map((layer) => layer.id)]);
+      const firstObject = [...objectIds][0];
+      const valueFor = (kind: TemplateSlotKind): string | undefined => {
+        if (kind === 'object') return firstObject;
+        if (kind === 'layer') return slide.baseLayer.id;
+        if (kind === 'variable') return firstVariable;
+        return firstSlide;
+      };
+      const valid = (kind: TemplateSlotKind, value: string): boolean => {
+        if (kind === 'object') return objectIds.has(value);
+        if (kind === 'layer') return layerIds.has(value);
+        if (kind === 'variable') return variableIds.has(value);
+        return slideIds.has(value);
+      };
+      const reconcile = (action: TriggerAction): TriggerAction => {
+        if (action.type !== 'runTemplate') return action;
+        for (const key of Object.keys(action.slots)) {
+          if (!slotIds.has(key)) delete action.slots[key];
+        }
+        for (const slot of template.slots) {
+          const current = action.slots[slot.id];
+          if (current !== undefined && valid(slot.kind, current)) continue;
+          const value = valueFor(slot.kind);
+          if (value === undefined) delete action.slots[slot.id];
+          else action.slots[slot.id] = value;
+        }
+        return action;
+      };
+      const needsValue = (action: TriggerAction | null): boolean =>
+        !!action &&
+        action.type === 'runTemplate' &&
+        action.template === templateId &&
+        template.slots.some((slot) => action.slots[slot.id] === undefined);
+      slide.triggers = slide.triggers.filter((trigger) => {
+        if (trigger.action.type === 'runTemplate' && trigger.action.template === templateId) {
+          reconcile(trigger.action);
+          // No value of a required kind exists here: drop the use rather than save an invalid one.
+          if (needsValue(trigger.action)) return false;
+        }
+        if (
+          trigger.otherwise?.type === 'runTemplate' &&
+          trigger.otherwise.template === templateId
+        ) {
+          reconcile(trigger.otherwise);
+          if (needsValue(trigger.otherwise)) trigger.otherwise = null;
+        }
+        return true;
+      });
+    }
   },
 
   'template.remove': (draft, { templateId }) => {

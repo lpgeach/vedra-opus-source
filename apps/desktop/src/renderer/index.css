@@ -1841,6 +1841,15 @@ button.link {
   gap: 4px;
   flex-wrap: wrap;
 }
+/* A run of related tools inside a row, each with its own one-of group. */
+.format-set {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.format-row > .format-set + .format-set {
+  margin-left: 4px;
+}
 
 /* P2.5 format panel and dialogs */
 .format-panel {

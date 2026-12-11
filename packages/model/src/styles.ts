@@ -7,30 +7,55 @@ import type {
   Appearance,
   LookPart,
   ObjectState,
+  RichText,
   SceneObject,
   StyleLook,
   StyledKind,
 } from './schema';
+import { applyTextLook, textLookOf } from './text-look';
 import { BUILT_IN_STATE_NAMES } from './states';
 
 /** An object's look, or null for a kind that has none to copy. */
 export function lookOf(object: SceneObject): StyleLook | null {
   switch (object.type) {
     case 'shape':
-      return { appearance: structuredCopy(object.props.appearance), ...stateLooks(object) };
+      return {
+        appearance: structuredCopy(object.props.appearance),
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
+        ...textPart(object.props.text),
+        ...stateLooks(object),
+      };
     case 'button':
       return {
         appearance: structuredCopy(object.props.appearance),
         cornerRadius: object.props.cornerRadius,
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
+        ...textPart(object.props.text),
         ...stateLooks(object),
       };
     case 'image':
       return { opacity: object.props.opacity };
     case 'text':
-      return { autofit: object.props.autofit, padding: object.props.padding };
+      return {
+        autofit: object.props.autofit,
+        padding: structuredCopy(object.props.padding),
+        margin: structuredCopy(object.props.margin),
+        verticalAlign: object.props.verticalAlign,
+        ...textPart(object.props.text),
+      };
     default:
       return null;
   }
+}
+
+/** The look of an object's words, when it has any (format 52). */
+function textPart(text: RichText | null): Pick<StyleLook, 'text'> {
+  const look = text ? textLookOf(text) : null;
+  return look ? { text: look } : {};
 }
 
 /** The kind of new object a look is for, by what it holds (a shape's look fits buttons too). */
@@ -47,18 +72,41 @@ export function changesForLook(
   object: SceneObject,
   look: StyleLook,
 ): Record<string, unknown> | null {
+  const props: Record<string, unknown> = {};
   if ((object.type === 'shape' || object.type === 'button') && look.appearance) {
-    const props: Record<string, unknown> = { appearance: structuredCopy(look.appearance) };
+    props['appearance'] = structuredCopy(look.appearance);
     if (object.type === 'button' && look.cornerRadius !== undefined) {
       props['cornerRadius'] = look.cornerRadius;
     }
-    return props;
+  }
+  if (object.type === 'shape' || object.type === 'button') {
+    if (look.padding !== undefined) props['padding'] = structuredCopy(look.padding);
+    if (look.margin !== undefined) props['margin'] = structuredCopy(look.margin);
+    if (look.verticalAlign !== undefined) props['verticalAlign'] = look.verticalAlign;
   }
   if (object.type === 'image' && look.opacity !== undefined) return { opacity: look.opacity };
-  if (object.type === 'text' && look.autofit !== undefined) {
-    return { autofit: look.autofit, padding: look.padding };
+  if (object.type === 'text') {
+    if (look.autofit !== undefined) {
+      props['autofit'] = look.autofit;
+      if (look.padding !== undefined) props['padding'] = structuredCopy(look.padding);
+      if (look.margin !== undefined) props['margin'] = structuredCopy(look.margin);
+      if (look.verticalAlign !== undefined) props['verticalAlign'] = look.verticalAlign;
+    }
   }
-  return null;
+  if (look.text && carriesText(object)) {
+    const text = applyTextLook(object.props.text, look.text);
+    if (text !== null && JSON.stringify(text) !== JSON.stringify(object.props.text)) {
+      props['text'] = text;
+    }
+  }
+  return Object.keys(props).length > 0 ? props : null;
+}
+
+/** Whether the kind holds words a text look can change. */
+function carriesText(
+  object: SceneObject,
+): object is Extract<SceneObject, { type: 'shape' | 'button' | 'text' }> {
+  return object.type === 'shape' || object.type === 'button' || object.type === 'text';
 }
 
 const APPEARANCE_PARTS = [
@@ -92,9 +140,19 @@ export function lookPartsChanged(object: SceneObject, props: Record<string, unkn
   if (object.type === 'image' && 'opacity' in props && props['opacity'] !== object.props.opacity) {
     changed.push('opacity');
   }
-  if (object.type === 'text') {
-    if ('autofit' in props && props['autofit'] !== object.props.autofit) changed.push('autofit');
-    if ('padding' in props && props['padding'] !== object.props.padding) changed.push('padding');
+  if (object.type === 'text' || object.type === 'shape' || object.type === 'button') {
+    if (object.type === 'text' && 'autofit' in props && props['autofit'] !== object.props.autofit)
+      changed.push('autofit');
+    if ('padding' in props && !same(props['padding'], object.props.padding))
+      changed.push('padding');
+    if ('margin' in props && !same(props['margin'], object.props.margin)) changed.push('margin');
+    if ('verticalAlign' in props && props['verticalAlign'] !== object.props.verticalAlign)
+      changed.push('verticalAlign');
+  }
+  if (carriesText(object) && 'text' in props) {
+    const before = textLookOf(object.props.text);
+    const after = textLookOf(props['text'] as RichText | null);
+    if (JSON.stringify(before) !== JSON.stringify(after)) changed.push('text');
   }
   return changed;
 }
@@ -109,6 +167,7 @@ export function styledChanges(
   own: readonly LookPart[] = [],
 ): Record<string, unknown> | null {
   const kept = new Set(own);
+  const props: Record<string, unknown> = {};
   if ((object.type === 'shape' || object.type === 'button') && look.appearance) {
     const appearance = structuredCopy(object.props.appearance) as Record<string, unknown>;
     for (const [part, key] of APPEARANCE_PARTS) {
@@ -116,22 +175,35 @@ export function styledChanges(
       const value = look.appearance[key];
       appearance[key] = value === undefined ? null : structuredCopy(value);
     }
-    const props: Record<string, unknown> = { appearance };
+    props['appearance'] = appearance;
     if (object.type === 'button' && look.cornerRadius !== undefined && !kept.has('cornerRadius')) {
       props['cornerRadius'] = look.cornerRadius;
     }
-    return props;
   }
   if (object.type === 'image' && look.opacity !== undefined) {
-    return kept.has('opacity') ? {} : { opacity: look.opacity };
+    if (!kept.has('opacity')) props['opacity'] = look.opacity;
   }
-  if (object.type === 'text' && look.autofit !== undefined) {
-    const props: Record<string, unknown> = {};
-    if (!kept.has('autofit')) props['autofit'] = look.autofit;
-    if (!kept.has('padding') && look.padding !== undefined) props['padding'] = look.padding;
-    return props;
+  if (object.type === 'text' || object.type === 'shape' || object.type === 'button') {
+    if (object.type === 'text' && !kept.has('autofit') && look.autofit !== undefined)
+      props['autofit'] = look.autofit;
+    if (!kept.has('padding') && look.padding !== undefined)
+      props['padding'] = structuredCopy(look.padding);
+    if (!kept.has('margin') && look.margin !== undefined)
+      props['margin'] = structuredCopy(look.margin);
+    if (
+      (object.type !== 'text' || look.autofit !== undefined) &&
+      !kept.has('verticalAlign') &&
+      look.verticalAlign !== undefined
+    )
+      props['verticalAlign'] = look.verticalAlign;
   }
-  return null;
+  if (look.text && carriesText(object) && !kept.has('text')) {
+    const text = applyTextLook(object.props.text, look.text);
+    if (text !== null && JSON.stringify(text) !== JSON.stringify(object.props.text)) {
+      props['text'] = text;
+    }
+  }
+  return Object.keys(props).length > 0 ? props : null;
 }
 
 /**
